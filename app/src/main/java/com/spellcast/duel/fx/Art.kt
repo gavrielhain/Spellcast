@@ -246,10 +246,10 @@ object BarArt {
             paint.shader = LinearGradient(rect.left, y, rect.right, y, c1, c2, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(rect, r, r, paint)
             paint.shader = null
-            // Glow halo around the fill.
-            add.color = ParticleSystem.withAlpha(c2, 0.22f + 0.08f * sin(time * 4f))
-            rect.inset(-h * 0.6f, -h * 0.6f)
-            canvas.drawRoundRect(rect, r * 2f, r * 2f, add)
+            // Soft glow halo around the fill (stretched radial sprite).
+            add.color = ParticleSystem.withAlpha(c2, 0.30f + 0.10f * sin(time * 4f))
+            rect.inset(-h * 1.2f, -h * 1.6f)
+            canvas.drawBitmap(FxAssets.glow, null, rect, add)
             // Shine.
             paint.color = 0x40FFFFFF
             if (rtl) rect.set(x + w * (1f - f) + r, y + h * 0.15f, x + w - r, y + h * 0.42f)

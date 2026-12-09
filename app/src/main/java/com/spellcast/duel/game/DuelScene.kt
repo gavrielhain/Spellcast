@@ -336,7 +336,7 @@ class DuelScene(
     private fun hitFeedback(onMe: Boolean, dmg: Float, spell: Spell) {
         if (onMe) {
             screen.shake(dp(6f + dmg * 0.9f))
-            screen.flash(0xFFFF1A30.toInt(), 0.5f + dmg / 60f)
+            screen.flash(0xFFFF1A30.toInt(), (0.45f + dmg / 70f).coerceAtMost(0.8f))
             Haptics.hitTaken(dmg > 20f)
             SoundEngine.play(Sfx.HIT)
             ai?.say(AiLines.Moment.HIT_YOU)
@@ -388,7 +388,7 @@ class DuelScene(
                 fx.addRing(x, y, dp(10f), dp(500f), 0xFFFFD27A.toInt(), 1.0f, dp(8f))
                 fx.addRing(x, y, dp(5f), dp(220f), 0xFFFFFFFF.toInt(), 0.4f, dp(10f))
                 screen.shake(dp(45f))
-                screen.flash(0xFFFFB060.toInt(), 1f)
+                screen.flash(0xFFFFB060.toInt(), 0.8f)
                 SoundEngine.play(Sfx.BIG_BOOM)
             }
             else -> {
@@ -489,9 +489,10 @@ class DuelScene(
 
     override fun draw(canvas: Canvas, width: Int, height: Int) {
         w = width; h = height
+        // The sky stays still so shaking never reveals bare edges.
+        sky.draw(canvas, w, h, time, casting.airActive, density)
         canvas.save()
         screen.apply(canvas)
-        sky.draw(canvas, w, h, time, casting.airActive, density)
 
         // Floor circles.
         MagicCircle.draw(canvas, foeX, foeY + dp(78f), dp(90f), dp(22f), engine.foe.glow, time, 0.8f)
@@ -670,7 +671,7 @@ class DuelScene(
         text.color = 0xDDFFFFFF.toInt()
         canvas.drawText("${me.hp.toInt()} ❤   ${me.mana.toInt()} ✦", w / 2f, by - dp(6f), text)
 
-        drawSpellChips(canvas, by - dp(30f))
+        drawSpellChips(canvas, by - dp(42f))
 
         // Recognized rune in the corner.
         val rs = runeSpell

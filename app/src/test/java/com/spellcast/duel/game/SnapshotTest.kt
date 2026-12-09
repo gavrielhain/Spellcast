@@ -1,0 +1,85 @@
+package com.spellcast.duel.game
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.test.core.app.ApplicationProvider
+import com.spellcast.duel.data.InputMode
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.io.FileOutputStream
+
+/** Renders key moments to PNG files (app/build/snapshots) for visual review. Not an assertion test. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class SnapshotTest {
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val dir = File("build/snapshots").apply { mkdirs() }
+
+    private fun save(bmp: Bitmap, name: String) {
+        // Downscale to keep files small.
+        val small = Bitmap.createScaledBitmap(bmp, bmp.width / 2, bmp.height / 2, true)
+        FileOutputStream(File(dir, "$name.png")).use { small.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun duelMoments() {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val engine = DuelEngine(
+            Wizard("גבריאל", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 30),
+            Wizard("מורבק", Difficulty.HARD.robe, Difficulty.HARD.glow, 30),
+        )
+        val scene = DuelScene(context, engine, null, CastingSetup(null, InputMode.TOUCH), 30, false, {})
+        fun run(frames: Int) = repeat(frames) { scene.update(1f / 60f, w, h) }
+        fun shot(name: String) { canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR); scene.draw(canvas, w, h); save(bmp, name) }
+
+        run(20); shot("01_countdown")
+        run(200)
+        engine.me.mana = 100f; engine.foe.mana = 100f
+        engine.castLocal(Spell.FIREBALL, true)
+        engine.castFoe(Spell.LIGHTNING)
+        run(18); shot("02_fireball_lightning")
+        run(30); shot("03_impacts")
+        engine.foe.drawing = Spell.METEOR; engine.foe.drawProgress = 0.6f
+        engine.castLocal(Spell.SHIELD, true)
+        engine.me.cooldowns.fill(0f); engine.me.mana = 100f
+        engine.castLocal(Spell.ICE, true)
+        run(20); shot("04_shield_ice_combo")
+        engine.foe.drawing = null
+        run(90)
+        engine.foe.mana = 100f; engine.foe.cooldowns.fill(0f)
+        engine.castFoe(Spell.METEOR)
+        run(100); shot("05_meteor_falling")
+        run(22); shot("06_meteor_impact")
+        run(60)
+        engine.foe.hp = 5f
+        engine.me.mana = 100f; engine.me.cooldowns.fill(0f)
+        engine.castLocal(Spell.FIREBALL, true)
+        run(79); shot("07_knockout")
+        run(30); shot("08_knockout_later")
+    }
+
+    @Test
+    fun trainingAndMenu() {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val t = TrainingScene(context, CastingSetup(null, InputMode.TOUCH), 0xFF7FF3FF.toInt()) { _, _, _ -> }
+        t.target = Spell.METEOR
+        repeat(70) { t.update(1f / 60f, w, h) }
+        t.draw(canvas, w, h); save(bmp, "10_training")
+        val m = MenuScene(context)
+        repeat(120) { m.update(1f / 60f, w, h) }
+        m.draw(canvas, w, h); save(bmp, "11_menu_bg")
+    }
+}

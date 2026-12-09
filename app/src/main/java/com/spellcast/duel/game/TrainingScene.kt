@@ -171,9 +171,9 @@ class TrainingScene(
 
     override fun draw(canvas: Canvas, width: Int, height: Int) {
         w = width; h = height
+        sky.draw(canvas, w, h, time, casting.airActive, density)
         canvas.save()
         screen.apply(canvas)
-        sky.draw(canvas, w, h, time, casting.airActive, density)
         MagicCircle.draw(canvas, demoX, demoY + demoSize * 0.62f, demoSize * 0.6f, demoSize * 0.14f, target.color, time, 0.7f)
         fx.drawUnder(canvas)
 

@@ -1,5 +1,6 @@
 package com.spellcast.duel.ui
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -150,14 +151,12 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
 private fun Searching(title: String, sub: String) {
     Panel(Modifier.fillMaxWidth(), border = Palette.violet) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val t = remember { androidx.compose.animation.core.Animatable(0f) }
-            LaunchedEffect(Unit) {
-                while (true) {
-                    t.snapTo(0f)
-                    t.animateTo(1f, androidx.compose.animation.core.tween(1800))
-                }
-            }
-            RuneIcon(Spell.VORTEX, Modifier.size(110.dp), progress = t.value)
+            val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "search").animateFloat(
+                initialValue = 0f, targetValue = 1f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1800)),
+                label = "rune",
+            )
+            RuneIcon(Spell.VORTEX, Modifier.size(110.dp), progress = t)
         }
         Text(title, style = glowStyle(Palette.violet, 24), modifier = Modifier.fillMaxWidth())
         Text(sub, color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)

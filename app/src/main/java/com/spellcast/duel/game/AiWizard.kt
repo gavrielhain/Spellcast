@@ -17,10 +17,12 @@ enum class Difficulty(
     val level: Int,
     val xpWin: Int,
     val xpLoss: Int,
+    /** Chance to chain a second, different attack right away for a COMBO. */
+    val comboChance: Float,
 ) {
-    EASY("קל", "נוני השוליה", "שוליה מגמגם", 0xFF3D6B4F.toInt(), 0xFF9CFFB0.toInt(), 2.6f, 3.8f, 0.7f, 0.25f, 0.55f, 0.8f, 2, 100, 30),
-    MEDIUM("בינוני", "אלדרה", "מכשפת הסערה", 0xFF1E3F7A.toInt(), 0xFF8FD8FF.toInt(), 1.7f, 2.7f, 1.0f, 0.55f, 0.32f, 0.5f, 8, 160, 40),
-    HARD("קשה", "מורבק", "אדון הצללים", 0xFF2A0F2E.toInt(), 0xFFFF3D5A.toInt(), 1.0f, 1.8f, 1.35f, 0.85f, 0.2f, 0.34f, 20, 250, 50);
+    EASY("קל", "נוני השוליה", "שוליה מגמגם", 0xFF3D6B4F.toInt(), 0xFF9CFFB0.toInt(), 1.5f, 2.3f, 0.9f, 0.3f, 0.5f, 0.75f, 2, 100, 30, 0.1f),
+    MEDIUM("בינוני", "אלדרה", "מכשפת הסערה", 0xFF1E3F7A.toInt(), 0xFF8FD8FF.toInt(), 1.0f, 1.6f, 1.2f, 0.55f, 0.3f, 0.48f, 8, 160, 40, 0.3f),
+    HARD("קשה", "מורבק", "אדון הצללים", 0xFF2A0F2E.toInt(), 0xFFFF3D5A.toInt(), 0.6f, 1.1f, 1.5f, 0.8f, 0.2f, 0.34f, 20, 250, 50, 0.5f);
 
     val spells: List<Spell>
         get() = Spell.entries.filter { it.unlockLevel <= level }
@@ -121,6 +123,10 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) {
                 drawing = null
                 foe.drawing = null
                 if (!engine.castFoe(s)) think = 0.4f
+                else if (s.isProjectile && Random.nextFloat() < difficulty.comboChance) {
+                    // Chain a different attack inside the combo window.
+                    chooseAttack(exclude = s)?.let { startDrawing(it) }
+                }
             }
             return
         }
@@ -162,15 +168,15 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) {
         return if (s == Spell.METEOR) foe.mana >= DuelEngine.MAX_MANA - 0.5f else foe.mana >= s.manaCost
     }
 
-    private fun chooseAttack(): Spell? {
+    private fun chooseAttack(exclude: Spell? = null): Spell? {
         if (usable(Spell.METEOR) && Random.nextFloat() < 0.7f) return Spell.METEOR
         if (foe.hp < 40f && usable(Spell.HEAL) && Random.nextFloat() < 0.5f) return Spell.HEAL
         // On hard, save mana for a meteor sometimes.
-        if (difficulty == Difficulty.HARD && foe.mana > 70f && Random.nextFloat() < 0.35f) return null
+        if (difficulty == Difficulty.HARD && exclude == null && foe.mana > 75f && Random.nextFloat() < 0.15f) return null
         val options = ArrayList<Pair<Spell, Float>>()
-        if (usable(Spell.FIREBALL)) options.add(Spell.FIREBALL to 3f)
-        if (usable(Spell.ICE)) options.add(Spell.ICE to (if (me.mana > 70f) 3f else 1.5f))
-        if (usable(Spell.LIGHTNING)) options.add(Spell.LIGHTNING to (if (me.shield > 0f) 0.5f else 2.5f))
+        if (usable(Spell.FIREBALL) && exclude != Spell.FIREBALL) options.add(Spell.FIREBALL to 3f)
+        if (usable(Spell.ICE) && exclude != Spell.ICE) options.add(Spell.ICE to (if (me.mana > 70f) 3f else 1.5f))
+        if (usable(Spell.LIGHTNING) && exclude != Spell.LIGHTNING) options.add(Spell.LIGHTNING to (if (me.shield > 0f) 0.5f else 2.5f))
         if (options.isEmpty()) return null
         val total = options.sumOf { it.second.toDouble() }.toFloat()
         var r = Random.nextFloat() * total

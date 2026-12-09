@@ -43,16 +43,30 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
         super.onDetachedFromWindow()
     }
 
+    // Robolectric fires Choreographer vsyncs instantly, so tests use a timed loop instead.
+    private val underTest = android.os.Build.FINGERPRINT == "robolectric"
+    private val testTick = object : Runnable {
+        override fun run() {
+            if (!running) return
+            doFrame(android.os.SystemClock.uptimeMillis() * 1_000_000L)
+        }
+    }
+
     fun start() {
         if (running) return
         running = true
         lastFrameNs = 0L
-        Choreographer.getInstance().postFrameCallback(this)
+        postNext()
     }
 
     fun stop() {
         running = false
         Choreographer.getInstance().removeFrameCallback(this)
+        removeCallbacks(testTick)
+    }
+
+    private fun postNext() {
+        if (underTest) postDelayed(testTick, 16) else Choreographer.getInstance().postFrameCallback(this)
     }
 
     override fun doFrame(frameTimeNanos: Long) {
@@ -63,7 +77,7 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
         if (dt > 0f) fps += ((1f / dt.coerceAtLeast(0.001f)) - fps) * 0.05f
         if (width > 0 && height > 0) scene?.update(clamped, width, height)
         invalidate()
-        Choreographer.getInstance().postFrameCallback(this)
+        postNext()
     }
 
     override fun onDraw(canvas: Canvas) {

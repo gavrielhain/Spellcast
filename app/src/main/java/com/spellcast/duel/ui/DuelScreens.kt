@@ -155,7 +155,7 @@ fun AiDuelScreen(profile: Profile, difficulty: Difficulty, onExit: () -> Unit) {
     val scene = remember { duelScene(context, engine, ai, casting, profile, null) }
     scene.debug = profile.debug
     var paused by remember { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (engine.phase.value != Phase.OVER) { paused = true; engine.paused = true }
     }
     DuelFrame(engine, scene, casting) {
@@ -354,8 +354,8 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
             nearby.stop()
         }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { nearby.send(NetMsg.Pause(true)); engine.paused = true }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { nearby.send(NetMsg.Pause(true)); engine.paused = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
         nearby.send(NetMsg.Pause(false))
         if (!peerPaused) engine.paused = false
     }

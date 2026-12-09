@@ -1,5 +1,6 @@
 package com.spellcast.duel.ui
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -156,12 +157,17 @@ fun ProfileChip(profile: Profile, onClick: () -> Unit) {
 
 @Composable
 fun WizardPortrait(robe: Int, glow: Int, modifier: Modifier) {
-    val t = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { t.animateTo(1000f, tween(1_000_000, easing = { it })) }
+    val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "portrait").animateFloat(
+        initialValue = 0f, targetValue = 600f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            tween(600_000, easing = androidx.compose.animation.core.LinearEasing)
+        ),
+        label = "time",
+    )
     androidx.compose.foundation.Canvas(modifier) {
         drawIntoCanvas { c ->
             val s = size.minDimension / 220f
-            WizardArt.draw(c.nativeCanvas, size.width / 2f - 10f * s, size.height / 2f + 10f * s, s, robe, glow, t.value, 0f, 0f)
+            WizardArt.draw(c.nativeCanvas, size.width / 2f - 10f * s, size.height / 2f + 10f * s, s, robe, glow, t, 0f, 0f)
         }
     }
 }
@@ -230,8 +236,8 @@ fun SpellbookScreen(profile: Profile, onBack: () -> Unit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Stat("מאנה", if (s == Spell.METEOR) "מלאה" else s.manaCost.toInt().toString())
                             if (s.damage > 0f) Stat("נזק", s.damage.toInt().toString())
-                            Stat("טעינה", "${s.cooldown}ש׳")
-                            if (s.isProjectile) Stat("מעוף", "${s.travelTime}ש׳")
+                            Stat("טעינה", "${s.cooldown} שנ׳")
+                            if (s.isProjectile) Stat("מעוף", "${s.travelTime} שנ׳")
                         }
                         VerticalSpace(6.dp)
                         Text("⚔ ${s.counters}", color = Palette.dim, fontSize = 13.sp)
@@ -303,11 +309,11 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onDone: () -> Unit) {
                     Panel(Modifier.fillMaxWidth()) {
                         Text("סטטיסטיקות", style = glowStyle(Palette.violet, 20))
                         VerticalSpace(8.dp)
-                        StatLine("רמה", "${profile.level} / ${Progression.MAX_LEVEL}")
+                        StatLine("רמה", ltr("${profile.level} / ${Progression.MAX_LEVEL}"))
                         StatLine("XP", "${profile.xp}")
                         StatLine("ניצחונות", "${profile.wins}")
                         StatLine("הפסדים", "${profile.losses}")
-                        StatLine("דיוק הטלה", "${profile.accuracy}%  (${profile.castsRecognized}/${profile.castsAttempted})")
+                        StatLine("דיוק הטלה", "${profile.accuracy}%  " + ltr("(${profile.castsRecognized}/${profile.castsAttempted})"))
                         StatLine("לחש אהוב", profile.favoriteSpell?.hebrewName ?: "—")
                     }
                 }
@@ -316,6 +322,9 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onDone: () -> Unit) {
         }
     }
 }
+
+/** Wraps text in a left-to-right isolate so "1 / 30" is not reordered inside Hebrew. */
+fun ltr(text: String) = "\u2066$text\u2069"
 
 @Composable
 private fun StatLine(label: String, value: String) {

@@ -205,7 +205,7 @@ class ScreenFx {
 
     fun drawFlash(canvas: Canvas, paint: Paint) {
         if (flash <= 0f) return
-        paint.color = ParticleSystem.withAlpha(flashColor, flash.coerceAtMost(1f) * 0.55f)
+        paint.color = ParticleSystem.withAlpha(flashColor, flash.coerceAtMost(1f) * 0.38f)
         canvas.drawPaint(paint)
     }
 }
