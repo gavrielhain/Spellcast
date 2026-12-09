@@ -1,0 +1,770 @@
+package com.spellcast.duel.game
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.view.MotionEvent
+import com.spellcast.duel.audio.Haptics
+import com.spellcast.duel.audio.Sfx
+import com.spellcast.duel.audio.SoundEngine
+import com.spellcast.duel.data.InputMode
+import com.spellcast.duel.fx.BarArt
+import com.spellcast.duel.fx.EffectLayer
+import com.spellcast.duel.fx.FxAssets
+import com.spellcast.duel.fx.MagicCircle
+import com.spellcast.duel.fx.PK
+import com.spellcast.duel.fx.ParticleSystem
+import com.spellcast.duel.fx.RuneArt
+import com.spellcast.duel.fx.Scene
+import com.spellcast.duel.fx.ScreenFx
+import com.spellcast.duel.fx.SkyBackground
+import com.spellcast.duel.fx.WizardArt
+import com.spellcast.duel.input.CastInput
+import com.spellcast.duel.input.HandPen
+import com.spellcast.duel.input.HandTracker
+import com.spellcast.duel.input.InputSource
+import com.spellcast.duel.recognition.Pt
+import com.spellcast.duel.recognition.SpellRecognizer
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.random.Random
+
+/** Shared camera/air-casting state for scenes that accept casting input. */
+class CastingSetup(
+    val hand: HandTracker?,
+    var mode: InputMode,
+) {
+    /** Set by the UI when the camera is bound and running. */
+    var airActive = false
+}
+
+/**
+ * The duel arena: simulates the [DuelEngine] and renders everything with particles,
+ * lightning, shockwaves, screen shake, slow motion and a glowing HUD.
+ */
+class DuelScene(
+    context: Context,
+    val engine: DuelEngine,
+    private val ai: AiWizard?,
+    private val casting: CastingSetup,
+    private val playerLevel: Int,
+    var debug: Boolean,
+    private val onCastAttempt: (Spell?) -> Unit,
+    private val latencyMs: () -> Int = { -1 },
+) : Scene {
+    private val density = context.resources.displayMetrics.density
+    val fx = EffectLayer()
+    val screen = ScreenFx()
+    private val sky = SkyBackground()
+    private val input = CastInput { pts, src -> onStroke(pts, src) }
+    private val handPen = HandPen(input)
+    private var time = 0f
+    private var w = 1
+    private var h = 1
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val add = FxAssets.additive()
+    private val addStroke = FxAssets.additive().apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = 0xFFFFFFFF.toInt()
+    }
+    private val flashPaint = Paint()
+    private val rect = RectF()
+    private val pos = FloatArray(2)
+
+    // Corner rune display after each cast.
+    private var runeSpell: Spell? = null
+    private var runeLife = 0f
+    // AI / opponent speech bubble.
+    private var speech: String? = null
+    private var speechLife = 0f
+
+    init {
+        ai?.onLine = { line -> speech = line; speechLife = 3f }
+    }
+
+    fun say(line: String) { speech = line; speechLife = 3f }
+
+    // ------------------------------------------------------------------
+    // Layout helpers
+    // ------------------------------------------------------------------
+
+    private fun dp(v: Float) = v * density
+    private val foeX get() = w / 2f
+    private val foeY get() = h * 0.21f
+    private val meX get() = w / 2f
+    private val meY get() = h * 0.83f
+    private val topPad get() = dp(30f)
+
+    private fun target(side: Side, out: FloatArray) {
+        if (side == Side.FOE) { out[0] = foeX; out[1] = foeY + dp(10f) } else { out[0] = meX; out[1] = meY }
+    }
+
+    /** Current position of a projectile on its curved path. */
+    private fun projectilePos(p: Projectile, out: FloatArray) {
+        val t = p.progress
+        val sx: Float; val sy: Float; val ex: Float; val ey: Float
+        if (p.from == Side.ME) { sx = meX; sy = meY - dp(20f); ex = foeX; ey = foeY + dp(10f) }
+        else { sx = foeX + dp(48f); sy = foeY - dp(40f); ex = meX; ey = meY }
+        if (p.spell == Spell.METEOR) {
+            // Meteors fall from the sky onto the target.
+            val dir = if (p.curve >= 0f) 1f else -1f
+            val mx0 = ex + dir * w * 0.7f
+            val my0 = -h * 0.12f
+            val e = t * t
+            out[0] = mx0 + (ex - mx0) * e
+            out[1] = my0 + (ey - my0) * e
+            return
+        }
+        val cx = (sx + ex) / 2f + p.curve * w * 0.35f
+        val cy = (sy + ey) / 2f
+        val u = 1f - t
+        out[0] = u * u * sx + 2 * u * t * cx + t * t * ex
+        out[1] = u * u * sy + 2 * u * t * cy + t * t * ey
+    }
+
+    // ------------------------------------------------------------------
+    // Input
+    // ------------------------------------------------------------------
+
+    private val airEnabled: Boolean
+        get() = casting.airActive && casting.mode != InputMode.TOUCH
+
+    override fun onTouch(event: MotionEvent): Boolean {
+        input.touchEnabled = !(casting.mode == InputMode.AIR && casting.airActive)
+        return input.onTouch(event)
+    }
+
+    private fun onStroke(points: List<Pt>, src: InputSource) {
+        if (engine.phase.value != Phase.FIGHT) return
+        val minSize = dp(if (src == InputSource.AIR) 50f else 40f)
+        if (points.size < 3) return
+        val r = SpellRecognizer.recognize(points, minSize)
+        val last = points.last()
+        if (r.spell == null) {
+            onCastAttempt(null)
+            fizzle(last.x, last.y)
+            return
+        }
+        onCastAttempt(r.spell)
+        val fail = engine.castLocal(r.spell, playerLevel >= r.spell.unlockLevel)
+        if (fail == null) { runeSpell = r.spell; runeLife = 1.4f }
+    }
+
+    private fun fizzle(x: Float, y: Float) {
+        fx.particles.smoke(x, y, 10, dp(22f), 0xFF4A4458.toInt(), 1.0f)
+        fx.particles.burst(x, y, 12, dp(60f), 0xFF9A8FB0.toInt(), dp(6f), 0.5f)
+        fx.addText(x, y - dp(30f), "פוף...", 0xFFB8A8D0.toInt(), dp(20f), 0.9f)
+        SoundEngine.play(Sfx.FIZZLE, 0.8f)
+        Haptics.fizzle()
+    }
+
+    // ------------------------------------------------------------------
+    // Update
+    // ------------------------------------------------------------------
+
+    override fun update(dt: Float, width: Int, height: Int) {
+        w = width; h = height
+        screen.update(dt)
+        val sdt = dt * screen.timeScale
+        time += sdt
+
+        input.enabled = engine.phase.value == Phase.FIGHT && !engine.paused
+        if (airEnabled) handPen.update(casting.hand?.latest?.get(), w, h) else if (input.handVisible) handPen.reset()
+
+        if (!engine.paused) {
+            engine.update(sdt)
+            ai?.update(sdt)
+        }
+        handleEvents()
+        emitProjectileTrails(sdt)
+        emitAmbient(sdt)
+        input.update(sdt, fx, engine.me.glow)
+        fx.update(sdt)
+        if (runeLife > 0f) runeLife -= dt
+        if (speechLife > 0f) speechLife -= dt
+    }
+
+    private fun handleEvents() {
+        if (engine.events.isEmpty()) return
+        val list = ArrayList(engine.events)
+        engine.events.clear()
+        for (e in list) when (e) {
+            is GameEvent.Cast -> onCast(e)
+            is GameEvent.Impact -> onImpact(e)
+            is GameEvent.Healed -> onHealed(e)
+            is GameEvent.Rejected -> onRejected(e)
+            is GameEvent.Countdown -> {
+                fx.addText(w / 2f, h * 0.5f, e.n.toString(), 0xFFFFE08A.toInt(), dp(110f), 0.9f, vy = 0f)
+                fx.addRing(w / 2f, h * 0.47f, dp(20f), dp(160f), 0xFFFFE08A.toInt(), 0.7f, dp(4f))
+                SoundEngine.play(Sfx.TICK)
+                Haptics.tick()
+            }
+            is GameEvent.Fight -> {
+                fx.addText(w / 2f, h * 0.5f, "הילחמו!", 0xFFFF8A3D.toInt(), dp(72f), 1.2f, vy = -20f)
+                fx.addRing(w / 2f, h * 0.48f, dp(30f), w * 0.7f, 0xFFFF8A3D.toInt(), 0.8f, dp(8f))
+                fx.particles.burst(w / 2f, h * 0.48f, 120, dp(700f), 0xFFFFB050.toInt(), dp(10f), 1f, PK.FIRE, 0xFFFF3020.toInt())
+                screen.shake(dp(8f))
+                SoundEngine.play(Sfx.GONG)
+                ai?.say(AiLines.Moment.START, force = true)
+            }
+            is GameEvent.Knockout -> onKnockout(e)
+        }
+    }
+
+    private fun onCast(e: GameEvent.Cast) {
+        target(e.side, pos)
+        val x = if (e.side == Side.FOE) foeX + dp(56f) * 0.85f else pos[0]
+        val y = if (e.side == Side.FOE) foeY - dp(60f) * 0.85f else pos[1]
+        val c = e.spell.color
+        fx.particles.burst(x, y, 40, dp(260f), c, dp(12f), 0.6f)
+        fx.particles.sparks(x, y, 16, dp(500f), e.spell.glow, dp(2.5f), 0.4f, 0f)
+        fx.addRing(x, y, dp(10f), dp(90f), c, 0.4f, dp(4f))
+        if (e.side == Side.ME) Haptics.cast(e.spell)
+        when (e.spell) {
+            Spell.FIREBALL -> SoundEngine.play(Sfx.FIRE_CAST)
+            Spell.LIGHTNING -> { SoundEngine.play(Sfx.LIGHTNING, 0.8f); screen.flash(0xFFCFEFFF.toInt(), 0.25f) }
+            Spell.ICE -> SoundEngine.play(Sfx.ICE, 0.8f)
+            Spell.SHIELD -> {
+                SoundEngine.play(Sfx.SHIELD_HUM)
+                target(e.side, pos)
+                fx.addRing(pos[0], pos[1], dp(30f), dp(150f), c, 0.6f, dp(6f))
+            }
+            Spell.VORTEX -> {
+                SoundEngine.play(Sfx.VORTEX)
+                target(e.side, pos)
+                swirl(pos[0], pos[1], c, 80)
+            }
+            Spell.HEAL -> Unit // handled by Healed
+            Spell.METEOR -> {
+                SoundEngine.play(Sfx.WHOOSH, 1f, 0.6f)
+                screen.shake(dp(6f))
+                screen.flash(0xFFFF6A20.toInt(), 0.35f)
+                fx.addText(w / 2f, h * 0.45f, "מטאור!", 0xFFFF6A20.toInt(), dp(56f), 1.2f)
+            }
+        }
+        if (e.combo) {
+            val cy = if (e.side == Side.ME) h * 0.62f else h * 0.38f
+            fx.addText(w / 2f, cy, "COMBO!", 0xFFFFD54A.toInt(), dp(60f), 1.3f, vy = -60f)
+            fx.particles.burst(w / 2f, cy - dp(20f), 90, dp(600f), 0xFFFFD54A.toInt(), dp(9f), 0.9f)
+            fx.particles.sparks(w / 2f, cy - dp(20f), 40, dp(900f), 0xFFFFFFFF.toInt(), dp(2.5f), 0.6f)
+            SoundEngine.play(Sfx.COMBO)
+            screen.shake(dp(5f))
+        }
+    }
+
+    private fun onHealed(e: GameEvent.Healed) {
+        target(e.side, pos)
+        val x = pos[0]; val y = pos[1]
+        repeat(70) {
+            val a = Random.nextFloat() * 6.283f
+            val r = dp(30f + Random.nextFloat() * 60f)
+            fx.particles.spawn(PK.GLOW, x + cos(a) * r, y + sin(a) * r * 0.5f, 0f, -dp(60f + Random.nextFloat() * 140f),
+                0.9f + Random.nextFloat() * 0.6f, dp(8f + Random.nextFloat() * 8f), dp(2f), Spell.HEAL.color, Spell.HEAL.color, 0.5f, 0f)
+        }
+        fx.addRing(x, y, dp(20f), dp(120f), Spell.HEAL.color, 0.6f, dp(5f))
+        fx.addText(x + dp(40f), y - dp(30f), "+${e.amount.toInt()}", Spell.HEAL.color, dp(30f), 1.2f)
+        SoundEngine.play(Sfx.HEAL)
+    }
+
+    private fun onRejected(e: GameEvent.Rejected) {
+        val msg = when (e.reason) {
+            CastFail.NO_MANA -> if (e.spell == Spell.METEOR) "מטאור דורש מאנה מלאה!" else "אין מספיק מאנה"
+            CastFail.COOLDOWN -> "${e.spell.hebrewName} עוד נטען..."
+            CastFail.LOCKED -> "${e.spell.hebrewName} נפתח ברמה ${e.spell.unlockLevel}"
+            CastFail.NOT_NOW -> return
+        }
+        fx.addText(w / 2f, h * 0.68f, msg, 0xFFB8C4FF.toInt(), dp(22f), 1.2f, vy = -30f, pop = false)
+        fx.particles.smoke(meX, meY - dp(30f), 8, dp(18f))
+        SoundEngine.play(Sfx.FIZZLE, 0.7f)
+        Haptics.fizzle()
+    }
+
+    private fun onImpact(e: GameEvent.Impact) {
+        target(e.target, pos)
+        val x = pos[0]; val y = pos[1]
+        val spell = e.p.spell
+        val onMe = e.target == Side.ME
+        when (e.outcome) {
+            Outcome.REFLECT -> {
+                swirl(x, y, Spell.VORTEX.color, 120)
+                fx.addRing(x, y, dp(20f), dp(140f), Spell.VORTEX.color, 0.5f, dp(6f))
+                fx.addText(x, y - dp(70f), "הוחזר!", Spell.VORTEX.glow, dp(34f), 1.1f)
+                SoundEngine.play(Sfx.REFLECT)
+                screen.shake(dp(6f))
+                if (!onMe) ai?.say(AiLines.Moment.BLOCKED)
+            }
+            Outcome.BLOCK, Outcome.PIERCE -> {
+                val sc = Spell.SHIELD.color
+                fx.addRing(x, y, dp(40f), dp(170f), sc, 0.45f, dp(7f))
+                fx.particles.sparks(x, y - dp(20f), 60, dp(900f), Spell.SHIELD.glow, dp(3f), 0.5f)
+                fx.particles.burst(x, y, 50, dp(300f), sc, dp(10f), 0.5f)
+                SoundEngine.play(Sfx.BLOCK)
+                if (onMe) Haptics.block()
+                screen.shake(dp(5f))
+                if (e.outcome == Outcome.BLOCK) {
+                    fx.addText(x, y - dp(70f), "נחסם!", Spell.SHIELD.glow, dp(32f), 1.0f)
+                    if (!onMe) ai?.say(AiLines.Moment.BLOCKED)
+                } else {
+                    hitBurst(spell, x, y, 0.5f)
+                    damageText(x, y, e.damage, "חודר! ")
+                    hitFeedback(onMe, e.damage, spell)
+                }
+            }
+            Outcome.HIT -> {
+                hitBurst(spell, x, y, if (e.p.power > 1f) 1.3f else 1f)
+                damageText(x, y, e.damage, "")
+                hitFeedback(onMe, e.damage, spell)
+            }
+        }
+    }
+
+    private fun damageText(x: Float, y: Float, dmg: Float, prefix: String) {
+        if (dmg <= 0f) return
+        val ox = (Random.nextFloat() - 0.5f) * dp(60f)
+        fx.addText(x + ox, y - dp(60f), "$prefix-${dmg.toInt()}", 0xFFFF4A5A.toInt(), dp(if (dmg > 25f) 48f else 36f), 1.2f)
+    }
+
+    private fun hitFeedback(onMe: Boolean, dmg: Float, spell: Spell) {
+        if (onMe) {
+            screen.shake(dp(6f + dmg * 0.9f))
+            screen.flash(0xFFFF1A30.toInt(), 0.5f + dmg / 60f)
+            Haptics.hitTaken(dmg > 20f)
+            SoundEngine.play(Sfx.HIT)
+            ai?.say(AiLines.Moment.HIT_YOU)
+        } else {
+            screen.shake(dp(3f + dmg * 0.4f))
+            Haptics.hitDealt()
+            ai?.say(AiLines.Moment.GOT_HIT)
+        }
+        if (spell == Spell.ICE) {
+            fx.addText(if (onMe) meX else foeX, (if (onMe) meY else foeY) + dp(40f), "המאנה קפואה!", Spell.ICE.color, dp(20f), 1.3f, pop = false)
+        }
+    }
+
+    /** Big explosion, specific to each spell. [k] scales the amount. */
+    private fun hitBurst(spell: Spell, x: Float, y: Float, k: Float) {
+        val ps = fx.particles
+        when (spell) {
+            Spell.FIREBALL -> {
+                ps.burst(x, y, (160 * k).toInt(), dp(520f), 0xFFFFE070.toInt(), dp(16f), 0.9f, PK.FIRE, 0xFFFF2A10.toInt(), -dp(80f))
+                ps.sparks(x, y, (50 * k).toInt(), dp(1100f), 0xFFFFC040.toInt(), dp(3f), 0.7f)
+                ps.smoke(x, y, (14 * k).toInt(), dp(36f))
+                fx.addRing(x, y, dp(20f), dp(180f), 0xFFFF7A1A.toInt(), 0.5f, dp(8f))
+                SoundEngine.play(Sfx.BOOM)
+            }
+            Spell.LIGHTNING -> {
+                repeat(6) {
+                    val a = Random.nextFloat() * 6.283f
+                    val r = dp(80f + Random.nextFloat() * 90f)
+                    fx.addBolt(x, y, x + cos(a) * r, y + sin(a) * r, Spell.LIGHTNING.color, 0.25f, dp(2.5f))
+                }
+                ps.sparks(x, y, (90 * k).toInt(), dp(1300f), 0xFFE6F6FF.toInt(), dp(2.5f), 0.5f)
+                ps.burst(x, y, (60 * k).toInt(), dp(400f), Spell.LIGHTNING.color, dp(12f), 0.5f)
+                fx.addRing(x, y, dp(10f), dp(150f), 0xFFE6F6FF.toInt(), 0.35f, dp(5f))
+                screen.flash(0xFFE6F6FF.toInt(), 0.45f)
+                SoundEngine.play(Sfx.LIGHTNING)
+            }
+            Spell.ICE -> {
+                ps.sparks(x, y, (80 * k).toInt(), dp(900f), 0xFFDFFBFF.toInt(), dp(3.5f), 0.7f, dp(900f))
+                ps.burst(x, y, (90 * k).toInt(), dp(350f), Spell.ICE.color, dp(11f), 0.9f)
+                ps.burst(x, y, 30, dp(120f), 0xFFFFFFFF.toInt(), dp(20f), 0.5f)
+                fx.addRing(x, y, dp(20f), dp(140f), Spell.ICE.color, 0.5f, dp(6f))
+                SoundEngine.play(Sfx.ICE)
+            }
+            Spell.METEOR -> {
+                ps.burst(x, y, (420 * k).toInt(), dp(1100f), 0xFFFFE070.toInt(), dp(26f), 1.4f, PK.FIRE, 0xFFFF2010.toInt(), -dp(60f))
+                ps.sparks(x, y, (140 * k).toInt(), dp(1800f), 0xFFFFC040.toInt(), dp(4f), 1.0f)
+                ps.smoke(x, y, (40 * k).toInt(), dp(70f), 0xFF2A1A1A.toInt(), 2.2f)
+                fx.addRing(x, y, dp(30f), dp(320f), 0xFFFF7A1A.toInt(), 0.7f, dp(14f))
+                fx.addRing(x, y, dp(10f), dp(500f), 0xFFFFD27A.toInt(), 1.0f, dp(8f))
+                fx.addRing(x, y, dp(5f), dp(220f), 0xFFFFFFFF.toInt(), 0.4f, dp(10f))
+                screen.shake(dp(45f))
+                screen.flash(0xFFFFB060.toInt(), 1f)
+                SoundEngine.play(Sfx.BIG_BOOM)
+            }
+            else -> {
+                ps.burst(x, y, (80 * k).toInt(), dp(400f), spell.color, dp(12f), 0.7f)
+                SoundEngine.play(Sfx.HIT)
+            }
+        }
+    }
+
+    private fun swirl(x: Float, y: Float, color: Int, n: Int) {
+        repeat(n) {
+            val a = Random.nextFloat() * 6.283f
+            val r = dp(40f + Random.nextFloat() * 90f)
+            val px = x + cos(a) * r
+            val py = y + sin(a) * r * 0.6f
+            // Tangential + inward velocity.
+            val vx = -sin(a) * dp(380f) - cos(a) * dp(120f)
+            val vy = cos(a) * dp(380f) * 0.6f - sin(a) * dp(70f)
+            fx.particles.spawn(PK.GLOW, px, py, vx, vy, 0.6f + Random.nextFloat() * 0.4f, dp(9f), dp(2f), color, color, 1.5f, 0f)
+        }
+    }
+
+    private fun onKnockout(e: GameEvent.Knockout) {
+        target(e.loser, pos)
+        screen.slowMo(1.8f, 0.25f, 1.35f, pos[0], pos[1])
+        screen.flash(0xFFFFFFFF.toInt(), 1f)
+        screen.shake(dp(30f))
+        Haptics.knockout()
+        SoundEngine.play(Sfx.BIG_BOOM)
+        val ps = fx.particles
+        val c = engine.wizard(e.loser.other).glow
+        ps.burst(pos[0], pos[1], 400, dp(1300f), c, dp(18f), 1.6f)
+        ps.sparks(pos[0], pos[1], 150, dp(2000f), 0xFFFFFFFF.toInt(), dp(3f), 1.2f)
+        fx.addRing(pos[0], pos[1], dp(20f), dp(600f), c, 1.2f, dp(12f))
+        fx.addText(w / 2f, h * 0.5f, "נוקאאוט!", 0xFFFFD54A.toInt(), dp(70f), 2.2f, vy = -15f)
+        if (e.loser == Side.FOE) {
+            ai?.say(AiLines.Moment.LOSE, force = true)
+            SoundEngine.play(Sfx.VICTORY)
+        } else {
+            ai?.say(AiLines.Moment.WIN, force = true)
+            SoundEngine.play(Sfx.DEFEAT)
+        }
+    }
+
+    private fun emitProjectileTrails(dt: Float) {
+        val ps = fx.particles
+        for (p in engine.projectiles) {
+            projectilePos(p, pos)
+            val x = pos[0]; val y = pos[1]
+            val n = max(1, (dt * 240f).toInt())
+            when (p.spell) {
+                Spell.FIREBALL -> repeat(n) {
+                    ps.spawn(PK.FIRE, x + rnd(dp(8f)), y + rnd(dp(8f)), rnd(dp(60f)), rnd(dp(60f)) - dp(30f),
+                        0.45f, dp(16f), dp(3f), 0xFFFFE070.toInt(), 0xFFFF2A10.toInt(), 1.5f, -dp(60f))
+                    if (Random.nextFloat() < 0.15f) ps.smoke(x, y, 1, dp(14f), 0xFF3A2A2A.toInt(), 0.8f)
+                }
+                Spell.ICE -> repeat(n) {
+                    ps.spawn(PK.GLOW, x + rnd(dp(10f)), y + rnd(dp(10f)), rnd(dp(40f)), rnd(dp(40f)),
+                        0.5f, dp(7f), dp(1f), Spell.ICE.color, Spell.ICE.color, 1f, dp(40f))
+                }
+                Spell.LIGHTNING -> {
+                    if (Random.nextFloat() < 0.6f) ps.sparks(x, y, 2, dp(500f), 0xFFE6F6FF.toInt(), dp(2f), 0.25f, 0f)
+                }
+                Spell.METEOR -> repeat(n * 2) {
+                    ps.spawn(PK.FIRE, x + rnd(dp(26f)), y + rnd(dp(26f)), rnd(dp(80f)), -dp(100f) + rnd(dp(60f)),
+                        0.7f, dp(28f), dp(4f), 0xFFFFE070.toInt(), 0xFFFF2010.toInt(), 1.2f, -dp(40f))
+                    if (Random.nextFloat() < 0.25f) ps.smoke(x, y, 1, dp(30f), 0xFF2A1A1A.toInt(), 1.4f)
+                }
+                else -> Unit
+            }
+            if (p.reflected && Random.nextFloat() < 0.5f) {
+                ps.spawn(PK.GLOW, x + rnd(dp(14f)), y + rnd(dp(14f)), rnd(dp(80f)), rnd(dp(80f)), 0.4f, dp(8f), dp(1f),
+                    Spell.VORTEX.color, Spell.VORTEX.color, 1f, 0f)
+            }
+        }
+    }
+
+    private fun emitAmbient(dt: Float) {
+        // Embers drifting up through the arena.
+        if (Random.nextFloat() < dt * 12f) {
+            fx.particles.spawn(PK.GLOW, Random.nextFloat() * w, h + dp(10f), rnd(dp(20f)), -dp(30f + Random.nextFloat() * 50f),
+                5f, dp(3f + Random.nextFloat() * 3f), dp(1f), 0xFFB46CFF.toInt(), 0xFFB46CFF.toInt(), 0f, 0f)
+        }
+        // Mana shimmer on the shield / vortex.
+        for (side in Side.entries) {
+            val wz = engine.wizard(side)
+            if (wz.vortex > 0f && Random.nextFloat() < dt * 40f) {
+                target(side, pos); swirl(pos[0], pos[1], Spell.VORTEX.color, 2)
+            }
+        }
+    }
+
+    private fun rnd(v: Float) = (Random.nextFloat() - 0.5f) * 2f * v
+
+    // ------------------------------------------------------------------
+    // Draw
+    // ------------------------------------------------------------------
+
+    override fun draw(canvas: Canvas, width: Int, height: Int) {
+        w = width; h = height
+        canvas.save()
+        screen.apply(canvas)
+        sky.draw(canvas, w, h, time, casting.airActive, density)
+
+        // Floor circles.
+        MagicCircle.draw(canvas, foeX, foeY + dp(78f), dp(90f), dp(22f), engine.foe.glow, time, 0.8f)
+        MagicCircle.draw(canvas, meX, meY + dp(10f), w * 0.42f, dp(46f), engine.me.glow, -time, 0.7f)
+
+        fx.drawUnder(canvas)
+
+        // Opponent.
+        val foe = engine.foe
+        val s = density * 0.85f
+        WizardArt.draw(canvas, foeX, foeY, s, foe.robe, foe.glow, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f)
+        drawDefenses(canvas, Side.FOE)
+        // AI tell: the rune it is drawing.
+        foe.drawing?.let { sp ->
+            val tx = foeX - dp(120f)
+            val ty = foeY - dp(10f)
+            RuneArt.draw(canvas, sp, tx, ty, dp(64f), sp.color, dp(3f), foe.drawProgress)
+            val (px, py) = RuneArt.tip(sp, tx, ty, dp(64f), foe.drawProgress)
+            WizardArt.glowSprite(canvas, px, py, dp(16f), sp.glow, 0.9f)
+        }
+
+        // My focus orb.
+        val me = engine.me
+        val pulse = 1f + 0.1f * sin(time * 4f)
+        WizardArt.glowSprite(canvas, meX, meY - dp(20f), dp(50f) * pulse, me.glow, 0.35f)
+        WizardArt.glowSprite(canvas, meX, meY - dp(20f), dp(16f) * pulse, me.glow, 0.9f)
+        drawDefenses(canvas, Side.ME)
+
+        drawProjectiles(canvas)
+        fx.drawOver(canvas)
+        input.draw(canvas, me.glow, dp(5f))
+        input.drawHandCursor(canvas, me.glow, density, add)
+        canvas.restore()
+
+        drawHud(canvas)
+        screen.drawFlash(canvas, flashPaint)
+    }
+
+    private fun drawDefenses(canvas: Canvas, side: Side) {
+        val wz = engine.wizard(side)
+        target(side, pos)
+        if (wz.shield > 0f) {
+            val a = min(1f, wz.shield / 0.4f) * (0.75f + 0.25f * sin(time * 12f))
+            val c = Spell.SHIELD.color
+            if (side == Side.FOE) {
+                addStroke.strokeWidth = dp(10f)
+                addStroke.color = ParticleSystem.withAlpha(c, 0.25f * a)
+                canvas.drawCircle(foeX, foeY + dp(5f), dp(105f), addStroke)
+                addStroke.strokeWidth = dp(3f)
+                addStroke.color = ParticleSystem.withAlpha(Spell.SHIELD.glow, 0.9f * a)
+                canvas.drawCircle(foeX, foeY + dp(5f), dp(105f), addStroke)
+                WizardArt.glowSprite(canvas, foeX, foeY, dp(120f), c, 0.15f * a)
+            } else {
+                // A dome across the bottom of the screen.
+                rect.set(w * 0.5f - w * 0.62f, meY - dp(150f), w * 0.5f + w * 0.62f, meY + dp(150f))
+                addStroke.strokeWidth = dp(16f)
+                addStroke.color = ParticleSystem.withAlpha(c, 0.22f * a)
+                canvas.drawArc(rect, 180f, 180f, false, addStroke)
+                addStroke.strokeWidth = dp(4f)
+                addStroke.color = ParticleSystem.withAlpha(Spell.SHIELD.glow, 0.95f * a)
+                canvas.drawArc(rect, 180f, 180f, false, addStroke)
+                // Hex shimmer dots along the dome.
+                for (i in 0 until 14) {
+                    val ang = PI + PI * (i + 0.5) / 14
+                    val px = rect.centerX() + cos(ang).toFloat() * rect.width() / 2f
+                    val py = rect.centerY() + sin(ang).toFloat() * rect.height() / 2f
+                    WizardArt.glowSprite(canvas, px, py, dp(14f), c, 0.5f * a * (0.5f + 0.5f * sin(time * 6f + i)))
+                }
+            }
+        }
+        if (wz.vortex > 0f) {
+            val a = min(1f, wz.vortex / 0.3f)
+            val c = Spell.VORTEX.color
+            val r = if (side == Side.FOE) dp(95f) else dp(120f)
+            addStroke.strokeWidth = dp(3f)
+            for (k in 0 until 4) {
+                addStroke.color = ParticleSystem.withAlpha(if (k % 2 == 0) c else Spell.VORTEX.glow, 0.7f * a)
+                val start = (time * 400f + k * 90f) % 360f
+                rect.set(pos[0] - r * (0.5f + k * 0.15f), pos[1] - r * 0.5f * (0.5f + k * 0.15f),
+                    pos[0] + r * (0.5f + k * 0.15f), pos[1] + r * 0.5f * (0.5f + k * 0.15f))
+                canvas.drawArc(rect, start, 200f, false, addStroke)
+            }
+            WizardArt.glowSprite(canvas, pos[0], pos[1], r, c, 0.25f * a)
+        }
+    }
+
+    private fun drawProjectiles(canvas: Canvas) {
+        for (p in engine.projectiles) {
+            projectilePos(p, pos)
+            val x = pos[0]; val y = pos[1]
+            val hover = if (p.awaiting) 0.7f + 0.3f * sin(time * 30f) else 1f
+            when (p.spell) {
+                Spell.FIREBALL -> {
+                    WizardArt.glowSprite(canvas, x, y, dp(70f) * hover, 0xFFFF6A10.toInt(), 0.55f)
+                    WizardArt.glowSprite(canvas, x, y, dp(30f), 0xFFFFD060.toInt(), 1f)
+                    WizardArt.glowSprite(canvas, x, y, dp(12f), 0xFFFFFFFF.toInt(), 1f)
+                }
+                Spell.LIGHTNING -> {
+                    val sx = if (p.from == Side.ME) meX else foeX + dp(48f)
+                    val sy = if (p.from == Side.ME) meY - dp(20f) else foeY - dp(40f)
+                    fx.drawBolt(canvas, com.spellcast.duel.fx.LightningGen.bolt(sx, sy, x, y, dp(60f)), Spell.LIGHTNING.color, dp(2.5f), 0.9f)
+                    WizardArt.glowSprite(canvas, x, y, dp(50f), Spell.LIGHTNING.color, 0.7f)
+                    WizardArt.glowSprite(canvas, x, y, dp(14f), 0xFFFFFFFF.toInt(), 1f)
+                }
+                Spell.ICE -> drawIceSpike(canvas, p, x, y)
+                Spell.METEOR -> {
+                    val grow = 0.6f + 0.6f * p.progress
+                    WizardArt.glowSprite(canvas, x, y, dp(140f) * grow, 0xFFFF4A10.toInt(), 0.6f)
+                    paint.color = 0xFF2A1408.toInt()
+                    canvas.drawCircle(x, y, dp(30f) * grow, paint)
+                    addStroke.strokeWidth = dp(5f) * grow
+                    addStroke.color = 0xFFFF8A20.toInt()
+                    canvas.drawCircle(x, y, dp(30f) * grow, addStroke)
+                    WizardArt.glowSprite(canvas, x - dp(6f), y - dp(6f), dp(20f) * grow, 0xFFFFD27A.toInt(), 0.8f)
+                }
+                else -> WizardArt.glowSprite(canvas, x, y, dp(30f), p.spell.color, 1f)
+            }
+            if (p.reflected) {
+                addStroke.strokeWidth = dp(2f)
+                addStroke.color = ParticleSystem.withAlpha(Spell.VORTEX.glow, 0.8f)
+                canvas.drawCircle(x, y, dp(34f + 4f * sin(time * 20f)), addStroke)
+            }
+        }
+    }
+
+    private val icePath = android.graphics.Path()
+    private fun drawIceSpike(canvas: Canvas, p: Projectile, x: Float, y: Float) {
+        // Point the spike along its direction of travel.
+        val back = FloatArray(2)
+        val saved = p.t
+        p.t = max(0f, p.t - 0.03f)
+        projectilePos(p, back)
+        p.t = saved
+        val ang = atan2(y - back[1], x - back[0])
+        val len = dp(46f); val wid = dp(11f)
+        val cs = cos(ang); val sn = sin(ang)
+        icePath.rewind()
+        icePath.moveTo(x + cs * len * 0.5f, y + sn * len * 0.5f)
+        icePath.lineTo(x - sn * wid, y + cs * wid)
+        icePath.lineTo(x - cs * len * 0.5f, y - sn * len * 0.5f)
+        icePath.lineTo(x + sn * wid, y - cs * wid)
+        icePath.close()
+        WizardArt.glowSprite(canvas, x, y, dp(56f), Spell.ICE.color, 0.5f)
+        add.color = 0xCCBFF8FF.toInt()
+        canvas.drawPath(icePath, add)
+        addStroke.strokeWidth = dp(1.5f)
+        addStroke.color = 0xFFFFFFFF.toInt()
+        canvas.drawPath(icePath, addStroke)
+    }
+
+    private fun drawHud(canvas: Canvas) {
+        val foe = engine.foe
+        val me = engine.me
+        // Opponent bars (top).
+        val bw = w * 0.72f
+        val bx = (w - bw) / 2f
+        text.textSize = dp(16f)
+        text.color = 0xFFFFFFFF.toInt()
+        text.setShadowLayer(dp(6f), 0f, 0f, foe.glow)
+        canvas.drawText(foe.name, w / 2f, topPad + dp(14f), text)
+        text.clearShadowLayer()
+        BarArt.draw(canvas, bx, topPad + dp(22f), bw, dp(14f), foe.hp / DuelEngine.MAX_HP, foe.ghostHp / DuelEngine.MAX_HP,
+            0xFFFF3D5A.toInt(), 0xFFFF9A6A.toInt(), time)
+        BarArt.draw(canvas, bx + bw * 0.2f, topPad + dp(40f), bw * 0.6f, dp(6f), foe.mana / DuelEngine.MAX_MANA, 0f,
+            0xFF3A6BFF.toInt(), 0xFF7FD8FF.toInt(), time)
+
+        // My bars (bottom).
+        val by = h - dp(58f)
+        BarArt.draw(canvas, bx, by, bw, dp(16f), me.hp / DuelEngine.MAX_HP, me.ghostHp / DuelEngine.MAX_HP,
+            0xFF2BD96B.toInt(), 0xFFB6FF7A.toInt(), time)
+        val manaFull = me.mana >= DuelEngine.MAX_MANA - 0.5f
+        BarArt.draw(canvas, bx, by + dp(24f), bw, dp(10f), me.mana / DuelEngine.MAX_MANA, 0f,
+            if (me.slow > 0f) 0xFF7AA8C8.toInt() else 0xFF3A6BFF.toInt(),
+            if (manaFull) 0xFFFFE08A.toInt() else 0xFF7FD8FF.toInt(), time)
+        text.textSize = dp(12f)
+        text.color = 0xDDFFFFFF.toInt()
+        canvas.drawText("${me.hp.toInt()} ❤   ${me.mana.toInt()} ✦", w / 2f, by - dp(6f), text)
+
+        drawSpellChips(canvas, by - dp(30f))
+
+        // Recognized rune in the corner.
+        val rs = runeSpell
+        if (runeLife > 0f && rs != null) {
+            val a = min(1f, runeLife / 0.4f)
+            val cx = dp(52f)
+            val cy = topPad + dp(110f)
+            WizardArt.glowSprite(canvas, cx, cy, dp(56f), rs.color, 0.35f * a)
+            RuneArt.draw(canvas, rs, cx, cy, dp(56f), rs.color, dp(3f), 1f, a)
+            text.textSize = dp(13f)
+            text.color = ParticleSystem.withAlpha(rs.glow, a)
+            canvas.drawText(rs.hebrewName, cx, cy + dp(46f), text)
+        }
+
+        // Speech bubble.
+        val sp = speech
+        if (speechLife > 0f && sp != null) {
+            val a = min(1f, speechLife / 0.3f)
+            text.textSize = dp(15f)
+            var tw = text.measureText(sp)
+            val maxW = w * 0.86f
+            if (tw > maxW) { text.textSize *= maxW / tw; tw = maxW }
+            val cy = foeY + dp(112f)
+            rect.set(w / 2f - tw / 2f - dp(14f), cy - dp(22f), w / 2f + tw / 2f + dp(14f), cy + dp(12f))
+            paint.color = ParticleSystem.withAlpha(0xE01A0E2E.toInt(), a)
+            canvas.drawRoundRect(rect, dp(14f), dp(14f), paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = dp(1.5f)
+            paint.color = ParticleSystem.withAlpha(foe.glow, a * 0.8f)
+            canvas.drawRoundRect(rect, dp(14f), dp(14f), paint)
+            paint.style = Paint.Style.FILL
+            text.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), a)
+            canvas.drawText(sp, w / 2f, cy - dp(1f), text)
+        }
+
+        // Input hint.
+        if (engine.phase.value == Phase.FIGHT && airEnabled && !input.handVisible && casting.mode == InputMode.AIR) {
+            text.textSize = dp(14f)
+            text.color = 0xAAFFFFFF.toInt()
+            canvas.drawText("הראה את היד למצלמה וצבוט כדי לצייר", w / 2f, h * 0.6f, text)
+        }
+
+        if (debug) drawDebug(canvas)
+    }
+
+    private fun drawSpellChips(canvas: Canvas, y: Float) {
+        val spells = Spell.entries
+        val gap = min(dp(48f), w * 0.9f / spells.size)
+        val r = gap * 0.4f
+        val total = gap * (spells.size - 1)
+        val me = engine.me
+        for ((i, sp) in spells.withIndex()) {
+            // Right-to-left order.
+            val cx = w / 2f + total / 2f - i * gap
+            val unlocked = playerLevel >= sp.unlockLevel
+            val affordable = if (sp == Spell.METEOR) me.mana >= DuelEngine.MAX_MANA - 0.5f else me.mana >= sp.manaCost
+            val cd = me.cooldowns[sp.id] / sp.cooldown
+            paint.color = 0xB0140A24.toInt()
+            canvas.drawCircle(cx, y, r, paint)
+            val ready = unlocked && affordable && cd <= 0f
+            if (ready && sp == Spell.METEOR) WizardArt.glowSprite(canvas, cx, y, r * 2.2f, sp.color, 0.4f + 0.3f * sin(time * 6f))
+            val col = if (!unlocked) 0xFF555060.toInt() else if (ready) sp.color else ParticleSystem.lerpColor(sp.color, 0xFF303040.toInt(), 0.6f)
+            RuneArt.draw(canvas, sp, cx, y, r * 1.15f, col, dp(1.6f), 1f, if (ready) 1f else 0.6f)
+            if (unlocked && cd > 0f) {
+                paint.color = 0x99000000.toInt()
+                rect.set(cx - r, y - r, cx + r, y + r)
+                canvas.drawArc(rect, -90f, 360f * cd, true, paint)
+            }
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = dp(1.2f)
+            paint.color = if (ready) ParticleSystem.withAlpha(sp.glow, 0.8f) else 0x44FFFFFF
+            canvas.drawCircle(cx, y, r, paint)
+            paint.style = Paint.Style.FILL
+            if (!unlocked) {
+                text.textSize = dp(10f)
+                text.color = 0xCCFFFFFF.toInt()
+                canvas.drawText("${sp.unlockLevel}", cx, y + dp(4f), text)
+            }
+        }
+    }
+
+    var fpsProvider: () -> Float = { 0f }
+
+    private fun drawDebug(canvas: Canvas) {
+        val lines = listOf(
+            "FPS ${fpsProvider().toInt()}  particles ${fx.particles.count}",
+            "latency ${latencyMs()} ms",
+            "hand ${casting.hand?.status?.value ?: "-"} gpu=${casting.hand?.usingGpu ?: false} visible=${input.handVisible}",
+            "mode ${casting.mode} air=${casting.airActive}",
+        )
+        text.textSize = dp(11f)
+        text.color = 0xFF9CFFB0.toInt()
+        text.textAlign = Paint.Align.LEFT
+        for ((i, l) in lines.withIndex()) canvas.drawText(l, dp(8f), h * 0.42f + i * dp(14f), text)
+        text.textAlign = Paint.Align.CENTER
+    }
+}

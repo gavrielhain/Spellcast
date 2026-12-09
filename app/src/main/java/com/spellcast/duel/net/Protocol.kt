@@ -1,0 +1,78 @@
+package com.spellcast.duel.net
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+
+/** Compact binary messages: one type byte followed by a few fields. */
+sealed class NetMsg {
+    data class Hello(val name: String, val robe: Int, val glow: Int, val level: Int, val version: Int) : NetMsg()
+    /** Host -> guest: start (or restart) a duel; both run a countdown. */
+    object Start : NetMsg()
+    data class Cast(val projId: Int, val spellId: Int, val castTime: Long, val combo: Boolean) : NetMsg()
+    /** Defender -> attacker: how a projectile ended. outcome = Outcome.ordinal. */
+    data class Impact(val projId: Int, val outcome: Int, val damage: Float, val newProjId: Int) : NetMsg()
+    /** Host -> guest: authoritative HP. */
+    data class HpSync(val hostHp: Float, val guestHp: Float) : NetMsg()
+    data class GameOver(val hostWon: Boolean) : NetMsg()
+    data class Ping(val t0: Long) : NetMsg()
+    data class Pong(val t0: Long, val t1: Long) : NetMsg()
+    object Rematch : NetMsg()
+    data class Pause(val paused: Boolean) : NetMsg()
+    object Leave : NetMsg()
+
+    fun encode(): ByteArray {
+        val bos = ByteArrayOutputStream(32)
+        val o = DataOutputStream(bos)
+        when (this) {
+            is Hello -> { o.writeByte(T_HELLO); o.writeUTF(name); o.writeByte(robe); o.writeByte(glow); o.writeByte(level); o.writeShort(version) }
+            is Start -> o.writeByte(T_START)
+            is Cast -> { o.writeByte(T_CAST); o.writeInt(projId); o.writeByte(spellId); o.writeLong(castTime); o.writeBoolean(combo) }
+            is Impact -> { o.writeByte(T_IMPACT); o.writeInt(projId); o.writeByte(outcome); o.writeFloat(damage); o.writeInt(newProjId) }
+            is HpSync -> { o.writeByte(T_HP); o.writeFloat(hostHp); o.writeFloat(guestHp) }
+            is GameOver -> { o.writeByte(T_OVER); o.writeBoolean(hostWon) }
+            is Ping -> { o.writeByte(T_PING); o.writeLong(t0) }
+            is Pong -> { o.writeByte(T_PONG); o.writeLong(t0); o.writeLong(t1) }
+            is Rematch -> o.writeByte(T_REMATCH)
+            is Pause -> { o.writeByte(T_PAUSE); o.writeBoolean(paused) }
+            is Leave -> o.writeByte(T_LEAVE)
+        }
+        o.flush()
+        return bos.toByteArray()
+    }
+
+    companion object {
+        private const val T_HELLO = 1
+        private const val T_START = 2
+        private const val T_CAST = 3
+        private const val T_IMPACT = 4
+        private const val T_HP = 5
+        private const val T_OVER = 6
+        private const val T_PING = 7
+        private const val T_PONG = 8
+        private const val T_REMATCH = 9
+        private const val T_PAUSE = 10
+        private const val T_LEAVE = 11
+
+        fun decode(bytes: ByteArray): NetMsg? = try {
+            val i = DataInputStream(ByteArrayInputStream(bytes))
+            when (i.readUnsignedByte()) {
+                T_HELLO -> Hello(i.readUTF(), i.readUnsignedByte(), i.readUnsignedByte(), i.readUnsignedByte(), i.readUnsignedShort())
+                T_START -> Start
+                T_CAST -> Cast(i.readInt(), i.readUnsignedByte(), i.readLong(), i.readBoolean())
+                T_IMPACT -> Impact(i.readInt(), i.readUnsignedByte(), i.readFloat(), i.readInt())
+                T_HP -> HpSync(i.readFloat(), i.readFloat())
+                T_OVER -> GameOver(i.readBoolean())
+                T_PING -> Ping(i.readLong())
+                T_PONG -> Pong(i.readLong(), i.readLong())
+                T_REMATCH -> Rematch
+                T_PAUSE -> Pause(i.readBoolean())
+                T_LEAVE -> Leave
+                else -> null
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+}

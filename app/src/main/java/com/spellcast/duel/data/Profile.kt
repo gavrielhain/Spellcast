@@ -1,0 +1,174 @@
+package com.spellcast.duel.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.spellcast.duel.game.Spell
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+enum class InputMode(val hebrew: String) { AUTO("אוטומטי"), AIR("אוויר"), TOUCH("מגע") }
+
+/** Robe and staff glow palettes (ARGB). */
+object WizardColors {
+    val robes = listOf(
+        0xFF5B2A9E.toInt(), 0xFF1E4FA8.toInt(), 0xFF9E1F3A.toInt(), 0xFF1F7A4F.toInt(),
+        0xFF2B2B38.toInt(), 0xFFB5651D.toInt(), 0xFF7A1F7A.toInt(), 0xFF0F6E78.toInt(),
+    )
+    val robeNames = listOf("סגול מלכותי", "כחול לילה", "ארגמן", "ירוק יער", "צל", "ענבר", "שזיף", "טורקיז")
+    val glows = listOf(
+        0xFF7FF3FF.toInt(), 0xFFFFC040.toInt(), 0xFFB46CFF.toInt(), 0xFF5CFF9A.toInt(),
+        0xFFFF5C8A.toInt(), 0xFFFFFFFF.toInt(), 0xFFFF7A1A.toInt(), 0xFF8FA8FF.toInt(),
+    )
+    val glowNames = listOf("טורקיז", "זהב", "סגול", "ירוק", "ורוד", "לבן", "אש", "תכלת")
+}
+
+data class Profile(
+    val name: String = "קוסם",
+    val robe: Int = 0,
+    val glow: Int = 0,
+    val xp: Int = 0,
+    val wins: Int = 0,
+    val losses: Int = 0,
+    val castsAttempted: Int = 0,
+    val castsRecognized: Int = 0,
+    val spellCounts: Map<Int, Int> = emptyMap(),
+    val inputMode: InputMode = InputMode.AUTO,
+    val sound: Boolean = true,
+    val music: Boolean = true,
+    val haptics: Boolean = true,
+    val debug: Boolean = false,
+    val created: Boolean = false,
+) {
+    val level: Int get() = Progression.levelForXp(xp)
+    val robeColor: Int get() = WizardColors.robes[robe.coerceIn(0, WizardColors.robes.lastIndex)]
+    val glowColor: Int get() = WizardColors.glows[glow.coerceIn(0, WizardColors.glows.lastIndex)]
+    val accuracy: Int get() = if (castsAttempted == 0) 0 else castsRecognized * 100 / castsAttempted
+    val favoriteSpell: Spell? get() = spellCounts.maxByOrNull { it.value }?.key?.let { Spell.byId(it) }
+    fun isUnlocked(spell: Spell) = level >= spell.unlockLevel
+}
+
+object Progression {
+    const val MAX_LEVEL = 30
+
+    /** XP needed to go from [level] to level + 1. */
+    fun xpForNext(level: Int): Int = 80 + 30 * (level - 1)
+
+    fun totalXpForLevel(level: Int): Int {
+        var total = 0
+        for (l in 1 until level) total += xpForNext(l)
+        return total
+    }
+
+    fun levelForXp(xp: Int): Int {
+        var level = 1
+        while (level < MAX_LEVEL && xp >= totalXpForLevel(level + 1)) level++
+        return level
+    }
+
+    /** Progress inside the current level, 0..1. */
+    fun levelProgress(xp: Int): Float {
+        val l = levelForXp(xp)
+        if (l >= MAX_LEVEL) return 1f
+        val base = totalXpForLevel(l)
+        return (xp - base).toFloat() / xpForNext(l)
+    }
+}
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "spellcast_profile")
+
+/** Persists the profile, stats and settings with Jetpack DataStore. */
+class ProfileRepository(private val context: Context) {
+    private object K {
+        val NAME = stringPreferencesKey("name")
+        val ROBE = intPreferencesKey("robe")
+        val GLOW = intPreferencesKey("glow")
+        val XP = intPreferencesKey("xp")
+        val WINS = intPreferencesKey("wins")
+        val LOSSES = intPreferencesKey("losses")
+        val ATTEMPTS = intPreferencesKey("casts_attempted")
+        val RECOGNIZED = intPreferencesKey("casts_recognized")
+        val COUNTS = stringPreferencesKey("spell_counts")
+        val INPUT = stringPreferencesKey("input_mode")
+        val SOUND = booleanPreferencesKey("sound")
+        val MUSIC = booleanPreferencesKey("music")
+        val HAPTICS = booleanPreferencesKey("haptics")
+        val DEBUG = booleanPreferencesKey("debug")
+        val CREATED = booleanPreferencesKey("created")
+    }
+
+    val profile: Flow<Profile> = context.dataStore.data.map { p ->
+        Profile(
+            name = p[K.NAME] ?: "קוסם",
+            robe = p[K.ROBE] ?: 0,
+            glow = p[K.GLOW] ?: 0,
+            xp = p[K.XP] ?: 0,
+            wins = p[K.WINS] ?: 0,
+            losses = p[K.LOSSES] ?: 0,
+            castsAttempted = p[K.ATTEMPTS] ?: 0,
+            castsRecognized = p[K.RECOGNIZED] ?: 0,
+            spellCounts = decodeCounts(p[K.COUNTS]),
+            inputMode = p[K.INPUT]?.let { runCatching { InputMode.valueOf(it) }.getOrNull() } ?: InputMode.AUTO,
+            sound = p[K.SOUND] ?: true,
+            music = p[K.MUSIC] ?: true,
+            haptics = p[K.HAPTICS] ?: true,
+            debug = p[K.DEBUG] ?: false,
+            created = p[K.CREATED] ?: false,
+        )
+    }
+
+    suspend fun saveIdentity(name: String, robe: Int, glow: Int) = context.dataStore.edit {
+        it[K.NAME] = name.trim().ifEmpty { "קוסם" }.take(16)
+        it[K.ROBE] = robe
+        it[K.GLOW] = glow
+        it[K.CREATED] = true
+    }
+
+    suspend fun setInputMode(mode: InputMode) = context.dataStore.edit { it[K.INPUT] = mode.name }
+    suspend fun setSound(on: Boolean) = context.dataStore.edit { it[K.SOUND] = on }
+    suspend fun setMusic(on: Boolean) = context.dataStore.edit { it[K.MUSIC] = on }
+    suspend fun setHaptics(on: Boolean) = context.dataStore.edit { it[K.HAPTICS] = on }
+    suspend fun setDebug(on: Boolean) = context.dataStore.edit { it[K.DEBUG] = on }
+
+    /** Adds XP and returns (oldLevel, newLevel). */
+    suspend fun addXp(amount: Int): Pair<Int, Int> {
+        var before = 1
+        var after = 1
+        context.dataStore.edit {
+            val old = it[K.XP] ?: 0
+            before = Progression.levelForXp(old)
+            val nw = (old + amount).coerceAtLeast(0)
+            it[K.XP] = nw
+            after = Progression.levelForXp(nw)
+        }
+        return before to after
+    }
+
+    suspend fun recordResult(won: Boolean) = context.dataStore.edit {
+        if (won) it[K.WINS] = (it[K.WINS] ?: 0) + 1 else it[K.LOSSES] = (it[K.LOSSES] ?: 0) + 1
+    }
+
+    /** Records a cast attempt; [spell] is null for a fizzle. */
+    suspend fun recordCast(spell: Spell?) = context.dataStore.edit {
+        it[K.ATTEMPTS] = (it[K.ATTEMPTS] ?: 0) + 1
+        if (spell != null) {
+            it[K.RECOGNIZED] = (it[K.RECOGNIZED] ?: 0) + 1
+            val counts = decodeCounts(it[K.COUNTS]).toMutableMap()
+            counts[spell.id] = (counts[spell.id] ?: 0) + 1
+            it[K.COUNTS] = counts.entries.joinToString(",") { e -> "${e.key}:${e.value}" }
+        }
+    }
+
+    private fun decodeCounts(s: String?): Map<Int, Int> {
+        if (s.isNullOrBlank()) return emptyMap()
+        return s.split(",").mapNotNull { part ->
+            val kv = part.split(":")
+            if (kv.size != 2) null else kv[0].toIntOrNull()?.let { k -> kv[1].toIntOrNull()?.let { v -> k to v } }
+        }.toMap()
+    }
+}

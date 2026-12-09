@@ -1,0 +1,165 @@
+package com.spellcast.duel.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.spellcast.duel.audio.Sfx
+import com.spellcast.duel.audio.SoundEngine
+import com.spellcast.duel.data.Profile
+import com.spellcast.duel.game.MenuScene
+import com.spellcast.duel.game.Spell
+import com.spellcast.duel.net.LinkState
+import com.spellcast.duel.net.NearbyDuel
+import com.spellcast.duel.net.NetMsg
+
+/** Host or join a local duel; confirm the connection with the authentication code. */
+@Composable
+fun LobbyScreen(profile: Profile, onBack: () -> Unit, onStart: () -> Unit) {
+    NearbyPermissionGate(onBack) { LobbyContent(profile, onBack, onStart) }
+}
+
+@Composable
+private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Unit) {
+    val context = LocalContext.current
+    val nearby = remember { AppGraph.nearby(context) }
+    val state by nearby.state.collectAsState()
+    val endpoints by nearby.endpoints.collectAsState()
+    val peer by nearby.peer.collectAsState()
+    val starts by nearby.starts.collectAsState()
+    val initialStarts = remember { starts }
+    var startedDuel by remember { mutableStateOf(false) }
+    val scene = remember { MenuScene(context) }
+    val hello = NetMsg.Hello(profile.name, profile.robe, profile.glow, profile.level, NearbyDuel.PROTOCOL_VERSION)
+
+    LaunchedEffect(starts) {
+        if (starts != initialStarts && state is LinkState.Connected) {
+            startedDuel = true
+            onStart()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { if (!startedDuel) nearby.stop() }
+    }
+
+    Box(Modifier.fillMaxSize().background(Palette.night)) {
+        GameSurface(scene, Modifier.fillMaxSize())
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            ScreenHeader("דו־קרב מקומי", onBack = { nearby.stop(); onBack() })
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                when (val s = state) {
+                    LinkState.Idle, is LinkState.Failed, is LinkState.Disconnected -> {
+                        Text("הקוסם שלך: ${profile.name} (רמה ${profile.level})", color = Palette.text, fontSize = 17.sp)
+                        if (s is LinkState.Failed) Text(s.message, color = Palette.red, fontSize = 15.sp)
+                        if (s is LinkState.Disconnected) Text("החיבור עם ${s.peerName} נותק.", color = Palette.red, fontSize = 15.sp)
+                        MagicButton("פתח זירה", sub = "החבר שלך יצטרף אליך", color = Palette.ember, height = 76.dp) { nearby.host(hello) }
+                        MagicButton("הצטרף לזירה", sub = "מצא זירה שחבר פתח", color = Palette.cyan, height = 76.dp) { nearby.join(hello) }
+                        Panel(Modifier.fillMaxWidth()) {
+                            Text("איך זה עובד?", color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(
+                                "1. טלפון אחד לוחץ \"פתח זירה\".\n2. השני לוחץ \"הצטרף לזירה\" ובוחר את שם הקוסם.\n3. ודאו שהקוד זהה בשני המסכים ואשרו.\n\nבלוטות' ו־Wi‑Fi צריכים להיות דלוקים (לא צריך אינטרנט).",
+                                color = Palette.text, fontSize = 14.sp,
+                            )
+                        }
+                    }
+                    LinkState.Advertising -> {
+                        Searching("הזירה פתוחה!", "ממתין שקוסם יצטרף... (שמך: ${profile.name})")
+                        MagicButton("ביטול", color = Palette.violet, height = 52.dp) { nearby.stop() }
+                    }
+                    LinkState.Discovering -> {
+                        Searching("מחפש זירות...", "ודא שהחבר שלך לחץ \"פתח זירה\"")
+                        if (endpoints.isEmpty()) {
+                            Text("עדיין לא נמצאו קוסמים בסביבה", color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                        }
+                        for (ep in endpoints) {
+                            Panel(
+                                Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                    SoundEngine.play(Sfx.CLICK); nearby.connectTo(ep)
+                                },
+                                border = Palette.cyan,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RuneIcon(Spell.METEOR, Modifier.size(40.dp))
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(ep.name, color = Palette.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                        Text("לחץ כדי להתחבר", color = Palette.dim, fontSize = 13.sp)
+                                    }
+                                }
+                            }
+                        }
+                        MagicButton("ביטול", color = Palette.violet, height = 52.dp) { nearby.stop() }
+                    }
+                    is LinkState.Authenticating -> {
+                        Panel(Modifier.fillMaxWidth(), border = Palette.gold) {
+                            Text("התחברות אל ${s.peerName}", style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
+                            VerticalSpace(10.dp)
+                            Text("ודאו שהקוד הזה מופיע בשני הטלפונים:", color = Palette.text, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                            Text(s.digits, style = glowStyle(Palette.cyan, 56), modifier = Modifier.fillMaxWidth())
+                            VerticalSpace(10.dp)
+                            if (s.accepted) {
+                                Text("אישרת! ממתין שגם ${s.peerName} יאשר...", color = Palette.green, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                            } else {
+                                MagicButton("הקוד זהה – אשר", color = Palette.green) { nearby.acceptAuth() }
+                                VerticalSpace(8.dp)
+                                MagicButton("דחה", color = Palette.red, height = 50.dp) { nearby.rejectAuth() }
+                            }
+                        }
+                    }
+                    is LinkState.Connected -> {
+                        Searching("מחובר ל־${s.peerName}!", if (peer == null) "מחליפים פרטי קוסמים..." else "הקרב מתחיל...")
+                        peer?.let { p ->
+                            Text("${p.name} • רמה ${p.level}", color = Palette.gold, fontSize = 18.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                        }
+                    }
+                }
+                VerticalSpace(24.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Searching(title: String, sub: String) {
+    Panel(Modifier.fillMaxWidth(), border = Palette.violet) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val t = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    t.snapTo(0f)
+                    t.animateTo(1f, androidx.compose.animation.core.tween(1800))
+                }
+            }
+            RuneIcon(Spell.VORTEX, Modifier.size(110.dp), progress = t.value)
+        }
+        Text(title, style = glowStyle(Palette.violet, 24), modifier = Modifier.fillMaxWidth())
+        Text(sub, color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    }
+}

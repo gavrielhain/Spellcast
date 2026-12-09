@@ -1,0 +1,401 @@
+package com.spellcast.duel.game
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.random.Random
+
+enum class Side {
+    ME, FOE;
+    val other: Side get() = if (this == ME) FOE else ME
+}
+
+enum class Outcome { HIT, BLOCK, PIERCE, REFLECT }
+
+enum class Phase { COUNTDOWN, FIGHT, KO, OVER }
+
+enum class CastFail { NO_MANA, COOLDOWN, LOCKED, NOT_NOW }
+
+class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int) {
+    var hp = DuelEngine.MAX_HP
+    var mana = DuelEngine.START_MANA
+    /** Remaining seconds of an active shield / vortex / ice slow. */
+    var shield = 0f
+    var vortex = 0f
+    var slow = 0f
+    val cooldowns = FloatArray(Spell.entries.size)
+    var lastSpell: Spell? = null
+    var lastCastAt = -100f
+    var hitFlash = 0f
+    /** Spell currently being "drawn" (AI telegraph), with progress 0..1. */
+    var drawing: Spell? = null
+    var drawProgress = 0f
+    /** Delayed HP shown by the "ghost" damage bar. */
+    var ghostHp = DuelEngine.MAX_HP
+
+    fun reset() {
+        hp = DuelEngine.MAX_HP; ghostHp = hp; mana = DuelEngine.START_MANA
+        shield = 0f; vortex = 0f; slow = 0f
+        cooldowns.fill(0f); lastSpell = null; lastCastAt = -100f
+        hitFlash = 0f; drawing = null; drawProgress = 0f
+    }
+}
+
+class Projectile(
+    val id: Int,
+    val spell: Spell,
+    val from: Side,
+    val power: Float,
+    val duration: Float,
+    val curve: Float,
+    val reflected: Boolean,
+) {
+    var t = 0f
+    /** Waiting for the remote peer to tell us how the impact went (network duels). */
+    var awaiting = false
+    var awaitTime = 0f
+    val target: Side get() = from.other
+    val progress: Float get() = min(1f, t / duration)
+}
+
+/** Everything the scene needs to react to (visuals, sound, haptics, stats). */
+sealed class GameEvent {
+    class Cast(val side: Side, val spell: Spell, val combo: Boolean, val projectile: Projectile?) : GameEvent()
+    class Impact(val p: Projectile, val target: Side, val outcome: Outcome, val damage: Float, val reflection: Projectile?) : GameEvent()
+    class Healed(val side: Side, val amount: Float) : GameEvent()
+    class Rejected(val spell: Spell, val reason: CastFail) : GameEvent()
+    class Countdown(val n: Int) : GameEvent()
+    object Fight : GameEvent()
+    class Knockout(val loser: Side) : GameEvent()
+}
+
+/** Network hooks (null in single player). */
+interface DuelNet {
+    val isHost: Boolean
+    fun sendCast(projId: Int, spell: Spell, combo: Boolean)
+    fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int)
+    fun sendHp(hostHp: Float, guestHp: Float)
+    fun sendGameOver(hostWon: Boolean)
+}
+
+/**
+ * Duel rules. Runs on the main thread, ticked by the scene.
+ *
+ * Authority: in single player this engine decides everything. In a network duel the host is
+ * authoritative for HP and the outcome. Each defender decides how a projectile hitting them
+ * resolves (it knows its own shield timing exactly) and reports it; the host applies HP and
+ * broadcasts hpSync and game over.
+ */
+class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
+    val projectiles = ArrayList<Projectile>()
+    val events = ArrayList<GameEvent>()
+    var time = 0f
+        private set
+    var paused = false
+
+    private val _phase = MutableStateFlow(Phase.COUNTDOWN)
+    val phase: StateFlow<Phase> = _phase
+    private val _winner = MutableStateFlow<Side?>(null)
+    val winner: StateFlow<Side?> = _winner
+
+    private var countdown = COUNTDOWN_SECONDS
+    private var lastCountdownShown = -1
+    private var koTimer = 0f
+    private var hpSyncTimer = 0f
+    private var nextId = if (net != null && !net.isHost) 1 else 0
+
+    /** True when this engine decides HP and the winner. */
+    val authoritative: Boolean get() = net == null || net.isHost
+
+    fun wizard(side: Side) = if (side == Side.ME) me else foe
+
+    fun restart() {
+        me.reset(); foe.reset()
+        projectiles.clear()
+        events.clear()
+        countdown = COUNTDOWN_SECONDS
+        lastCountdownShown = -1
+        koTimer = 0f
+        _winner.value = null
+        _phase.value = Phase.COUNTDOWN
+    }
+
+    fun incoming(side: Side): List<Projectile> = projectiles.filter { it.target == side && !it.awaiting }
+
+    // ------------------------------------------------------------------
+    // Casting
+    // ------------------------------------------------------------------
+
+    /** The local player casts. Returns null on success or the reason it failed. */
+    fun castLocal(spell: Spell, unlocked: Boolean): CastFail? {
+        val fail = check(me, spell, unlocked)
+        if (fail != null) {
+            events.add(GameEvent.Rejected(spell, fail))
+            return fail
+        }
+        val id = newId()
+        val (combo, _) = performCast(Side.ME, spell, id, elapsed = 0f)
+        net?.sendCast(id, spell, combo)
+        return null
+    }
+
+    /** The AI opponent casts (single player). */
+    fun castFoe(spell: Spell): Boolean {
+        if (check(foe, spell, true) != null) return false
+        performCast(Side.FOE, spell, newId(), elapsed = 0f)
+        return true
+    }
+
+    /** A cast message from the remote peer. [elapsed] = estimated seconds since it was cast. */
+    fun remoteCast(projId: Int, spell: Spell, combo: Boolean, elapsed: Float) {
+        if (_phase.value == Phase.KO || _phase.value == Phase.OVER) return
+        foe.mana = max(0f, foe.mana - if (spell == Spell.METEOR) foe.mana else spell.manaCost)
+        performCast(Side.FOE, spell, projId, elapsed, forcedCombo = combo)
+    }
+
+    private fun check(w: Wizard, spell: Spell, unlocked: Boolean): CastFail? {
+        if (_phase.value != Phase.FIGHT || paused) return CastFail.NOT_NOW
+        if (!unlocked) return CastFail.LOCKED
+        if (w.cooldowns[spell.id] > 0f) return CastFail.COOLDOWN
+        if (spell == Spell.METEOR) {
+            if (w.mana < MAX_MANA - 0.5f) return CastFail.NO_MANA
+        } else if (w.mana < spell.manaCost) return CastFail.NO_MANA
+        return null
+    }
+
+    private fun performCast(side: Side, spell: Spell, id: Int, elapsed: Float, forcedCombo: Boolean? = null): Pair<Boolean, Projectile?> {
+        val w = wizard(side)
+        if (side == Side.ME || net == null) {
+            w.mana = if (spell == Spell.METEOR) 0f else w.mana - spell.manaCost
+        }
+        val combo = forcedCombo ?: (w.lastSpell != null && w.lastSpell != spell && time - w.lastCastAt <= Spell.COMBO_WINDOW)
+        w.lastSpell = spell
+        w.lastCastAt = time
+        w.cooldowns[spell.id] = spell.cooldown
+        w.drawing = null
+        val power = if (combo) Spell.COMBO_MULTIPLIER else 1f
+        var projectile: Projectile? = null
+        when (spell) {
+            Spell.SHIELD -> { w.shield = Spell.SHIELD_DURATION * power }
+            Spell.VORTEX -> { w.vortex = Spell.VORTEX_DURATION * power }
+            Spell.HEAL -> {
+                val amount = Spell.HEAL_AMOUNT * power
+                // Our own heal, or (host only) the guest's heal; the guest predicts its own.
+                w.hp = min(MAX_HP, w.hp + amount)
+                events.add(GameEvent.Healed(side, amount))
+                hpChanged()
+            }
+            else -> {
+                val p = Projectile(
+                    id, spell, side, power, spell.travelTime,
+                    (Random.nextFloat() - 0.5f) * 1.2f, reflected = false
+                )
+                p.t = min(elapsed, spell.travelTime * 0.5f)
+                projectiles.add(p)
+                projectile = p
+            }
+        }
+        events.add(GameEvent.Cast(side, spell, combo, projectile))
+        return combo to projectile
+    }
+
+    private fun newId(): Int { val id = nextId; nextId += 2; return id }
+
+    // ------------------------------------------------------------------
+    // Simulation
+    // ------------------------------------------------------------------
+
+    fun update(dt: Float) {
+        if (paused) return
+        time += dt
+        when (_phase.value) {
+            Phase.COUNTDOWN -> {
+                countdown -= dt
+                val shown = kotlin.math.ceil(countdown).toInt()
+                if (shown != lastCountdownShown && shown > 0) {
+                    lastCountdownShown = shown
+                    events.add(GameEvent.Countdown(shown))
+                }
+                if (countdown <= 0f) {
+                    _phase.value = Phase.FIGHT
+                    events.add(GameEvent.Fight)
+                }
+                tickWizards(dt, regen = false)
+                return
+            }
+            Phase.KO -> {
+                koTimer -= dt
+                advanceProjectiles(dt)
+                tickWizards(dt, regen = false)
+                if (koTimer <= 0f) _phase.value = Phase.OVER
+                return
+            }
+            Phase.OVER -> { tickWizards(dt, regen = false); return }
+            Phase.FIGHT -> Unit
+        }
+        tickWizards(dt, regen = true)
+        advanceProjectiles(dt)
+        if (net?.isHost == true) {
+            hpSyncTimer -= dt
+            if (hpSyncTimer <= 0f) { hpSyncTimer = 1f; sendHp() }
+        }
+        if (authoritative) checkKnockout()
+    }
+
+    private fun tickWizards(dt: Float, regen: Boolean) {
+        for (w in arrayOf(me, foe)) {
+            if (regen) {
+                val rate = MANA_REGEN * (if (w.slow > 0f) 0.5f else 1f)
+                w.mana = min(MAX_MANA, w.mana + rate * dt)
+            }
+            w.shield = max(0f, w.shield - dt)
+            w.vortex = max(0f, w.vortex - dt)
+            w.slow = max(0f, w.slow - dt)
+            w.hitFlash = max(0f, w.hitFlash - dt * 3f)
+            for (i in w.cooldowns.indices) w.cooldowns[i] = max(0f, w.cooldowns[i] - dt)
+            // The ghost bar lags behind, then drains.
+            if (w.ghostHp > w.hp) w.ghostHp = max(w.hp, w.ghostHp - dt * 30f) else w.ghostHp = w.hp
+        }
+    }
+
+    private fun advanceProjectiles(dt: Float) {
+        val it = projectiles.iterator()
+        val arrived = ArrayList<Projectile>()
+        while (it.hasNext()) {
+            val p = it.next()
+            if (p.awaiting) {
+                p.awaitTime += dt
+                if (p.awaitTime > AWAIT_TIMEOUT) it.remove() // the peer never answered: drop it
+                continue
+            }
+            p.t += dt
+            if (p.t >= p.duration) arrived.add(p)
+        }
+        for (p in arrived) arrive(p)
+    }
+
+    private fun arrive(p: Projectile) {
+        val target = p.target
+        if (target == Side.FOE && net != null) {
+            // The remote defender decides; wait for its impact message.
+            p.awaiting = true
+            p.awaitTime = 0f
+            return
+        }
+        projectiles.remove(p)
+        resolve(p)
+    }
+
+    /** Resolves a projectile against its target's defenses (local defender). */
+    private fun resolve(p: Projectile) {
+        val target = p.target
+        val d = wizard(target)
+        val base = p.spell.damage * p.power
+        var reflection: Projectile? = null
+        val outcome: Outcome
+        var damage = 0f
+        if (d.vortex > 0f) {
+            d.vortex = 0f
+            outcome = Outcome.REFLECT
+            reflection = Projectile(newId(), p.spell, target, p.power, p.spell.travelTime * 0.85f, -p.curve, reflected = true)
+            projectiles.add(reflection)
+        } else if (d.shield > 0f) {
+            d.shield = 0f
+            when (p.spell) {
+                Spell.LIGHTNING -> { outcome = Outcome.PIERCE; damage = base * Spell.LIGHTNING_PIERCE }
+                Spell.METEOR -> { outcome = Outcome.PIERCE; damage = base * Spell.METEOR_SHIELD_PIERCE }
+                else -> outcome = Outcome.BLOCK
+            }
+        } else {
+            outcome = Outcome.HIT
+            damage = base
+            if (p.spell == Spell.ICE) d.slow = Spell.ICE_SLOW_DURATION
+        }
+        applyDamage(target, damage)
+        events.add(GameEvent.Impact(p, target, outcome, damage, reflection))
+        if (target == Side.ME && net != null) net.sendImpact(p.id, outcome, damage, reflection?.id ?: -1)
+    }
+
+    private fun applyDamage(target: Side, damage: Float) {
+        if (damage <= 0f) return
+        val w = wizard(target)
+        w.hp = max(0f, w.hp - damage)
+        w.hitFlash = 1f
+        hpChanged()
+    }
+
+    private fun hpChanged() { if (net?.isHost == true) sendHp() }
+
+    private fun sendHp() {
+        val n = net ?: return
+        n.sendHp(hostHp = me.hp, guestHp = foe.hp)
+    }
+
+    private fun checkKnockout() {
+        if (_phase.value != Phase.FIGHT) return
+        val loser = when {
+            me.hp <= 0f -> Side.ME
+            foe.hp <= 0f -> Side.FOE
+            else -> return
+        }
+        knockout(loser)
+        net?.sendGameOver(hostWon = loser == Side.FOE)
+    }
+
+    private fun knockout(loser: Side) {
+        if (_phase.value == Phase.KO || _phase.value == Phase.OVER) return
+        _winner.value = loser.other
+        _phase.value = Phase.KO
+        koTimer = KO_SECONDS
+        events.add(GameEvent.Knockout(loser))
+    }
+
+    // ------------------------------------------------------------------
+    // Network input
+    // ------------------------------------------------------------------
+
+    /** The remote defender reports how our projectile [projId] ended. */
+    fun remoteImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int, latency: Float) {
+        val p = projectiles.firstOrNull { it.id == projId }
+        if (p != null) projectiles.remove(p)
+        val spell = p?.spell ?: return
+        var reflection: Projectile? = null
+        if (outcome == Outcome.REFLECT && newProjId >= 0) {
+            reflection = Projectile(newProjId, spell, Side.FOE, p.power, spell.travelTime * 0.85f, -p.curve, reflected = true)
+            reflection.t = min(latency, reflection.duration * 0.5f)
+            projectiles.add(reflection)
+            foe.vortex = 0f
+        }
+        if (outcome == Outcome.BLOCK || outcome == Outcome.PIERCE) foe.shield = 0f
+        applyDamage(Side.FOE, damage)
+        events.add(GameEvent.Impact(p, Side.FOE, outcome, damage, reflection))
+        if (authoritative) checkKnockout()
+    }
+
+    /** hpSync from the host (guest only). */
+    fun remoteHp(hostHp: Float, guestHp: Float) {
+        if (authoritative) return
+        val newMe = guestHp
+        val newFoe = hostHp
+        if (newMe < me.hp) me.hitFlash = max(me.hitFlash, 0.5f)
+        me.hp = newMe
+        foe.hp = newFoe
+    }
+
+    /** Game over from the host (guest only). */
+    fun remoteGameOver(iWon: Boolean) {
+        if (authoritative) return
+        knockout(if (iWon) Side.FOE else Side.ME)
+    }
+
+    companion object {
+        const val MAX_HP = 100f
+        const val MAX_MANA = 100f
+        const val START_MANA = 50f
+        const val MANA_REGEN = 11f
+        const val COUNTDOWN_SECONDS = 3.2f
+        const val KO_SECONDS = 2.2f
+        const val AWAIT_TIMEOUT = 1.5f
+    }
+}

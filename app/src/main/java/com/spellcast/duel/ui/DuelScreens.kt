@@ -1,0 +1,416 @@
+package com.spellcast.duel.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.spellcast.duel.audio.Sfx
+import com.spellcast.duel.audio.SoundEngine
+import com.spellcast.duel.data.Profile
+import com.spellcast.duel.fx.GameView
+import com.spellcast.duel.game.AiWizard
+import com.spellcast.duel.game.CastingSetup
+import com.spellcast.duel.game.Difficulty
+import com.spellcast.duel.game.DuelEngine
+import com.spellcast.duel.game.DuelNet
+import com.spellcast.duel.game.DuelScene
+import com.spellcast.duel.game.Outcome
+import com.spellcast.duel.game.Phase
+import com.spellcast.duel.game.Side
+import com.spellcast.duel.game.Spell
+import com.spellcast.duel.game.TrainingScene
+import com.spellcast.duel.game.Wizard
+import com.spellcast.duel.input.HandTracker
+import com.spellcast.duel.net.LinkState
+import com.spellcast.duel.net.NearbyDuel
+import com.spellcast.duel.net.NetMsg
+import kotlinx.coroutines.launch
+
+// ----------------------------------------------------------------------
+// Training
+// ----------------------------------------------------------------------
+
+@Composable
+fun TrainingScreen(profile: Profile, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val casting = remember { CastingSetup(HandTracker(context), profile.inputMode) }
+    casting.mode = profile.inputMode
+    var target by remember { mutableStateOf(Spell.FIREBALL) }
+    var successes by remember { mutableIntStateOf(0) }
+    var levelUp by remember { mutableStateOf<Int?>(null) }
+    val scene = remember {
+        TrainingScene(context, casting, profile.glowColor) { tgt, got, _ ->
+            scope.launch {
+                AppGraph.repo.recordCast(got)
+                if (got == tgt) {
+                    successes++
+                    val (before, after) = AppGraph.repo.addXp(XP_TRAINING)
+                    if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }
+                }
+            }
+        }
+    }
+    scene.target = target
+    KeepScreenOn()
+    Box(Modifier.fillMaxSize().background(Palette.night)) {
+        CastingCamera(casting)
+        GameSurface(scene, Modifier.fillMaxSize())
+        Column(Modifier.fillMaxWidth()) {
+            ScreenHeader("אימון", onBack)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (s in Spell.entries) {
+                    val sel = s == target
+                    Column(
+                        Modifier.clip(RoundedCornerShape(14.dp))
+                            .background(if (sel) Color(s.color).copy(alpha = 0.3f) else Color(0x55000000))
+                            .border(1.dp, if (sel) Color(s.glow) else Color(0x33FFFFFF), RoundedCornerShape(14.dp))
+                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); target = s }
+                            .padding(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        RuneIcon(s, Modifier.size(40.dp))
+                        Text(s.hebrewName, color = Palette.text, fontSize = 11.sp)
+                        if (!profile.isUnlocked(s)) Text("רמה ${s.unlockLevel}", color = Palette.gold, fontSize = 9.sp)
+                    }
+                }
+            }
+        }
+        Text(
+            "הצלחות: $successes  •  +$XP_TRAINING XP לכל הצלחה",
+            color = Palette.dim, fontSize = 13.sp,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
+        )
+        levelUp?.let { lvl -> LevelUpBanner(lvl) { levelUp = null } }
+    }
+}
+
+const val XP_TRAINING = 12
+const val XP_NET_WIN = 150
+const val XP_NET_LOSS = 50
+
+@Composable
+fun LevelUpBanner(level: Int, onDismiss: () -> Unit) {
+    val unlocked = Spell.entries.filter { it.unlockLevel == level }
+    LaunchedEffect(level) { kotlinx.coroutines.delay(3500); onDismiss() }
+    Box(Modifier.fillMaxSize().padding(top = 140.dp), contentAlignment = Alignment.TopCenter) {
+        Panel(Modifier.padding(24.dp), border = Palette.gold) {
+            Text("עלית לרמה $level!", style = glowStyle(Palette.gold, 28))
+            for (s in unlocked) Text("✨ לחש חדש נפתח: ${s.hebrewName} (${s.shapeName})", color = Color(s.glow), fontSize = 16.sp)
+        }
+    }
+}
+
+// ----------------------------------------------------------------------
+// Duel against the AI
+// ----------------------------------------------------------------------
+
+@Composable
+fun AiDuelScreen(profile: Profile, difficulty: Difficulty, onExit: () -> Unit) {
+    val context = LocalContext.current
+    val casting = remember { CastingSetup(HandTracker(context), profile.inputMode) }
+    casting.mode = profile.inputMode
+    val engine = remember {
+        DuelEngine(
+            Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level),
+            Wizard(difficulty.wizardName, difficulty.robe, difficulty.glow, difficulty.level),
+        )
+    }
+    val ai = remember { AiWizard(engine, difficulty) }
+    val scene = remember { duelScene(context, engine, ai, casting, profile, null) }
+    scene.debug = profile.debug
+    var paused by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        if (engine.phase.value != Phase.OVER) { paused = true; engine.paused = true }
+    }
+    DuelFrame(engine, scene, casting) {
+        DuelResults(
+            engine, profile,
+            xpWin = difficulty.xpWin, xpLoss = difficulty.xpLoss,
+            rematchLabel = "עוד סיבוב",
+            onRematch = { engine.restart() },
+            onExit = onExit,
+        )
+        val phase by engine.phase.collectAsState()
+        if (!paused && phase != Phase.OVER) PauseButton { paused = true; engine.paused = true }
+        if (paused) PauseOverlay(onResume = { paused = false; engine.paused = false }, onExit = onExit)
+    }
+}
+
+private fun duelScene(
+    context: android.content.Context, engine: DuelEngine, ai: AiWizard?, casting: CastingSetup,
+    profile: Profile, nearby: NearbyDuel?,
+): DuelScene {
+    val scope = kotlinx.coroutines.MainScope()
+    return DuelScene(
+        context, engine, ai, casting, profile.level, profile.debug,
+        onCastAttempt = { spell -> scope.launch { AppGraph.repo.recordCast(spell) } },
+        latencyMs = { nearby?.rttMs?.value ?: -1 },
+    )
+}
+
+/** Camera + arena + any overlays. */
+@Composable
+private fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSetup, overlays: @Composable () -> Unit) {
+    KeepScreenOn()
+    var view by remember { mutableStateOf<GameView?>(null) }
+    LaunchedEffect(view) { view?.let { v -> scene.fpsProvider = { v.fps } } }
+    Box(Modifier.fillMaxSize().background(Palette.night)) {
+        CastingCamera(casting)
+        GameSurface(scene, Modifier.fillMaxSize()) { view = it }
+        overlays()
+    }
+}
+
+/** Victory / defeat screen with XP; records the result once per match. */
+@Composable
+private fun DuelResults(
+    engine: DuelEngine,
+    profile: Profile,
+    xpWin: Int,
+    xpLoss: Int,
+    rematchLabel: String,
+    rematchWaiting: Boolean = false,
+    onRematch: () -> Unit,
+    onExit: () -> Unit,
+) {
+    val phase by engine.phase.collectAsState()
+    val winner by engine.winner.collectAsState()
+    var recorded by remember { mutableStateOf(false) }
+    var levelUp by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(phase) {
+        if (phase == Phase.COUNTDOWN) recorded = false
+        if (phase == Phase.OVER && !recorded) {
+            recorded = true
+            val won = winner == Side.ME
+            AppGraph.repo.recordResult(won)
+            val (before, after) = AppGraph.repo.addXp(if (won) xpWin else xpLoss)
+            if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }
+        }
+    }
+    if (phase != Phase.OVER) return
+    val won = winner == Side.ME
+    Box(Modifier.fillMaxSize().background(Color(0xB005020C)), contentAlignment = Alignment.Center) {
+        Panel(Modifier.padding(24.dp).fillMaxWidth(), border = if (won) Palette.gold else Palette.red) {
+            Text(if (won) "ניצחון!" else "הפסד...", style = glowStyle(if (won) Palette.gold else Palette.red, 44), modifier = Modifier.fillMaxWidth())
+            Text(
+                if (won) "${engine.foe.name} הובס!" else "${engine.foe.name} ניצח הפעם.",
+                color = Palette.text, fontSize = 17.sp, modifier = Modifier.fillMaxWidth(),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            VerticalSpace(10.dp)
+            Text("+${if (won) xpWin else xpLoss} XP", style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
+            levelUp?.let { lvl ->
+                Text("עלית לרמה $lvl!", style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
+                for (s in Spell.entries.filter { it.unlockLevel in (profile.level + 1)..lvl || it.unlockLevel == lvl }) {
+                    Text("✨ נפתח: ${s.hebrewName}", color = Color(s.glow), fontSize = 15.sp, modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+            VerticalSpace(18.dp)
+            MagicButton(if (rematchWaiting) "ממתין ליריב..." else rematchLabel, color = Palette.ember, enabled = !rematchWaiting, onClick = onRematch)
+            VerticalSpace(10.dp)
+            MagicButton("תפריט ראשי", color = Palette.violet, height = 52.dp, onClick = onExit)
+        }
+    }
+}
+
+@Composable
+private fun PauseOverlay(onResume: () -> Unit, onExit: () -> Unit, title: String = "המשחק מושהה") {
+    Box(Modifier.fillMaxSize().background(Color(0xC005020C)), contentAlignment = Alignment.Center) {
+        Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.cyan) {
+            Text(title, style = glowStyle(Palette.cyan, 30), modifier = Modifier.fillMaxWidth())
+            VerticalSpace(18.dp)
+            MagicButton("המשך", color = Palette.cyan, onClick = onResume)
+            VerticalSpace(10.dp)
+            MagicButton("יציאה לתפריט", color = Palette.violet, height = 52.dp, onClick = onExit)
+        }
+    }
+}
+
+/** Small pause button in the top corner of the arena. */
+@Composable
+private fun PauseButton(onClick: () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(top = 30.dp, end = 12.dp), contentAlignment = Alignment.TopEnd) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(Color(0x66000000))
+                .border(1.dp, Color(0x55FFFFFF), CircleShape)
+                .clickable { onClick() },
+            contentAlignment = Alignment.Center,
+        ) { Text("II", color = Color.White, fontWeight = FontWeight.Black, fontSize = 15.sp) }
+    }
+}
+
+// ----------------------------------------------------------------------
+// Network duel
+// ----------------------------------------------------------------------
+
+private class NearbyBridge(private val n: NearbyDuel) : DuelNet {
+    override val isHost: Boolean get() = n.isHost
+    override fun sendCast(projId: Int, spell: Spell, combo: Boolean) = n.send(NetMsg.Cast(projId, spell.id, n.now(), combo))
+    override fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int) =
+        n.send(NetMsg.Impact(projId, outcome.ordinal, damage, newProjId))
+    override fun sendHp(hostHp: Float, guestHp: Float) = n.send(NetMsg.HpSync(hostHp, guestHp))
+    override fun sendGameOver(hostWon: Boolean) = n.send(NetMsg.GameOver(hostWon))
+}
+
+@Composable
+fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
+    val context = LocalContext.current
+    val nearby = remember { AppGraph.nearby(context) }
+    val peer by nearby.peer.collectAsState()
+    val link by nearby.state.collectAsState()
+    val starts by nearby.starts.collectAsState()
+    val casting = remember { CastingSetup(HandTracker(context), profile.inputMode) }
+    casting.mode = profile.inputMode
+    val engine = remember {
+        val p = peer
+        DuelEngine(
+            Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level),
+            Wizard(p?.name ?: "יריב", com.spellcast.duel.data.WizardColors.robes.getOrElse(p?.robe ?: 2) { 0xFF9E1F3A.toInt() },
+                com.spellcast.duel.data.WizardColors.glows.getOrElse(p?.glow ?: 4) { 0xFFFF5C8A.toInt() }, p?.level ?: 1),
+            NearbyBridge(nearby),
+        )
+    }
+    val scene = remember { duelScene(context, engine, null, casting, profile, nearby) }
+    scene.debug = profile.debug
+    var localWantsRematch by remember { mutableStateOf(false) }
+    var remoteWantsRematch by remember { mutableStateOf(false) }
+    var peerPaused by remember { mutableStateOf(false) }
+    var reconnecting by remember { mutableStateOf(false) }
+    val firstStart = remember { starts }
+
+    // Peer identity may arrive (again) after a reconnect.
+    LaunchedEffect(peer) {
+        peer?.let { p ->
+            engine.foe.name = p.name
+            engine.foe.robe = com.spellcast.duel.data.WizardColors.robes.getOrElse(p.robe) { engine.foe.robe }
+            engine.foe.glow = com.spellcast.duel.data.WizardColors.glows.getOrElse(p.glow) { engine.foe.glow }
+        }
+    }
+    // Every Start from the host (re)starts the match on both phones.
+    LaunchedEffect(starts) {
+        if (starts != firstStart) {
+            engine.restart()
+            localWantsRematch = false
+            remoteWantsRematch = false
+            reconnecting = false
+            peerPaused = false
+            engine.paused = false
+        }
+    }
+    DisposableEffect(nearby) {
+        nearby.listener = { msg ->
+            when (msg) {
+                is NetMsg.Cast -> Spell.byId(msg.spellId)?.let { engine.remoteCast(msg.projId, it, msg.combo, nearby.elapsedSince(msg.castTime)) }
+                is NetMsg.Impact -> engine.remoteImpact(msg.projId, Outcome.entries[msg.outcome.coerceIn(0, Outcome.entries.size - 1)], msg.damage, msg.newProjId, nearby.oneWaySeconds)
+                is NetMsg.HpSync -> engine.remoteHp(msg.hostHp, msg.guestHp)
+                is NetMsg.GameOver -> engine.remoteGameOver(iWon = !msg.hostWon)
+                is NetMsg.Rematch -> {
+                    remoteWantsRematch = true
+                    if (nearby.isHost && localWantsRematch) nearby.startDuel()
+                }
+                is NetMsg.Pause -> { peerPaused = msg.paused; engine.paused = msg.paused }
+                else -> Unit
+            }
+        }
+        onDispose {
+            nearby.listener = null
+            nearby.stop()
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { nearby.send(NetMsg.Pause(true)); engine.paused = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        nearby.send(NetMsg.Pause(false))
+        if (!peerPaused) engine.paused = false
+    }
+
+    DuelFrame(engine, scene, casting) {
+        DuelResults(
+            engine, profile, XP_NET_WIN, XP_NET_LOSS,
+            rematchLabel = if (remoteWantsRematch) "היריב רוצה עוד סיבוב!" else "עוד סיבוב",
+            rematchWaiting = localWantsRematch,
+            onRematch = {
+                localWantsRematch = true
+                nearby.send(NetMsg.Rematch)
+                if (nearby.isHost && remoteWantsRematch) nearby.startDuel()
+            },
+            onExit = onExit,
+        )
+        if (peerPaused && link is LinkState.Connected) {
+            Box(Modifier.fillMaxSize().background(Color(0x9905020C)), contentAlignment = Alignment.Center) {
+                Text("${engine.foe.name} יצא לרגע מהמשחק...\nממתין שיחזור", style = glowStyle(Palette.cyan, 22))
+            }
+        }
+        if (link is LinkState.Disconnected || link is LinkState.Failed ||
+            (reconnecting && link !is LinkState.Connected)
+        ) {
+            DisconnectOverlay(
+                peerName = engine.foe.name,
+                reconnecting = reconnecting,
+                onReconnect = { reconnecting = true; nearby.reconnect() },
+                onExit = onExit,
+            )
+        }
+        if (profile.debug) {
+            val rtt by nearby.rttMs.collectAsState()
+            Text("RTT $rtt ms  ${if (nearby.isHost) "HOST" else "GUEST"}", color = Palette.green, fontSize = 11.sp,
+                modifier = Modifier.padding(top = 90.dp, start = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun DisconnectOverlay(peerName: String, reconnecting: Boolean, onReconnect: () -> Unit, onExit: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color(0xD005020C)), contentAlignment = Alignment.Center) {
+        Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.red) {
+            Text("החיבור נותק", style = glowStyle(Palette.red, 30), modifier = Modifier.fillMaxWidth())
+            VerticalSpace(10.dp)
+            Text(
+                if (reconnecting) "מחפש את $peerName... ודאו ששני הטלפונים במסך הזה, קרובים, ועם בלוטות' ו־Wi‑Fi דלוקים."
+                else "הקשר עם $peerName אבד. אפשר לנסות להתחבר מחדש (שני הטלפונים צריכים ללחוץ) – הקרב יתחיל מחדש.",
+                color = Palette.text, fontSize = 15.sp,
+            )
+            VerticalSpace(18.dp)
+            if (!reconnecting) MagicButton("התחבר מחדש", color = Palette.cyan, onClick = onReconnect)
+            else Text("⏳", fontSize = 30.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            VerticalSpace(10.dp)
+            MagicButton("חזרה לתפריט", color = Palette.violet, height = 52.dp, onClick = onExit)
+        }
+    }
+}
