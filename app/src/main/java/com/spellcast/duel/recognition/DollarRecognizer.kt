@@ -12,13 +12,12 @@ import kotlin.math.sqrt
 data class Pt(val x: Float, val y: Float)
 
 /**
- * A named, pre-processed template. [extraRotation] is applied after normalization; it is used
- * for shapes whose indicative angle is unstable (a spiral that starts at its own centroid).
+ * A named, pre-processed template. [extraRotation] rotates the raw shape before normalization.
  */
 class Template(val name: String, rawPoints: List<Pt>, extraRotation: Float = 0f) {
-    val points: List<Pt> = DollarRecognizer.normalize(rawPoints).let {
-        if (extraRotation == 0f) it else DollarRecognizer.rotateBy(it, extraRotation)
-    }
+    val points: List<Pt> = DollarRecognizer.normalize(
+        if (extraRotation == 0f) rawPoints else DollarRecognizer.rotateBy(DollarRecognizer.resample(rawPoints, DollarRecognizer.NUM_POINTS), extraRotation)
+    )
 }
 
 data class Match(val name: String, val score: Float)
@@ -26,22 +25,24 @@ data class Match(val name: String, val score: Float)
 /**
  * The $1 Unistroke Recognizer (Wobbrock, Wilson & Li, 2007), implemented from scratch.
  *
- * Steps: resample to N equidistant points, rotate so the indicative angle (centroid to first
- * point) is zero, scale non-uniformly to a reference square, translate the centroid to the
- * origin, then compare with each template using golden-section search over rotation.
+ * Steps: resample to N equidistant points, scale non-uniformly to a reference square,
+ * translate the centroid to the origin, then compare with each template using golden-section
+ * search over a small rotation range.
+ *
+ * Unlike the original $1 this is rotation sensitive (no indicative-angle rotation): with 28
+ * spells, shapes such as U, C and the arch are rotations of each other and must stay apart.
+ * Shapes that people start at different points (circles, spirals) get several templates.
  */
 object DollarRecognizer {
     const val NUM_POINTS = 64
     const val SQUARE_SIZE = 250f
     private val HALF_DIAGONAL = 0.5f * sqrt(2f * SQUARE_SIZE * SQUARE_SIZE)
-    private const val ANGLE_RANGE = 45f * DEG
+    private const val ANGLE_RANGE = 22f * DEG
     private const val ANGLE_PRECISION = 2f * DEG
     private val PHI = 0.5f * (-1f + sqrt(5f))
 
     fun normalize(points: List<Pt>): List<Pt> {
         var pts = resample(points, NUM_POINTS)
-        val radians = indicativeAngle(pts)
-        pts = rotateBy(pts, -radians)
         pts = scaleTo(pts, SQUARE_SIZE)
         pts = translateTo(pts, Pt(0f, 0f))
         return pts

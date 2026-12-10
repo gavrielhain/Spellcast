@@ -13,6 +13,7 @@ import kotlin.math.sin
 import kotlin.math.tanh
 import kotlin.random.Random
 import com.spellcast.duel.game.Combo
+import com.spellcast.duel.game.Spell
 
 /** Every sound in the game. All of them are synthesized in code, no audio files. */
 enum class Sfx {
@@ -34,6 +35,9 @@ object SoundEngine {
 
     private val buffers = HashMap<Sfx, FloatArray>()
     private val comboBuffers = java.util.concurrent.ConcurrentHashMap<Combo, FloatArray>()
+    /** Cast and impact sounds of the expansion spells (made after the combos). */
+    private val spellBuffers = java.util.concurrent.ConcurrentHashMap<Spell, FloatArray>()
+    private val impactBuffers = java.util.concurrent.ConcurrentHashMap<Spell, FloatArray>()
     private val voices = ArrayList<Voice>()
     private val lock = Any()
 
@@ -97,6 +101,26 @@ object SoundEngine {
         synchronized(lock) {
             if (voices.size > 24) voices.removeAt(0)
             voices.add(Voice(data, 0f, 1f, gain, false, 1000 + c.ordinal))
+        }
+    }
+
+    /** The cast sound of an expansion spell (classic spells use their [Sfx]). */
+    fun playSpell(s: Spell, gain: Float = 1f, pitch: Float = 1f) {
+        if (!ready || !soundOn) return
+        val data = spellBuffers[s] ?: buffers[Sfx.WHOOSH] ?: return
+        synchronized(lock) {
+            if (voices.size > 24) voices.removeAt(0)
+            voices.add(Voice(data, 0f, pitch * (0.97f + Random.nextFloat() * 0.06f), gain, false, 2000 + s.ordinal))
+        }
+    }
+
+    /** The impact sound of an expansion attack spell. */
+    fun playImpact(s: Spell, gain: Float = 1f) {
+        if (!ready || !soundOn) return
+        val data = impactBuffers[s] ?: buffers[Sfx.HIT] ?: return
+        synchronized(lock) {
+            if (voices.size > 24) voices.removeAt(0)
+            voices.add(Voice(data, 0f, 0.97f + Random.nextFloat() * 0.06f, gain, false, 3000 + s.ordinal))
         }
     }
 
@@ -279,12 +303,61 @@ object SoundEngine {
 
     /** Combo sounds are made after the basic ones so the game can play sounds sooner. */
     private fun synthesizeCombos() {
+        for (s in Spell.entries) {
+            if (s.isClassic) continue
+            try {
+                spellBuffers[s] = spellSound(s)
+                impactSound(s)?.let { impactBuffers[s] = it }
+            } catch (_: Throwable) {
+            }
+        }
         for (c in Combo.entries) {
             try {
                 comboBuffers[c] = comboSound(c)
             } catch (_: Throwable) {
             }
         }
+    }
+
+    /** A cast sound for each of the 21 expansion spells, from the same generators as the rest. */
+    private fun spellSound(s: Spell): FloatArray = when (s) {
+        Spell.STONE_WALL -> reverb(layer(1.2f, rumble(0.9f, 0.9f) to 0f, boom(0.6f, 70f, 0.9f) to 0.05f, crackle(0.6f, 40f, 0.3f) to 0.1f), 0.25f)
+        Spell.EARTHQUAKE -> reverb(layer(1.4f, rumble(1.3f, 1f) to 0f, boom(1.0f, 45f, 1f) to 0.1f), 0.3f)
+        Spell.POISON_CLOUD -> reverb(layer(1.2f, bubble(220f) to 0f, bubble(180f) to 0.12f, bubble(260f) to 0.25f, whoosh(1f, 200f, 700f) to 0f), 0.35f)
+        Spell.WIND_BLADE -> layer(0.4f, whoosh(0.3f, 1200f, 6000f) to 0f, sweep(0.18f, 3000f, 1800f, 0.08f, 0f) to 0.05f)
+        Spell.WATER_WAVE -> reverb(layer(1.4f, whoosh(1.2f, 150f, 900f) to 0f, drip(700f) to 0.6f, drip(900f) to 0.75f, drip(600f) to 0.9f), 0.4f)
+        Spell.MANA_MAGNET -> reverb(layer(1.2f, sweep(1.0f, 220f, 880f, 0.25f, 6f) to 0f, buzz(0.6f, 110f, 0.15f) to 0.1f), 0.3f)
+        Spell.DECOY -> reverb(layer(1.0f, mirrorShimmer() to 0f, chimes(floatArrayOf(988f, 1318f), 0.08f, 0.6f, soft = true) to 0.1f), 0.4f)
+        Spell.TIME_STOP -> reverb(layer(1.8f, tick(2000f) to 0f, tick(1600f) to 0.25f, tick(2000f) to 0.5f, sweep(1.2f, 900f, 120f, 0.25f, 0f) to 0.5f, gong() to 0.6f), 0.55f)
+        Spell.SHADOW_BOLT -> reverb(layer(0.8f, whoosh(0.6f, 120f, 900f) to 0f, sweep(0.5f, 330f, 165f, 0.18f, 4f) to 0f), 0.4f)
+        Spell.LIGHT_BEAM -> reverb(layer(0.9f, sweep(0.35f, 1500f, 4000f, 0.2f, 0f) to 0f, chimes(floatArrayOf(2093f, 3136f), 0.02f, 0.6f) to 0.05f), 0.35f)
+        Spell.THORNS -> reverb(layer(1.0f, rustle() to 0f, rustle() to 0.15f, crackle(0.6f, 60f, 0.35f) to 0.1f), 0.2f)
+        Spell.CAGE -> reverb(layer(0.9f, clang() to 0f, chimes(floatArrayOf(660f, 990f), 0.05f, 0.5f) to 0.05f), 0.35f)
+        Spell.BLOOD_PACT -> reverb(layer(1.6f, heartbeat(floatArrayOf(0f, 0.32f, 0.9f)) to 0f, sweep(1.0f, 140f, 70f, 0.3f, 5f) to 0.2f), 0.4f)
+        Spell.FAMILIAR -> reverb(layer(1.2f, chimes(floatArrayOf(784f, 1175f, 1568f), 0.06f, 0.8f) to 0f, sweep(0.5f, 600f, 1400f, 0.1f, 14f) to 0.2f), 0.4f)
+        Spell.GRAVITY_WELL -> reverb(layer(1.8f, sweep(1.6f, 300f, 40f, 0.4f, 0f) to 0f, rumble(1.2f, 0.5f) to 0.3f), 0.45f)
+        Spell.LAVA_BURST -> reverb(layer(1.4f, boom(0.9f, 60f, 0.8f) to 0f, bubble(120f) to 0.1f, bubble(150f) to 0.25f, crackle(1.0f, 70f, 0.45f) to 0f), 0.3f)
+        Spell.BLINK -> layer(0.5f, sweep(0.15f, 800f, 3200f, 0.25f, 0f) to 0f, tick(3000f) to 0.15f)
+        Spell.BUBBLE -> reverb(layer(1.0f, bubble(500f) to 0f, bubble(700f) to 0.1f, chimes(floatArrayOf(1046f, 1318f), 0.06f, 0.7f, soft = true) to 0.15f), 0.45f)
+        Spell.SANDSTORM -> reverb(layer(2.0f, wind(1.9f, 1f) to 0f, crackle(1.6f, 90f, 0.2f, shaped = false) to 0.1f), 0.35f)
+        Spell.CURSE -> reverb(layer(1.6f, choirChord(floatArrayOf(233f, 277f, 330f), 1.3f) to 0f, sweep(1.2f, 440f, 220f, 0.15f, 7f) to 0.2f), 0.5f)
+        Spell.NOVA -> reverb(layer(2.6f, sweep(1.0f, 200f, 2400f, 0.3f, 0f) to 0f, choirChord(floatArrayOf(523.3f, 659.3f, 784f, 1046.5f), 1.8f) to 0.5f), 0.55f)
+        else -> whoosh(0.45f, 400f, 2600f)
+    }
+
+    /** Impact sounds of the expansion attacks (null = the generic hit). */
+    private fun impactSound(s: Spell): FloatArray? = when (s) {
+        Spell.EARTHQUAKE -> reverb(layer(1.2f, boom(1f, 50f, 1f) to 0f, rumble(1f, 0.8f) to 0f), 0.3f)
+        Spell.POISON_CLOUD -> reverb(layer(0.8f, bubble(200f) to 0f, bubble(160f) to 0.08f, whoosh(0.6f, 300f, 900f) to 0f), 0.3f)
+        Spell.WIND_BLADE -> layer(0.3f, whoosh(0.2f, 2500f, 7000f) to 0f, tick(4000f) to 0f)
+        Spell.SHADOW_BOLT -> reverb(layer(0.8f, boom(0.6f, 110f, 0.6f) to 0f, sweep(0.5f, 220f, 110f, 0.2f, 0f) to 0f), 0.4f)
+        Spell.LIGHT_BEAM -> reverb(layer(0.9f, sweep(0.4f, 3000f, 1200f, 0.2f, 0f) to 0f, chimes(floatArrayOf(2637f), 0f, 0.6f) to 0f), 0.4f)
+        Spell.THORNS -> layer(0.6f, crackle(0.5f, 120f, 0.5f) to 0f, rustle() to 0f)
+        Spell.FAMILIAR -> chimes(floatArrayOf(1568f), 0f, 0.25f)
+        Spell.LAVA_BURST -> reverb(layer(1.6f, boom(1.4f, 55f, 1f) to 0f, crackle(1.2f, 80f, 0.5f) to 0.05f, bubble(110f) to 0.3f), 0.3f)
+        Spell.CURSE -> reverb(layer(1.0f, sweep(0.8f, 330f, 110f, 0.25f, 9f) to 0f), 0.5f)
+        Spell.NOVA -> reverb(layer(3f, boom(2.4f, 60f, 1f) to 0f, choirChord(floatArrayOf(523.3f, 784f, 1046.5f, 1568f), 2f) to 0.1f, glassShatter() to 0.05f), 0.6f)
+        else -> null
     }
 
     // ------------------------------------------------------------------

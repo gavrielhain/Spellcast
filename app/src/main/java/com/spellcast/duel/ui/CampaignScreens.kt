@@ -362,7 +362,7 @@ fun BossPortrait(boss: Boss, modifier: Modifier, zoom: Float = 1f) {
 // ----------------------------------------------------------------------
 
 @Composable
-fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack: () -> Unit, onFight: (BossDifficulty) -> Unit) {
+fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack: () -> Unit, onLoadout: (() -> Unit)? = null, onFight: (BossDifficulty) -> Unit) {
     val theme = Color(boss.theme)
     val first = if (hard) !profile.hardDefeated(boss) else !profile.bossDefeated(boss)
     LaunchedEffect(boss) { SoundEngine.play(if (boss.isFinal) Sfx.BIG_BOOM else Sfx.GONG, 0.7f) }
@@ -388,7 +388,7 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                     Text("איך מנצחים", style = glowStyle(Palette.gold, 18).copy(textAlign = TextAlign.Start))
                     VerticalSpace(6.dp)
                     Text(boss.howTo, color = Palette.text, fontSize = 15.sp, lineHeight = 22.sp)
-                    val temp = Spell.entries.filter { it.unlockLevel in (profile.level + 1)..boss.spellLevel }
+                    val temp = Spell.classic.filter { it.unlockLevel in (profile.level + 1)..boss.spellLevel }
                     if (temp.isNotEmpty()) {
                         VerticalSpace(8.dp)
                         Text(
@@ -410,6 +410,16 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                     if (boss.isFinal) IntroStat("תואר", boss.chapter.title)
                     if (boss.phases > 1) IntroStat("שלבים", "${boss.phases}")
                 }
+                val reward = Spell.unlockedBy(boss).filter { !profile.isUnlocked(it) }
+                if (reward.isNotEmpty()) {
+                    VerticalSpace(8.dp)
+                    Text("🎁 ניצחון פותח את הלחש: " + reward.joinToString(", ") { it.hebrewName },
+                        color = Palette.gold, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                }
+                VerticalSpace(12.dp)
+                LoadoutQuickSwitch(profile, onLoadout)
+                Text("בקרבות בוסים 7 הלחשים הקלאסיים תמיד זמינים בנוסף לערכה.", color = Palette.dim, fontSize = 12.sp,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 VerticalSpace(18.dp)
                 if (hard) {
                     Text(
@@ -466,7 +476,7 @@ fun BossFightScreen(
         )
     }
     val brain = remember { BossBrain(engine, boss, difficulty) }
-    val scene = remember { duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, boss.spellLevel), arena = com.spellcast.duel.game.Arena.forBoss(boss)) }
+    val scene = remember { duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, boss.spellLevel), arena = com.spellcast.duel.game.Arena.forBoss(boss), bossFight = true) }
     scene.debug = profile.debug
     var paused by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {

@@ -62,7 +62,7 @@ import java.time.LocalDate
 // ----------------------------------------------------------------------
 
 @Composable
-fun SurvivalLobbyScreen(profile: Profile, onBack: () -> Unit, onStart: () -> Unit) {
+fun SurvivalLobbyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> Unit)? = null, onStart: () -> Unit) {
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader("הישרדות", onBack)
@@ -91,6 +91,8 @@ fun SurvivalLobbyScreen(profile: Profile, onBack: () -> Unit, onStart: () -> Uni
                         }
                     }
                 }
+                VerticalSpace(12.dp)
+                LoadoutQuickSwitch(profile, onLoadout)
                 VerticalSpace(12.dp)
                 HighScoreTable(profile.survivalScores, highlight = null)
                 VerticalSpace(18.dp)

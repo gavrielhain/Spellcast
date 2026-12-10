@@ -107,6 +107,12 @@ data class Profile(
     val dailyBestStreak: Int = 0,
     /** Unlocked special colors ("robe8", "glow9", ...). */
     val cosmetics: Set<String> = emptySet(),
+    /** Up to [Loadouts.COUNT] saved loadouts (spell ids; empty = the classic seven). */
+    val loadouts: List<List<Int>> = emptyList(),
+    val loadoutNames: List<String> = emptyList(),
+    val activeLoadout: Int = 0,
+    /** Spells whose "new spell" screen was already shown. */
+    val seenSpells: Set<Int> = emptySet(),
 ) {
     val survivalBest: SurvivalScore? get() = survivalScores.firstOrNull()
     val level: Int get() = Progression.levelForXp(xp)
@@ -129,7 +135,19 @@ data class Profile(
     fun streakNow(today: Long) = if (dailyLastDone >= today - 1) dailyStreak else 0
     val accuracy: Int get() = if (castsAttempted == 0) 0 else castsRecognized * 100 / castsAttempted
     val favoriteSpell: Spell? get() = spellCounts.maxByOrNull { it.value }?.key?.let { Spell.byId(it) }
-    fun isUnlocked(spell: Spell) = level >= spell.unlockLevel
+    /** Unlocked by level, or early by beating the spell's boss. */
+    fun isUnlocked(spell: Spell) = level >= spell.unlockLevel || Spell.bossUnlock(spell)?.let { bossDefeated(it) } == true
+    /** Spells unlocked early by a boss (below their level). */
+    val bonusSpells: Set<Spell> get() = Spell.entries.filter { level < it.unlockLevel && isUnlocked(it) }.toSet()
+    val unlockedSpells: List<Spell> get() = Spell.entries.filter { isUnlocked(it) }
+
+    /** Loadout [i]: its saved spells that are unlocked, topped up to seven with the classic spells. */
+    fun loadout(i: Int): List<Spell> = Loadouts.sanitize(loadouts.getOrNull(i).orEmpty(), ::isUnlocked)
+    fun loadoutName(i: Int): String = loadoutNames.getOrNull(i)?.takeIf { it.isNotBlank() } ?: Loadouts.defaultName(i)
+    /** The spells equipped for battle. */
+    val equipped: List<Spell> get() = loadout(activeLoadout.coerceIn(0, Loadouts.COUNT - 1))
+    /** Spells unlocked but not yet introduced with the "new spell" screen. */
+    val newSpells: List<Spell> get() = unlockedSpells.filter { !it.isClassic && it.id !in seenSpells }
     /** Earned by defeating the Ancient Dragon. */
     val dragonSlayer: Boolean get() = chapterDone(Chapter.ELEMENTS)
     /** Chapters whose final boss was defeated. */
@@ -169,6 +187,26 @@ data class Profile(
 
 const val HARD_TITLE = "אגדת הכאוס"
 
+/** The player's spell loadouts ("ספר הלחשים שלי"). */
+object Loadouts {
+    const val COUNT = 3
+    fun defaultName(i: Int) = "ערכה ${i + 1}"
+
+    /**
+     * The saved ids that are real, unlocked and distinct (at most seven), topped up with the
+     * classic spells so there are always exactly seven.
+     */
+    fun sanitize(ids: List<Int>, unlocked: (Spell) -> Boolean): List<Spell> {
+        val out = ids.mapNotNull { Spell.byId(it) }.filter(unlocked).distinct().take(Spell.LOADOUT_SIZE).toMutableList()
+        for (c in Spell.classic) if (out.size < Spell.LOADOUT_SIZE && c !in out) out.add(c)
+        return out
+    }
+
+    fun encode(all: List<List<Int>>): String = all.joinToString("|") { it.joinToString(",") }
+    fun decode(s: String?): List<List<Int>> =
+        s?.split("|")?.take(COUNT)?.map { part -> part.split(",").mapNotNull { it.toIntOrNull() } } ?: emptyList()
+}
+
 /** One line of the Survival high-score table. [day] is the local date as epoch days. */
 data class SurvivalScore(val name: String, val score: Int, val wave: Int, val day: Long) {
     companion object {
@@ -199,7 +237,7 @@ data class SurvivalScore(val name: String, val score: Int, val wave: Int, val da
 const val RUSH_TITLE = "שורד הקרבות"
 
 object Progression {
-    const val MAX_LEVEL = 30
+    const val MAX_LEVEL = 60
 
     /** XP needed to go from [level] to level + 1. */
     fun xpForNext(level: Int): Int = 80 + 30 * (level - 1)
@@ -267,6 +305,10 @@ class ProfileRepository(private val context: Context) {
         val D_LAST = longPreferencesKey("daily_last_done")
         val D_BEST = intPreferencesKey("daily_best_streak")
         val COSMETICS = stringPreferencesKey("cosmetics")
+        val LOADOUTS = stringPreferencesKey("loadouts")
+        val LOADOUT_NAMES = stringPreferencesKey("loadout_names")
+        val LOADOUT_ACTIVE = intPreferencesKey("loadout_active")
+        val SEEN_SPELLS = stringPreferencesKey("seen_spells")
     }
 
     val profile: Flow<Profile> = context.dataStore.data.map { p ->
@@ -308,6 +350,10 @@ class ProfileRepository(private val context: Context) {
             dailyLastDone = p[K.D_LAST] ?: -10,
             dailyBestStreak = p[K.D_BEST] ?: 0,
             cosmetics = p[K.COSMETICS]?.split(',')?.filter { it.isNotEmpty() }?.toSet() ?: emptySet(),
+            loadouts = Loadouts.decode(p[K.LOADOUTS]),
+            loadoutNames = p[K.LOADOUT_NAMES]?.split('\t').orEmpty(),
+            activeLoadout = (p[K.LOADOUT_ACTIVE] ?: 0).coerceIn(0, Loadouts.COUNT - 1),
+            seenSpells = p[K.SEEN_SPELLS]?.split(',')?.mapNotNull { it.toIntOrNull() }?.toSet() ?: emptySet(),
         )
     }
 
@@ -316,6 +362,26 @@ class ProfileRepository(private val context: Context) {
         it[K.ROBE] = robe
         it[K.GLOW] = glow
         it[K.CREATED] = true
+    }
+
+    /** Saves loadout [i] (spell ids in order) and its name. */
+    suspend fun saveLoadout(i: Int, spells: List<Spell>, name: String) = context.dataStore.edit {
+        val all = Loadouts.decode(it[K.LOADOUTS]).toMutableList()
+        while (all.size < Loadouts.COUNT) all.add(emptyList())
+        all[i] = spells.map { s -> s.id }
+        it[K.LOADOUTS] = Loadouts.encode(all)
+        val names = it[K.LOADOUT_NAMES]?.split('\t').orEmpty().toMutableList()
+        while (names.size < Loadouts.COUNT) names.add("")
+        names[i] = name.replace('\t', ' ').trim().take(14)
+        it[K.LOADOUT_NAMES] = names.joinToString("\t")
+    }
+
+    suspend fun setActiveLoadout(i: Int) = context.dataStore.edit { it[K.LOADOUT_ACTIVE] = i.coerceIn(0, Loadouts.COUNT - 1) }
+
+    /** The "new spell" screen was shown for [spells]. */
+    suspend fun markSpellsSeen(spells: Collection<Spell>) = context.dataStore.edit {
+        val seen = it[K.SEEN_SPELLS]?.split(',')?.mapNotNull { x -> x.toIntOrNull() }?.toSet() ?: emptySet()
+        it[K.SEEN_SPELLS] = (seen + spells.map { s -> s.id }).joinToString(",")
     }
 
     suspend fun setInputMode(mode: InputMode) = context.dataStore.edit { it[K.INPUT] = mode.name }

@@ -290,6 +290,18 @@ class TrainingScene(
         }
     }
 
+    /** Splits [s] into lines that fit [maxW] with the current text size. */
+    private fun wrap(s: String, maxW: Float): List<String> {
+        val out = ArrayList<String>()
+        var line = ""
+        for (word in s.split(' ')) {
+            val t = if (line.isEmpty()) word else "$line $word"
+            if (text.measureText(t) > maxW && line.isNotEmpty()) { out.add(line); line = word } else line = t
+        }
+        if (line.isNotEmpty()) out.add(line)
+        return out
+    }
+
     private fun celebrate(spell: Spell) {
         val x = demoX; val y = demoY
         val ps = fx.particles
@@ -335,6 +347,11 @@ class TrainingScene(
                         1.2f, dp(10f), dp(2f), spell.color, spell.color, 0.4f, 0f)
                 }
                 SoundEngine.play(Sfx.HEAL)
+            }
+            else -> {
+                ps.burst(x, y, 140, dp(500f), spell.color, dp(14f), 0.9f)
+                ps.sparks(x, y, 60, dp(900f), spell.glow, dp(2.5f), 0.5f)
+                SoundEngine.playSpell(spell)
             }
         }
         fx.addRing(x, y, dp(20f), dp(160f), spell.color, 0.5f, dp(6f))
@@ -438,6 +455,13 @@ class TrainingScene(
         canvas.drawText(hint, w / 2f, demoY + demoSize * 0.62f + dp(84f), text)
         text.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), 0.6f)
         canvas.drawText("הנקודה המהבהבת = נקודת ההתחלה", w / 2f, demoY + demoSize * 0.62f + dp(106f), text)
+        // The lesson: what the spell does and how to use it.
+        text.textSize = dp(13f)
+        text.color = ParticleSystem.withAlpha(target.glow, 0.85f)
+        var ly = demoY + demoSize * 0.62f + dp(132f)
+        canvas.drawText("${target.role.hebrewName} · ${target.elements.joinToString(" / ") { it.hebrewName }}", w / 2f, ly, text)
+        text.color = 0xBBFFFFFF.toInt()
+        for (line in wrap(target.description, w * 0.88f)) { ly += dp(18f); canvas.drawText(line, w / 2f, ly, text) }
         screen.drawFlash(canvas, flashPaint)
     }
 

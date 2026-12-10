@@ -262,6 +262,9 @@ class MimicMech(b: BossBrain) : BossMech(b) {
                 foe.mana -= Spell.HEAL.manaCost
                 engine.healFoe(HEAL * k)
             }
+            // Expansion spells: attacks come back as weaker copies, the rest as a shield.
+            else -> if (s.isProjectile && s.damage > 0f) brain.cast(s, s.damage * 0.7f * k, s.travelTime.coerceIn(0.6f, 2f), mana = s.manaCost.coerceAtMost(40f))
+                else engine.bossDefend(Spell.SHIELD)
         }
     }
 

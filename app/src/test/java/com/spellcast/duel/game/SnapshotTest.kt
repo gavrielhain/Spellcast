@@ -85,6 +85,43 @@ class SnapshotTest {
         }
     }
 
+    /** Every expansion spell: in flight (attacks) or as a state on the caster, plus its outcome. */
+    @Test
+    fun newSpellMoments() {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        for (sp in Spell.entries.filter { !it.isClassic }) {
+            val engine = DuelEngine(Wizard("אני", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 60), Wizard("מורבק", Difficulty.HARD.robe, Difficulty.HARD.glow, 60))
+            val scene = DuelScene(context, engine, null, CastingSetup(null, InputMode.TOUCH), 60, false, {}).apply { activeSpells = Spell.entries }
+            fun run(frames: Int) = repeat(frames) { scene.update(1f / 60f, w, h) }
+            fun shot(name: String) { canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR); scene.draw(canvas, w, h); save(bmp, "s_${sp.id}_${sp.name.lowercase()}_$name") }
+            fun refill() { engine.me.mana = 100f; engine.foe.mana = 100f; engine.me.cooldowns.fill(0f); engine.foe.cooldowns.fill(0f) }
+            run(230); refill()
+            if (sp.isProjectile) {
+                engine.castLocal(sp, true)
+                run((sp.travelTime * 60 * 0.55f).toInt().coerceAtLeast(3)); shot("a_flight")
+                run((sp.travelTime * 60 * 0.45f).toInt() + 6); shot("b_impact")
+            } else {
+                // The foe gets it, so its state is drawn on the opponent; then my fireball tests it.
+                if (sp == Spell.CAGE || sp == Spell.STONE_WALL || sp == Spell.BLINK || sp == Spell.DECOY || sp == Spell.BUBBLE || sp == Spell.GRAVITY_WELL) {
+                    engine.castFoe(sp); run(4); refill()
+                    engine.castLocal(Spell.FIREBALL, true)
+                    run(30); shot("a_state")
+                    run(40); shot("b_outcome")
+                } else {
+                    if (sp == Spell.TIME_STOP || sp == Spell.WATER_WAVE) { engine.castFoe(Spell.FIREBALL); run(30) }
+                    if (sp == Spell.MANA_MAGNET || sp == Spell.BLOOD_PACT) engine.me.mana = 40f
+                    engine.castLocal(sp, true)
+                    run(8); shot("a_cast")
+                    run(50); shot("b_after")
+                }
+            }
+        }
+    }
+
     @Test
     fun duelMoments() {
         val dm = context.resources.displayMetrics

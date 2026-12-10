@@ -24,8 +24,13 @@ enum class Difficulty(
     MEDIUM("בינוני", "אלדרה", "מכשפת הסערה", 0xFF1E3F7A.toInt(), 0xFF8FD8FF.toInt(), 1.0f, 1.6f, 1.2f, 0.55f, 0.3f, 0.48f, 8, 160, 40, 0.3f),
     HARD("קשה", "מורבק", "אדון הצללים", 0xFF2A0F2E.toInt(), 0xFFFF3D5A.toInt(), 0.6f, 1.1f, 1.5f, 0.8f, 0.2f, 0.34f, 20, 250, 50, 0.5f);
 
+    /** The AI's spells: the classic ones of its level plus a few expansion spells. */
     val spells: List<Spell>
-        get() = Spell.entries.filter { it.unlockLevel <= level }
+        get() = Spell.classic.filter { it.unlockLevel <= level } + when (this) {
+            EASY -> emptyList()
+            MEDIUM -> listOf(Spell.WIND_BLADE, Spell.STONE_WALL)
+            HARD -> listOf(Spell.SHADOW_BOLT, Spell.EARTHQUAKE, Spell.THORNS, Spell.BUBBLE)
+        }
 
     /** Chance to follow a spell with a partner on purpose for a named combo. */
     val namedComboChance: Float
@@ -118,6 +123,8 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
         // A steam cloud on the AI hides incoming spells: it reacts later and less often.
         val blinded = foe.steam > 0f
         for (p in engine.incoming(Side.FOE)) {
+            // Spells hidden by a Sandstorm are noticed only once they are close.
+            if (p.concealed) continue
             if (seen.add(p.id)) {
                 val chance = difficulty.defendChance * (if (p.spell == Spell.METEOR) 1.2f else 1f) * (if (blinded) 0.5f else 1f)
                 if (Random.nextFloat() < chance) {
@@ -131,7 +138,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
         for (r in ready) {
             pendingDefense.remove(r)
             val stillComing = engine.incoming(Side.FOE).any { it.id == r.second }
-            if (stillComing && foe.shield <= 0f && foe.vortex <= 0f) startDefense()
+            if (stillComing && foe.shield <= 0f && foe.vortex <= 0f && foe.wall <= 0f) startDefense()
         }
 
         if (drawing != null) {
@@ -167,7 +174,13 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
     private fun startDefense() {
         val canVortex = Spell.VORTEX in difficulty.spells && foe.mana >= Spell.VORTEX.manaCost &&
             foe.cooldowns[Spell.VORTEX.id] <= 0f && Random.nextFloat() < 0.4f
-        val spell = if (canVortex) Spell.VORTEX else Spell.SHIELD
+        val canWall = !canVortex && usable(Spell.STONE_WALL) && engine.incoming(Side.FOE).size >= 2 && Random.nextFloat() < 0.6f
+        val spell = when {
+            canVortex -> Spell.VORTEX
+            canWall -> Spell.STONE_WALL
+            !usable(Spell.SHIELD) && usable(Spell.STONE_WALL) -> Spell.STONE_WALL
+            else -> Spell.SHIELD
+        }
         if (foe.mana < spell.manaCost || foe.cooldowns[spell.id] > 0f) return
         startDrawing(spell, urgent = true)
     }
@@ -177,14 +190,16 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
         drawTime = 0f
         val base = when (spell) {
             Spell.SHIELD -> 0.35f
-            Spell.HEAL -> 0.3f
+            Spell.HEAL, Spell.WIND_BLADE -> 0.3f
             Spell.ICE -> 0.45f
             Spell.FIREBALL -> 0.6f
             Spell.LIGHTNING -> 0.7f
             Spell.VORTEX -> 0.6f
-            Spell.METEOR -> 1.1f
+            Spell.METEOR, Spell.NOVA -> 1.1f
+            else -> 0.55f
         }
-        drawTotal = base / difficulty.drawSpeed * (if (urgent) 0.8f else 1f)
+        // Thorns make the AI slower too.
+        drawTotal = base / difficulty.drawSpeed * (if (urgent) 0.8f else 1f) * (if (foe.rooted > 0f) 1.5f else 1f)
         foe.drawing = spell
         foe.drawProgress = 0f
     }
@@ -261,6 +276,11 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
         if (usable(Spell.FIREBALL) && exclude != Spell.FIREBALL) options.add(Spell.FIREBALL to 3f)
         if (usable(Spell.ICE) && exclude != Spell.ICE) options.add(Spell.ICE to (if (me.mana > 70f) 3f else 1.5f))
         if (usable(Spell.LIGHTNING) && exclude != Spell.LIGHTNING) options.add(Spell.LIGHTNING to (if (me.shield > 0f) 0.5f else 2.5f))
+        if (usable(Spell.WIND_BLADE) && exclude != Spell.WIND_BLADE) options.add(Spell.WIND_BLADE to (if (engine.incoming(Side.FOE).isNotEmpty()) 2f else 1f))
+        if (usable(Spell.SHADOW_BOLT) && exclude != Spell.SHADOW_BOLT) options.add(Spell.SHADOW_BOLT to (if (me.shield > 0f) 2.5f else 1.5f))
+        if (usable(Spell.EARTHQUAKE) && exclude != Spell.EARTHQUAKE && me.stun <= 0f) options.add(Spell.EARTHQUAKE to 1.2f)
+        if (usable(Spell.THORNS) && exclude != Spell.THORNS && me.rooted <= 0f) options.add(Spell.THORNS to 0.8f)
+        if (foe.hp < 60f && usable(Spell.BUBBLE) && foe.guard <= 0f) options.add(Spell.BUBBLE to 0.8f)
         if (options.isEmpty()) return null
         val total = options.sumOf { it.second.toDouble() }.toFloat()
         var r = Random.nextFloat() * total

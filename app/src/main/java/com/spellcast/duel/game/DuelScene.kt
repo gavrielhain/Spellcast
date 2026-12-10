@@ -128,6 +128,19 @@ class DuelScene(
     private val boss: BossBrain? = ai as? BossBrain
     /** Visuals of later bosses' mechanics (copies, darkness, bats...). */
     private val bossLayer: BossLayer? = boss?.let { BossLayer(this, it) }
+    /** Visuals of the expansion spells (walls, cages, curses...). */
+    private val spellFx = SpellVisuals(this)
+    /** The equipped loadout: the only spells the recognizer listens for. */
+    var activeSpells: List<Spell> = Spell.classic
+    /** The spell hint bar: expanded shows bigger shapes with names. */
+    @Volatile var hintsExpanded = false
+    /** Spells the player really owns (by level or boss); null = judge by level only. */
+    var ownedSpells: Set<Spell>? = null
+    /** Classic spells go by [playerLevel] (boss fights lend them); the rest must be owned. */
+    private fun unlocked(s: Spell): Boolean {
+        val owned = ownedSpells ?: return playerLevel >= s.unlockLevel
+        return s in owned || (s.isClassic && playerLevel >= s.unlockLevel)
+    }
     private val pose = BossPose()
     /** What the player did this match (daily challenges). */
     val stats = MatchStats()
@@ -206,7 +219,7 @@ class DuelScene(
         if (engine.phase.value != Phase.FIGHT) return
         val minSize = dp(if (src == InputSource.AIR) 50f else 40f)
         if (points.size < 3) return
-        val r = SpellRecognizer.recognize(points, minSize)
+        val r = SpellRecognizer.recognize(points, minSize, activeSpells)
         val last = points.last()
         if (r.spell == null) {
             onCastAttempt(null)
@@ -238,7 +251,7 @@ class DuelScene(
             if (d < bestD) { bestD = d; best = p }
         }
         val skull = best ?: return false
-        val fail = engine.castLocal(spell, playerLevel >= spell.unlockLevel, skull.id)
+        val fail = engine.castLocal(spell, unlocked(spell), skull.id)
         if (fail == null) { runeSpell = spell; runeSpell2 = null; runeLife = 1.4f }
         return true
     }
@@ -254,12 +267,12 @@ class DuelScene(
     private var aimLane = 0f
 
     private fun castSingle(spell: Spell) {
-        val fail = engine.castLocal(spell, playerLevel >= spell.unlockLevel, lane = if (spell.isProjectile) aimLane else 0f)
+        val fail = engine.castLocal(spell, unlocked(spell), lane = if (spell.isProjectile) aimLane else 0f)
         if (fail == null) { runeSpell = spell; runeSpell2 = null; runeLife = 1.4f }
     }
 
     private fun castDual(a: Spell, b: Spell) {
-        val fail = engine.castDualLocal(a, b, playerLevel >= a.unlockLevel, playerLevel >= b.unlockLevel, aimLane)
+        val fail = engine.castDualLocal(a, b, unlocked(a), unlocked(b), aimLane)
         if (fail == null) {
             runeSpell = a; runeSpell2 = b; runeLife = 1.8f
             return
@@ -327,6 +340,7 @@ class DuelScene(
         emitAmbient(sdt)
         input.update(sdt, fx)
         fx.update(sdt)
+        spellFx.update(sdt)
         if (runeLife > 0f) runeLife -= dt
         if (speechLife > 0f) speechLife -= dt
         blizzard = max(0f, blizzard - sdt)
@@ -501,6 +515,7 @@ class DuelScene(
                 screen.flash(0xFFFF6A20.toInt(), 0.35f)
                 fx.addText(w / 2f, h * 0.45f, "מטאור!", 0xFFFF6A20.toInt(), dp(56f), 1.2f)
             }
+            else -> spellFx.cast(e.side, spell, x, y)
         }
     }
 
@@ -708,6 +723,7 @@ class DuelScene(
         val x = pos[0]; val y = pos[1]
         val ps = fx.particles
         val onMe = e.side == Side.ME
+        if (spellFx.effect(e)) return
         when (e.fx) {
             Fx.STUN -> {
                 fx.addText(x, y + (if (onMe) -dp(120f) else dp(70f)), "מהומם!", 0xFFFFE04A.toInt(), dp(30f), 1.2f)
@@ -777,6 +793,7 @@ class DuelScene(
                 screen.shake(dp(24f))
                 SoundEngine.play(Sfx.BIG_BOOM, 0.8f)
             }
+            else -> Unit
         }
     }
 
@@ -851,6 +868,7 @@ class DuelScene(
             CastFail.COOLDOWN -> "${e.spell.hebrewName} עוד נטען..."
             CastFail.LOCKED -> "${e.spell.hebrewName} נפתח ברמה ${e.spell.unlockLevel}"
             CastFail.SEALED -> "${e.spell.hebrewName} קפוא! עוד ⁦${engine.me.sealed.toInt() + 1}⁩ שניות"
+            CastFail.NOT_FULL -> "נובה דורשת מאנה מלאה"
             CastFail.NOT_NOW, CastFail.DUAL_COOLDOWN, CastFail.DUAL_METEOR -> return
         }
         fx.addText(w / 2f, h * 0.68f, msg, 0xFFB8C4FF.toInt(), dp(22f), 1.2f, vy = -30f, pop = false)
@@ -927,6 +945,13 @@ class DuelScene(
                 }
                 damageText(x, y, e.damage, "")
                 hitFeedback(onMe, e.damage, spell)
+            }
+            Outcome.WALL, Outcome.DODGE, Outcome.DECOY, Outcome.CAUGHT -> {
+                spellFx.outcome(e, x, y)
+                if (e.damage > 0f) {
+                    damageText(x, y, e.damage, "")
+                    hitFeedback(onMe, e.damage, spell)
+                } else if (onMe && e.outcome != Outcome.DODGE) Haptics.block()
             }
         }
     }
@@ -1042,7 +1067,7 @@ class DuelScene(
                 screen.flash(0xFFFFB060.toInt(), 0.8f)
                 SoundEngine.play(Sfx.BIG_BOOM)
             }
-            else -> {
+            else -> if (!spellFx.hitBurst(spell, x, y, k)) {
                 ps.burst(x, y, (80 * k).toInt(), dp(400f), spell.color, dp(12f), 0.7f)
                 SoundEngine.play(Sfx.HIT)
             }
@@ -1137,6 +1162,7 @@ class DuelScene(
         val ps = fx.particles
         for (p in engine.projectiles) {
             if ((bossLayer?.shotAlpha(p) ?: 1f) < 0.5f) continue
+            if (p.from == Side.FOE && p.concealed) continue
             projectilePos(p, pos)
             val x = pos[0]; val y = pos[1]
             val n = max(1, (dt * 240f).toInt())
@@ -1238,7 +1264,7 @@ class DuelScene(
                     0.7f, dp(28f), dp(4f), 0xFFFFE070.toInt(), 0xFFFF2010.toInt(), 1.2f, -dp(40f))
                 if (Random.nextFloat() < 0.25f) ps.smoke(x, y, 1, dp(30f), 0xFF2A1A1A.toInt(), 1.4f)
             }
-            else -> Unit
+            else -> spellFx.trail(spell, x, y, n, k)
         }
     }
 
@@ -1374,6 +1400,7 @@ class DuelScene(
             WizardArt.draw(canvas, foeX, foeY, s, foe.robe, foe.glow, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f)
         }
         drawDefenses(canvas, Side.FOE)
+        spellFx.drawStates(canvas, Side.FOE)
         // AI tell: the rune it is drawing.
         foe.drawing?.let { sp ->
             val tx = foeX - dp(120f)
@@ -1389,11 +1416,13 @@ class DuelScene(
         WizardArt.glowSprite(canvas, meX, meY - dp(20f), dp(50f) * pulse, me.glow, 0.35f)
         WizardArt.glowSprite(canvas, meX, meY - dp(20f), dp(16f) * pulse, me.glow, 0.9f)
         drawDefenses(canvas, Side.ME)
+        spellFx.drawStates(canvas, Side.ME)
 
         bossLayer?.drawUnder(canvas)
         drawProjectiles(canvas)
         fx.drawOver(canvas)
         drawComboStates(canvas)
+        spellFx.drawOverlays(canvas)
         bossLayer?.drawDarkness(canvas)
         input.draw(canvas, dp(5f))
         input.drawHandCursors(canvas, density, add)
@@ -1525,6 +1554,11 @@ class DuelScene(
         for (p in engine.projectiles) {
             val vis = bossLayer?.shotAlpha(p) ?: 1f
             if (vis < 0.03f) continue
+            if (p.from == Side.FOE && p.concealed) {
+                projectilePos(p, pos)
+                spellFx.drawConcealed(canvas, pos[0], pos[1])
+                continue
+            }
             val save = if (vis < 0.99f) canvas.saveLayerAlpha(0f, 0f, w.toFloat(), h.toFloat(), (vis * 255).toInt()) else -1
             drawProjectile(canvas, p)
             if (save >= 0) canvas.restoreToCount(save)
@@ -1643,7 +1677,7 @@ class DuelScene(
                 canvas.drawCircle(x, y, dp(30f) * grow, addStroke)
                 WizardArt.glowSprite(canvas, x - dp(6f), y - dp(6f), dp(20f) * grow, 0xFFFFD27A.toInt(), 0.8f)
             }
-            else -> WizardArt.glowSprite(canvas, x, y, dp(30f) * k, spell.color, 1f)
+            else -> if (!spellFx.drawShot(canvas, p, spell, x, y, k)) WizardArt.glowSprite(canvas, x, y, dp(30f) * k, spell.color, 1f)
         }
     }
 
@@ -1945,7 +1979,7 @@ class DuelScene(
         text.color = 0xDDFFFFFF.toInt()
         canvas.drawText("${me.hp.toInt()} ❤   ${me.mana.toInt()} ✦", w / 2f, by - dp(6f), text)
 
-        drawSpellChips(canvas, by - dp(42f))
+        drawSpellChips(canvas, by - dp(if (hintsExpanded) 62f else 42f))
 
         // Recognized rune in the corner.
         val rs = runeSpell
@@ -2016,7 +2050,7 @@ class DuelScene(
         val me = engine.me
         val last = me.lastSpell ?: return
         if (engine.time - me.lastCastAt > Spell.COMBO_WINDOW || engine.phase.value != Phase.FIGHT) return
-        val partners = Spell.entries.filter { it != last && playerLevel >= it.unlockLevel }
+        val partners = activeSpells.filter { it != last && unlocked(it) }
         if (partners.isEmpty()) return
         val combos = partners.mapNotNull { Combo.of(last, it) }.filter { me.comboCooldowns[it.ordinal] <= 0f }
         if (combos.isEmpty()) return
@@ -2097,16 +2131,17 @@ class DuelScene(
     }
 
     private fun drawSpellChips(canvas: Canvas, y: Float) {
-        val spells = Spell.entries
-        val gap = min(dp(48f), w * 0.9f / spells.size)
-        val r = gap * 0.4f
+        val spells = activeSpells
+        val big = hintsExpanded
+        val gap = min(dp(if (big) 58f else 48f), w * 0.94f / spells.size)
+        val r = gap * (if (big) 0.44f else 0.4f)
         val total = gap * (spells.size - 1)
         val me = engine.me
         for ((i, sp) in spells.withIndex()) {
             // Right-to-left order.
             val cx = w / 2f + total / 2f - i * gap
-            val unlocked = playerLevel >= sp.unlockLevel
-            val affordable = me.mana >= sp.manaCost
+            val unlocked = unlocked(sp)
+            val affordable = me.mana >= engine.costOf(me, sp)
             val cd = me.cooldowns[sp.id] / sp.cooldown
             paint.color = 0xB0140A24.toInt()
             canvas.drawCircle(cx, y, r, paint)
@@ -2128,6 +2163,11 @@ class DuelScene(
                 text.textSize = dp(10f)
                 text.color = 0xCCFFFFFF.toInt()
                 canvas.drawText("${sp.unlockLevel}", cx, y + dp(4f), text)
+            }
+            if (big) {
+                text.textSize = dp(10f)
+                text.color = if (unlocked) ParticleSystem.withAlpha(sp.glow, 0.95f) else 0x99FFFFFF.toInt()
+                canvas.drawText(sp.hebrewName, cx, y + r + dp(12f), text)
             }
             if (me.isSealed(sp)) drawSealedChip(canvas, cx, y, r, me.sealed)
             if (boss?.visuals?.foreseen == sp) {

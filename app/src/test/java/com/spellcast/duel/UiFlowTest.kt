@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onFirst
 import androidx.test.core.app.ApplicationProvider
@@ -32,12 +33,43 @@ class UiFlowTest {
 
     private fun waitText(text: String, timeoutMs: Long = 10_000) {
         println("STEP wait '$text' t=${System.currentTimeMillis() % 100000}")
-        rule.waitUntil(timeoutMs) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        try {
+            rule.waitUntil(timeoutMs) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: Throwable) {
+            // Show what is on screen instead.
+            val texts = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().flatMap { root ->
+                fun walk(n: androidx.compose.ui.semantics.SemanticsNode): List<String> =
+                    ((n.config.firstOrNull { e -> e.key == androidx.compose.ui.semantics.SemanticsProperties.Text }?.value as? List<*>)?.map { x -> x.toString() } ?: emptyList()) + n.children.flatMap { walk(it) }
+                walk(root)
+            }
+            println("STEP missing '$text'; on screen: $texts")
+            throw e
+        }
+    }
+
+    private var newSpellShot = false
+
+    /** Spells unlocked by level or boss wins are introduced on the menu; dismiss them one by one. */
+    private fun dismissNewSpells() {
+        var guard = 0
+        while (rule.onAllNodesWithText("✨ לחש חדש נפתח! ✨").fetchSemanticsNodes().isNotEmpty() && guard++ < 25) {
+            if (!newSpellShot) { runFrames(1); shot("new_spell"); newSpellShot = true }
+            // The exact button text ("הבא (עוד 6)", ..., "מעולה!") changes with every spell.
+            val names = (1..25).map { "הבא (עוד $it)" } + "מעולה!"
+            val label = names.firstOrNull { rule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() } ?: break
+            println("STEP dismiss '$label'")
+            rule.onAllNodesWithText(label)[0].performClick()
+            rule.waitUntil(5_000) { rule.onAllNodesWithText(label).fetchSemanticsNodes().isEmpty() }
+            runFrames(1)
+        }
     }
 
     private fun click(text: String) {
+        if (text != "תרגל עכשיו") dismissNewSpells()
         waitText(text)
         println("STEP click '$text'")
+        // Long screens scroll: bring the node into view first (no-op outside a scroller).
+        runCatching { rule.onAllNodesWithText(text)[0].performScrollTo() }
         rule.onAllNodesWithText(text)[0].performClick()
         rule.waitForIdle()
     }
@@ -90,8 +122,16 @@ class UiFlowTest {
         shot("training")
         back()
 
+        // My spells: three loadouts of seven.
+        click("ספר הלחשים שלי")
+        waitText("שם הערכה")
+        click("ערכה 2")
+        click("ברירת מחדל")
+        shot("loadout")
+        back()
+
         // Spellbook.
-        click("ספר לחשים")
+        click("לחשים ושילובים")
         waitText("כדור אש")
         shot("spellbook")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("ספר השילובים", substring = true))
@@ -222,6 +262,19 @@ class UiFlowTest {
         waitText("⚔ קרב בוסים")
         back()
         waitText("דו־קרב מקומי")
+
+        // Beating bosses unlocked spells early (introduced on the menu); equip one.
+        dismissNewSpells()
+        click("ספר הלחשים שלי")
+        waitText("שם הערכה")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("ברק"))
+        click("ברק") // take Lightning out to make room
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("רעידת אדמה"))
+        click("רעידת אדמה")
+        click("שמור והפעל")
+        runFrames(1)
+        shot("loadout_custom")
+        back()
 
         // Local duel: permission explanation first, then the lobby.
         click("דו־קרב מקומי")

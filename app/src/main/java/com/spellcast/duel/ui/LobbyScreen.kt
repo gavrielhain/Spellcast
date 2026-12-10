@@ -44,12 +44,12 @@ import com.spellcast.duel.net.NetMsg
 
 /** Host or join a local duel; confirm the connection with the authentication code. */
 @Composable
-fun LobbyScreen(profile: Profile, onBack: () -> Unit, onStart: () -> Unit, onArena: () -> Unit = {}) {
-    NearbyPermissionGate(onBack) { LobbyContent(profile, onBack, onStart, onArena) }
+fun LobbyScreen(profile: Profile, onBack: () -> Unit, onStart: () -> Unit, onArena: () -> Unit = {}, onLoadout: (() -> Unit)? = null) {
+    NearbyPermissionGate(onBack) { LobbyContent(profile, onBack, onStart, onArena, onLoadout) }
 }
 
 @Composable
-private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Unit, onArena: () -> Unit) {
+private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Unit, onArena: () -> Unit, onLoadout: (() -> Unit)?) {
     val context = LocalContext.current
     val nearby = remember { AppGraph.nearby(context) }
     val state by nearby.state.collectAsState()
@@ -85,6 +85,7 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
                         if (s is LinkState.Failed) Text(s.message, color = Palette.red, fontSize = 15.sp)
                         if (s is LinkState.Disconnected) Text("החיבור עם ${s.peerName} נותק.", color = Palette.red, fontSize = 15.sp)
                         ArenaChip(profile, label = "הזירה שלך (כשאתה פותח זירה)", onClick = onArena)
+                        LoadoutQuickSwitch(profile, onLoadout)
                         MagicButton("פתח זירה", sub = "החבר שלך יצטרף אליך", color = Palette.ember, height = 76.dp) { nearby.host(hello) }
                         MagicButton("הצטרף לזירה", sub = "מצא זירה שחבר פתח", color = Palette.cyan, height = 76.dp) { nearby.join(hello) }
                         Panel(Modifier.fillMaxWidth()) {

@@ -90,7 +90,8 @@ class SpellRecognizerTest {
                 x += vx; y += vy
                 pts.add(Pt(x, y))
             }
-            val r = SpellRecognizer.recognize(pts, 80f)
+            // The default loadout (the classic seven); SpellConfusionTest covers other loadouts.
+            val r = SpellRecognizer.recognize(pts, 80f, Spell.classic)
             if (r.spell != null) { accepted++; hits.merge(r.spell.name, 1, Int::plus) }
         }
         println("Scribbles accepted: $accepted / $n  $hits")

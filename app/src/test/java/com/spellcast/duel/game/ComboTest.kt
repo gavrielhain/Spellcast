@@ -138,7 +138,7 @@ class AllCombosTest {
         assertEquals(6, Combo.triples.size)
         assertEquals(27, Combo.entries.size)
         val seen = HashSet<Combo>()
-        for (x in Spell.entries) for (y in Spell.entries) {
+        for (x in Spell.classic) for (y in Spell.classic) {
             if (x == y) continue
             val c = Combo.of(x, y)!!
             assertEquals("order doesn't matter", c, Combo.of(y, x))

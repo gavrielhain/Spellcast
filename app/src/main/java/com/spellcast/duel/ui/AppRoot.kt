@@ -17,6 +17,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.spellcast.duel.audio.Sfx
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -57,7 +59,8 @@ object AppGraph {
 sealed class Screen {
     object Splash : Screen()
     object Menu : Screen()
-    object Training : Screen()
+    data class Training(val spell: com.spellcast.duel.game.Spell? = null) : Screen()
+    object Loadout : Screen()
     object AiSelect : Screen()
     data class AiDuel(val difficulty: Difficulty) : Screen()
     object Lobby : Screen()
@@ -113,21 +116,22 @@ fun AppRoot() {
                         if (!profile.created) nav.push(Screen.ProfileEdit(firstTime = true))
                     }
                     Screen.Menu -> MenuScreen(profile, nav)
-                    Screen.Training -> TrainingScreen(profile) { nav.back() }
-                    Screen.AiSelect -> AiSelectScreen(profile, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }) { nav.push(Screen.AiDuel(it)) }
+                    is Screen.Training -> TrainingScreen(profile, screen.spell) { nav.back() }
+                    Screen.Loadout -> LoadoutScreen(profile) { nav.back() }
+                    Screen.AiSelect -> AiSelectScreen(profile, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) }) { nav.push(Screen.AiDuel(it)) }
                     Screen.ArenaSelect -> ArenaSelectScreen(profile) { nav.back() }
                     is Screen.AiDuel -> AiDuelScreen(profile, screen.difficulty, onExit = { nav.home() })
-                    Screen.Lobby -> LobbyScreen(profile, onBack = { nav.back() }, onStart = { nav.push(Screen.NetDuel) }, onArena = { nav.push(Screen.ArenaSelect) })
+                    Screen.Lobby -> LobbyScreen(profile, onBack = { nav.back() }, onStart = { nav.push(Screen.NetDuel) }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) })
                     Screen.NetDuel -> NetDuelScreen(profile, onExit = { nav.home() })
                     Screen.Spellbook -> SpellbookScreen(profile) { nav.back() }
                     is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime) { nav.back() }
-                    Screen.Settings -> SettingsScreen(profile) { nav.back() }
+                    Screen.Settings -> SettingsScreen(profile, onLoadout = { nav.push(Screen.Loadout) }) { nav.back() }
                     Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { nav.push(Screen.BossRush) }) { b, hard ->
                         nav.push(Screen.BossIntro(b, hard))
                     }
-                    is Screen.BossIntro -> BossIntroScreen(profile, screen.boss, screen.hard, onBack = { nav.back() }) { d -> nav.replace(Screen.BossFight(screen.boss, d)) }
+                    is Screen.BossIntro -> BossIntroScreen(profile, screen.boss, screen.hard, onBack = { nav.back() }, onLoadout = { nav.push(Screen.Loadout) }) { d -> nav.replace(Screen.BossFight(screen.boss, d)) }
                     Screen.BossRush -> BossRushScreen(profile, onExit = { nav.back() })
-                    Screen.SurvivalLobby -> SurvivalLobbyScreen(profile, onBack = { nav.back() }, onStart = { nav.push(Screen.Survival) })
+                    Screen.SurvivalLobby -> SurvivalLobbyScreen(profile, onBack = { nav.back() }, onLoadout = { nav.push(Screen.Loadout) }, onStart = { nav.push(Screen.Survival) })
                     Screen.Survival -> SurvivalScreen(profile, onExit = { nav.back() })
                     Screen.Daily -> DailyScreen(profile, onBack = { nav.back() }) { goal ->
                         nav.push(
@@ -146,6 +150,17 @@ fun AppRoot() {
                 }
             }
             DailyToast()
+            // Newly unlocked spells are introduced one by one on the main menu.
+            val fresh = profile.newSpells
+            if (nav.current == Screen.Menu && profile.created && fresh.isNotEmpty()) {
+                val sp = fresh.first()
+                val scope = rememberCoroutineScope()
+                NewSpellOverlay(
+                    sp, fresh.size - 1,
+                    onTrain = { scope.launch { AppGraph.repo.markSpellsSeen(listOf(sp)) }; nav.push(Screen.Training(sp)) },
+                    onDone = { SoundEngine.play(Sfx.CLICK, 0.5f); scope.launch { AppGraph.repo.markSpellsSeen(listOf(sp)) } },
+                )
+            }
           }
         }
     }

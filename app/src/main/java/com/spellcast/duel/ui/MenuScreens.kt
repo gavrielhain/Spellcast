@@ -123,7 +123,7 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
             VerticalSpace(22.dp)
             DailyMenuButton(profile) { nav.push(Screen.Daily) }
             VerticalSpace(12.dp)
-            MagicButton("אימון", sub = "תרגל כל לחש עם הדגמה ודיוק", color = Palette.green) { nav.push(Screen.Training) }
+            MagicButton("אימון", sub = "תרגל כל לחש עם הדגמה ודיוק", color = Palette.green) { nav.push(Screen.Training()) }
             VerticalSpace(12.dp)
             MagicButton("מסע הקוסם", sub = "30 בוסים ב־5 פרקים – מהשוליה ועד אל הכאוס", color = Palette.gold) { nav.push(Screen.Campaign) }
             VerticalSpace(12.dp)
@@ -138,8 +138,10 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
             VerticalSpace(12.dp)
             MagicButton("דו־קרב מקומי", sub = "שני טלפונים, בלי אינטרנט", color = Palette.cyan) { nav.push(Screen.Lobby) }
             VerticalSpace(12.dp)
+            MagicButton("ספר הלחשים שלי", sub = "בחר 7 לחשים לקרב · ${profile.loadoutName(profile.activeLoadout)}", color = Palette.violet) { nav.push(Screen.Loadout) }
+            VerticalSpace(12.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MagicButton("ספר לחשים", Modifier.weight(1f), color = Palette.violet, height = 54.dp) { nav.push(Screen.Spellbook) }
+                MagicButton("לחשים ושילובים", Modifier.weight(1f), color = Palette.violet, height = 54.dp) { nav.push(Screen.Spellbook) }
                 MagicButton("הגדרות", Modifier.weight(1f), color = Palette.dim, height = 54.dp) { nav.push(Screen.Settings) }
             }
             VerticalSpace(20.dp)
@@ -187,12 +189,13 @@ fun WizardPortrait(robe: Int, glow: Int, modifier: Modifier) {
 }
 
 @Composable
-fun AiSelectScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit = {}, onPick: (Difficulty) -> Unit) {
+fun AiSelectScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit = {}, onLoadout: (() -> Unit)? = null, onPick: (Difficulty) -> Unit) {
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader("בחר יריב", onBack)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ArenaChip(profile, onClick = onArena)
+                LoadoutQuickSwitch(profile, onLoadout)
                 for (d in Difficulty.entries) {
                     Panel(
                         Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -242,14 +245,15 @@ fun SpellbookScreen(profile: Profile, onBack: () -> Unit) {
                             Column(Modifier.weight(1f)) {
                                 Text(s.hebrewName, style = glowStyle(Color(s.color), 22).copy(textAlign = TextAlign.Start))
                                 Text("צורה: ${s.shapeName}", color = Palette.text, fontSize = 14.sp)
-                                if (!unlocked) Text("🔒 נפתח ברמה ${s.unlockLevel}", color = Palette.gold, fontSize = 14.sp)
+                                Text("${s.role.hebrewName} · ${s.elements.joinToString("/") { it.hebrewName }}", color = Palette.dim, fontSize = 13.sp)
+                                if (!unlocked) Text("🔒 " + unlockText(s), color = Palette.gold, fontSize = 14.sp)
                             }
                         }
                         VerticalSpace(8.dp)
                         Text(s.description, color = Palette.text, fontSize = 14.sp)
                         VerticalSpace(6.dp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Stat("מאנה", s.manaCost.toInt().toString())
+                            Stat("מאנה", if (s == Spell.NOVA) ltr("100%") else s.manaCost.toInt().toString())
                             if (s.damage > 0f) Stat("נזק", s.damage.toInt().toString())
                             Stat("טעינה", "${s.cooldown} שנ׳")
                             if (s.isProjectile) Stat("מעוף", "${s.travelTime} שנ׳")
@@ -438,7 +442,7 @@ private fun ColorRow(colors: List<Int>, selected: Int, unlocked: (Int) -> Boolea
 }
 
 @Composable
-fun SettingsScreen(profile: Profile, onBack: () -> Unit) {
+fun SettingsScreen(profile: Profile, onLoadout: () -> Unit = {}, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val modelOk = remember { HandTracker.modelAvailable(context) }
@@ -473,6 +477,7 @@ fun SettingsScreen(profile: Profile, onBack: () -> Unit) {
                     )
                     if (!modelOk) Text("מודל זיהוי היד חסר בגרסה הזו – ההטלה תהיה במגע בלבד.", color = Palette.red, fontSize = 13.sp)
                 }
+                MagicButton("ספר הלחשים שלי", sub = "בחר את 7 הלחשים לקרב (עד 3 ערכות)", color = Palette.violet, height = 60.dp, onClick = onLoadout)
                 GraphicsQualityPanel(profile)
                 Panel(Modifier.fillMaxWidth()) {
                     ToggleRow("אפקטים קוליים", profile.sound) { v -> scope.launch { AppGraph.repo.setSound(v) } }

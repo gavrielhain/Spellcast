@@ -65,12 +65,12 @@ import kotlinx.coroutines.launch
 // ----------------------------------------------------------------------
 
 @Composable
-fun TrainingScreen(profile: Profile, onBack: () -> Unit) {
+fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val casting = remember { CastingSetup(HandTracker(context), profile.inputMode) }
     casting.mode = profile.inputMode
-    var target by remember { mutableStateOf(Spell.FIREBALL) }
+    var target by remember { mutableStateOf(initial ?: Spell.FIREBALL) }
     var dualLesson by remember { mutableStateOf(false) }
     var comboLesson by remember { mutableStateOf(false) }
     var successes by remember { mutableIntStateOf(0) }
@@ -135,7 +135,7 @@ fun TrainingScreen(profile: Profile, onBack: () -> Unit) {
                     Text("שילובים", color = Color(0xFFFF6AD5), fontSize = 11.sp)
                     Text("שיעור", color = Palette.dim, fontSize = 9.sp)
                 }
-                for (s in Spell.entries) {
+                for (s in Spell.entries.sortedBy { if (profile.isUnlocked(it)) 0 else it.unlockLevel }) {
                     val sel = s == target && !dualLesson && !comboLesson
                     Column(
                         Modifier.clip(RoundedCornerShape(14.dp))
@@ -222,6 +222,8 @@ internal fun duelScene(
     context: android.content.Context, engine: DuelEngine, ai: com.spellcast.duel.game.FoeBrain?, casting: CastingSetup,
     profile: Profile, nearby: NearbyDuel?, spellLevel: Int = profile.level,
     arena: com.spellcast.duel.game.Arena = profile.arena,
+    /** Boss fights: the classic spells are always on top of the loadout (bosses are built around them). */
+    bossFight: Boolean = false,
 ): DuelScene {
     val scope = kotlinx.coroutines.MainScope()
     return DuelScene(
@@ -232,6 +234,8 @@ internal fun duelScene(
         knownCombos = profile.discoveredCombos.toMutableSet()
         graphics = profile.graphics
         this.arena = arena
+        activeSpells = if (bossFight) (profile.equipped + Spell.classic).distinct() else profile.equipped
+        ownedSpells = profile.unlockedSpells.toSet()
         onComboPerformed = { c -> scope.launch { AppGraph.repo.recordCombo(c) } }
     }
 }
@@ -255,6 +259,17 @@ internal fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSet
     Box(Modifier.fillMaxSize().background(Palette.night)) {
         CastingCamera(casting)
         GameSurface(scene, Modifier.fillMaxSize()) { view = it }
+        // Collapsible hint bar: bigger spell shapes with their names.
+        var hints by remember { mutableStateOf(scene.hintsExpanded) }
+        Box(Modifier.fillMaxSize().padding(bottom = 2.dp, start = 8.dp), contentAlignment = Alignment.BottomStart) {
+            Text(
+                if (hints) "▾ הסתר צורות" else "▴ צורות הלחשים",
+                color = Palette.text.copy(alpha = 0.8f), fontSize = 11.sp,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x55000000))
+                    .clickable { hints = !hints; scene.hintsExpanded = hints; SoundEngine.play(Sfx.CLICK, 0.4f) }
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            )
+        }
         overlays()
     }
 }
