@@ -1,0 +1,595 @@
+package com.spellcast.duel.game
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.random.Random
+
+/** State of boss mechanics that the scene draws (darkness, strings, bats...). */
+class BossVisuals {
+    /** 0..1 darkness covering the arena (Shadow Lord). */
+    var darkness = 0f
+    /** Seconds left of the Puppeteer's strings (he copies what you cast). */
+    var strings = 0f
+    /** Bats latched onto the player. */
+    var bats = 0
+    /** 0..1 how hidden the boss is (Shadow Thief's smoke step). */
+    var vanish = 0f
+    /** 0..1 charge of the Shadow Lord's grabbing hands. */
+    var grab = 0f
+}
+
+/** One visible copy of the boss (Illusionist, Shadow Lord's split). */
+class BossFigure(var lane: Float, var real: Boolean) {
+    var alive = true
+    /** 0..1 fade-in after appearing. */
+    var appear = 0f
+    /** 0..1 golden shimmer that gives away the real one. */
+    var shimmer = 0f
+    /** 0..1 shatter animation after a fake was hit. */
+    var pop = 0f
+}
+
+/**
+ * Drives a boss: paced attacks with a visible rune tell, occasional shields and each boss's
+ * mechanic. Chapter 1 mechanics live here; later bosses plug in a [BossMech]. Public fields
+ * describe the mechanic's state for the scene to draw.
+ */
+class BossBrain(
+    val engine: DuelEngine,
+    val boss: Boss,
+    val difficulty: BossDifficulty = BossDifficulty.NORMAL,
+) : FoeBrain, BossRules {
+    override var onLine: ((String) -> Unit)? = null
+
+    /** What the boss is charging up (drawn as a telegraph). */
+    enum class Special {
+        BIG_STRIKE, MIRROR, HEAL, BREATH, DIVE, TAKEOFF,
+        // Chapter 2.
+        VANISH, PUPPET, SPLIT, BITE, SWARM, GRAB,
+    }
+
+    /** One-off mechanic moments for the scene (effects and sounds). */
+    enum class Cue {
+        MANA_STOLEN, ILLUSION_POP, SPELL_COPIED, BATS_CLEARED, BAT_LATCHED, SPELLS_GRABBED,
+        PHASE, FIRE_WEAK, LIFESTEAL, SPLIT, VANISHED,
+    }
+
+    var special: Special? = null
+        private set
+    /** Charge progress of [special], 0..1. */
+    var charge = 0f
+        private set
+    /** A warning for the player, shown big on screen. */
+    var warning: String? = null
+        private set
+    var warningLife = 0f
+        private set
+    /** Mirror Spirit: seconds left in the mirror state. */
+    var mirrored = 0f
+        private set
+    /** Dragon: 0 = on the ground, 1 = flying high. */
+    var altitude = 0f
+        private set
+    var dragonPhase = 1
+        private set
+    val enraged: Boolean get() = boss == Boss.DRAGON && dragonPhase == 3
+    /** Seconds of actual fighting (for stars and hints). */
+    var fightTime = 0f
+        private set
+    /** Fires once per special/attack so the scene can play effects: (kind, true when released). */
+    var onSpecial: ((Special, Boolean) -> Unit)? = null
+    /** Mechanic moments: (cue, lane, amount). */
+    var onCue: ((Cue, Float, Float) -> Unit)? = null
+
+    val visuals = BossVisuals()
+    /** Copies of the boss on screen; empty = the boss alone in the center. */
+    val figures = ArrayList<BossFigure>()
+
+    /** The plug-in mechanic of a boss after chapter 1. */
+    val mech: BossMech? = BossMech.create(this)
+
+    /** Current phase (1-based) of a multi-phase boss. */
+    val phase: Int get() = if (boss == Boss.DRAGON) dragonPhase else mech?.phase ?: 1
+    /** HP fractions where the boss changes phase (shown on the HP bar). */
+    val phaseMarkers: List<Float> get() = if (boss == Boss.DRAGON) listOf(PHASE2, PHASE3) else mech?.phaseMarkers ?: emptyList()
+
+    internal val foe get() = engine.foe
+    internal val me get() = engine.me
+
+    private var attackTimer = 2.2f
+    private var specialTimer = 999f
+    private var specialTime = 0f
+    private var specialTotal = 1f
+    private var drawing: Spell? = null
+    private var drawTime = 0f
+    private var drawTotal = 1f
+    private val queued = ArrayList<Pair<Float, () -> Unit>>()
+    private val seen = HashSet<Int>()
+    private val pendingDefense = ArrayList<Pair<Float, Int>>()
+    private var lineCooldown = 0f
+    private var saidLowHp = false
+    private var ritualHp = 0f
+    private var landedTimer = 0f
+    private var flyTimer = 0f
+    private var hintTimer = HINT_FIRST
+    /** Player projectiles cast while the Mirror Spirit was mirrored (they will bounce back). */
+    private val doomed = HashSet<Int>()
+    private val knownMine = HashSet<Int>()
+
+    init {
+        engine.rules = this
+        setupStats()
+        specialTimer = firstSpecialDelay()
+    }
+
+    private fun setupStats() {
+        val hp = boss.maxHp * difficulty.hpK
+        foe.maxHp = hp
+        foe.hp = hp
+        foe.ghostHp = hp
+        foe.maxMana = BOSS_MANA
+        foe.manaRegen = BOSS_MANA_REGEN
+    }
+
+    fun reset() {
+        setupStats()
+        special = null; charge = 0f; warning = null; warningLife = 0f
+        mirrored = 0f; altitude = 0f; dragonPhase = 1; fightTime = 0f; hintTimer = HINT_FIRST
+        attackTimer = 2.2f; specialTimer = firstSpecialDelay()
+        drawing = null; queued.clear(); seen.clear(); pendingDefense.clear()
+        saidLowHp = false; doomed.clear(); knownMine.clear(); landedTimer = 0f; flyTimer = 0f
+        figures.clear()
+        visuals.darkness = 0f; visuals.strings = 0f; visuals.bats = 0; visuals.vanish = 0f; visuals.grab = 0f
+        mech?.reset()
+    }
+
+    private fun firstSpecialDelay() = mech?.firstSpecial() ?: when (boss) {
+        Boss.LIGHTNING_LORD -> BIG_STRIKE_EVERY - BIG_STRIKE_CHARGE
+        Boss.MIRROR_SPIRIT -> 5f
+        Boss.NECROMANCER -> 4f
+        Boss.DRAGON -> 7f
+        else -> 999f
+    }
+
+    // ------------------------------------------------------------------
+    // Tools for mechanics
+    // ------------------------------------------------------------------
+
+    /** A boss attack with this fight's damage multiplier. */
+    fun cast(
+        spell: Spell, damage: Float, travel: Float, kind: ShotKind = ShotKind.NORMAL,
+        curve: Float = (Random.nextFloat() - 0.5f) * 1.2f, lane: Float = 0f, mana: Float = spell.manaCost,
+    ): Projectile? = engine.bossCast(spell, damage * difficulty.damageK, travel, kind, curve, lane, mana)
+
+    /** Runs [action] after [delay] seconds (cleared on reset). */
+    fun later(delay: Float, action: () -> Unit) { queued.add(delay to action) }
+
+    fun warn(text: String, seconds: Float) { warning = text; warningLife = seconds }
+
+    fun bark(line: String) { lineCooldown = 3f; onLine?.invoke(line) }
+
+    fun cue(c: Cue, lane: Float = 0f, amount: Float = 0f) { onCue?.invoke(c, lane, amount) }
+
+    /** Starts charging [sp] for [seconds] (normal attacks wait), with an optional warning. */
+    fun beginSpecial(sp: Special, seconds: Float, warningText: String? = null) {
+        special = sp
+        specialTime = 0f
+        specialTotal = seconds
+        charge = 0f
+        drawing = null
+        foe.drawing = null
+        if (warningText != null) warn(warningText, seconds)
+        onSpecial?.invoke(sp, false)
+    }
+
+    /** Cancels the special being charged (phase changes). */
+    fun cancelSpecial() { special = null; charge = 0f; drawing = null; foe.drawing = null }
+
+    /** The next special starts in [seconds]. */
+    fun nextSpecialIn(seconds: Float) { specialTimer = seconds }
+
+    /** The next special starts in [seconds] at the latest. */
+    fun specialWithin(seconds: Float) { specialTimer = min(specialTimer, seconds) }
+
+    /** Delays the next normal attack. */
+    fun delayAttack(seconds: Float) { attackTimer = max(attackTimer, seconds) }
+
+    /** Replaces the figures with [n] copies in random lanes; one of them is real. */
+    fun split(n: Int) {
+        figures.clear()
+        val lanes = when (n) {
+            2 -> listOf(-0.6f, 0.6f)
+            3 -> listOf(-1f, 0f, 1f)
+            else -> listOf(0f)
+        }
+        val real = Random.nextInt(lanes.size)
+        for ((i, l) in lanes.withIndex()) figures.add(BossFigure(l, i == real))
+        cue(Cue.SPLIT)
+    }
+
+    /** The figure a projectile in [lane] reaches, if any. */
+    fun figureAt(lane: Float): BossFigure? =
+        figures.filter { it.alive }.minByOrNull { abs(it.lane - lane) }?.takeIf { abs(it.lane - lane) < 0.5f }
+
+    /** Lane of the real figure (0 when the boss stands alone). */
+    val realLane: Float get() = figures.firstOrNull { it.real }?.lane ?: 0f
+
+    /** A random living figure's lane (attacks come from every copy). */
+    fun randomLane(): Float = figures.filter { it.alive }.randomOrNull()?.lane ?: 0f
+
+    // ------------------------------------------------------------------
+    // Lines
+    // ------------------------------------------------------------------
+
+    override fun say(m: AiLines.Moment, force: Boolean) {
+        if (!force && lineCooldown > 0f) return
+        if (!force && Random.nextFloat() > 0.5f) return
+        lineCooldown = 4f
+        onLine?.invoke(BossLines.pick(boss, m))
+    }
+
+    // ------------------------------------------------------------------
+    // Rules
+    // ------------------------------------------------------------------
+
+    override fun onPlayerHit(p: Projectile): Outcome? {
+        mech?.let { return it.onPlayerHit(p) }
+        if (boss == Boss.MIRROR_SPIRIT && (mirrored > 0f || p.id in doomed)) return Outcome.REFLECT
+        if (boss == Boss.DRAGON && altitude > 0.5f && !p.has(Spell.LIGHTNING)) return Outcome.MISS
+        return null
+    }
+
+    override fun damageToBoss(p: Projectile, damage: Float): Float = mech?.damageToBoss(p, damage) ?: damage
+
+    override fun onPlayerDamaged(p: Projectile, damage: Float, outcome: Outcome) { mech?.onPlayerDamaged(p, damage, outcome) }
+
+    override fun onPlayerCast(spell: Spell, p: Projectile?, combo: Combo?) { mech?.onPlayerCast(spell, p, combo) }
+
+    override fun preventKnockout(): Boolean = mech?.preventKnockout() ?: false
+
+    /** The Dragon is up in the air (only lightning hits). */
+    val flying: Boolean get() = altitude > 0.5f
+
+    // ------------------------------------------------------------------
+    // Update
+    // ------------------------------------------------------------------
+
+    override fun update(dt: Float) {
+        lineCooldown -= dt
+        warningLife = max(0f, warningLife - dt)
+        if (warningLife <= 0f) warning = null
+        for (f in figures) {
+            f.appear = min(1f, f.appear + dt * 2.5f)
+            if (!f.alive) f.pop = min(1f, f.pop + dt * 2f)
+        }
+        figures.removeAll { !it.alive && it.pop >= 1f }
+        if (engine.phase.value != Phase.FIGHT) { foe.drawing = null; return }
+        fightTime += dt
+
+        if (!saidLowHp && foe.hp < foe.maxHp * 0.3f) { saidLowHp = true; say(AiLines.Moment.LOW_HP, force = true) }
+        updateHint(dt)
+
+        // Delayed actions (burst spikes, ...).
+        if (queued.isNotEmpty()) {
+            val due = queued.filter { it.first <= dt }
+            queued.replaceAll { (it.first - dt) to it.second }
+            queued.removeAll { it.first <= 0f }
+            due.forEach { it.second() }
+        }
+
+        val m = mech
+        if (m != null) m.update(dt) else when (boss) {
+            Boss.MIRROR_SPIRIT -> updateMirror(dt)
+            Boss.DRAGON -> updateDragonPhases(dt)
+            else -> Unit
+        }
+        if (m?.defends ?: (boss != Boss.DRAGON && boss != Boss.MIRROR_SPIRIT)) planDefense(dt)
+
+        // The special timer runs all the time (the big strike really comes every 15 s).
+        if (special == null) specialTimer -= dt
+
+        // A special that is charging blocks normal attacks.
+        if (special != null) {
+            specialTime += dt
+            charge = (specialTime / specialTotal).coerceIn(0f, 1f)
+            if (special == Special.HEAL && foe.hp < ritualHp - 0.5f) {
+                special = null; charge = 0f
+                bark("לא! הטקס נשבר!")
+                warn("שברת את טקס הריפוי!", 1.6f)
+                return
+            }
+            if (specialTime >= specialTotal) releaseSpecial()
+            return
+        }
+
+        if (drawing != null) {
+            drawTime += dt
+            foe.drawProgress = (drawTime / drawTotal).coerceIn(0f, 1f)
+            if (drawTime >= drawTotal) {
+                val s = drawing!!
+                drawing = null
+                foe.drawing = null
+                if (m != null) m.fire(s) else fire(s)
+            }
+            return
+        }
+
+        if (specialTimer <= 0f && startSpecial()) return
+
+        attackTimer -= dt
+        if (attackTimer <= 0f) {
+            val (lo, hi) = m?.cadence() ?: cadence()
+            attackTimer = (lo + Random.nextFloat() * (hi - lo)) * difficulty.cadenceK
+            val s = m?.chooseAttack() ?: chooseAttack()
+            if (s != null) {
+                if (foe.mana >= s.manaCost) startDrawing(s)
+                else attackTimer = 0.4f // wait for mana
+            }
+        }
+    }
+
+    /** Shows the boss's hint when the player seems stuck (and again later if still stuck). */
+    private fun updateHint(dt: Float) {
+        hintTimer -= dt
+        if (hintTimer > 0f || warning != null || special != null) return
+        val bossFrac = foe.hp / foe.maxHp
+        val struggling = (fightTime > 40f && bossFrac > 0.75f) || (me.hp < me.maxHp * 0.35f && bossFrac > 0.5f)
+        if (!struggling) return
+        warn(boss.hint, 5f)
+        hintTimer = HINT_AGAIN
+    }
+
+    /** Seconds between attacks. */
+    private fun cadence(): Pair<Float, Float> = when (boss) {
+        Boss.FIRE_APPRENTICE -> 3.8f to 4.8f
+        Boss.ICE_WITCH -> 3.8f to 4.8f
+        Boss.LIGHTNING_LORD -> 2.4f to 3.2f
+        Boss.MIRROR_SPIRIT -> 2.4f to 3.2f
+        Boss.NECROMANCER -> 3.4f to 4.2f
+        Boss.DRAGON -> when {
+            dragonPhase == 3 -> 2.2f to 2.8f
+            flying -> 2.8f to 3.4f
+            else -> 3.0f to 3.8f
+        }
+        else -> 3.2f to 4f
+    }
+
+    private fun chooseAttack(): Spell? = when (boss) {
+        Boss.FIRE_APPRENTICE -> Spell.FIREBALL
+        Boss.ICE_WITCH -> Spell.ICE
+        Boss.LIGHTNING_LORD -> if (Random.nextFloat() < 0.8f) Spell.LIGHTNING else Spell.FIREBALL
+        Boss.MIRROR_SPIRIT -> if (mirrored > 0f) null else if (Random.nextBoolean()) Spell.ICE else Spell.FIREBALL
+        else -> Spell.FIREBALL
+    }
+
+    private fun startDrawing(spell: Spell) {
+        drawing = spell
+        drawTime = 0f
+        drawTotal = mech?.drawTime() ?: when (boss) {
+            Boss.FIRE_APPRENTICE -> 0.9f
+            Boss.LIGHTNING_LORD -> 0.35f
+            Boss.DRAGON -> if (enraged) 0.35f else 0.5f
+            else -> 0.6f
+        }
+        foe.drawing = spell
+        foe.drawProgress = 0f
+    }
+
+    /** Releases a normal attack (chapter 1). */
+    private fun fire(s: Spell) {
+        when (boss) {
+            Boss.FIRE_APPRENTICE -> cast(Spell.FIREBALL, 7f, 1.8f)
+            Boss.ICE_WITCH -> {
+                if (Random.nextFloat() < 0.4f) {
+                    // A burst of three ice spikes.
+                    bark(listOf("שלושה חודים, שלושה חורפים!", "רקדו, רסיסים!").random())
+                    for (i in 0 until 3) {
+                        val curve = (i - 1) * 0.5f
+                        queued.add(i * 0.3f to { cast(Spell.ICE, 3.5f, 1.5f, curve = curve, mana = 8f) })
+                    }
+                } else cast(Spell.ICE, 5f, 1.5f)
+            }
+            Boss.LIGHTNING_LORD -> if (s == Spell.LIGHTNING) cast(Spell.LIGHTNING, 4f, 0.65f) else cast(Spell.FIREBALL, 7f, 1.2f)
+            Boss.MIRROR_SPIRIT -> cast(s, 9f, 1.4f)
+            Boss.NECROMANCER -> cast(Spell.FIREBALL, 7f, 1.4f)
+            Boss.DRAGON -> cast(Spell.FIREBALL, if (enraged) 9f else 8f, if (flying) 1.1f else 1.3f)
+            else -> cast(s, 7f, 1.4f)
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Specials
+    // ------------------------------------------------------------------
+
+    private fun startSpecial(): Boolean {
+        mech?.let { return it.startSpecial() }
+        val sp: Special = when (boss) {
+            Boss.LIGHTNING_LORD -> Special.BIG_STRIKE
+            Boss.MIRROR_SPIRIT -> Special.MIRROR
+            Boss.NECROMANCER -> if (Random.nextFloat() < 0.55f || foe.hp > foe.maxHp * 0.85f) Special.MIRROR /* skulls */ else Special.HEAL
+            Boss.DRAGON -> when {
+                dragonPhase == 2 && flying -> Special.DIVE
+                dragonPhase == 2 -> Special.TAKEOFF
+                else -> Special.BREATH
+            }
+            else -> return false
+        }
+        // The Necromancer reuses MIRROR as "summon skulls" (no charge needed).
+        if (boss == Boss.NECROMANCER && sp == Special.MIRROR) {
+            summonSkulls()
+            specialTimer = 5.5f + Random.nextFloat() * 2f
+            return false
+        }
+        val total = when (sp) {
+            Special.BIG_STRIKE -> BIG_STRIKE_CHARGE
+            Special.MIRROR -> MIRROR_WARN
+            Special.HEAL -> 1.8f
+            Special.BREATH -> if (enraged) 1.2f else 1.6f
+            Special.DIVE -> 1.4f
+            Special.TAKEOFF -> 1.5f
+            else -> 1f
+        }
+        if (sp == Special.HEAL) ritualHp = foe.hp
+        when (sp) {
+            Special.BIG_STRIKE -> bark(listOf("השמיים, תנו לי כוח!", "הרגש את הסערה!").random())
+            Special.HEAL -> bark("נשמות, החזירו לי את כוחי...")
+            Special.BREATH -> bark(listOf("בער!", "האש העתיקה תאכל אותך!").random())
+            Special.TAKEOFF -> bark("השמיים שייכים לי!")
+            else -> Unit
+        }
+        beginSpecial(sp, total, when (sp) {
+            Special.BIG_STRIKE -> "ברק ענק נטען – הרם מגן!"
+            Special.MIRROR -> "הרוח מתחילה לנצנץ..."
+            Special.HEAL -> "טקס ריפוי! פגע בו כדי לשבור אותו!"
+            Special.BREATH -> "הדרקון שואף אוויר – הרם מגן!"
+            Special.DIVE -> "הדרקון צולל – הרם מגן!"
+            Special.TAKEOFF -> "הדרקון ממריא! באוויר רק ברק פוגע בו!"
+            else -> null
+        })
+        if (sp == Special.TAKEOFF) warningLife = 2.5f
+        return true
+    }
+
+    private fun releaseSpecial() {
+        val sp = special ?: return
+        special = null
+        charge = 0f
+        val m = mech
+        if (m != null) {
+            m.releaseSpecial(sp)
+            onSpecial?.invoke(sp, true)
+            return
+        }
+        when (sp) {
+            Special.BIG_STRIKE -> {
+                cast(Spell.LIGHTNING, BIG_STRIKE_DAMAGE, 0.5f, ShotKind.BIG_STRIKE, curve = 0f, mana = 30f)
+                specialTimer = BIG_STRIKE_EVERY - BIG_STRIKE_CHARGE
+            }
+            Special.MIRROR -> {
+                mirrored = MIRROR_TIME
+                bark(listOf("עכשיו – הכול חוזר.", "הבט בעצמך.").random())
+                specialTimer = MIRROR_TIME + 3.5f + Random.nextFloat() * 1.5f
+            }
+            Special.HEAL -> {
+                engine.healFoe(NECRO_HEAL)
+                specialTimer = 3f + Random.nextFloat() * 2f
+            }
+            Special.BREATH -> {
+                cast(Spell.FIREBALL, BREATH_DAMAGE, 0.6f, ShotKind.BREATH, curve = 0f, mana = 30f)
+                specialTimer = if (enraged) 6f + Random.nextFloat() * 1.5f else 9f + Random.nextFloat() * 2f
+            }
+            Special.DIVE -> {
+                cast(Spell.FIREBALL, DIVE_DAMAGE, 0.8f, ShotKind.DIVE, curve = 0f, mana = 25f)
+                landedTimer = LANDED_TIME
+                specialTimer = 999f
+                queued.add(0.8f to { warn("הוא על הקרקע – תקוף עכשיו!", 2f) })
+            }
+            Special.TAKEOFF -> {
+                flyTimer = 0f
+                specialTimer = 7f + Random.nextFloat() * 2f
+            }
+            else -> Unit
+        }
+        onSpecial?.invoke(sp, true)
+    }
+
+    private fun summonSkulls() {
+        val n = if (foe.hp < foe.maxHp * 0.5f) 3 else 2
+        bark(listOf("קומו, גולגולות!", "העצמות רעבות.", "לכו אליו, ילדיי.").random())
+        warn("גולגולות! צייר לחש תוקף על גולגולת כדי לנפץ אותה", 2.2f)
+        for (i in 0 until n) {
+            val curve = (i - (n - 1) / 2f) * 0.9f + (Random.nextFloat() - 0.5f) * 0.2f
+            queued.add(i * 0.6f to { cast(Spell.FIREBALL, SKULL_DAMAGE, SKULL_TRAVEL, ShotKind.SKULL, curve, mana = 8f) })
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Chapter 1 mechanics
+    // ------------------------------------------------------------------
+
+    private fun updateMirror(dt: Float) {
+        if (mirrored > 0f) {
+            // Spells the player casts during the mirror state are doomed to bounce back.
+            for (p in engine.projectiles) if (p.from == Side.ME && knownMine.add(p.id)) doomed.add(p.id)
+            mirrored = max(0f, mirrored - dt)
+        } else {
+            for (p in engine.projectiles) if (p.from == Side.ME) knownMine.add(p.id)
+        }
+    }
+
+    private fun updateDragonPhases(dt: Float) {
+        val frac = foe.hp / foe.maxHp
+        if (dragonPhase == 1 && frac < PHASE2) {
+            dragonPhase = 2
+            cancelSpecial()
+            specialTimer = 0.5f // take off right away
+            bark("אתה... מעצבן אותי.")
+        } else if (dragonPhase == 2 && frac < PHASE3) {
+            dragonPhase = 3
+            cancelSpecial()
+            specialTimer = 3f
+            landedTimer = 0f
+            warn("הדרקון זועם!", 2.5f)
+            bark("די! עכשיו תראה זעם של אלף שנה!")
+            onSpecial?.invoke(Special.BREATH, false)
+        }
+        // Altitude follows the state: flying in phase 2 except while landed after a dive.
+        val wantUp = dragonPhase == 2 && landedTimer <= 0f && (special == null || special == Special.DIVE) && flyTimerReady()
+        val target = if (special == Special.DIVE) 0.7f - charge * 0.7f else if (wantUp) 1f else 0f
+        altitude += (target - altitude) * min(1f, dt * (if (special == Special.DIVE) 6f else 2f))
+        if (special == Special.TAKEOFF) altitude = max(altitude, charge)
+        if (landedTimer > 0f) {
+            landedTimer -= dt
+            if (landedTimer <= 0f && dragonPhase == 2) specialTimer = 0.3f // take off again
+        }
+        if (flying) flyTimer += dt
+    }
+
+    private fun flyTimerReady() = special != Special.TAKEOFF || charge > 0f
+
+    /** Bosses sometimes shield against the player's projectiles. */
+    private fun planDefense(dt: Float) {
+        val chance = (mech?.defenseChance ?: when (boss) {
+            Boss.FIRE_APPRENTICE -> 0.12f
+            Boss.ICE_WITCH -> 0.25f
+            Boss.LIGHTNING_LORD -> 0.2f
+            Boss.NECROMANCER -> 0.2f
+            else -> 0f
+        }) * (if (foe.steam > 0f) 0.5f else 1f)
+        for (p in engine.incoming(Side.FOE)) {
+            if (p.targetId >= 0 || !seen.add(p.id)) continue
+            if (Random.nextFloat() < chance) pendingDefense.add((0.35f + Random.nextFloat() * 0.35f) * (if (foe.steam > 0f) 2f else 1f) to p.id)
+        }
+        val ready = pendingDefense.filter { it.first <= 0f }
+        pendingDefense.replaceAll { (it.first - dt) to it.second }
+        for (r in ready) {
+            pendingDefense.remove(r)
+            if (special != null) continue
+            if (engine.incoming(Side.FOE).any { it.id == r.second } && foe.shield <= 0f && foe.vortex <= 0f) {
+                engine.bossDefend(if (boss == Boss.LIGHTNING_LORD && Random.nextFloat() < 0.3f) Spell.VORTEX else Spell.SHIELD)
+            }
+        }
+    }
+
+    companion object {
+        const val BIG_STRIKE_EVERY = 15f
+        const val BIG_STRIKE_CHARGE = 3f
+        const val BIG_STRIKE_DAMAGE = 20f
+        const val MIRROR_WARN = 0.9f
+        const val MIRROR_TIME = 2.2f
+        const val NECRO_HEAL = 18f
+        const val SKULL_DAMAGE = 6f
+        const val SKULL_TRAVEL = 4.5f
+        const val BREATH_DAMAGE = 15f
+        const val DIVE_DAMAGE = 16f
+        const val LANDED_TIME = 4.5f
+        const val PHASE2 = 0.65f
+        const val PHASE3 = 0.3f
+        /** Bosses follow the mana rules with a bigger pool and faster regen. */
+        const val BOSS_MANA = 150f
+        const val BOSS_MANA_REGEN = 16f
+        const val HINT_FIRST = 25f
+        const val HINT_AGAIN = 40f
+    }
+}

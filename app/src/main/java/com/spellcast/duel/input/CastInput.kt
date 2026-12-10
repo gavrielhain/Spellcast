@@ -58,6 +58,18 @@ class CastInput(private val onStroke: (points: List<Pt>, source: InputSource, sl
     /** Trail color per slot (left hand / first finger, right hand / second finger). */
     val colors = intArrayOf(0xFF59C8FF.toInt(), 0xFFFFA040.toInt())
 
+    /** Calls [f] with every [step]-th point of the strokes being drawn (live = true) and fading out. */
+    fun forEachTrailPoint(step: Int, f: (x: Float, y: Float, live: Boolean) -> Unit) {
+        for (p in pens) {
+            var i = 0
+            while (i < p.n) { f(p.xs[i], p.ys[i], true); i += step }
+            if (p.fadeLife > 0f) {
+                i = 0
+                while (i < p.fadeN) { f(p.fadeXs[i], p.fadeYs[i], false); i += step }
+            }
+        }
+    }
+
     fun cursor(slot: Int): Cursor = pens[slot].cursor
     fun isDrawing(slot: Int) = pens[slot].drawing
     val anyDrawing: Boolean get() = pens.any { it.drawing }

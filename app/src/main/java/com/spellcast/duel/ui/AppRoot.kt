@@ -22,6 +22,7 @@ import com.spellcast.duel.audio.SoundEngine
 import com.spellcast.duel.data.Profile
 import com.spellcast.duel.data.ProfileRepository
 import com.spellcast.duel.game.Boss
+import com.spellcast.duel.game.BossDifficulty
 import com.spellcast.duel.game.Difficulty
 import com.spellcast.duel.net.NearbyDuel
 
@@ -52,7 +53,7 @@ sealed class Screen {
     object Settings : Screen()
     object Campaign : Screen()
     data class BossIntro(val boss: Boss) : Screen()
-    data class BossFight(val boss: Boss) : Screen()
+    data class BossFight(val boss: Boss, val difficulty: BossDifficulty = BossDifficulty.NORMAL) : Screen()
 }
 
 class Navigator(initial: Screen) {
@@ -101,8 +102,12 @@ fun AppRoot() {
                     is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime) { nav.back() }
                     Screen.Settings -> SettingsScreen(profile) { nav.back() }
                     Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }) { nav.push(Screen.BossIntro(it)) }
-                    is Screen.BossIntro -> BossIntroScreen(profile, screen.boss, onBack = { nav.back() }) { nav.replace(Screen.BossFight(screen.boss)) }
-                    is Screen.BossFight -> BossFightScreen(profile, screen.boss, onExit = { nav.back() })
+                    is Screen.BossIntro -> BossIntroScreen(profile, screen.boss, onBack = { nav.back() }) { d -> nav.replace(Screen.BossFight(screen.boss, d)) }
+                    is Screen.BossFight -> BossFightScreen(
+                        profile, screen.boss, screen.difficulty,
+                        onExit = { nav.back() },
+                        onRetryEasy = { nav.replace(Screen.BossFight(screen.boss, BossDifficulty.EASY)) },
+                    )
                 }
             }
         }

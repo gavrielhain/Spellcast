@@ -151,7 +151,7 @@ fun ProfileChip(profile: Profile, onClick: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(profile.name, color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                profile.title?.let { Text("🐉 $it", style = glowStyle(Palette.ember, 14, FontWeight.Bold).copy(textAlign = TextAlign.Start)) }
+                profile.title?.let { Text((com.spellcast.duel.game.Chapter.entries.lastOrNull { c -> profile.chapterDone(c) }?.emoji ?: "🐉") + " $it", style = glowStyle(Palette.ember, 14, FontWeight.Bold).copy(textAlign = TextAlign.Start)) }
                 Text("רמה ${profile.level}  •  ${profile.wins} ניצחונות", color = Palette.dim, fontSize = 13.sp)
                 VerticalSpace(6.dp)
                 XpBar(Progression.levelProgress(profile.xp), Modifier.fillMaxWidth())
@@ -378,7 +378,8 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onDone: () -> Unit) {
                         StatLine("דיוק הטלה", "${profile.accuracy}%  " + ltr("(${profile.castsRecognized}/${profile.castsAttempted})"))
                         StatLine("לחש אהוב", profile.favoriteSpell?.hebrewName ?: "—")
                         StatLine("מסע הקוסם", ltr("${profile.campaignProgress} / ${com.spellcast.duel.game.Boss.entries.size}"))
-                        StatLine("תואר", profile.title ?: "—")
+                        StatLine("כוכבי בוסים", ltr("${profile.totalStars} / ${com.spellcast.duel.game.Boss.entries.size * 3}"))
+                        StatLine("תארים", profile.chapterTitles.joinToString(" · ").ifEmpty { "—" })
                         StatLine("שילובים", "גילית ${profile.discoveredCombos.size} מתוך ${Combo.entries.size}")
                     }
                 }

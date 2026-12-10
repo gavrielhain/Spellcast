@@ -16,6 +16,8 @@ enum class Outcome { HIT, BLOCK, PIERCE, REFLECT, MISS }
 /** Special projectile kinds (bosses and combos). They change visuals and a few rules. */
 enum class ShotKind {
     NORMAL, BIG_STRIKE, SKULL, BREATH, DIVE,
+    /** Boss attacks from later chapters. */
+    DAGGER, BAT, SHADOW,
     /** Combo projectiles. */
     TORNADO, PHOENIX, SHOWER, BLACK_HOLE, LEGENDARY;
 
@@ -26,10 +28,18 @@ enum class ShotKind {
 /** A shield made by a combo hurts whoever hits it. */
 enum class ShieldMod { NONE, FLAME, STATIC, FROST }
 
-/** Boss-specific rules for the player's spells reaching the boss. */
+/** Boss-specific rules (campaign only). */
 interface BossRules {
     /** Return [Outcome.REFLECT] or [Outcome.MISS] to override normal resolution, or null. */
     fun onPlayerHit(p: Projectile): Outcome?
+    /** The damage the boss really takes from the player's [p] (after shields). */
+    fun damageToBoss(p: Projectile, damage: Float): Float = damage
+    /** A boss projectile reached the player: [outcome] and the [damage] taken. */
+    fun onPlayerDamaged(p: Projectile, damage: Float, outcome: Outcome) {}
+    /** The player cast [spell] ([p] = its projectile, [combo] = the named combo it made). */
+    fun onPlayerCast(spell: Spell, p: Projectile?, combo: Combo?) {}
+    /** The boss's HP reached 0: return true to keep fighting (revives, phases, twins). */
+    fun preventKnockout(): Boolean = false
 }
 
 enum class Phase { COUNTDOWN, FIGHT, KO, OVER }
@@ -43,7 +53,7 @@ enum class ComboFail { NO_MANA, COOLDOWN, REPEAT }
 enum class Fx { STUN, FREEZE, BURN, CLEANSE, DRAIN_BROKEN, SWALLOWED, DESTROYED, CHAIN_HIT, STARFALL, REBIRTH, ICE_AGE, BLIZZARD, BLACK_HOLE_BOOM, POISON }
 
 /** What an over-time tick came from (for its visuals). */
-enum class TickKind { FIRESTORM, BURN, PLASMA, POISON, SANCTUARY, DIVINE, DRAIN }
+enum class TickKind { FIRESTORM, BURN, PLASMA, POISON, SANCTUARY, DIVINE, DRAIN, BOSS }
 
 class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int) {
     /** Bosses have more HP than the usual 100. */
@@ -173,9 +183,16 @@ class Projectile(
         newId, spell, target, power, duration, -curve, reflected = true,
         baseDamage = baseDamage, combo = combo, comboK = comboK, partner = partner, dual = dual,
         kind = if (kind.keepsOnReflect) kind else ShotKind.NORMAL,
-    )
+    ).also { it.lane = lane }
 
     var t = 0f
+    /**
+     * Horizontal lane at the boss's end (0 = center, -1/1 = left/right copies). Player spells
+     * aimed at a boss copy and attacks thrown by a copy use it.
+     */
+    var lane = 0f
+    /** Lane drift per second (wind pushing the player's spells sideways). */
+    var drift = 0f
     /** Frozen in mid-air by Ice Age: seconds left. */
     var frozenFor = 0f
     /** Slowed to half speed by Blizzard: seconds left. */
@@ -186,7 +203,7 @@ class Projectile(
     val target: Side get() = from.other
     val progress: Float get() = min(1f, t / duration)
     /** Weak projectiles can be destroyed by a Fire Tornado. */
-    val weak: Boolean get() = (kind == ShotKind.NORMAL || kind == ShotKind.SKULL) && spell != Spell.METEOR
+    val weak: Boolean get() = (kind == ShotKind.NORMAL || kind == ShotKind.SKULL || kind == ShotKind.DAGGER || kind == ShotKind.BAT) && spell != Spell.METEOR
 }
 
 /** Everything the scene needs to react to (visuals, sound, haptics, stats). */
@@ -290,14 +307,14 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
      * The local player casts. Returns null on success or the reason it failed.
      * [targetId] aims a projectile spell at a boss skull instead of the boss.
      */
-    fun castLocal(spell: Spell, unlocked: Boolean, targetId: Int = -1): CastFail? {
+    fun castLocal(spell: Spell, unlocked: Boolean, targetId: Int = -1, lane: Float = 0f): CastFail? {
         val fail = check(me, spell, unlocked)
         if (fail != null) {
             events.add(GameEvent.Rejected(spell, fail))
             return fail
         }
         val id = newId()
-        val code = performCast(Side.ME, spell, id, elapsed = 0f, targetId = targetId)
+        val code = performCast(Side.ME, spell, id, elapsed = 0f, targetId = targetId, lane = lane)
         net?.sendCast(id, spell, null, code)
         return null
     }
@@ -318,11 +335,11 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
      * The local player casts two spells at once (one per hand). Both merge into one stronger
      * spell; a combo pair triggers 30% stronger (for 5 more mana). Returns null on success.
      */
-    fun castDualLocal(a: Spell, b: Spell, unlockedA: Boolean, unlockedB: Boolean): CastFail? {
+    fun castDualLocal(a: Spell, b: Spell, unlockedA: Boolean, unlockedB: Boolean, lane: Float = 0f): CastFail? {
         val fail = dualFailure(a, b, unlockedA, unlockedB)
         if (fail != null) return fail
         val id = newId()
-        val code = performDual(Side.ME, a, b, id, elapsed = 0f)
+        val code = performDual(Side.ME, a, b, id, elapsed = 0f, lane = lane)
         net?.sendCast(id, a, b, code)
         return null
     }
@@ -422,7 +439,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     }
 
     /** Applies a cast and returns its combo code ([Combo.NONE] or a named code). */
-    private fun performCast(side: Side, spell: Spell, id: Int, elapsed: Float, forcedCode: Int? = null, targetId: Int = -1): Int {
+    private fun performCast(side: Side, spell: Spell, id: Int, elapsed: Float, forcedCode: Int? = null, targetId: Int = -1, lane: Float = 0f): Int {
         val w = wizard(side)
         if (side == Side.ME || net == null) w.mana -= spell.manaCost
         val named: Combo? = if (forcedCode != null) {
@@ -459,17 +476,19 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                     targetId = if (aimed) targetId else -1,
                 )
                 p.t = min(elapsed, duration * 0.5f)
+                p.lane = lane
                 projectiles.add(p)
                 projectile = p
             }
         }
         if (named != null) applyCombo(side, named, 1f, id)
         events.add(GameEvent.Cast(side, spell, false, projectile, named, 1f))
+        if (side == Side.ME) rules?.onPlayerCast(spell, projectile, named)
         return named?.code ?: Combo.NONE
     }
 
     /** A dual cast: self spells apply stronger, projectile spells merge into one big projectile. */
-    private fun performDual(side: Side, a: Spell, b: Spell, id: Int, elapsed: Float, forcedCode: Int? = null): Int {
+    private fun performDual(side: Side, a: Spell, b: Spell, id: Int, elapsed: Float, forcedCode: Int? = null, lane: Float = 0f): Int {
         val w = wizard(side)
         if (side == Side.ME || net == null) w.mana -= a.manaCost + b.manaCost
         val named: Combo? = if (forcedCode != null) {
@@ -512,11 +531,16 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 dual = true,
             )
             p.t = min(elapsed, duration * 0.5f)
+            p.lane = lane
             projectiles.add(p)
             projectile = p
         }
         if (named != null) applyCombo(side, named, Combo.DUAL_K, id)
         events.add(GameEvent.Cast(side, a, false, projectile, named, Combo.DUAL_K, partner = b))
+        if (side == Side.ME) {
+            rules?.onPlayerCast(a, projectile, named)
+            if (b != a) rules?.onPlayerCast(b, projectile, null)
+        }
         return named?.code ?: Combo.NONE
     }
 
@@ -524,19 +548,30 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     // Bosses
     // ------------------------------------------------------------------
 
-    /** A boss attack: no mana or cooldown (the boss brain paces itself). Null if it can't. */
-    fun bossCast(spell: Spell, damage: Float, travel: Float, kind: ShotKind = ShotKind.NORMAL, curve: Float = (Random.nextFloat() - 0.5f) * 1.2f): Projectile? {
+    /**
+     * A boss attack. Bosses follow the mana rules with a bigger pool: [mana] is paid, and the
+     * attack doesn't happen without it (null). No cooldowns: the boss brain paces itself.
+     */
+    fun bossCast(
+        spell: Spell, damage: Float, travel: Float, kind: ShotKind = ShotKind.NORMAL,
+        curve: Float = (Random.nextFloat() - 0.5f) * 1.2f, lane: Float = 0f, mana: Float = spell.manaCost,
+    ): Projectile? {
         if (_phase.value != Phase.FIGHT || paused || !foe.canCast) return null
+        if (foe.mana < mana) return null
+        foe.mana -= mana
         foe.drawing = null
         val p = Projectile(newId(), spell, Side.FOE, 1f, travel, curve, reflected = false, baseDamage = damage, kind = kind)
+        p.lane = lane
         projectiles.add(p)
         events.add(GameEvent.Cast(Side.FOE, spell, false, p))
         return p
     }
 
-    /** The boss uses a self spell (shield / vortex) without mana. */
+    /** The boss uses a self spell (shield / vortex), paying its mana. */
     fun bossDefend(spell: Spell) {
         if (_phase.value != Phase.FIGHT || paused || !foe.canCast) return
+        if (foe.mana < spell.manaCost) return
+        foe.mana -= spell.manaCost
         foe.drawing = null
         when (spell) {
             Spell.SHIELD -> foe.shield = Spell.SHIELD_DURATION
@@ -551,6 +586,41 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         foe.hp = min(foe.maxHp, foe.hp + amount)
         events.add(GameEvent.Healed(Side.FOE, amount))
     }
+
+    /** Takes up to [amount] mana from [side] and returns how much was taken. */
+    fun drainMana(side: Side, amount: Float): Float {
+        val w = wizard(side)
+        val taken = min(w.mana, amount)
+        w.mana -= taken
+        return taken
+    }
+
+    /** Damage over time from a boss mechanic (bats, burning ground...). */
+    fun bossDot(side: Side, dmg: Float) {
+        if (_phase.value != Phase.FIGHT) return
+        dotDamage(side, dmg, TickKind.BOSS)
+    }
+
+    /** Direct damage to the boss outside a projectile (mechanics that hurt it). */
+    fun damageBoss(dmg: Float) {
+        if (_phase.value != Phase.FIGHT) return
+        applyDamage(Side.FOE, dmg)
+    }
+
+    /**
+     * The boss grabs the player's spell [p] in mid-air and throws it back (the player's
+     * shield or vortex handles it like any incoming spell).
+     */
+    fun stealProjectile(p: Projectile, travel: Float): Projectile? {
+        if (p.from != Side.ME || p !in projectiles) return null
+        projectiles.remove(p)
+        val back = p.reflectedCopy(newId(), travel)
+        projectiles.add(back)
+        return back
+    }
+
+    /** Removes a projectile without resolving it (cleared by a mechanic). */
+    fun removeProjectile(p: Projectile) { projectiles.remove(p) }
 
     // ------------------------------------------------------------------
     // Combo effects
@@ -936,6 +1006,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             if (p.frozenFor > 0f) { p.frozenFor -= dt; continue }
             val speed = if (p.slowFor > 0f) { p.slowFor -= dt; 0.5f } else 1f
             p.t += dt * speed
+            if (p.drift != 0f) p.lane += p.drift * dt * speed
             if (p.t >= p.duration) arrived.add(p)
         }
         comboInteractions()
@@ -1036,9 +1107,12 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 shatter = true
             }
         }
+        val r = rules
+        if (r != null && target == Side.FOE && damage > 0f) damage = r.damageToBoss(p, damage)
         applyDamage(target, damage)
         if (outcome == Outcome.HIT || outcome == Outcome.PIERCE) comboHit(p, target, damage)
         events.add(GameEvent.Impact(p, target, outcome, damage, reflection, shatter))
+        if (r != null && target == Side.ME) r.onPlayerDamaged(p, damage, outcome)
         if (target == Side.ME && net != null) net.sendImpact(p.id, outcome, damage, reflection?.id ?: -1)
     }
 
@@ -1062,7 +1136,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if (_phase.value != Phase.FIGHT) return
         val loser = when {
             me.hp <= 0f -> Side.ME
-            foe.hp <= 0f -> Side.FOE
+            foe.hp <= 0f -> if (rules?.preventKnockout() == true) return else Side.FOE
             else -> return
         }
         knockout(loser)

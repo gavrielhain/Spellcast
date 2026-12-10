@@ -1,0 +1,118 @@
+package com.spellcast.duel.game
+
+/** Hebrew taunts per boss and moment. */
+object BossLines {
+    private val lines: Map<Boss, Map<AiLines.Moment, List<String>>> = mapOf(
+        Boss.FIRE_APPRENTICE to mapOf(
+            AiLines.Moment.START to listOf("המורה שלי אמר שאני מוכן. אני... די בטוח שהוא התכוון לזה."),
+            AiLines.Moment.HIT_YOU to listOf("חם, נכון?!", "ראית? לא שרפתי את הגבות הפעם!", "בום! ...אני אוהב בום."),
+            AiLines.Moment.GOT_HIT to listOf("איי! זה לא היה בשיעור!", "היי! זה כמעט כיבה לי את האש!"),
+            AiLines.Moment.BLOCKED to listOf("מגן? זה בכלל מותר?", "אוף! עיגול טיפשי!"),
+            AiLines.Moment.LOW_HP to listOf("הגחלים שלי... מתקררות..."),
+            AiLines.Moment.WIN to listOf("ניצחתי! אני חייב לספר לכל הכיתה!"),
+            AiLines.Moment.LOSE to listOf("טוב... המסע שלך רק מתחיל. ושלי – נגמר בכוויה."),
+        ),
+        Boss.ICE_WITCH to mapOf(
+            AiLines.Moment.START to listOf("הרוח הקרה כבר מלטפת את הלחיים שלך."),
+            AiLines.Moment.HIT_YOU to listOf("קפא.", "הרגשת את הצמרמורת?", "הקרח זוכר כל פגיעה."),
+            AiLines.Moment.GOT_HIT to listOf("סדק... קטן.", "אש? באמת? כמה צפוי."),
+            AiLines.Moment.BLOCKED to listOf("הקרח שלי מנפץ אש.", "חשבת שלא אראה?"),
+            AiLines.Moment.LOW_HP to listOf("לא... האביב לא יבוא!"),
+            AiLines.Moment.WIN to listOf("עוד פסל קרח לאוסף שלי."),
+            AiLines.Moment.LOSE to listOf("החורף... נמס..."),
+        ),
+        Boss.LIGHTNING_LORD to mapOf(
+            AiLines.Moment.START to listOf("הסערה לא מחכה לאף אחד."),
+            AiLines.Moment.HIT_YOU to listOf("מהיר מדי בשבילך?", "זאפ!", "הרעם הוא המנגינה שלי."),
+            AiLines.Moment.GOT_HIT to listOf("ניצוץ קטן. לא יותר.", "אתה מעז?!"),
+            AiLines.Moment.BLOCKED to listOf("ברקים לא נעצרים. הם מחכים.", "מגן חמוד."),
+            AiLines.Moment.LOW_HP to listOf("הענן... מתפזר!"),
+            AiLines.Moment.WIN to listOf("הסערה עוברת. אתה לא."),
+            AiLines.Moment.LOSE to listOf("הרעם... שותק..."),
+        ),
+        Boss.MIRROR_SPIRIT to mapOf(
+            AiLines.Moment.START to listOf("אני רואה אותך. אני אתה."),
+            AiLines.Moment.HIT_YOU to listOf("הכאב שלך משתקף יפה.", "מכה במראה – מכה בעצמך."),
+            AiLines.Moment.GOT_HIT to listOf("סדק בזכוכית...", "תפסת אותי בין ההשתקפויות."),
+            AiLines.Moment.BLOCKED to listOf("כל מה שתטיל – יחזור.", "תודה על המתנה."),
+            AiLines.Moment.LOW_HP to listOf("המראה... נשברת!"),
+            AiLines.Moment.WIN to listOf("עכשיו אתה רק השתקפות."),
+            AiLines.Moment.LOSE to listOf("אלף רסיסים... ובכל אחד – אתה מנצח."),
+        ),
+        Boss.NECROMANCER to mapOf(
+            AiLines.Moment.START to listOf("קום, צבא העצמות. יש לנו אורח."),
+            AiLines.Moment.HIT_YOU to listOf("העצמות שלך כבר נשמעות לי.", "עוד צעד אל הקבר."),
+            AiLines.Moment.GOT_HIT to listOf("כאב הוא עבור החיים.", "אני כבר מת. נסה שוב."),
+            AiLines.Moment.BLOCKED to listOf("העצמות שלי לא נשברות כל כך מהר."),
+            AiLines.Moment.LOW_HP to listOf("לא! הנשמות... בורחות!"),
+            AiLines.Moment.WIN to listOf("קום... משרת חדש."),
+            AiLines.Moment.LOSE to listOf("המוות... גם הוא נגמר..."),
+        ),
+        Boss.DRAGON to mapOf(
+            AiLines.Moment.START to listOf("עוד יצור קטן עם מקל זוהר."),
+            AiLines.Moment.HIT_YOU to listOf("הלהבות שלי עתיקות מההרים.", "בער!", "קטן... ושביר."),
+            AiLines.Moment.GOT_HIT to listOf("שריטה על הקשקשים.", "אתה מעז לפגוע בי?!"),
+            AiLines.Moment.BLOCKED to listOf("מגן? גם אבות אבותיך ניסו."),
+            AiLines.Moment.LOW_HP to listOf("לא... לא אפול לקוסם בן תמותה!"),
+            AiLines.Moment.WIN to listOf("עוד שם שיישכח באפר."),
+            AiLines.Moment.LOSE to listOf("אחרי אלף שנה... מישהו ראוי. לך, קוטל הדרקון."),
+        ),
+        Boss.SHADOW_THIEF to mapOf(
+            AiLines.Moment.START to listOf("שקט... אני כבר מאחוריך."),
+            AiLines.Moment.HIT_YOU to listOf("תודה על המאנה!", "עוד קצת לכיס שלי.", "ראית את זה? גם אני לא."),
+            AiLines.Moment.GOT_HIT to listOf("אאוץ'! תפסת אותי!", "היי! זה היה הכיס הטוב שלי!"),
+            AiLines.Moment.BLOCKED to listOf("מגן? מה, אין לך כבר מה לגנוב?", "חכה, אני אמצא פרצה."),
+            AiLines.Moment.LOW_HP to listOf("זמן לברוח... איפה הצל שלי?!"),
+            AiLines.Moment.WIN to listOf("ועוד ארנק מלא נוסף לאוסף."),
+            AiLines.Moment.LOSE to listOf("קח... קח הכול בחזרה. רק תן לי ללכת."),
+        ),
+        Boss.PUPPETEER to mapOf(
+            AiLines.Moment.START to listOf("ההצגה מתחילה. ואתה – הבובה הראשית."),
+            AiLines.Moment.HIT_YOU to listOf("רקוד, בובה, רקוד!", "משיכה קטנה בחוט...", "מחיאות כפיים!"),
+            AiLines.Moment.GOT_HIT to listOf("נקרע לי חוט!", "זה לא היה בתסריט!"),
+            AiLines.Moment.BLOCKED to listOf("בובות לא אמורות להתגונן.", "מעניין... בובה עם רצון משלה."),
+            AiLines.Moment.LOW_HP to listOf("החוטים... מסתבכים!"),
+            AiLines.Moment.WIN to listOf("המסך יורד. איזו הצגה."),
+            AiLines.Moment.LOSE to listOf("הבובה... משכה בחוטים של הבובנאי..."),
+        ),
+        Boss.ILLUSIONIST to mapOf(
+            AiLines.Moment.START to listOf("אחת, שתיים, שלוש... ומי מאיתנו אמיתית?"),
+            AiLines.Moment.HIT_YOU to listOf("הפתעה!", "הסתכלת על הלא נכונה.", "קסם אמיתי!"),
+            AiLines.Moment.GOT_HIT to listOf("איך ידעת?!", "העיניים שלך חדות מדי."),
+            AiLines.Moment.BLOCKED to listOf("גם המגן שלך הוא אשליה?", "חכמה קטנה."),
+            AiLines.Moment.LOW_HP to listOf("ההשתקפויות... דוהות!"),
+            AiLines.Moment.WIN to listOf("ועכשיו... אני נעלמת."),
+            AiLines.Moment.LOSE to listOf("לפחות הנפילה שלי... הייתה אמיתית."),
+        ),
+        Boss.VAMPIRE to mapOf(
+            AiLines.Moment.START to listOf("ערב טוב. אני מקווה שאתה רעב... כי אני כן."),
+            AiLines.Moment.HIT_YOU to listOf("טעים!", "עוד טיפה אחת...", "מרענן."),
+            AiLines.Moment.GOT_HIT to listOf("חשבת שזה כואב לי?", "שריטה של בן תמותה."),
+            AiLines.Moment.BLOCKED to listOf("סבלנות. הלילה ארוך.", "מגן לא יחזיק עד הזריחה."),
+            AiLines.Moment.LOW_HP to listOf("האש! תרחיק ממני את האש!"),
+            AiLines.Moment.WIN to listOf("ארוחה מצוינת. תודה."),
+            AiLines.Moment.LOSE to listOf("השמש... עולה... בתוכך..."),
+        ),
+        Boss.BAT_KING to mapOf(
+            AiLines.Moment.START to listOf("ילדיי, יש לנו אורח לארוחת ערב!"),
+            AiLines.Moment.HIT_YOU to listOf("סקריייייי!", "הלהקה רעבה!", "כנפיים בכל מקום!"),
+            AiLines.Moment.GOT_HIT to listOf("הכתר שלי!", "אור! תכבה את האור!"),
+            AiLines.Moment.BLOCKED to listOf("הלהקה תמצא דרך.", "מחכים לך... בחושך."),
+            AiLines.Moment.LOW_HP to listOf("ילדיי! להגן על המלך!"),
+            AiLines.Moment.WIN to listOf("המערה שלי – הממלכה שלי."),
+            AiLines.Moment.LOSE to listOf("הלהקה... מתפזרת..."),
+        ),
+        Boss.SHADOW_LORD to mapOf(
+            AiLines.Moment.START to listOf("ברוך הבא לחושך. כאן אני המלך היחיד."),
+            AiLines.Moment.HIT_YOU to listOf("הצל בולע הכול.", "האור שלך מהבהב.", "הרגשת את הקור?"),
+            AiLines.Moment.GOT_HIT to listOf("סדק של אור?!", "אתה מעז להאיר כאן?!"),
+            AiLines.Moment.BLOCKED to listOf("מגן של אור... עוד ייכבה.", "גם החושך יודע לחכות."),
+            AiLines.Moment.LOW_HP to listOf("לא! האור... שורף!"),
+            AiLines.Moment.WIN to listOf("עוד כוכב שכבה."),
+            AiLines.Moment.LOSE to listOf("השחר... הגיע. לך, צייד הצללים."),
+        ),
+    )
+
+    fun pick(b: Boss, m: AiLines.Moment): String = lines[b]?.get(m)?.randomOrNull() ?: ""
+}
+

@@ -50,7 +50,18 @@ object BossArt {
             Boss.MIRROR_SPIRIT -> mirrorSpirit(canvas, cx, cy, s, time, hitFlash, casting, pose)
             Boss.NECROMANCER -> necromancer(canvas, cx, cy, s, time, hitFlash, casting, pose)
             Boss.DRAGON -> dragon(canvas, cx, cy, s, time, hitFlash, pose)
+            else -> if (!ShadowBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose)) {
+                WizardArt.draw(canvas, cx, cy, s, boss.robe, boss.glow, time, hitFlash, casting)
+            }
         }
+    }
+
+    /** How wide a boss is, relative to a wizard (portraits zoom out for wide ones). */
+    fun widthFactor(boss: Boss): Float = when (boss) {
+        Boss.DRAGON -> 360f / 210f
+        Boss.BAT_KING -> 330f / 210f
+        Boss.VAMPIRE, Boss.SHADOW_LORD -> 1.15f
+        else -> 1f
     }
 
     /** Wizard bob, matching [WizardArt.draw]. */

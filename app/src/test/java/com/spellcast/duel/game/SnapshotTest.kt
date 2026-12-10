@@ -214,6 +214,38 @@ class SnapshotTest {
                     engine.me.cooldowns.fill(0f); engine.castLocal(Spell.LIGHTNING, true)
                     until(600) { engine.phase.value == Phase.OVER }; run(60); shot("victory_fireworks")
                 }
+                Boss.SHADOW_THIEF -> {
+                    run(30); shot("idle")
+                    until(900) { engine.projectiles.any { it.kind == ShotKind.DAGGER && it.progress > 0.5f } }; shot("dagger")
+                    until(1200) { brain.special == BossBrain.Special.VANISH && brain.charge > 0.6f }; shot("vanish")
+                }
+                Boss.PUPPETEER -> {
+                    run(30); shot("idle")
+                    until(1200) { brain.visuals.strings > 2f }
+                    engine.castLocal(Spell.FIREBALL, true); run(30); shot("strings")
+                }
+                Boss.ILLUSIONIST -> {
+                    until(600) { brain.figures.size == 3 && brain.figures.any { it.real && it.shimmer > 0.7f } }; shot("copies")
+                    engine.foe.shield = 0f
+                    engine.castLocal(Spell.LIGHTNING, true, lane = brain.figures.first { !it.real }.lane)
+                    until(120) { brain.figures.any { !it.alive && it.pop > 0.2f } }; shot("fake_pop")
+                }
+                Boss.VAMPIRE -> {
+                    run(30); shot("idle")
+                    until(1200) { brain.special == BossBrain.Special.BITE && brain.charge > 0.7f }; shot("bite")
+                }
+                Boss.BAT_KING -> {
+                    run(30); shot("idle")
+                    until(1200) { engine.projectiles.count { it.kind == ShotKind.BAT && it.progress > 0.3f } >= 3 }; shot("swarm")
+                    until(400) { brain.visuals.bats >= 2 }; run(20); shot("latched")
+                }
+                Boss.SHADOW_LORD -> {
+                    run(120); engine.castLocal(Spell.FIREBALL, true); run(30); shot("darkness")
+                    engine.foe.hp = engine.foe.maxHp * 0.6f
+                    until(600) { brain.figures.size == 3 && brain.figures.any { it.real && it.shimmer > 0.7f } }; run(10); shot("split")
+                    engine.foe.hp = engine.foe.maxHp * 0.3f
+                    until(1200) { brain.special == BossBrain.Special.GRAB && brain.charge > 0.75f }; shot("grab")
+                }
             }
         }
     }

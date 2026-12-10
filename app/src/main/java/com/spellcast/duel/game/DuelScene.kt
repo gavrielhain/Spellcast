@@ -60,17 +60,20 @@ class DuelScene(
     private val onCastAttempt: (Spell?) -> Unit,
     private val latencyMs: () -> Int = { -1 },
 ) : Scene {
-    private val density = context.resources.displayMetrics.density
+    internal val density = context.resources.displayMetrics.density
     val fx = EffectLayer()
     val screen = ScreenFx()
     private val sky = SkyBackground()
-    private val input = CastInput { pts, src, slot -> onStroke(pts, src, slot) }
+    internal val input = CastInput { pts, src, slot -> onStroke(pts, src, slot) }
     private val handPen = TwoHandPen(input)
     private val dualCaster = DualCaster()
     private var announcedDowngrade = false
-    private var time = 0f
-    private var w = 1
-    private var h = 1
+    internal var time = 0f
+        private set
+    internal var w = 1
+        private set
+    internal var h = 1
+        private set
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val add = FxAssets.additive()
@@ -109,6 +112,8 @@ class DuelScene(
 
     /** Non-null in a campaign boss fight. */
     private val boss: BossBrain? = ai as? BossBrain
+    /** Visuals of later bosses' mechanics (copies, darkness, bats...). */
+    private val bossLayer: BossLayer? = boss?.let { BossLayer(this, it) }
     private val pose = BossPose()
     /** Seconds of victory fireworks left (after beating a boss). */
     private var fireworks = 0f
@@ -118,6 +123,7 @@ class DuelScene(
     init {
         ai?.onLine = { line -> speech = line; speechLife = 3f }
         boss?.onSpecial = { sp, released -> onBossSpecial(sp, released) }
+        boss?.onCue = { c, lane, amount -> bossLayer?.onCue(c, lane, amount) }
     }
 
     fun say(line: String) { speech = line; speechLife = 3f }
@@ -126,24 +132,27 @@ class DuelScene(
     // Layout helpers
     // ------------------------------------------------------------------
 
-    private fun dp(v: Float) = v * density
-    private val foeX get() = w / 2f
-    private val foeY get() = h * 0.21f - (boss?.altitude ?: 0f) * h * 0.05f
-    private val foeGroundY get() = h * 0.21f + dp(78f)
-    private val meX get() = w / 2f
-    private val meY get() = h * 0.83f
+    internal fun dp(v: Float) = v * density
+    internal val foeX get() = w / 2f
+    internal val foeY get() = h * 0.21f - (boss?.altitude ?: 0f) * h * 0.05f
+    internal val foeGroundY get() = h * 0.21f + dp(78f)
+    internal val meX get() = w / 2f
+    internal val meY get() = h * 0.83f
+    /** Horizontal distance between boss copies (lanes -1, 0, 1). */
+    internal val laneW get() = w * 0.3f
     private val topPad get() = dp(30f)
 
     private fun target(side: Side, out: FloatArray) {
-        if (side == Side.FOE) { out[0] = foeX; out[1] = foeY + dp(10f) } else { out[0] = meX; out[1] = meY }
+        if (side == Side.FOE) { out[0] = foeX + (boss?.realLane ?: 0f) * laneW; out[1] = foeY + dp(10f) } else { out[0] = meX; out[1] = meY }
     }
 
     /** Current position of a projectile on its curved path. */
-    private fun projectilePos(p: Projectile, out: FloatArray) {
+    internal fun projectilePos(p: Projectile, out: FloatArray) {
         val t = p.progress
         val sx: Float; val sy: Float; val ex: Float; val ey: Float
-        if (p.from == Side.ME) { sx = meX; sy = meY - dp(20f); ex = foeX; ey = foeY + dp(10f) }
-        else { sx = foeX + dp(48f); sy = foeY - dp(40f); ex = meX; ey = meY }
+        val lx = p.lane * laneW
+        if (p.from == Side.ME) { sx = meX; sy = meY - dp(20f); ex = foeX + lx; ey = foeY + dp(10f) }
+        else { sx = foeX + lx + dp(48f); sy = foeY - dp(40f); ex = meX; ey = meY }
         if (p.spell == Spell.METEOR) {
             // Meteors fall from the sky onto the target.
             val dir = if (p.curve >= 0f) 1f else -1f
@@ -185,6 +194,7 @@ class DuelScene(
         } else {
             onCastAttempt(r.spell)
             if (r.spell.travelTime > 0f && aimAtSkull(points, r.spell)) return
+            if (r.spell.travelTime > 0f) bossLayer?.let { aimLane = it.aimLane(points) }
         }
         perform(dualCaster.stroke(r.spell, slot, input.isDrawing(1 - slot)))
     }
@@ -216,13 +226,16 @@ class DuelScene(
         }
     }
 
+    /** Lane of the boss copy the last stroke was drawn over. */
+    private var aimLane = 0f
+
     private fun castSingle(spell: Spell) {
-        val fail = engine.castLocal(spell, playerLevel >= spell.unlockLevel)
+        val fail = engine.castLocal(spell, playerLevel >= spell.unlockLevel, lane = if (spell.isProjectile) aimLane else 0f)
         if (fail == null) { runeSpell = spell; runeSpell2 = null; runeLife = 1.4f }
     }
 
     private fun castDual(a: Spell, b: Spell) {
-        val fail = engine.castDualLocal(a, b, playerLevel >= a.unlockLevel, playerLevel >= b.unlockLevel)
+        val fail = engine.castDualLocal(a, b, playerLevel >= a.unlockLevel, playerLevel >= b.unlockLevel, aimLane)
         if (fail == null) {
             runeSpell = a; runeSpell2 = b; runeLife = 1.8f
             return
@@ -282,6 +295,7 @@ class DuelScene(
             ai?.update(sdt)
         }
         updateBoss(sdt)
+        bossLayer?.update(sdt)
         handleEvents()
         emitProjectileTrails(sdt)
         emitAmbient(sdt)
@@ -382,6 +396,7 @@ class DuelScene(
                 SoundEngine.play(Sfx.WHOOSH, 1f, 0.5f)
                 screen.shake(dp(10f))
             }
+            else -> bossLayer?.onSpecial(sp, released)
         }
     }
 
@@ -815,13 +830,21 @@ class DuelScene(
 
     private fun onImpact(e: GameEvent.Impact) {
         target(e.target, pos)
+        if (e.target == Side.FOE) pos[0] = foeX + e.p.lane * laneW
         val x = pos[0]; val y = pos[1]
         val spell = e.p.spell
         val onMe = e.target == Side.ME
         when (e.outcome) {
             Outcome.MISS -> {
                 fx.particles.burst(x, y - dp(80f), 30, dp(300f), spell.color, dp(9f), 0.5f)
-                fx.addText(x, y + dp(150f), "פספוס! רק ברק פוגע באוויר", 0xFFFFC26A.toInt(), dp(22f), 1.4f, vy = -20f, pop = false)
+                val b = boss
+                val msg = when {
+                    b == null || b.boss == Boss.DRAGON -> "פספוס! רק ברק פוגע באוויר"
+                    b.visuals.vanish > 0.4f -> "עבר דרך העשן!"
+                    e.p.lane != 0f || b.figures.isNotEmpty() -> null // the copy's own shatter shows it
+                    else -> "פספוס!"
+                }
+                if (msg != null) fx.addText(x, y + dp(150f), msg, 0xFFFFC26A.toInt(), dp(22f), 1.4f, vy = -20f, pop = false)
                 SoundEngine.play(Sfx.FIZZLE, 0.8f)
             }
             Outcome.REFLECT -> {
@@ -1022,6 +1045,7 @@ class DuelScene(
             ai?.say(AiLines.Moment.LOSE, force = true)
             SoundEngine.play(Sfx.VICTORY)
             if (boss != null) fireworks = if (boss.boss.isFinal) 600f else 3.5f
+            bossLayer?.onBossDefeated()
         } else {
             ai?.say(AiLines.Moment.WIN, force = true)
             SoundEngine.play(Sfx.DEFEAT)
@@ -1089,6 +1113,7 @@ class DuelScene(
                     continue
                 }
                 ShotKind.BREATH, ShotKind.DIVE -> { emitTrail(Spell.METEOR, x, y, n, 1f); continue }
+                ShotKind.DAGGER, ShotKind.BAT, ShotKind.SHADOW -> { bossLayer?.emitTrail(p, x, y, n); continue }
                 ShotKind.TORNADO -> {
                     repeat(n) {
                         val a = time * 9f + Random.nextFloat() * 6.283f
@@ -1282,7 +1307,9 @@ class DuelScene(
         val s = density * 0.85f
         val b = boss
         if (b != null) {
-            BossArt.draw(canvas, b.boss, foeX, foeY, s, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f, pose, fx)
+            val layer = bossLayer
+            if (layer != null && layer.drawsBoss) layer.drawBoss(canvas, s, pose)
+            else BossArt.draw(canvas, b.boss, foeX, foeY, s, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f, pose, fx)
             drawBossCharge(canvas, b)
         } else {
             WizardArt.draw(canvas, foeX, foeY, s, foe.robe, foe.glow, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f)
@@ -1304,9 +1331,11 @@ class DuelScene(
         WizardArt.glowSprite(canvas, meX, meY - dp(20f), dp(16f) * pulse, me.glow, 0.9f)
         drawDefenses(canvas, Side.ME)
 
+        bossLayer?.drawUnder(canvas)
         drawProjectiles(canvas)
         fx.drawOver(canvas)
         drawComboStates(canvas)
+        bossLayer?.drawDarkness(canvas)
         input.draw(canvas, dp(5f))
         input.drawHandCursors(canvas, density, add)
         canvas.restore()
@@ -1321,7 +1350,7 @@ class DuelScene(
         if (sp == BossBrain.Special.MIRROR || sp == BossBrain.Special.HEAL) return // drawn by the portrait
         val c = when (sp) {
             BossBrain.Special.BIG_STRIKE -> Spell.LIGHTNING.color
-            else -> 0xFFFF5A1F.toInt()
+            else -> if (b.mech != null) b.boss.theme else 0xFFFF5A1F.toInt()
         }
         val r = dp(118f)
         rect.set(foeX - r, foeY - r, foeX + r, foeY + r)
@@ -1453,6 +1482,7 @@ class DuelScene(
             }
             when (p.kind) {
                 ShotKind.SKULL -> { BossArt.skull(canvas, x, y, dp(17f), time, if (p.progress > 0.55f) 0.5f + 0.5f * sin(time * 16f) else 0f); continue }
+                ShotKind.DAGGER, ShotKind.BAT, ShotKind.SHADOW -> { bossLayer?.drawShot(canvas, p, x, y); continue }
                 ShotKind.BREATH -> { drawBreath(canvas, p, x, y); continue }
                 ShotKind.DIVE -> {
                     WizardArt.glowSprite(canvas, x, y, dp(150f), 0xFFFF3D1F.toInt(), 0.5f)
@@ -1955,10 +1985,13 @@ class DuelScene(
         text.textSize = dp(11f)
         text.color = 0xEEFFFFFF.toInt()
         canvas.drawText("${foe.hp.toInt()} / ${foe.maxHp.toInt()}", w / 2f, y + bh - dp(4f), text)
-        if (b.boss.isFinal) {
+        // The boss's mana (bosses follow the mana rules with a bigger pool).
+        BarArt.draw(canvas, bx + bw * 0.25f, y + bh + dp(3f), bw * 0.5f, dp(4f), foe.mana / foe.maxMana, 0f,
+            0xFF3A4BCF.toInt(), 0xFF8FA8FF.toInt(), time)
+        if (b.boss.phases > 1) {
             text.textSize = dp(11f)
             text.color = ParticleSystem.withAlpha(theme, 0.9f)
-            canvas.drawText("שלב ${b.dragonPhase} מתוך 3", w / 2f, y + bh + dp(14f), text)
+            canvas.drawText("שלב ${b.phase} מתוך ${b.boss.phases}", w / 2f, y + bh + dp(19f), text)
         }
     }
 

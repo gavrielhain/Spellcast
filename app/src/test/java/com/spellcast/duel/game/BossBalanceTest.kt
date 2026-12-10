@@ -14,10 +14,10 @@ import kotlin.random.Random
 class BossBalanceTest {
     data class Result(val won: Boolean, val seconds: Float)
 
-    private fun fight(boss: Boss, seed: Int, skill: Float = 1f): Result {
+    private fun fight(boss: Boss, seed: Int, skill: Float = 1f, difficulty: BossDifficulty = BossDifficulty.NORMAL): Result {
         val level = maxOf(4, boss.spellLevel)
         val engine = DuelEngine(Wizard("me", 0, 0, level), Wizard(boss.hebrewName, boss.robe, boss.glow, 10))
-        val brain = BossBrain(engine, boss)
+        val brain = BossBrain(engine, boss, difficulty)
         val rnd = Random(seed)
         var t = 0f
         var fightT = 0f
@@ -27,7 +27,15 @@ class BossBalanceTest {
         var reactedSpecial: Any? = null
         fun cast(s: Spell, target: Int = -1) {
             if (rnd.nextFloat() > 0.85f) return // not recognized
-            engine.castLocal(s, level >= s.unlockLevel, target)
+            // With copies on screen: aim at the shimmering one when it shows, else guess.
+            val alive = brain.figures.filter { it.alive }
+            val lane = when {
+                alive.isEmpty() -> 0f
+                alive.any { it.real && it.shimmer > 0.5f } && rnd.nextFloat() < 0.9f * skill -> brain.realLane
+                rnd.nextFloat() < 0.35f * skill -> brain.realLane // remembers where it was
+                else -> alive[rnd.nextInt(alive.size)].lane
+            }
+            engine.castLocal(s, level >= s.unlockLevel, target, lane)
         }
         while (engine.phase.value != Phase.OVER && t < 900f) {
             val dt = 1f / 30f
@@ -38,7 +46,8 @@ class BossBalanceTest {
                 for (p in engine.incoming(Side.ME)) {
                     if (!seen.add(p.id)) continue
                     val chance = when (p.kind) {
-                        ShotKind.NORMAL -> 0.45f
+                        ShotKind.NORMAL, ShotKind.DAGGER, ShotKind.SHADOW -> 0.45f
+                        ShotKind.BAT -> 0.25f
                         ShotKind.SKULL -> 0.2f
                         else -> 0f // handled from the telegraph below
                     } * skill
@@ -53,18 +62,23 @@ class BossBalanceTest {
                 }
                 // Telegraphed attacks: shield near the end of the charge most of the time.
                 val sp = brain.special
-                if (sp != null && sp != BossBrain.Special.MIRROR && sp != BossBrain.Special.HEAL && sp != BossBrain.Special.TAKEOFF &&
+                val quiet = setOf(BossBrain.Special.MIRROR, BossBrain.Special.HEAL, BossBrain.Special.TAKEOFF, BossBrain.Special.SPLIT,
+                    BossBrain.Special.PUPPET, BossBrain.Special.SWARM, BossBrain.Special.GRAB, BossBrain.Special.VANISH)
+                if (sp != null && sp !in quiet &&
                     brain.charge > 0.75f && reactedSpecial !== brain.warning) {
                     reactedSpecial = brain.warning
                     if (rnd.nextFloat() < 0.7f * skill) engine.castLocal(Spell.SHIELD, true)
                 }
-                val mirrorDanger = brain.mirrored > 0f || (sp == BossBrain.Special.MIRROR && brain.charge > 0.4f)
+                val mirrorDanger = brain.mirrored > 0f || (sp == BossBrain.Special.MIRROR && brain.charge > 0.4f) ||
+                    brain.visuals.strings > 0f || sp == BossBrain.Special.GRAB
                 if (t > next) {
                     next = t + 1.4f + rnd.nextFloat()
                     if (mirrorDanger && rnd.nextFloat() < 0.75f * skill) continue
                     val skull = engine.projectiles.firstOrNull { it.kind == ShotKind.SKULL }
                     when {
                         engine.me.hp < 40f && rnd.nextFloat() < 0.5f -> cast(Spell.HEAL)
+                        brain.visuals.bats > 0 && rnd.nextFloat() < 0.6f * skill -> cast(Spell.LIGHTNING)
+                        boss == Boss.VAMPIRE && rnd.nextFloat() < 0.6f * skill -> cast(Spell.FIREBALL)
                         skull != null && rnd.nextFloat() < 0.6f * skill -> cast(Spell.FIREBALL, skull.id)
                         brain.flying && rnd.nextFloat() < 0.75f * skill -> cast(Spell.LIGHTNING)
                         else -> cast(listOf(Spell.FIREBALL, Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING)[rnd.nextInt(4)])
@@ -80,7 +94,9 @@ class BossBalanceTest {
     fun fightsLastOneToThreeMinutesAndRampUp() {
         val rates = ArrayList<Float>()
         val checks = ArrayList<() -> Unit>()
+        val only = System.getProperty("bossBalance.only")?.split(",")?.toSet()
         for (boss in Boss.entries) {
+            if (only != null && boss.name !in only) { rates.add(rates.lastOrNull() ?: 1f); continue }
             val games = 40
             val results = (0 until games).map { fight(boss, it * 17 + boss.ordinal) }
             val wins = results.count { it.won }
@@ -96,7 +112,25 @@ class BossBalanceTest {
             }
         }
         checks.forEach { it() }
+        if (only != null) return
         assertTrue("the first boss should be the easiest", rates.first() >= rates.max() - 0.05f)
-        assertTrue("the dragon should be harder than the apprentice", rates.last() < rates.first())
+        for (c in Chapter.entries) {
+            val bs = c.bosses
+            if (bs.size < 2) continue
+            assertTrue("${c.name}: the final should be harder than the first boss", rates[bs.last().ordinal] < rates[bs.first().ordinal])
+        }
+        // Each chapter starts harder than the last one's start (a smooth ramp).
+        val firsts = Chapter.entries.mapNotNull { it.bosses.firstOrNull() }.map { rates[it.ordinal] }
+        for (i in 1 until firsts.size) assertTrue("chapter ${i + 1} should start harder than chapter $i", firsts[i] <= firsts[i - 1] + 0.05f)
+    }
+
+    @Test
+    fun easyModeIsEasier() {
+        for (boss in listOf(Boss.DRAGON, Boss.SHADOW_LORD)) {
+            val normal = (0 until 20).count { fight(boss, it * 31).won }
+            val easy = (0 until 20).count { fight(boss, it * 31, difficulty = BossDifficulty.EASY).won }
+            println("EASY ${boss.name}: normal $normal/20, easy $easy/20")
+            assertTrue("${boss.name}: easy mode should win more", easy > normal)
+        }
     }
 }

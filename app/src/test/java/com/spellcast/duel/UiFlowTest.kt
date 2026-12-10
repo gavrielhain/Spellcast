@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.onFirst
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
 import org.junit.Test
@@ -150,7 +151,7 @@ class UiFlowTest {
         }
         waitText("הדרקון הקדום")
         runFrames(1)
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("הדרקון הקדום"))
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("הדרקון הקדום"))
         shot("campaign_map_progress")
         click("הדרקון הקדום")
         waitText("הילחם!")

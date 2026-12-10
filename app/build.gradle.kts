@@ -61,7 +61,11 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all { it.maxHeapSize = "3g" }
+            all {
+                it.maxHeapSize = "3g"
+                // Lets a balance run focus on some bosses: -DbossBalance.only=VAMPIRE,BAT_KING
+                System.getProperty("bossBalance.only")?.let { v -> it.systemProperty("bossBalance.only", v) }
+            }
         }
     }
 

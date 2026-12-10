@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.spellcast.duel.game.Boss
+import com.spellcast.duel.game.Chapter
 import com.spellcast.duel.game.Combo
 import com.spellcast.duel.game.Spell
 import kotlinx.coroutines.flow.Flow
@@ -50,10 +51,14 @@ data class Profile(
     val discoveredCombos: Set<Combo> = emptySet(),
     /** How many times the player performed each named combo. */
     val comboCounts: Map<Combo, Int> = emptyMap(),
-    /** Number of campaign bosses defeated in order (0..6). */
+    /** Number of campaign bosses defeated in order (0..30). */
     val campaignProgress: Int = 0,
     /** Total boss victories (including repeats). */
     val bossWins: Int = 0,
+    /** Best star rating (1-3) per defeated boss. */
+    val bossStars: Map<Boss, Int> = emptyMap(),
+    /** Losses in a row against each boss (reset by a win). */
+    val bossLossStreak: Map<Boss, Int> = emptyMap(),
 ) {
     val level: Int get() = Progression.levelForXp(xp)
     val robeColor: Int get() = WizardColors.robes[robe.coerceIn(0, WizardColors.robes.lastIndex)]
@@ -62,10 +67,22 @@ data class Profile(
     val favoriteSpell: Spell? get() = spellCounts.maxByOrNull { it.value }?.key?.let { Spell.byId(it) }
     fun isUnlocked(spell: Spell) = level >= spell.unlockLevel
     /** Earned by defeating the Ancient Dragon. */
-    val dragonSlayer: Boolean get() = campaignProgress >= Boss.entries.size
-    val title: String? get() = if (dragonSlayer) Boss.DRAGON_SLAYER_TITLE else null
+    val dragonSlayer: Boolean get() = chapterDone(Chapter.ELEMENTS)
+    /** Chapters whose final boss was defeated. */
+    fun chapterDone(c: Chapter): Boolean = c.finalBoss?.let { bossDefeated(it) } ?: false
+    val chapterTitles: List<String> get() = Chapter.entries.filter { chapterDone(it) }.map { it.title }
+    /** The highest title earned (the last chapter completed). */
+    val title: String? get() = chapterTitles.lastOrNull()
     fun bossUnlocked(b: Boss) = b.ordinal <= campaignProgress
     fun bossDefeated(b: Boss) = b.ordinal < campaignProgress
+    /** A chapter opens when the previous chapter's final boss is beaten. */
+    fun chapterUnlocked(c: Chapter): Boolean = c.bosses.isNotEmpty() && bossUnlocked(c.bosses.first())
+    /** Stars for [b] (bosses beaten before stars existed count as 1). */
+    fun stars(b: Boss): Int = if (!bossDefeated(b)) 0 else (bossStars[b] ?: 1).coerceIn(1, 3)
+    val totalStars: Int get() = Boss.entries.sumOf { stars(it) }
+    fun lossStreak(b: Boss): Int = bossLossStreak[b] ?: 0
+    /** Easy mode is offered after three losses in a row. */
+    fun easyOffered(b: Boss): Boolean = lossStreak(b) >= Boss.EASY_AFTER_LOSSES
 }
 
 object Progression {
@@ -119,6 +136,8 @@ class ProfileRepository(private val context: Context) {
         val COMBO_COUNTS = stringPreferencesKey("combo_counts")
         val CAMPAIGN = intPreferencesKey("campaign_progress")
         val BOSS_WINS = intPreferencesKey("boss_wins")
+        val BOSS_STARS = stringPreferencesKey("boss_stars")
+        val BOSS_LOSSES = stringPreferencesKey("boss_losses")
     }
 
     val profile: Flow<Profile> = context.dataStore.data.map { p ->
@@ -142,6 +161,8 @@ class ProfileRepository(private val context: Context) {
             comboCounts = comboCountsOf(decodeCombos(p[K.COMBOS]), p[K.COMBO_COUNTS]),
             campaignProgress = (p[K.CAMPAIGN] ?: 0).coerceIn(0, Boss.entries.size),
             bossWins = p[K.BOSS_WINS] ?: 0,
+            bossStars = decodeBossMap(p[K.BOSS_STARS]),
+            bossLossStreak = decodeBossMap(p[K.BOSS_LOSSES]),
         )
     }
 
@@ -196,18 +217,60 @@ class ProfileRepository(private val context: Context) {
      * Records a boss victory. Returns true if it was the first time (which unlocks the next
      * boss and gives the full XP bonus).
      */
-    suspend fun recordBossWin(b: Boss): Boolean {
-        var first = false
+    suspend fun recordBossWin(b: Boss): Boolean = recordBossFight(b, won = true, stars = 1).firstClear
+
+    /** What a finished boss fight changed in the save. */
+    data class BossRecord(val firstClear: Boolean, val stars: Int, val newThreeStars: Boolean, val chapterDone: Chapter?, val lossStreak: Int = 0)
+
+    /**
+     * Records a finished boss fight: progress, best stars and the loss streak (for easy mode).
+     * [stars] is 0 for a loss.
+     */
+    suspend fun recordBossFight(b: Boss, won: Boolean, stars: Int): BossRecord {
+        var rec = BossRecord(false, 0, false, null)
         context.dataStore.edit {
-            val progress = it[K.CAMPAIGN] ?: 0
-            if (b.ordinal >= progress) {
-                first = true
-                it[K.CAMPAIGN] = (b.ordinal + 1).coerceAtMost(Boss.entries.size)
+            val losses = decodeBossMap(it[K.BOSS_LOSSES]).toMutableMap()
+            if (!won) {
+                losses[b] = (losses[b] ?: 0) + 1
+                it[K.BOSS_LOSSES] = encodeBossMap(losses)
+                rec = BossRecord(false, 0, false, null, losses[b] ?: 0)
+                return@edit
             }
+            losses.remove(b)
+            it[K.BOSS_LOSSES] = encodeBossMap(losses)
+            val progress = it[K.CAMPAIGN] ?: 0
+            val first = b.ordinal >= progress
+            if (first) it[K.CAMPAIGN] = (b.ordinal + 1).coerceAtMost(Boss.entries.size)
             it[K.BOSS_WINS] = (it[K.BOSS_WINS] ?: 0) + 1
+            val starMap = decodeBossMap(it[K.BOSS_STARS]).toMutableMap()
+            // Bosses beaten before stars existed have 1 star.
+            val old = starMap[b] ?: if (b.ordinal < progress) 1 else 0
+            val best = maxOf(old, stars.coerceIn(1, 3))
+            starMap[b] = best
+            it[K.BOSS_STARS] = encodeBossMap(starMap)
+            rec = BossRecord(
+                firstClear = first,
+                stars = stars,
+                newThreeStars = stars >= 3 && old < 3,
+                chapterDone = if (first && b.isFinal) b.chapter else null,
+            )
         }
-        return first
+        return rec
     }
+
+    private fun decodeBossMap(s: String?): Map<Boss, Int> {
+        if (s.isNullOrBlank()) return emptyMap()
+        val out = HashMap<Boss, Int>()
+        for (part in s.split(",")) {
+            val kv = part.split(":")
+            if (kv.size != 2) continue
+            val b = runCatching { Boss.valueOf(kv[0]) }.getOrNull() ?: continue
+            out[b] = kv[1].toIntOrNull() ?: continue
+        }
+        return out
+    }
+
+    private fun encodeBossMap(m: Map<Boss, Int>) = m.entries.joinToString(",") { e -> "${e.key.name}:${e.value}" }
 
     /** One more performance of [c]; also marks it discovered. */
     suspend fun recordCombo(c: Combo) = context.dataStore.edit {

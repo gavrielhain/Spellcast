@@ -38,8 +38,8 @@ class BossTest {
             assertEquals(b.maxHp, engine.foe.hp, 0.01f)
             assertEquals(b.maxHp, engine.foe.maxHp, 0.01f)
         }
-        // The fights get harder: more HP further along (the Ice Witch trades HP for her slow).
-        assertTrue(Boss.DRAGON.maxHp == Boss.entries.maxOf { it.maxHp })
+        // The fights get harder: each chapter's final has the most HP in its chapter.
+        assertTrue(Boss.DRAGON.maxHp == Chapter.ELEMENTS.bosses.maxOf { it.maxHp })
     }
 
     @Test
@@ -211,5 +211,184 @@ class BossTest {
                 assertTrue("$b $m", BossLines.pick(b, m).isNotBlank())
             }
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Campaign structure
+    // ------------------------------------------------------------------
+
+    @Test
+    fun chaptersHaveSixBossesEndingWithAFinal() {
+        for (c in Chapter.entries) {
+            val bs = c.bosses
+            if (bs.isEmpty()) continue
+            assertEquals("${c.name} has 6 bosses", Boss.BOSSES_PER_CHAPTER, bs.size)
+            assertTrue(bs.last().isFinal)
+            assertEquals(c, bs.last().chapter)
+            assertTrue("${c.name} final has the most HP", bs.last().maxHp == bs.maxOf { it.maxHp })
+        }
+        // The first six bosses (old saves) keep their place.
+        assertEquals(Boss.DRAGON, Chapter.ELEMENTS.finalBoss)
+        assertEquals(5, Boss.DRAGON.ordinal)
+    }
+
+    @Test
+    fun starsFromHpAndTime() {
+        val b = Boss.SHADOW_THIEF
+        assertEquals(3, b.stars(0.8f, b.parSeconds - 1f))
+        assertEquals(2, b.stars(0.8f, b.parSeconds * 1.5f))
+        assertEquals(2, b.stars(0.2f, b.parSeconds))
+        assertEquals(1, b.stars(0.1f, b.parSeconds * 2f))
+        assertEquals("easy mode gives at most 2", 2, b.stars(1f, 1f, BossDifficulty.EASY))
+    }
+
+    @Test
+    fun easyModeLowersHpAndDamage() {
+        val engine = DuelEngine(Wizard("me", 0, 0, 10), Wizard("b", 0, 0, 10))
+        BossBrain(engine, Boss.VAMPIRE, BossDifficulty.EASY)
+        assertEquals(Boss.VAMPIRE.maxHp * 0.7f, engine.foe.maxHp, 0.01f)
+    }
+
+    @Test
+    fun bossesPayManaForAttacks() {
+        val (engine, brain) = setup(Boss.FIRE_APPRENTICE)
+        assertEquals(BossBrain.BOSS_MANA, engine.foe.maxMana, 0.01f)
+        engine.foe.mana = 0f
+        engine.foe.manaRegen = 0f
+        run(engine, brain, 10f)
+        assertTrue("no mana, no fireballs", engine.projectiles.none { it.from == Side.FOE })
+        engine.foe.manaRegen = BossBrain.BOSS_MANA_REGEN
+        assertTrue(run(engine, brain, 10f) { engine.projectiles.any { it.from == Side.FOE } })
+    }
+
+    @Test
+    fun hintShowsWhenStruggling() {
+        val (engine, brain) = setup(Boss.BAT_KING)
+        assertTrue(run(engine, brain, 60f) { brain.warning == Boss.BAT_KING.hint })
+    }
+
+    // ------------------------------------------------------------------
+    // Chapter 2 mechanics
+    // ------------------------------------------------------------------
+
+    /** Lets a projectile of [side] land and returns its impact. */
+    private fun impactOf(engine: DuelEngine, brain: BossBrain, seconds: Float, pred: (GameEvent.Impact) -> Boolean): GameEvent.Impact? {
+        var hit: GameEvent.Impact? = null
+        run(engine, brain, seconds, god = false) {
+            hit = engine.events.filterIsInstance<GameEvent.Impact>().firstOrNull(pred)
+            engine.events.clear()
+            hit != null
+        }
+        return hit
+    }
+
+    @Test
+    fun shadowThiefStealsManaWithDaggers() {
+        val (engine, brain) = setup(Boss.SHADOW_THIEF)
+        assertTrue(run(engine, brain, 8f) { engine.projectiles.any { it.kind == ShotKind.DAGGER } })
+        engine.me.mana = 80f
+        engine.me.manaRegen = 0f
+        engine.foe.mana = 0f
+        engine.foe.manaRegen = 0f
+        val hit = impactOf(engine, brain, 3f) { it.p.kind == ShotKind.DAGGER && it.target == Side.ME }
+        assertEquals(Outcome.HIT, hit!!.outcome)
+        assertEquals(80f - ShadowThiefMech.STEAL, engine.me.mana, 0.5f)
+        assertTrue("he keeps it", engine.foe.mana >= ShadowThiefMech.STEAL - 0.5f)
+    }
+
+    @Test
+    fun puppeteerCopiesSpellsWhileTheStringsHold() {
+        val (engine, brain) = setup(Boss.PUPPETEER)
+        assertTrue(run(engine, brain, 12f) { brain.special == BossBrain.Special.PUPPET })
+        assertNotNull(brain.warning)
+        assertTrue(run(engine, brain, 2f) { brain.visuals.strings > 0f })
+        engine.projectiles.clear()
+        engine.castLocal(Spell.FIREBALL, true)
+        assertTrue("copied back at me", run(engine, brain, 1f) { engine.projectiles.any { it.from == Side.FOE && it.spell == Spell.FIREBALL } })
+        // After the strings, nothing is copied.
+        assertTrue(run(engine, brain, 4f) { brain.visuals.strings <= 0f })
+        engine.projectiles.clear()
+        engine.me.cooldowns.fill(0f)
+        engine.castLocal(Spell.ICE, true)
+        run(engine, brain, 0.6f)
+        assertTrue(engine.projectiles.none { it.from == Side.FOE && it.spell == Spell.ICE && it.t < 0.6f && it.baseDamage > 7f })
+    }
+
+    @Test
+    fun illusionistFakesShatterAndOnlyTheRealOneIsHurt() {
+        val (engine, brain) = setup(Boss.ILLUSIONIST)
+        assertTrue(run(engine, brain, 3f) { brain.figures.size == 3 })
+        val fake = brain.figures.first { !it.real }
+        engine.projectiles.clear()
+        val hp = engine.foe.hp
+        engine.foe.shield = 0f
+        engine.castLocal(Spell.LIGHTNING, true, lane = fake.lane)
+        val miss = impactOf(engine, brain, 1.5f) { it.target == Side.FOE }
+        assertEquals(Outcome.MISS, miss!!.outcome)
+        assertFalse(fake.alive)
+        assertEquals(hp, engine.foe.hp, 0.01f)
+        engine.me.cooldowns.fill(0f)
+        engine.foe.shield = 0f; engine.foe.vortex = 0f
+        engine.castLocal(Spell.LIGHTNING, true, lane = brain.realLane)
+        val hit = impactOf(engine, brain, 1.5f) { it.target == Side.FOE }
+        assertTrue(hit!!.outcome == Outcome.HIT || hit.outcome == Outcome.PIERCE || hit.outcome == Outcome.BLOCK)
+        assertTrue("the real one shimmers", run(engine, brain, 4f) { brain.figures.any { it.real && it.shimmer > 0.5f } })
+    }
+
+    @Test
+    fun vampireHealsFromHitsAndFearsFire() {
+        val (engine, brain) = setup(Boss.VAMPIRE)
+        val mech = brain.mech as VampireMech
+        val fire = Projectile(1, Spell.FIREBALL, Side.ME, 1f, 1f, 0f, false)
+        assertEquals(14f * VampireMech.FIRE_K, mech.damageToBoss(fire, 14f), 0.01f)
+        val ice = Projectile(3, Spell.ICE, Side.ME, 1f, 1f, 0f, false)
+        assertEquals(9f, mech.damageToBoss(ice, 9f), 0.01f)
+        engine.foe.hp = 200f
+        assertTrue(run(engine, brain, 8f) { engine.projectiles.any { it.from == Side.FOE } })
+        val before = engine.foe.hp
+        val hit = impactOf(engine, brain, 3f) { it.target == Side.ME && it.damage > 0f }
+        assertTrue("healed from the bite", engine.foe.hp > before + hit!!.damage * VampireMech.LIFESTEAL * 0.9f - 0.01f)
+    }
+
+    @Test
+    fun batsLatchOnAndLightningScaresThemOff() {
+        val (engine, brain) = setup(Boss.BAT_KING)
+        assertTrue(run(engine, brain, 10f) { engine.projectiles.any { it.kind == ShotKind.BAT } })
+        assertTrue(run(engine, brain, 4f) { brain.visuals.bats > 0 })
+        val hp = engine.me.hp
+        engine.me.hp = 100f
+        run(engine, brain, 2.1f, god = false) { false }
+        assertTrue("they drain", engine.me.hp < 100f || hp < 100f)
+        engine.me.cooldowns.fill(0f); engine.me.mana = 100f
+        engine.castLocal(Spell.LIGHTNING, true)
+        assertEquals(0, brain.visuals.bats)
+        assertTrue(engine.projectiles.none { it.kind == ShotKind.BAT })
+    }
+
+    @Test
+    fun shadowLordPhases() {
+        val (engine, brain) = setup(Boss.SHADOW_LORD)
+        assertEquals(1, brain.phase)
+        assertTrue("darkness", run(engine, brain, 3f) { brain.visuals.darkness > 0.8f })
+        engine.foe.hp = engine.foe.maxHp * 0.6f
+        run(engine, brain, 0.5f)
+        assertEquals(2, brain.phase)
+        assertEquals(3, brain.figures.size)
+        assertTrue(run(engine, brain, 3f) { brain.visuals.darkness < 0.2f })
+        engine.foe.hp = engine.foe.maxHp * 0.3f
+        run(engine, brain, 0.5f)
+        assertEquals(3, brain.phase)
+        assertTrue(brain.figures.isEmpty())
+        assertTrue(run(engine, brain, 8f) { brain.special == BossBrain.Special.GRAB })
+        assertNotNull(brain.warning)
+        // A spell in mid-air when the hands close is thrown back.
+        assertTrue(run(engine, brain, 3f) { brain.charge > 0.75f })
+        engine.projectiles.clear()
+        engine.me.cooldowns.fill(0f)
+        engine.castLocal(Spell.FIREBALL, true)
+        val id = engine.projectiles.first { it.from == Side.ME }.id
+        engine.projectiles.first { it.id == id }.t = 0.6f
+        assertTrue(run(engine, brain, 1f) { brain.special == null })
+        assertTrue("stolen", engine.projectiles.none { it.id == id } && engine.projectiles.any { it.from == Side.FOE && it.reflected })
     }
 }

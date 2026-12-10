@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -63,6 +65,8 @@ import com.spellcast.duel.data.Profile
 import com.spellcast.duel.fx.BossArt
 import com.spellcast.duel.game.Boss
 import com.spellcast.duel.game.BossBrain
+import com.spellcast.duel.game.BossDifficulty
+import com.spellcast.duel.game.Chapter
 import com.spellcast.duel.game.CastingSetup
 import com.spellcast.duel.game.DuelEngine
 import com.spellcast.duel.game.Phase
@@ -76,120 +80,106 @@ import kotlin.math.max
 // Campaign map
 // ----------------------------------------------------------------------
 
-/** Horizontal position (0..1, absolute left to right) of each boss on the winding path. */
+/** Horizontal position (0..1, absolute left to right) of each boss on a chapter's winding path. */
 private val NODE_X = floatArrayOf(0.5f, 0.74f, 0.27f, 0.73f, 0.28f, 0.5f)
+
+/** "★★☆" for [n] of 3 stars. */
+fun starText(n: Int): String = "★".repeat(n.coerceIn(0, 3)) + "☆".repeat(3 - n.coerceIn(0, 3))
+
+/** The chapter the player is up to. */
+private fun currentChapter(profile: Profile): Chapter {
+    val next = Boss.entries.getOrNull(profile.campaignProgress) ?: Boss.entries.last()
+    return next.chapter
+}
 
 @Composable
 fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onPick: (Boss) -> Unit) {
     var hint by remember { mutableStateOf<String?>(null) }
+    var chapter by remember { mutableStateOf(currentChapter(profile)) }
     val pulse by rememberInfiniteTransition(label = "map").animateFloat(
         0.4f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "pulse",
     )
     val flow by rememberInfiniteTransition(label = "flow").animateFloat(
         0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "flow",
     )
+    val chTheme = Color(chapter.theme)
     Box(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF0B0620), Color(0xFF1A0A1A), Color(0xFF2A0A08)))
+            Brush.verticalGradient(listOf(Color(chapter.skyTop), Color(chapter.skyBottom), Color(chapter.skyTop)))
         )
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader("מסע הקוסם", onBack)
             Text(
-                "הבסת " + ltr("${profile.campaignProgress} / ${Boss.entries.size}") + " בוסים",
+                "הבסת " + ltr("${profile.campaignProgress} / ${Boss.entries.size}") + " בוסים   ·   ⭐ " +
+                    ltr("${profile.totalStars} / ${Boss.entries.size * 3}"),
                 color = Palette.dim, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
-            profile.title?.let {
-                Text("🐉 $it 🐉", style = glowStyle(Palette.ember, 20), modifier = Modifier.fillMaxWidth())
+            profile.title?.let { t ->
+                val e = Chapter.entries.lastOrNull { profile.chapterDone(it) }?.emoji ?: "🐉"
+                Text("$e $t $e", style = glowStyle(Palette.ember, 20), modifier = Modifier.fillMaxWidth())
             }
             VerticalSpace(8.dp)
-            val nodeGap = 180.dp
-            val nodeSize = 112.dp
-            BoxWithConstraints(Modifier.fillMaxWidth().height(nodeGap * Boss.entries.size), contentAlignment = AbsoluteAlignment.TopLeft) {
-                val density = LocalDensity.current
-                val widthPx = constraints.maxWidth.toFloat()
-                val gapPx = with(density) { nodeGap.toPx() }
-                fun center(i: Int) = Offset(widthPx * NODE_X[i], gapPx * (i + 0.42f))
-                // The glowing path between the bosses.
-                Canvas(Modifier.fillMaxSize()) {
-                    for (i in 0 until Boss.entries.size - 1) {
-                        val a = center(i)
-                        val b = center(i + 1)
-                        val path = Path().apply {
-                            moveTo(a.x, a.y)
-                            cubicTo(a.x, a.y + gapPx * 0.55f, b.x, b.y - gapPx * 0.55f, b.x, b.y)
-                        }
-                        val done = i < profile.campaignProgress
-                        val open = i + 1 <= profile.campaignProgress
-                        val c = if (done) Palette.gold else Color(Boss.entries[i + 1].theme)
-                        if (done || open) {
-                            drawPath(path, c.copy(alpha = 0.18f), style = Stroke(26.dp.toPx(), cap = StrokeCap.Round))
-                            drawPath(path, c.copy(alpha = 0.35f), style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
-                        }
-                        drawPath(
-                            path, if (done || open) c else Color(0x66A99BC4),
-                            style = Stroke(
-                                3.dp.toPx(), cap = StrokeCap.Round,
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(14.dp.toPx(), 12.dp.toPx()), -flow * 26.dp.toPx()),
-                            ),
+            // Chapter tabs.
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (c in Chapter.entries) {
+                    val open = profile.chapterUnlocked(c)
+                    val sel = c == chapter
+                    val col = Color(c.theme)
+                    Column(
+                        Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (sel) col.copy(alpha = 0.35f) else Color(0x55000000))
+                            .border(if (sel) 2.dp else 1.dp, if (open) col else Color(0x55A99BC4), RoundedCornerShape(14.dp))
+                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); chapter = c }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("פרק ${c.number}", color = if (open) col else Palette.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            (if (!open) "🔒 " else if (profile.chapterDone(c)) "✓ " else "") + c.hebrewName,
+                            color = if (open) Palette.text else Palette.dim, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         )
                     }
                 }
-                for (b in Boss.entries) {
-                    val c = center(b.ordinal)
-                    val defeated = profile.bossDefeated(b)
-                    val unlocked = profile.bossUnlocked(b)
-                    val nodeW = 160.dp
-                    Column(
-                        Modifier
-                            .absoluteOffset(
-                                x = with(density) { c.x.toDp() } - nodeW / 2,
-                                y = with(density) { c.y.toDp() } - nodeSize / 2,
-                            )
-                            .width(nodeW)
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                if (unlocked) {
-                                    SoundEngine.play(Sfx.CLICK, 0.6f)
-                                    onPick(b)
-                                } else {
-                                    SoundEngine.play(Sfx.FIZZLE, 0.6f)
-                                    hint = "נצח את ${Boss.entries[b.ordinal - 1].hebrewName} כדי לפתוח את הבוס הזה"
-                                }
-                            },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        val theme = Color(b.theme)
-                        val ring = when {
-                            defeated -> Palette.gold
-                            unlocked -> theme.copy(alpha = 0.5f + 0.5f * pulse)
-                            else -> Color(0x55A99BC4)
-                        }
-                        Box(
-                            Modifier.size(nodeSize).clip(CircleShape)
-                                .background(Brush.radialGradient(listOf(theme.copy(alpha = if (unlocked) 0.45f else 0.1f), Color(0xF00A0614))))
-                                .border(if (unlocked && !defeated) 3.dp else 2.dp, ring, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            BossPortrait(b, Modifier.fillMaxSize().alpha(if (unlocked) 1f else 0.12f), zoom = 0.9f)
-                            if (!unlocked) Text("🔒", fontSize = 30.sp)
-                            if (defeated) {
-                                Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.BottomCenter) {
-                                    Text("✓", style = glowStyle(Palette.gold, 22))
-                                }
-                            }
-                        }
-                        Text(
-                            if (unlocked) b.hebrewName else "???",
-                            style = glowStyle(if (unlocked) theme else Palette.dim, 17, FontWeight.Bold),
-                        )
-                        Text(
-                            when {
-                                defeated -> "הובס ✓"
-                                unlocked -> if (b.isFinal) "הקרב האחרון!" else "הבוס הבא – לחץ להילחם"
-                                else -> "נעול"
-                            },
-                            color = if (defeated) Palette.gold else Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center,
-                        )
+            }
+            VerticalSpace(10.dp)
+            // Chapter banner.
+            val bosses = chapter.bosses
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("${chapter.emoji} ${chapter.hebrewName} ${chapter.emoji}", style = glowStyle(chTheme, 26))
+                Text(chapter.subtitle, color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center)
+                if (bosses.isNotEmpty()) {
+                    val st = bosses.sumOf { profile.stars(it) }
+                    Text("⭐ " + ltr("$st / ${bosses.size * 3}") + "   ·   תואר: " + chapter.title + (if (profile.chapterDone(chapter)) " ✓" else ""),
+                        color = if (profile.chapterDone(chapter)) Palette.gold else Palette.dim, fontSize = 13.sp)
+                }
+            }
+            VerticalSpace(8.dp)
+            if (bosses.isEmpty()) {
+                Panel(Modifier.padding(20.dp).fillMaxWidth(), border = chTheme) {
+                    Text("🛠 הפרק הזה עוד נבנה... בקרוב!", style = glowStyle(chTheme, 20), modifier = Modifier.fillMaxWidth())
+                }
+            } else if (!profile.chapterUnlocked(chapter)) {
+                val prev = Chapter.entries.getOrNull(chapter.ordinal - 1)?.finalBoss
+                Panel(Modifier.padding(20.dp).fillMaxWidth(), border = chTheme) {
+                    Text("🔒", fontSize = 44.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        if (prev != null) "נצח את ${prev.hebrewName} כדי לפתוח את ${chapter.hebrewName}" else "הפרק נעול",
+                        color = Palette.text, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else {
+                ChapterPath(profile, bosses, pulse, flow) { b, unlocked ->
+                    if (unlocked) {
+                        SoundEngine.play(Sfx.CLICK, 0.6f)
+                        onPick(b)
+                    } else {
+                        SoundEngine.play(Sfx.FIZZLE, 0.6f)
+                        hint = "נצח את ${Boss.entries[b.ordinal - 1].hebrewName} כדי לפתוח את הבוס הזה"
                     }
                 }
             }
@@ -206,6 +196,91 @@ fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onPick: (Boss) -> Un
     }
 }
 
+/** The winding path through one chapter's bosses. */
+@Composable
+private fun ChapterPath(profile: Profile, bosses: List<Boss>, pulse: Float, flow: Float, onTap: (Boss, Boolean) -> Unit) {
+    val nodeGap = 196.dp
+    val nodeSize = 112.dp
+    BoxWithConstraints(Modifier.fillMaxWidth().height(nodeGap * bosses.size), contentAlignment = AbsoluteAlignment.TopLeft) {
+        val density = LocalDensity.current
+        val widthPx = constraints.maxWidth.toFloat()
+        val gapPx = with(density) { nodeGap.toPx() }
+        fun center(i: Int) = Offset(widthPx * NODE_X[i % NODE_X.size], gapPx * (i + 0.42f))
+        // The glowing path between the bosses.
+        Canvas(Modifier.fillMaxSize()) {
+            for (i in 0 until bosses.size - 1) {
+                val a = center(i)
+                val b = center(i + 1)
+                val path = Path().apply {
+                    moveTo(a.x, a.y)
+                    cubicTo(a.x, a.y + gapPx * 0.55f, b.x, b.y - gapPx * 0.55f, b.x, b.y)
+                }
+                val done = profile.bossDefeated(bosses[i])
+                val open = profile.bossUnlocked(bosses[i + 1])
+                val c = if (done) Palette.gold else Color(bosses[i + 1].theme)
+                if (done || open) {
+                    drawPath(path, c.copy(alpha = 0.18f), style = Stroke(26.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(path, c.copy(alpha = 0.35f), style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
+                }
+                drawPath(
+                    path, if (done || open) c else Color(0x66A99BC4),
+                    style = Stroke(
+                        3.dp.toPx(), cap = StrokeCap.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(14.dp.toPx(), 12.dp.toPx()), -flow * 26.dp.toPx()),
+                    ),
+                )
+            }
+        }
+        for ((i, b) in bosses.withIndex()) {
+            val c = center(i)
+            val defeated = profile.bossDefeated(b)
+            val unlocked = profile.bossUnlocked(b)
+            val nodeW = 160.dp
+            Column(
+                Modifier
+                    .absoluteOffset(
+                        x = with(density) { c.x.toDp() } - nodeW / 2,
+                        y = with(density) { c.y.toDp() } - nodeSize / 2,
+                    )
+                    .width(nodeW)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTap(b, unlocked) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val theme = Color(b.theme)
+                val ring = when {
+                    defeated -> Palette.gold
+                    unlocked -> theme.copy(alpha = 0.5f + 0.5f * pulse)
+                    else -> Color(0x55A99BC4)
+                }
+                Box(
+                    Modifier.size(if (b.isFinal) nodeSize + 10.dp else nodeSize).clip(CircleShape)
+                        .background(Brush.radialGradient(listOf(theme.copy(alpha = if (unlocked) 0.45f else 0.1f), Color(0xF00A0614))))
+                        .border(if (unlocked && !defeated) 3.dp else 2.dp, ring, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BossPortrait(b, Modifier.fillMaxSize().alpha(if (unlocked) 1f else 0.12f), zoom = 0.9f)
+                    if (!unlocked) Text("🔒", fontSize = 30.sp)
+                }
+                Text(
+                    if (unlocked) b.hebrewName else "???",
+                    style = glowStyle(if (unlocked) theme else Palette.dim, 17, FontWeight.Bold),
+                )
+                if (defeated) {
+                    Text(starText(profile.stars(b)), color = Palette.gold, fontSize = 18.sp, letterSpacing = 2.sp)
+                } else {
+                    Text(
+                        when {
+                            unlocked -> if (b.isFinal) "הקרב האחרון בפרק!" else "הבוס הבא – לחץ להילחם"
+                            else -> "נעול"
+                        },
+                        color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** An animated procedural portrait of [boss] filling [modifier]. */
 @Composable
 fun BossPortrait(boss: Boss, modifier: Modifier, zoom: Float = 1f) {
@@ -216,7 +291,7 @@ fun BossPortrait(boss: Boss, modifier: Modifier, zoom: Float = 1f) {
         drawIntoCanvas { c ->
             val m = size.minDimension
             // The figures are about 200 * s tall; the dragon is about 340 * s wide.
-            val s = m / (if (boss == Boss.DRAGON) 360f else 210f) * zoom
+            val s = m / (210f * BossArt.widthFactor(boss)) * zoom
             val cy = size.height / 2f + (if (boss == Boss.DRAGON) 18f else 8f) * s
             BossArt.portrait(c.nativeCanvas, boss, size.width / 2f, cy, s, t)
         }
@@ -228,17 +303,18 @@ fun BossPortrait(boss: Boss, modifier: Modifier, zoom: Float = 1f) {
 // ----------------------------------------------------------------------
 
 @Composable
-fun BossIntroScreen(profile: Profile, boss: Boss, onBack: () -> Unit, onFight: () -> Unit) {
+fun BossIntroScreen(profile: Profile, boss: Boss, onBack: () -> Unit, onFight: (BossDifficulty) -> Unit) {
     val theme = Color(boss.theme)
     val first = !profile.bossDefeated(boss)
     LaunchedEffect(boss) { SoundEngine.play(if (boss.isFinal) Sfx.BIG_BOOM else Sfx.GONG, 0.7f) }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(boss.robe).copy(alpha = 0.55f), Palette.night, Palette.night)))) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(boss.robe).copy(alpha = 0.55f), Color(boss.chapter.skyTop), Palette.night)))) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader("בוס ${boss.number} מתוך ${Boss.entries.size}", onBack)
+            ScreenHeader("פרק ${boss.chapter.number} · בוס ${boss.numberInChapter} מתוך ${Boss.BOSSES_PER_CHAPTER}", onBack)
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 BossPortrait(boss, Modifier.fillMaxWidth().height(if (boss.isFinal) 250.dp else 230.dp))
                 Text(boss.hebrewName, style = glowStyle(theme, 40))
                 Text(boss.title, color = Palette.dim, fontSize = 15.sp)
+                if (!first) Text(starText(profile.stars(boss)), color = Palette.gold, fontSize = 22.sp, letterSpacing = 3.sp)
                 VerticalSpace(14.dp)
                 Panel(Modifier.fillMaxWidth(), border = theme) {
                     Text(
@@ -260,15 +336,33 @@ fun BossIntroScreen(profile: Profile, boss: Boss, onBack: () -> Unit, onFight: (
                             color = Palette.cyan, fontSize = 14.sp,
                         )
                     }
+                    VerticalSpace(8.dp)
+                    Text(
+                        "⭐⭐⭐ ניצחון עם 60% חיים לפחות, תוך " + ltr("${boss.parSeconds.toInt()}") + " שניות",
+                        color = Palette.dim, fontSize = 13.sp,
+                    )
                 }
                 VerticalSpace(12.dp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     IntroStat("חיים", "❤ ${boss.maxHp.toInt()}")
                     IntroStat(if (first) "פרס" else "פרס חוזר", ltr("+${if (first) boss.xpFirst else boss.xpRepeat} XP"))
-                    if (boss.isFinal) IntroStat("תואר", "קוטל הדרקון")
+                    if (boss.isFinal) IntroStat("תואר", boss.chapter.title)
+                    if (boss.phases > 1) IntroStat("שלבים", "${boss.phases}")
                 }
                 VerticalSpace(18.dp)
-                MagicButton("הילחם!", color = theme, onClick = onFight)
+                MagicButton("הילחם!", color = theme) { onFight(BossDifficulty.NORMAL) }
+                if (profile.easyOffered(boss)) {
+                    VerticalSpace(12.dp)
+                    Text(
+                        "הפסדת ${profile.lossStreak(boss)} פעמים ברצף – אפשר לנסות במצב קל:",
+                        color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                    )
+                    VerticalSpace(6.dp)
+                    MagicButton(
+                        "מצב קל", color = Palette.green, height = 56.dp,
+                        sub = "לבוס פחות חיים ונזק · עד 2 כוכבים",
+                    ) { onFight(BossDifficulty.EASY) }
+                }
                 VerticalSpace(28.dp)
             }
         }
@@ -288,7 +382,10 @@ private fun IntroStat(label: String, value: String) {
 // ----------------------------------------------------------------------
 
 @Composable
-fun BossFightScreen(profile: Profile, boss: Boss, onExit: () -> Unit) {
+fun BossFightScreen(
+    profile: Profile, boss: Boss, difficulty: BossDifficulty,
+    onExit: () -> Unit, onRetryEasy: () -> Unit,
+) {
     val context = LocalContext.current
     val casting = remember { CastingSetup(HandTracker(context), profile.inputMode) }
     casting.mode = profile.inputMode
@@ -298,7 +395,7 @@ fun BossFightScreen(profile: Profile, boss: Boss, onExit: () -> Unit) {
             Wizard(boss.hebrewName, boss.robe, boss.glow, 10),
         )
     }
-    val brain = remember { BossBrain(engine, boss) }
+    val brain = remember { BossBrain(engine, boss, difficulty) }
     val scene = remember { duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, boss.spellLevel)) }
     scene.debug = profile.debug
     var paused by remember { mutableStateOf(false) }
@@ -306,46 +403,55 @@ fun BossFightScreen(profile: Profile, boss: Boss, onExit: () -> Unit) {
         if (engine.phase.value != Phase.OVER) { paused = true; engine.paused = true }
     }
     DuelFrame(engine, scene, casting) {
-        BossResults(engine, boss, profile, onRetry = { brain.reset(); engine.restart() }, onExit = onExit)
+        BossResults(engine, brain, profile, onRetry = { brain.reset(); engine.restart() }, onRetryEasy = onRetryEasy, onExit = onExit)
         val phase by engine.phase.collectAsState()
         if (!paused && phase != Phase.OVER) PauseButton { paused = true; engine.paused = true }
         if (paused) PauseOverlay(onResume = { paused = false; engine.paused = false }, onExit = onExit, exitLabel = "חזרה למפה")
     }
 }
 
-/** Victory / defeat after a boss: XP, campaign progress and the dragon slayer title. */
+/** Victory / defeat after a boss: stars, XP, campaign progress and chapter titles. */
 @Composable
-private fun BossResults(engine: DuelEngine, boss: Boss, profile: Profile, onRetry: () -> Unit, onExit: () -> Unit) {
+private fun BossResults(
+    engine: DuelEngine, brain: BossBrain, profile: Profile,
+    onRetry: () -> Unit, onRetryEasy: () -> Unit, onExit: () -> Unit,
+) {
+    val boss = brain.boss
     val phase by engine.phase.collectAsState()
     val winner by engine.winner.collectAsState()
     var recorded by remember { mutableStateOf(false) }
-    var firstClear by remember { mutableStateOf(false) }
+    var record by remember { mutableStateOf<com.spellcast.duel.data.ProfileRepository.BossRecord?>(null) }
     var xp by remember { mutableStateOf(0) }
     var levelUp by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(phase) {
-        if (phase == Phase.COUNTDOWN) recorded = false
+        if (phase == Phase.COUNTDOWN) { recorded = false; record = null; levelUp = null }
         if (phase == Phase.OVER && !recorded) {
             recorded = true
             val won = winner == Side.ME
             AppGraph.repo.recordResult(won)
-            firstClear = won && AppGraph.repo.recordBossWin(boss)
-            xp = if (!won) Boss.XP_LOSS else if (firstClear) boss.xpFirst else boss.xpRepeat
+            val stars = if (won) boss.stars(engine.me.hp / engine.me.maxHp, brain.fightTime, brain.difficulty) else 0
+            val r = AppGraph.repo.recordBossFight(boss, won, stars)
+            record = r
+            xp = if (!won) Boss.XP_LOSS else (if (r.firstClear) boss.xpFirst else boss.xpRepeat) +
+                (if (r.newThreeStars) Boss.XP_THREE_STARS else 0)
             val (before, after) = AppGraph.repo.addXp(xp)
             if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }
         }
     }
     if (phase != Phase.OVER) return
     val won = winner == Side.ME
-    val epic = won && boss.isFinal
+    val r = record
+    val chapterDone = r?.chapterDone
     val theme = Color(boss.theme)
-    Box(Modifier.fillMaxSize().background(Color(if (epic) 0x5005020C else 0xB005020C)), contentAlignment = Alignment.Center) {
-        Panel(Modifier.padding(24.dp).fillMaxWidth(), border = if (won) Palette.gold else Palette.red) {
-            if (epic) {
+    Box(Modifier.fillMaxSize().background(Color(if (chapterDone != null) 0x5005020C else 0xB005020C)), contentAlignment = Alignment.Center) {
+        Panel(Modifier.padding(24.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (won) Palette.gold else Palette.red) {
+            if (won && chapterDone != null) {
                 Text("ניצחון אגדי!", style = glowStyle(Palette.gold, 42), modifier = Modifier.fillMaxWidth())
-                Text("הדרקון הקדום הובס!", color = Palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text("${boss.hebrewName} הובס!", color = Palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text("סיימת את ${chapterDone.hebrewName}!", color = Color(chapterDone.theme), fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 VerticalSpace(10.dp)
                 Text("קיבלת את התואר", color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                Text("🐉 ${Boss.DRAGON_SLAYER_TITLE} 🐉", style = glowStyle(Palette.ember, 32), modifier = Modifier.fillMaxWidth())
+                Text("${chapterDone.emoji} ${chapterDone.title} ${chapterDone.emoji}", style = glowStyle(Palette.ember, 32), modifier = Modifier.fillMaxWidth())
             } else {
                 Text(if (won) "ניצחון!" else "הפסד...", style = glowStyle(if (won) Palette.gold else Palette.red, 44), modifier = Modifier.fillMaxWidth())
                 Text(
@@ -353,15 +459,28 @@ private fun BossResults(engine: DuelEngine, boss: Boss, profile: Profile, onRetr
                     color = Palette.text, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
             }
+            if (won && r != null) {
+                VerticalSpace(8.dp)
+                StarRow(r.stars)
+                if (brain.difficulty == BossDifficulty.EASY) {
+                    Text("במצב קל אפשר לקבל עד 2 כוכבים", color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                }
+                if (r.newThreeStars) {
+                    Text("שלושה כוכבים! " + ltr("+${Boss.XP_THREE_STARS} XP") + " בונוס", style = glowStyle(Palette.gold, 16, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                }
+            }
             VerticalSpace(10.dp)
             if (recorded) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
             levelUp?.let { lvl ->
                 Text("עלית לרמה $lvl!", style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
             }
-            if (won && firstClear && !boss.isFinal) {
-                val next = Boss.entries[boss.ordinal + 1]
-                VerticalSpace(6.dp)
-                Text("נפתח בוס חדש: ${next.hebrewName}", style = glowStyle(Color(next.theme), 18, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+            if (won && r?.firstClear == true) {
+                val next = Boss.entries.getOrNull(boss.ordinal + 1)
+                if (next != null) {
+                    VerticalSpace(6.dp)
+                    val msg = if (next.chapter != boss.chapter) "נפתח פרק חדש: ${next.chapter.hebrewName}!" else "נפתח בוס חדש: ${next.hebrewName}"
+                    Text(msg, style = glowStyle(Color(next.theme), 18, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                }
             }
             if (!won) {
                 VerticalSpace(8.dp)
@@ -374,9 +493,37 @@ private fun BossResults(engine: DuelEngine, boss: Boss, profile: Profile, onRetr
                 MagicButton("קרב חוזר", color = Palette.violet, height = 52.dp, onClick = onRetry)
             } else {
                 MagicButton("נסה שוב", color = Palette.ember, onClick = onRetry)
+                if (brain.difficulty != BossDifficulty.EASY && (r?.lossStreak ?: 0) >= Boss.EASY_AFTER_LOSSES) {
+                    VerticalSpace(10.dp)
+                    MagicButton("נסה במצב קל", color = Palette.green, height = 52.dp, sub = "פחות חיים לבוס · עד 2 כוכבים", onClick = onRetryEasy)
+                }
                 VerticalSpace(10.dp)
                 MagicButton("חזרה למפה", color = Palette.violet, height = 52.dp, onClick = onExit)
             }
+        }
+    }
+}
+
+/** Three stars that pop in one after the other. */
+@Composable
+private fun StarRow(n: Int) {
+    var shown by remember { mutableStateOf(0) }
+    LaunchedEffect(n) {
+        shown = 0
+        for (i in 1..3) {
+            kotlinx.coroutines.delay(350)
+            shown = i
+            if (i <= n) SoundEngine.play(Sfx.TICK, 0.8f, 1f + i * 0.2f)
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        for (i in 1..3) {
+            val on = i <= n && i <= shown
+            Text(
+                if (i <= n) "★" else "☆",
+                style = glowStyle(if (on) Palette.gold else Palette.dim.copy(alpha = 0.5f), if (on) 44 else 36),
+                modifier = Modifier.padding(horizontal = 4.dp).alpha(if (i <= shown) 1f else 0.25f),
+            )
         }
     }
 }
