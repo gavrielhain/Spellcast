@@ -40,10 +40,21 @@ class BossVisuals {
     /** The Mummy rose again. */
     var revived = false
 
+    // Chapter 5.
+    /** 0..1 heat of the lava ground (Lava Demon): it burns the player above [LavaDemonMech.BURN_FROM]. */
+    var heat = 0f
+    /** The spell the Blind Prophet foresees (it misses him). */
+    var foreseen: Spell? = null
+    /** The spells the Mimic will copy next (most recent first). */
+    var mimic: List<Spell> = emptyList()
+    /** Seconds the Death Knight's armor stays cracked after a combo. */
+    var crack = 0f
+
     fun reset() {
         darkness = 0f; strings = 0f; bats = 0; vanish = 0f; grab = 0f
         wind = 0f; windComing = 0f; tentacles.clear(); sand = 0f; stagger = 0f; chill = 0f; frenzy = 0f
         mirrorSpells = emptyList(); timeSlow = 0f; revived = false
+        heat = 0f; foreseen = null; mimic = emptyList(); crack = 0f
     }
 }
 
@@ -91,6 +102,8 @@ class BossBrain(
         AVALANCHE, GUST, HOWL, SEAL, THAW, SLAM,
         // Chapter 4.
         SANDSTORM, REWIND, WRAP, STING, SUNBEAM, TIME_SLOW,
+        // Chapter 5.
+        ERUPTION, TWIN_STRIKE, VISION, DEATH_STRIKE,
     }
 
     /** One-off mechanic moments for the scene (effects and sounds). */
@@ -101,6 +114,8 @@ class BossBrain(
         STAGGER, EARLY_BLOCK, WIND_MISS, CHILLED, SEALED, ARMOR, ARMOR_BROKEN, TENTACLE_HIT, TENTACLE_DOWN, BODY_IMMUNE, TENTACLES_RISE,
         // Chapter 4.
         REPEAT_REFLECT, REWIND, REWIND_BROKEN, REVIVE, POISONED, TIME_SLOWED, TIME_FREED,
+        // Chapter 5.
+        LAVA_BURN, TWIN_DOWN, TWIN_REVIVE, FORESEEN, ARMOR_CRACKED, ARMOR_HOLDS, MIMIC_COPY, AIR_MISS,
     }
 
     var special: Special? = null
@@ -118,7 +133,7 @@ class BossBrain(
         private set
     /** Dragon: 0 = on the ground, 1 = flying high. */
     var altitude = 0f
-        private set
+        internal set
     var dragonPhase = 1
         private set
     val enraged: Boolean get() = boss == Boss.DRAGON && dragonPhase == 3
@@ -169,6 +184,7 @@ class BossBrain(
         engine.rules = this
         setupStats()
         specialTimer = firstSpecialDelay()
+        mech?.reset()
     }
 
     private fun setupStats() {

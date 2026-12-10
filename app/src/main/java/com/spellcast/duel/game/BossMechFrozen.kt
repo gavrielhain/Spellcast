@@ -16,7 +16,7 @@ import kotlin.random.Random
 class SnowGiantMech(b: BossBrain) : BossMech(b) {
     private var lastShieldAt = -10f
     override val defenseChance get() = 0.06f
-    override fun cadence() = 3.2f to 4.0f
+    override fun cadence() = 2.9f to 3.6f
     override fun drawTime() = 1.3f
     override fun firstSpecial() = 10f
     override fun chooseAttack(): Spell? = if (v.stagger > 0f) null else Spell.FIREBALL
@@ -63,7 +63,7 @@ class SnowGiantMech(b: BossBrain) : BossMech(b) {
     override fun reset() { lastShieldAt = -10f }
 
     companion object {
-        const val BOULDER_DAMAGE = 18f
+        const val BOULDER_DAMAGE = 20f
         const val BOULDER_TRAVEL = 2.0f
         const val AVALANCHE_CHARGE = 2.4f
         const val AVALANCHE_DAMAGE = 26f

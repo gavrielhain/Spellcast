@@ -59,6 +59,12 @@ data class Profile(
     val bossStars: Map<Boss, Int> = emptyMap(),
     /** Losses in a row against each boss (reset by a win). */
     val bossLossStreak: Map<Boss, Int> = emptyMap(),
+    /** Hard Mode campaign: bosses defeated in order on hard (0..30). */
+    val hardProgress: Int = 0,
+    /** Boss Rush: the most bosses defeated in one run. */
+    val rushBest: Int = 0,
+    /** Boss Rush: fastest full run in seconds (0 = never finished). */
+    val rushBestSeconds: Int = 0,
 ) {
     val level: Int get() = Progression.levelForXp(xp)
     val robeColor: Int get() = WizardColors.robes[robe.coerceIn(0, WizardColors.robes.lastIndex)]
@@ -71,8 +77,26 @@ data class Profile(
     /** Chapters whose final boss was defeated. */
     fun chapterDone(c: Chapter): Boolean = c.finalBoss?.let { bossDefeated(it) } ?: false
     val chapterTitles: List<String> get() = Chapter.entries.filter { chapterDone(it) }.map { it.title }
-    /** The highest title earned (the last chapter completed). */
-    val title: String? get() = chapterTitles.lastOrNull()
+    /** Every title earned, chapters first. */
+    val allTitles: List<String> get() = chapterTitles + listOfNotNull(RUSH_TITLE.takeIf { rushComplete }, HARD_TITLE.takeIf { hardComplete })
+    /** The emoji shown next to the title. */
+    val titleEmoji: String get() = when {
+        hardComplete -> "💀"
+        rushComplete -> "⚔"
+        else -> Chapter.entries.lastOrNull { chapterDone(it) }?.emoji ?: "🐉"
+    }
+    /** The highest title earned: Hard Mode, then the Boss Rush, then the last chapter completed. */
+    val title: String? get() = when {
+        hardComplete -> HARD_TITLE
+        rushComplete -> RUSH_TITLE
+        else -> chapterTitles.lastOrNull()
+    }
+    /** All 30 bosses beaten: Hard Mode and the Boss Rush open. */
+    val campaignComplete: Boolean get() = campaignProgress >= Boss.entries.size
+    val hardComplete: Boolean get() = hardProgress >= Boss.entries.size
+    val rushComplete: Boolean get() = rushBest >= Boss.entries.size
+    fun hardUnlocked(b: Boss) = campaignComplete && b.ordinal <= hardProgress
+    fun hardDefeated(b: Boss) = b.ordinal < hardProgress
     fun bossUnlocked(b: Boss) = b.ordinal <= campaignProgress
     fun bossDefeated(b: Boss) = b.ordinal < campaignProgress
     /** A chapter opens when the previous chapter's final boss is beaten. */
@@ -84,6 +108,9 @@ data class Profile(
     /** Easy mode is offered after three losses in a row. */
     fun easyOffered(b: Boss): Boolean = lossStreak(b) >= Boss.EASY_AFTER_LOSSES
 }
+
+const val HARD_TITLE = "אגדת הכאוס"
+const val RUSH_TITLE = "שורד הקרבות"
 
 object Progression {
     const val MAX_LEVEL = 30
@@ -138,6 +165,9 @@ class ProfileRepository(private val context: Context) {
         val BOSS_WINS = intPreferencesKey("boss_wins")
         val BOSS_STARS = stringPreferencesKey("boss_stars")
         val BOSS_LOSSES = stringPreferencesKey("boss_losses")
+        val HARD = intPreferencesKey("hard_progress")
+        val RUSH_BEST = intPreferencesKey("rush_best")
+        val RUSH_TIME = intPreferencesKey("rush_best_seconds")
     }
 
     val profile: Flow<Profile> = context.dataStore.data.map { p ->
@@ -163,6 +193,9 @@ class ProfileRepository(private val context: Context) {
             bossWins = p[K.BOSS_WINS] ?: 0,
             bossStars = decodeBossMap(p[K.BOSS_STARS]),
             bossLossStreak = decodeBossMap(p[K.BOSS_LOSSES]),
+            hardProgress = (p[K.HARD] ?: 0).coerceIn(0, Boss.entries.size),
+            rushBest = (p[K.RUSH_BEST] ?: 0).coerceIn(0, Boss.entries.size),
+            rushBestSeconds = p[K.RUSH_TIME] ?: 0,
         )
     }
 
@@ -220,15 +253,38 @@ class ProfileRepository(private val context: Context) {
     suspend fun recordBossWin(b: Boss): Boolean = recordBossFight(b, won = true, stars = 1).firstClear
 
     /** What a finished boss fight changed in the save. */
-    data class BossRecord(val firstClear: Boolean, val stars: Int, val newThreeStars: Boolean, val chapterDone: Chapter?, val lossStreak: Int = 0)
+    data class BossRecord(
+        val firstClear: Boolean, val stars: Int, val newThreeStars: Boolean, val chapterDone: Chapter?, val lossStreak: Int = 0,
+        /** First Hard Mode victory over this boss. */
+        val hardFirst: Boolean = false,
+        /** This victory completed the whole Hard Mode campaign. */
+        val hardDone: Boolean = false,
+    )
 
     /**
      * Records a finished boss fight: progress, best stars and the loss streak (for easy mode).
      * [stars] is 0 for a loss.
      */
-    suspend fun recordBossFight(b: Boss, won: Boolean, stars: Int): BossRecord {
+    suspend fun recordBossFight(b: Boss, won: Boolean, stars: Int, hard: Boolean = false): BossRecord {
         var rec = BossRecord(false, 0, false, null)
         context.dataStore.edit {
+            if (hard) {
+                // Hard Mode keeps its own progress; the loss streak and easy mode are for normal fights.
+                if (!won) { rec = BossRecord(false, 0, false, null); return@edit }
+                val hp = it[K.HARD] ?: 0
+                val first = b.ordinal >= hp
+                if (first) it[K.HARD] = (b.ordinal + 1).coerceAtMost(Boss.entries.size)
+                it[K.BOSS_WINS] = (it[K.BOSS_WINS] ?: 0) + 1
+                val starMap = decodeBossMap(it[K.BOSS_STARS]).toMutableMap()
+                val old = starMap[b] ?: 1
+                starMap[b] = maxOf(old, stars.coerceIn(1, 3))
+                it[K.BOSS_STARS] = encodeBossMap(starMap)
+                rec = BossRecord(
+                    firstClear = false, stars = stars, newThreeStars = false, chapterDone = null,
+                    hardFirst = first, hardDone = first && b.ordinal == Boss.entries.lastIndex,
+                )
+                return@edit
+            }
             val losses = decodeBossMap(it[K.BOSS_LOSSES]).toMutableMap()
             if (!won) {
                 losses[b] = (losses[b] ?: 0) + 1
@@ -256,6 +312,22 @@ class ProfileRepository(private val context: Context) {
             )
         }
         return rec
+    }
+
+    /**
+     * Records a finished Boss Rush run: [defeated] bosses in [seconds]. Returns true for a new
+     * record (more bosses, or the same full run faster).
+     */
+    suspend fun recordRush(defeated: Int, seconds: Int): Boolean {
+        var better = false
+        context.dataStore.edit {
+            val best = it[K.RUSH_BEST] ?: 0
+            val bestTime = it[K.RUSH_TIME] ?: 0
+            val full = defeated >= Boss.entries.size
+            if (defeated > best) { it[K.RUSH_BEST] = defeated; better = true }
+            if (full && (bestTime == 0 || seconds < bestTime)) { it[K.RUSH_TIME] = seconds; better = true }
+        }
+        return better
     }
 
     private fun decodeBossMap(s: String?): Map<Boss, Int> {

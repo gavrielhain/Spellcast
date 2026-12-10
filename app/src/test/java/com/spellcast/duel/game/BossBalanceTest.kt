@@ -27,6 +27,7 @@ class BossBalanceTest {
         val seen = HashSet<Int>()
         val pendingShield = ArrayList<Pair<Float, Int>>()
         var reactedSpecial: Any? = null
+        var chain: Spell? = null
         fun cast(s: Spell, target: Int = -1, aim: Float? = null) {
             if (rnd.nextFloat() > 0.85f) return // not recognized
             // With copies on screen: aim at the shimmering one when it shows, else guess.
@@ -60,7 +61,8 @@ class BossBalanceTest {
                         continue
                     }
                     val chance = when (p.kind) {
-                        ShotKind.NORMAL, ShotKind.DAGGER, ShotKind.SHADOW, ShotKind.SAND, ShotKind.TENTACLE, ShotKind.BOULDER, ShotKind.FROST_ORB -> 0.45f
+                        ShotKind.NORMAL, ShotKind.DAGGER, ShotKind.SHADOW, ShotKind.SAND, ShotKind.TENTACLE, ShotKind.BOULDER, ShotKind.FROST_ORB,
+                        ShotKind.LAVA, ShotKind.SCYTHE, ShotKind.CHAOS -> 0.45f
                         ShotKind.FANG -> 0.3f
                         ShotKind.BAT -> 0.25f
                         ShotKind.SKULL -> 0.2f
@@ -96,8 +98,14 @@ class BossBalanceTest {
                     val skull = engine.projectiles.firstOrNull { it.kind == ShotKind.SKULL }
                     val wind = brain.visuals.wind
                     val usable = listOf(Spell.FIREBALL, Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING).filter { !engine.me.isSealed(it) }
-                        .let { l -> if (rnd.nextFloat() < 0.85f * skill) l.filter { it !in brain.visuals.mirrorSpells }.ifEmpty { l } else l }
+                        .let { l -> if (rnd.nextFloat() < 0.85f * skill) l.filter { it !in brain.visuals.mirrorSpells && it != brain.visuals.foreseen }.ifEmpty { l } else l }
+                    // Hot lava: cast again soon to cool it down.
+                    if (brain.visuals.heat > 0.3f && rnd.nextFloat() < 0.7f * skill) next = t + 0.7f + rnd.nextFloat() * 0.5f
+                    // Against armor: follow up quickly with a different spell to make a combo.
+                    val follow = chain
+                    chain = null
                     val stopClock = (sp == BossBrain.Special.REWIND || brain.visuals.timeSlow > 0.5f) && rnd.nextFloat() < 0.7f * skill
+                    if (follow != null) cast(usable.filter { it != follow }.ifEmpty { usable }.let { it[rnd.nextInt(it.size)] }) else
                     when {
                         engine.me.hp < 40f && rnd.nextFloat() < 0.5f -> cast(Spell.HEAL)
                         engine.me.poison > 0f && engine.me.hp < 85f && rnd.nextFloat() < 0.45f * skill -> cast(Spell.HEAL)
@@ -111,7 +119,11 @@ class BossBalanceTest {
                         boss == Boss.VAMPIRE && rnd.nextFloat() < 0.6f * skill -> cast(Spell.FIREBALL)
                         skull != null && rnd.nextFloat() < 0.6f * skill -> cast(Spell.FIREBALL, skull.id)
                         brain.flying && rnd.nextFloat() < 0.75f * skill -> cast(Spell.LIGHTNING)
-                        else -> cast(usable[rnd.nextInt(usable.size)])
+                        else -> {
+                            val s = usable[rnd.nextInt(usable.size)]
+                            cast(s)
+                            if (boss == Boss.DEATH_KNIGHT && rnd.nextFloat() < 0.7f * skill) { chain = s; next = t + 0.6f + rnd.nextFloat() * 0.6f }
+                        }
                     }
                 }
             }

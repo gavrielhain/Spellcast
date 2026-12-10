@@ -52,7 +52,8 @@ sealed class Screen {
     data class ProfileEdit(val firstTime: Boolean) : Screen()
     object Settings : Screen()
     object Campaign : Screen()
-    data class BossIntro(val boss: Boss) : Screen()
+    data class BossIntro(val boss: Boss, val hard: Boolean = false) : Screen()
+    object BossRush : Screen()
     data class BossFight(val boss: Boss, val difficulty: BossDifficulty = BossDifficulty.NORMAL) : Screen()
 }
 
@@ -101,8 +102,11 @@ fun AppRoot() {
                     Screen.Spellbook -> SpellbookScreen(profile) { nav.back() }
                     is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime) { nav.back() }
                     Screen.Settings -> SettingsScreen(profile) { nav.back() }
-                    Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }) { nav.push(Screen.BossIntro(it)) }
-                    is Screen.BossIntro -> BossIntroScreen(profile, screen.boss, onBack = { nav.back() }) { d -> nav.replace(Screen.BossFight(screen.boss, d)) }
+                    Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { nav.push(Screen.BossRush) }) { b, hard ->
+                        nav.push(Screen.BossIntro(b, hard))
+                    }
+                    is Screen.BossIntro -> BossIntroScreen(profile, screen.boss, screen.hard, onBack = { nav.back() }) { d -> nav.replace(Screen.BossFight(screen.boss, d)) }
+                    Screen.BossRush -> BossRushScreen(profile, onExit = { nav.back() })
                     is Screen.BossFight -> BossFightScreen(
                         profile, screen.boss, screen.difficulty,
                         onExit = { nav.back() },

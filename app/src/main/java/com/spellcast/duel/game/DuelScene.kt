@@ -1500,7 +1500,8 @@ class DuelScene(
             when (p.kind) {
                 ShotKind.SKULL -> { BossArt.skull(canvas, x, y, dp(17f), time, if (p.progress > 0.55f) 0.5f + 0.5f * sin(time * 16f) else 0f); return }
                 ShotKind.DAGGER, ShotKind.BAT, ShotKind.SHADOW, ShotKind.BOULDER, ShotKind.AVALANCHE, ShotKind.FANG, ShotKind.FROST_ORB,
-                ShotKind.TENTACLE, ShotKind.SAND, ShotKind.STINGER, ShotKind.SUNBEAM -> { bossLayer?.drawShot(canvas, p, x, y); return }
+                ShotKind.TENTACLE, ShotKind.SAND, ShotKind.STINGER, ShotKind.SUNBEAM,
+                ShotKind.LAVA, ShotKind.TWIN, ShotKind.EYE, ShotKind.SCYTHE, ShotKind.CHAOS -> { bossLayer?.drawShot(canvas, p, x, y); return }
                 ShotKind.BREATH -> { drawBreath(canvas, p, x, y); return }
                 ShotKind.DIVE -> {
                     WizardArt.glowSprite(canvas, x, y, dp(150f), 0xFFFF3D1F.toInt(), 0.5f)
@@ -1828,6 +1829,7 @@ class DuelScene(
     }
 
     private val icePath = android.graphics.Path()
+    private val eyePath = android.graphics.Path()
     private fun drawIceSpike(canvas: Canvas, p: Projectile, x: Float, y: Float, k: Float = 1f) {
         // Point the spike along its direction of travel.
         val back = FloatArray(2)
@@ -2071,6 +2073,24 @@ class DuelScene(
                 canvas.drawText("${sp.unlockLevel}", cx, y + dp(4f), text)
             }
             if (me.isSealed(sp)) drawSealedChip(canvas, cx, y, r, me.sealed)
+            if (boss?.visuals?.foreseen == sp) {
+                // The Blind Prophet foresees this one: an eye over the chip.
+                val eg = boss.boss.glow
+                paint.color = 0xCC0A1A22.toInt()
+                canvas.drawCircle(cx, y, r, paint)
+                eyePath.rewind()
+                eyePath.moveTo(cx - r * 0.85f, y)
+                eyePath.quadTo(cx, y - r * 0.8f, cx + r * 0.85f, y)
+                eyePath.quadTo(cx, y + r * 0.8f, cx - r * 0.85f, y)
+                eyePath.close()
+                addStroke.strokeWidth = dp(2f)
+                addStroke.color = ParticleSystem.withAlpha(eg, 0.95f)
+                canvas.drawPath(eyePath, addStroke)
+                WizardArt.glowSprite(canvas, cx, y, r * 0.9f, eg, 0.9f)
+                addStroke.strokeWidth = dp(2.5f)
+                addStroke.color = ParticleSystem.withAlpha(eg, 0.6f + 0.3f * sin(time * 6f))
+                canvas.drawCircle(cx, y, r + dp(3f), addStroke)
+            }
             if (boss?.visuals?.mirrorSpells?.contains(sp) == true) {
                 // The Mirror Demon will throw this one back: a cracked red ring.
                 addStroke.strokeWidth = dp(2.5f)

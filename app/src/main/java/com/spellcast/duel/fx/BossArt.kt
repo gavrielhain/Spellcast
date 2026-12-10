@@ -52,7 +52,8 @@ object BossArt {
             Boss.DRAGON -> dragon(canvas, cx, cy, s, time, hitFlash, pose)
             else -> if (!ShadowBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
                 !FrozenBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
-                !DesertBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose)) {
+                !DesertBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
+                !ChaosBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose)) {
                 WizardArt.draw(canvas, cx, cy, s, boss.robe, boss.glow, time, hitFlash, casting)
             }
         }
@@ -65,6 +66,9 @@ object BossArt {
         Boss.VAMPIRE, Boss.SHADOW_LORD -> 1.15f
         Boss.FROST_WOLF, Boss.GIANT_SCORPION -> 1.45f
         Boss.SNOW_GIANT, Boss.ICE_GOLEM, Boss.FROZEN_KRAKEN, Boss.MIRROR_DEMON, Boss.PHARAOH -> 1.2f
+        Boss.LAVA_DEMON, Boss.DEATH_KNIGHT -> 1.25f
+        Boss.TWINS -> 1.35f
+        Boss.CHAOS_GOD -> 1.35f
         else -> 1f
     }
 

@@ -88,6 +88,12 @@ abstract class BossMech(val brain: BossBrain) {
             Boss.MUMMY -> MummyMech(b)
             Boss.GIANT_SCORPION -> ScorpionMech(b)
             Boss.PHARAOH -> PharaohMech(b)
+            Boss.LAVA_DEMON -> LavaDemonMech(b)
+            Boss.TWINS -> TwinsMech(b)
+            Boss.SPELL_MIMIC -> MimicMech(b)
+            Boss.BLIND_PROPHET -> ProphetMech(b)
+            Boss.DEATH_KNIGHT -> DeathKnightMech(b)
+            Boss.CHAOS_GOD -> ChaosGodMech(b)
             else -> null
         }
     }

@@ -166,6 +166,31 @@ class UiFlowTest {
         waitText("🐉 קוטל הדרקון")
         shot("menu_title")
 
+        // All 30 bosses beaten: Hard Mode and the Boss Rush open on the map.
+        kotlinx.coroutines.runBlocking {
+            for (b in com.spellcast.duel.game.Boss.entries) com.spellcast.duel.ui.AppGraph.repo.recordBossWin(b)
+        }
+        click("מסע הקוסם")
+        waitText("⚔ קרב בוסים")
+        runFrames(1)
+        shot("campaign_complete")
+        rule.onAllNodesWithText("💀 מצב קשה", substring = true)[0].performClick()
+        rule.waitForIdle()
+        click("שוליית האש")
+        waitText("💀 הילחם במצב קשה")
+        runFrames(1)
+        shot("boss_intro_hard")
+        back()
+        click("⚔ קרב בוסים")
+        runFrames(8)
+        shot("boss_rush")
+        click("II")
+        waitText("קרב הבוסים מושהה")
+        click("פרישה (הריצה תאבד)")
+        waitText("⚔ קרב בוסים")
+        back()
+        waitText("דו־קרב מקומי")
+
         // Local duel: permission explanation first, then the lobby.
         click("דו־קרב מקומי")
         waitText("אשר הרשאות")

@@ -151,7 +151,7 @@ fun ProfileChip(profile: Profile, onClick: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(profile.name, color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                profile.title?.let { Text((com.spellcast.duel.game.Chapter.entries.lastOrNull { c -> profile.chapterDone(c) }?.emoji ?: "🐉") + " $it", style = glowStyle(Palette.ember, 14, FontWeight.Bold).copy(textAlign = TextAlign.Start)) }
+                profile.title?.let { Text(profile.titleEmoji + " $it", style = glowStyle(Palette.ember, 14, FontWeight.Bold).copy(textAlign = TextAlign.Start)) }
                 Text("רמה ${profile.level}  •  ${profile.wins} ניצחונות", color = Palette.dim, fontSize = 13.sp)
                 VerticalSpace(6.dp)
                 XpBar(Progression.levelProgress(profile.xp), Modifier.fillMaxWidth())
@@ -379,7 +379,12 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onDone: () -> Unit) {
                         StatLine("לחש אהוב", profile.favoriteSpell?.hebrewName ?: "—")
                         StatLine("מסע הקוסם", ltr("${profile.campaignProgress} / ${com.spellcast.duel.game.Boss.entries.size}"))
                         StatLine("כוכבי בוסים", ltr("${profile.totalStars} / ${com.spellcast.duel.game.Boss.entries.size * 3}"))
-                        StatLine("תארים", profile.chapterTitles.joinToString(" · ").ifEmpty { "—" })
+                        if (profile.campaignComplete) {
+                            StatLine("מצב קשה", ltr("${profile.hardProgress} / ${com.spellcast.duel.game.Boss.entries.size}"))
+                            StatLine("שיא קרב בוסים", ltr("${profile.rushBest} / ${com.spellcast.duel.game.Boss.entries.size}") +
+                                (if (profile.rushBestSeconds > 0) "  · " + rushTime(profile.rushBestSeconds) else ""))
+                        }
+                        StatLine("תארים", profile.allTitles.joinToString(" · ").ifEmpty { "—" })
                         StatLine("שילובים", "גילית ${profile.discoveredCombos.size} מתוך ${Combo.entries.size}")
                     }
                 }
@@ -388,6 +393,9 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onDone: () -> Unit) {
         }
     }
 }
+
+/** "12:34" for a Boss Rush time, as an LTR fragment. */
+fun rushTime(seconds: Int) = ltr("%d:%02d".format(seconds / 60, seconds % 60))
 
 /** Wraps text in a left-to-right isolate so "1 / 30" is not reordered inside Hebrew. */
 fun ltr(text: String) = "\u2066$text\u2069"

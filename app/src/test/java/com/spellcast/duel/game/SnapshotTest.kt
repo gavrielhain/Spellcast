@@ -298,6 +298,47 @@ class SnapshotTest {
                     engine.foe.hp = engine.foe.maxHp * 0.3f
                     until(1200) { brain.visuals.timeSlow > 0.9f }; run(10); shot("time_slow")
                 }
+                Boss.LAVA_DEMON -> {
+                    run(30); shot("idle")
+                    until(600) { brain.visuals.heat > 0.8f }; shot("lava")
+                    until(1500) { brain.special == BossBrain.Special.ERUPTION && brain.charge > 0.7f }; shot("eruption")
+                }
+                Boss.TWINS -> {
+                    run(30); shot("twins")
+                    until(1200) { brain.special == BossBrain.Special.TWIN_STRIKE && brain.charge > 0.6f }; run(60)
+                    until(200) { engine.projectiles.any { it.kind == ShotKind.TWIN && it.progress > 0.4f } }; shot("twin_strike")
+                    val m = brain.mech as TwinsMech
+                    engine.foe.hp -= m.hp[0]; m.hp[0] = 0f; run(60); shot("one_down")
+                }
+                Boss.SPELL_MIMIC -> {
+                    engine.castLocal(Spell.ICE, true); run(20); engine.me.cooldowns.fill(0f); engine.castLocal(Spell.FIREBALL, true)
+                    until(600) { engine.foe.drawing != null && engine.foe.drawProgress > 0.6f }; shot("copy")
+                }
+                Boss.BLIND_PROPHET -> {
+                    repeat(3) { engine.me.cooldowns.fill(0f); engine.castLocal(Spell.FIREBALL, true); run(30) }
+                    run(30); shot("foreseen")
+                    until(1500) { brain.special == BossBrain.Special.VISION && brain.charge > 0.6f }; shot("vision")
+                }
+                Boss.DEATH_KNIGHT -> {
+                    run(30); shot("idle")
+                    until(1200) { brain.special == BossBrain.Special.DEATH_STRIKE && brain.charge > 0.7f }; shot("death_strike")
+                    brain.visuals.crack = 3f; run(10); shot("cracked")
+                }
+                Boss.CHAOS_GOD -> {
+                    run(30); shot("idle")
+                    until(1500) { brain.flying && brain.altitude > 0.9f }; run(20); shot("flying")
+                    engine.foe.hp = engine.foe.maxHp * 0.7f
+                    until(900) { brain.figures.size == 3 && brain.figures.any { it.real && it.shimmer > 0.7f } }; run(30); shot("shadows")
+                    engine.foe.hp = engine.foe.maxHp * 0.45f
+                    run(90); shot("tentacles")
+                    brain.visuals.tentacles.forEach { it.hp = 0f }
+                    engine.foe.hp = engine.foe.maxHp * 0.2f
+                    until(1500) { brain.visuals.timeSlow > 0.9f }; run(10); shot("time_slow")
+                    engine.foe.hp = 1f; engine.damageBoss(2f)
+                    run(90); shot("cinematic_a")
+                    run(70); shot("cinematic_b")
+                    run(120); shot("cinematic_c")
+                }
             }
         }
     }

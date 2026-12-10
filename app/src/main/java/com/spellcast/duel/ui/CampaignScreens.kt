@@ -61,6 +61,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
+import com.spellcast.duel.data.HARD_TITLE
 import com.spellcast.duel.data.Profile
 import com.spellcast.duel.fx.BossArt
 import com.spellcast.duel.game.Boss
@@ -92,10 +93,18 @@ private fun currentChapter(profile: Profile): Chapter {
     return next.chapter
 }
 
+/** The map remembers the Hard Mode switch while the app runs. */
+private var hardMapMode by mutableStateOf(false)
+
 @Composable
-fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onPick: (Boss) -> Unit) {
+fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onRush: () -> Unit = {}, onPick: (Boss, Boolean) -> Unit) {
     var hint by remember { mutableStateOf<String?>(null) }
+    val hard = hardMapMode && profile.campaignComplete
     var chapter by remember { mutableStateOf(currentChapter(profile)) }
+    // Switching between the normal and Hard Mode maps jumps to where that journey stands.
+    LaunchedEffect(hard) {
+        chapter = if (hard) (Boss.entries.getOrNull(profile.hardProgress) ?: Boss.entries.last()).chapter else currentChapter(profile)
+    }
     val pulse by rememberInfiniteTransition(label = "map").animateFloat(
         0.4f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "pulse",
     )
@@ -116,8 +125,52 @@ fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onPick: (Boss) -> Un
                 color = Palette.dim, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
             profile.title?.let { t ->
-                val e = Chapter.entries.lastOrNull { profile.chapterDone(it) }?.emoji ?: "🐉"
+                val e = profile.titleEmoji
                 Text("$e $t $e", style = glowStyle(Palette.ember, 20), modifier = Modifier.fillMaxWidth())
+            }
+            VerticalSpace(8.dp)
+            if (profile.campaignComplete) {
+                // After all 30: Hard Mode and the Boss Rush.
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (h in listOf(false, true)) {
+                        val sel = h == hard
+                        val col = if (h) Palette.red else Palette.cyan
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                                .background(if (sel) col.copy(alpha = 0.3f) else Color(0x55000000))
+                                .border(if (sel) 2.dp else 1.dp, col, RoundedCornerShape(14.dp))
+                                .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); hardMapMode = h }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (h) "💀 מצב קשה " + ltr("${profile.hardProgress}/${Boss.entries.size}") else "מסע רגיל",
+                                color = if (sel) Palette.text else Palette.dim, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+                VerticalSpace(8.dp)
+                MagicButton(
+                    "⚔ קרב בוסים", color = Palette.gold, height = 56.dp,
+                    sub = "כל 30 הבוסים ברצף, פס חיים אחד · שיא: " + ltr("${profile.rushBest}/${Boss.entries.size}") +
+                        (if (profile.rushBestSeconds > 0) " · " + rushTime(profile.rushBestSeconds) else ""),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    onClick = onRush,
+                )
+                if (hard) {
+                    Text(
+                        "במצב קשה לבוסים " + ltr("+30%") + " חיים, " + ltr("+25%") + " נזק, והם מהירים יותר. פרס: פי 3 XP, ובסוף – התואר „$HARD_TITLE“.",
+                        color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                    )
+                }
+            } else if (profile.campaignProgress >= Boss.BOSSES_PER_CHAPTER * 4) {
+                Text(
+                    "🔒 נצח את כל 30 הבוסים כדי לפתוח את מצב קשה ואת קרב הבוסים",
+                    color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                )
             }
             VerticalSpace(8.dp)
             // Chapter tabs.
@@ -173,10 +226,10 @@ fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onPick: (Boss) -> Un
                     )
                 }
             } else {
-                ChapterPath(profile, bosses, pulse, flow) { b, unlocked ->
+                ChapterPath(profile, bosses, pulse, flow, hard) { b, unlocked ->
                     if (unlocked) {
                         SoundEngine.play(Sfx.CLICK, 0.6f)
-                        onPick(b)
+                        onPick(b, hard)
                     } else {
                         SoundEngine.play(Sfx.FIZZLE, 0.6f)
                         hint = "נצח את ${Boss.entries[b.ordinal - 1].hebrewName} כדי לפתוח את הבוס הזה"
@@ -198,7 +251,9 @@ fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onPick: (Boss) -> Un
 
 /** The winding path through one chapter's bosses. */
 @Composable
-private fun ChapterPath(profile: Profile, bosses: List<Boss>, pulse: Float, flow: Float, onTap: (Boss, Boolean) -> Unit) {
+private fun ChapterPath(profile: Profile, bosses: List<Boss>, pulse: Float, flow: Float, hard: Boolean, onTap: (Boss, Boolean) -> Unit) {
+    fun defeated(b: Boss) = if (hard) profile.hardDefeated(b) else profile.bossDefeated(b)
+    fun unlockedB(b: Boss) = if (hard) profile.hardUnlocked(b) else profile.bossUnlocked(b)
     val nodeGap = 196.dp
     val nodeSize = 112.dp
     BoxWithConstraints(Modifier.fillMaxWidth().height(nodeGap * bosses.size), contentAlignment = AbsoluteAlignment.TopLeft) {
@@ -215,9 +270,9 @@ private fun ChapterPath(profile: Profile, bosses: List<Boss>, pulse: Float, flow
                     moveTo(a.x, a.y)
                     cubicTo(a.x, a.y + gapPx * 0.55f, b.x, b.y - gapPx * 0.55f, b.x, b.y)
                 }
-                val done = profile.bossDefeated(bosses[i])
-                val open = profile.bossUnlocked(bosses[i + 1])
-                val c = if (done) Palette.gold else Color(bosses[i + 1].theme)
+                val done = defeated(bosses[i])
+                val open = unlockedB(bosses[i + 1])
+                val c = if (done) (if (hard) Palette.red else Palette.gold) else Color(bosses[i + 1].theme)
                 if (done || open) {
                     drawPath(path, c.copy(alpha = 0.18f), style = Stroke(26.dp.toPx(), cap = StrokeCap.Round))
                     drawPath(path, c.copy(alpha = 0.35f), style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
@@ -233,8 +288,8 @@ private fun ChapterPath(profile: Profile, bosses: List<Boss>, pulse: Float, flow
         }
         for ((i, b) in bosses.withIndex()) {
             val c = center(i)
-            val defeated = profile.bossDefeated(b)
-            val unlocked = profile.bossUnlocked(b)
+            val defeated = defeated(b)
+            val unlocked = unlockedB(b)
             val nodeW = 160.dp
             Column(
                 Modifier
@@ -248,7 +303,7 @@ private fun ChapterPath(profile: Profile, bosses: List<Boss>, pulse: Float, flow
             ) {
                 val theme = Color(b.theme)
                 val ring = when {
-                    defeated -> Palette.gold
+                    defeated -> if (hard) Palette.red else Palette.gold
                     unlocked -> theme.copy(alpha = 0.5f + 0.5f * pulse)
                     else -> Color(0x55A99BC4)
                 }
@@ -265,7 +320,9 @@ private fun ChapterPath(profile: Profile, bosses: List<Boss>, pulse: Float, flow
                     if (unlocked) b.hebrewName else "???",
                     style = glowStyle(if (unlocked) theme else Palette.dim, 17, FontWeight.Bold),
                 )
-                if (defeated) {
+                if (defeated && hard) {
+                    Text("💀 הובס במצב קשה", color = Palette.red, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                } else if (defeated) {
                     Text(starText(profile.stars(b)), color = Palette.gold, fontSize = 18.sp, letterSpacing = 2.sp)
                 } else {
                     Text(
@@ -303,9 +360,9 @@ fun BossPortrait(boss: Boss, modifier: Modifier, zoom: Float = 1f) {
 // ----------------------------------------------------------------------
 
 @Composable
-fun BossIntroScreen(profile: Profile, boss: Boss, onBack: () -> Unit, onFight: (BossDifficulty) -> Unit) {
+fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack: () -> Unit, onFight: (BossDifficulty) -> Unit) {
     val theme = Color(boss.theme)
-    val first = !profile.bossDefeated(boss)
+    val first = if (hard) !profile.hardDefeated(boss) else !profile.bossDefeated(boss)
     LaunchedEffect(boss) { SoundEngine.play(if (boss.isFinal) Sfx.BIG_BOOM else Sfx.GONG, 0.7f) }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(boss.robe).copy(alpha = 0.55f), Color(boss.chapter.skyTop), Palette.night)))) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -314,7 +371,8 @@ fun BossIntroScreen(profile: Profile, boss: Boss, onBack: () -> Unit, onFight: (
                 BossPortrait(boss, Modifier.fillMaxWidth().height(if (boss.isFinal) 250.dp else 230.dp))
                 Text(boss.hebrewName, style = glowStyle(theme, 40))
                 Text(boss.title, color = Palette.dim, fontSize = 15.sp)
-                if (!first) Text(starText(profile.stars(boss)), color = Palette.gold, fontSize = 22.sp, letterSpacing = 3.sp)
+                if (hard) Text("💀 מצב קשה", style = glowStyle(Palette.red, 22))
+                if (!first && !hard) Text(starText(profile.stars(boss)), color = Palette.gold, fontSize = 22.sp, letterSpacing = 3.sp)
                 VerticalSpace(14.dp)
                 Panel(Modifier.fillMaxWidth(), border = theme) {
                     Text(
@@ -344,14 +402,24 @@ fun BossIntroScreen(profile: Profile, boss: Boss, onBack: () -> Unit, onFight: (
                 }
                 VerticalSpace(12.dp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    IntroStat("חיים", "❤ ${boss.maxHp.toInt()}")
-                    IntroStat(if (first) "פרס" else "פרס חוזר", ltr("+${if (first) boss.xpFirst else boss.xpRepeat} XP"))
+                    val d = if (hard) BossDifficulty.HARD else BossDifficulty.NORMAL
+                    IntroStat("חיים", "❤ ${(boss.maxHp * d.hpK).toInt()}")
+                    IntroStat(if (first) "פרס" else "פרס חוזר", ltr("+${boss.xpFor(first, d)} XP"))
                     if (boss.isFinal) IntroStat("תואר", boss.chapter.title)
                     if (boss.phases > 1) IntroStat("שלבים", "${boss.phases}")
                 }
                 VerticalSpace(18.dp)
-                MagicButton("הילחם!", color = theme) { onFight(BossDifficulty.NORMAL) }
-                if (profile.easyOffered(boss)) {
+                if (hard) {
+                    Text(
+                        "לבוס " + ltr("+30%") + " חיים, " + ltr("+25%") + " נזק, והוא תוקף מהר יותר.",
+                        color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                    )
+                    VerticalSpace(8.dp)
+                }
+                MagicButton(if (hard) "💀 הילחם במצב קשה" else "הילחם!", color = if (hard) Palette.red else theme) {
+                    onFight(if (hard) BossDifficulty.HARD else BossDifficulty.NORMAL)
+                }
+                if (!hard && profile.easyOffered(boss)) {
                     VerticalSpace(12.dp)
                     Text(
                         "הפסדת ${profile.lossStreak(boss)} פעמים ברצף – אפשר לנסות במצב קל:",
@@ -430,9 +498,10 @@ private fun BossResults(
             val won = winner == Side.ME
             AppGraph.repo.recordResult(won)
             val stars = if (won) boss.stars(engine.me.hp / engine.me.maxHp, brain.fightTime, brain.difficulty) else 0
-            val r = AppGraph.repo.recordBossFight(boss, won, stars)
+            val hard = brain.difficulty == BossDifficulty.HARD
+            val r = AppGraph.repo.recordBossFight(boss, won, stars, hard)
             record = r
-            xp = if (!won) Boss.XP_LOSS else (if (r.firstClear) boss.xpFirst else boss.xpRepeat) +
+            xp = if (!won) Boss.XP_LOSS else boss.xpFor(if (hard) r.hardFirst else r.firstClear, brain.difficulty) +
                 (if (r.newThreeStars) Boss.XP_THREE_STARS else 0)
             val (before, after) = AppGraph.repo.addXp(xp)
             if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }
@@ -441,11 +510,18 @@ private fun BossResults(
     if (phase != Phase.OVER) return
     val won = winner == Side.ME
     val r = record
-    val chapterDone = r?.chapterDone
+    val hard = brain.difficulty == BossDifficulty.HARD
+    val chapterDone = if (hard) null else r?.chapterDone
     val theme = Color(boss.theme)
     Box(Modifier.fillMaxSize().background(Color(if (chapterDone != null) 0x5005020C else 0xB005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(24.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (won) Palette.gold else Palette.red) {
-            if (won && chapterDone != null) {
+            if (won && hard && r?.hardDone == true) {
+                Text("ניצחון אגדי!", style = glowStyle(Palette.gold, 42), modifier = Modifier.fillMaxWidth())
+                Text("סיימת את כל המסע במצב קשה!", color = Palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                VerticalSpace(10.dp)
+                Text("קיבלת את התואר", color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text("💀 $HARD_TITLE 💀", style = glowStyle(Palette.red, 32), modifier = Modifier.fillMaxWidth())
+            } else if (won && chapterDone != null) {
                 Text("ניצחון אגדי!", style = glowStyle(Palette.gold, 42), modifier = Modifier.fillMaxWidth())
                 Text("${boss.hebrewName} הובס!", color = Palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Text("סיימת את ${chapterDone.hebrewName}!", color = Color(chapterDone.theme), fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -461,7 +537,9 @@ private fun BossResults(
             }
             if (won && r != null) {
                 VerticalSpace(8.dp)
-                StarRow(r.stars)
+                if (hard) {
+                    Text("💀 הובס במצב קשה", style = glowStyle(Palette.red, 20), modifier = Modifier.fillMaxWidth())
+                } else StarRow(r.stars)
                 if (brain.difficulty == BossDifficulty.EASY) {
                     Text("במצב קל אפשר לקבל עד 2 כוכבים", color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
@@ -474,7 +552,12 @@ private fun BossResults(
             levelUp?.let { lvl ->
                 Text("עלית לרמה $lvl!", style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
             }
-            if (won && r?.firstClear == true) {
+            if (won && !hard && r?.firstClear == true && boss.ordinal == Boss.entries.lastIndex) {
+                VerticalSpace(6.dp)
+                Text("השלמת את מסע הקוסם!", style = glowStyle(Palette.gold, 20, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                Text("נפתחו: 💀 מצב קשה ו־⚔ קרב בוסים", style = glowStyle(Palette.ember, 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+            }
+            if (won && (if (hard) r?.hardFirst == true else r?.firstClear == true)) {
                 val next = Boss.entries.getOrNull(boss.ordinal + 1)
                 if (next != null) {
                     VerticalSpace(6.dp)
@@ -493,7 +576,7 @@ private fun BossResults(
                 MagicButton("קרב חוזר", color = Palette.violet, height = 52.dp, onClick = onRetry)
             } else {
                 MagicButton("נסה שוב", color = Palette.ember, onClick = onRetry)
-                if (brain.difficulty != BossDifficulty.EASY && (r?.lossStreak ?: 0) >= Boss.EASY_AFTER_LOSSES) {
+                if (brain.difficulty == BossDifficulty.NORMAL && (r?.lossStreak ?: 0) >= Boss.EASY_AFTER_LOSSES) {
                     VerticalSpace(10.dp)
                     MagicButton("נסה במצב קל", color = Palette.green, height = 52.dp, sub = "פחות חיים לבוס · עד 2 כוכבים", onClick = onRetryEasy)
                 }

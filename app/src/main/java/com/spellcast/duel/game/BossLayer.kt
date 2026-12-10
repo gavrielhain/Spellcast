@@ -11,6 +11,7 @@ import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
 import com.spellcast.duel.fx.BossArt
 import com.spellcast.duel.fx.BossPose
+import com.spellcast.duel.fx.ChaosBossArt
 import com.spellcast.duel.fx.FxAssets
 import com.spellcast.duel.fx.PK
 import com.spellcast.duel.fx.ParticleSystem
@@ -39,6 +40,10 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
     private val rect = RectF()
     private val pos = FloatArray(2)
     private var fireWeakCooldown = 0f
+    private var armorCooldown = 0f
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+    /** Seconds since the God of Chaos fell (-1 = not yet): the cinematic finish. */
+    private var defeatT = -1f
 
     private val fx get() = sc.fx
     private val v get() = b.visuals
@@ -79,6 +84,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
 
     fun update(dt: Float) {
         fireWeakCooldown -= dt
+        if (sc.engine.phase.value == Phase.COUNTDOWN) defeatT = -1f
         val ps = fx.particles
         // The real copy sparkles when it shimmers.
         for (f in b.figures) if (f.real && f.alive && f.shimmer > 0.3f && Random.nextFloat() < dt * 40f * f.shimmer) {
@@ -96,6 +102,48 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
             ps.smoke(Random.nextFloat() * sc.w, sc.h * (0.2f + Random.nextFloat() * 0.6f), 1, dp(50f), 0xFF100818.toInt(), 2f)
         }
         updateDesertAndIce(dt)
+        updateChaos(dt)
+    }
+
+    private fun updateChaos(dt: Float) {
+        armorCooldown -= dt
+        val ps = fx.particles
+        val w = sc.w.toFloat()
+        val h = sc.h.toFloat()
+        // Lava ground: embers rising around the player, more as it heats up.
+        if (v.heat > 0.05f && Random.nextFloat() < dt * 50f * v.heat) {
+            ps.spawn(PK.FIRE, Random.nextFloat() * w, h + dp(10f), rnd(dp(30f)), -dp(120f + Random.nextFloat() * 180f) * (0.5f + v.heat),
+                1.2f, dp(7f), dp(2f), 0xFFFFC040.toInt(), 0xFFFF3010.toInt(), 0f, 0f)
+        }
+        // The Death Knight's cracked armor leaks green light.
+        if (v.crack > 0f && Random.nextFloat() < dt * 30f) {
+            ps.spawn(PK.GLOW, sc.foeX + rnd(dp(40f)), sc.foeY + rnd(dp(60f)), rnd(dp(30f)), -dp(40f), 0.6f, dp(8f), dp(2f), 0xFFB8FFD8.toInt(), b.boss.glow, 1f, 0f)
+        }
+        // The cinematic finish: light bursting out of the God of Chaos.
+        if (defeatT >= 0f) {
+            val before = defeatT
+            defeatT += dt
+            if (Random.nextFloat() < dt * 40f) {
+                val a = Random.nextFloat() * 6.283f
+                val sp = dp(600f + Random.nextFloat() * 900f)
+                val cols = intArrayOf(0xFFFF5A1F.toInt(), 0xFFB46CFF.toInt(), 0xFF4FD8E8.toInt(), 0xFFFFD040.toInt(), 0xFFFFFFFF.toInt())
+                ps.spawn(PK.SPARK, sc.foeX, sc.foeY, cos(a) * sp, sin(a) * sp, 1.2f, dp(4f), dp(1f), 0xFFFFFFFF.toInt(), cols[Random.nextInt(cols.size)], 1f, 0f)
+            }
+            if (defeatT < 2.6f) sc.screen.shake(dp(2f + defeatT * 3f))
+            if (before < 2.6f && defeatT >= 2.6f) {
+                sc.screen.flash(0xFFFFFFFF.toInt(), 1f)
+                sc.screen.shake(dp(40f))
+                fx.addRing(sc.foeX, sc.foeY, dp(30f), w * 1.4f, 0xFFFFFFFF.toInt(), 1.4f, dp(18f))
+                ps.burst(sc.foeX, sc.foeY, 500, dp(1600f), b.boss.glow, dp(20f), 2f)
+                fx.addText(w / 2f, h * 0.36f, "הכאוס הובס!", 0xFFFFD54A.toInt(), dp(64f), 3f, vy = -8f)
+                SoundEngine.play(Sfx.BIG_BOOM, 1f, 0.5f)
+                Haptics.knockout()
+            }
+            if (before < 3.8f && defeatT >= 3.8f) {
+                fx.addText(w / 2f, h * 0.5f, "העולם ניצל!", 0xFFFFFFFF.toInt(), dp(44f), 2.5f, vy = -6f)
+                SoundEngine.play(Sfx.VICTORY, 1f, 0.8f)
+            }
+        }
     }
 
     private fun updateDesertAndIce(dt: Float) {
@@ -142,6 +190,8 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
     fun drawBoss(canvas: Canvas, s: Float, pose: BossPose) {
         val foe = sc.engine.foe
         val casting = if (foe.drawing != null) foe.drawProgress else 0f
+        (b.mech as? TwinsMech)?.let { drawTwins(canvas, s, it, casting); return }
+        if (defeatT >= 0f && b.boss == Boss.CHAOS_GOD) { drawChaosDefeat(canvas, s, pose); return }
         if (b.figures.isEmpty()) {
             drawBehindBoss(canvas)
             val alpha = 1f - v.vanish * 0.9f
@@ -170,6 +220,76 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
             BossArt.draw(canvas, b.boss, x + jitter, sc.foeY, s * 0.82f, time + i * 1.7f, if (f.real) foe.hitFlash else 0f, casting, pose, fx)
             if (restore) canvas.restore()
         }
+    }
+
+    /** The Twins, each in its lane with its own HP bar; a countdown over the survivor. */
+    private fun drawTwins(canvas: Canvas, s: Float, m: TwinsMech, casting: Float) {
+        for (i in 0..1) {
+            val x = laneX(TwinsMech.LANES[i])
+            val f = b.figures.firstOrNull { it.lane == TwinsMech.LANES[i] }
+            val a = if (m.alive(i)) (f?.appear ?: 1f) else 1f - (f?.pop ?: 1f)
+            if (a <= 0.02f) continue
+            val restore = a < 0.99f
+            if (restore) canvas.saveLayerAlpha(0f, 0f, sc.w.toFloat(), sc.h.toFloat(), (a * 255).toInt())
+            val jitter = if (!m.alive(i)) rnd(dp(8f)) else 0f
+            val mine = if (m.alive(i) && ((sc.engine.foe.drawing == Spell.FIREBALL) == (i == 0))) casting else 0f
+            ChaosBossArt.twin(canvas, x + jitter, sc.foeY, s * 0.82f, time + i * 1.3f, m.flash[i], mine, fire = i == 0)
+            if (restore) canvas.restore()
+            if (m.rise[i] > 0f) WizardArt.glowSprite(canvas, x, sc.foeY, dp(220f), 0xFFFFFFFF.toInt(), 0.6f * m.rise[i])
+            if (!m.alive(i)) continue
+            // HP bar at the twin's feet.
+            val bw = dp(84f)
+            val by = sc.foeY + dp(80f)
+            paint.color = 0xAA000000.toInt()
+            rect.set(x - bw / 2f, by, x + bw / 2f, by + dp(8f))
+            canvas.drawRoundRect(rect, dp(4f), dp(4f), paint)
+            paint.color = if (i == 0) ChaosBossArt.FIRE_TWIN_GLOW else ChaosBossArt.ICE_TWIN_GLOW
+            rect.set(x + bw / 2f - bw * (m.hp[i] / m.max[i]).coerceIn(0f, 1f), by, x + bw / 2f, by + dp(8f))
+            canvas.drawRoundRect(rect, dp(4f), dp(4f), paint)
+            if (m.window > 0f) {
+                // The survivor has a few seconds left before its twin rises.
+                val k = m.window / TwinsMech.REVIVE_WINDOW
+                addStroke.strokeWidth = dp(4f)
+                addStroke.color = ParticleSystem.withAlpha(0xFFFF4A4A.toInt(), 0.9f)
+                // Beside the survivor, toward the middle of the arena.
+                val tx = x - TwinsMech.LANES[i] * dp(90f)
+                val ty = sc.foeY - dp(30f)
+                paint.color = 0xAA000000.toInt()
+                canvas.drawCircle(tx, ty, dp(22f), paint)
+                rect.set(tx - dp(22f), ty - dp(22f), tx + dp(22f), ty + dp(22f))
+                canvas.drawArc(rect, -90f, 360f * k, false, addStroke)
+                text.textSize = dp(22f)
+                text.color = 0xFFFFE0E0.toInt()
+                canvas.drawText("${m.window.toInt() + 1}", tx, ty + dp(8f), text)
+            }
+        }
+    }
+
+    /** The God of Chaos breaking apart in light. */
+    private fun drawChaosDefeat(canvas: Canvas, s: Float, pose: BossPose) {
+        val t = defeatT
+        val x = sc.foeX
+        val y = sc.foeY
+        val fade = (1f - (t - 2.6f) / 0.6f).coerceIn(0f, 1f)
+        if (fade > 0f) {
+            if (fade < 0.99f) canvas.saveLayerAlpha(0f, 0f, sc.w.toFloat(), sc.h.toFloat(), (fade * 255).toInt())
+            BossArt.draw(canvas, b.boss, x + rnd(dp(3f + t * 3f)), y, s, time, min(1f, t / 2.6f), 0f, pose, fx)
+            if (fade < 0.99f) canvas.restore()
+        }
+        // Beams of light through the cracks.
+        val n = 12
+        val grow = min(1f, t / 2.6f)
+        for (i in 0 until n) {
+            val a = i * 6.283f / n + t * 0.4f
+            val len = sc.h * (0.2f + 0.9f * grow) * (0.6f + 0.4f * sin(i * 2.3f))
+            addStroke.strokeWidth = dp(10f + 16f * grow)
+            addStroke.color = ParticleSystem.withAlpha(0xFFFFE6A0.toInt(), 0.25f * grow * (if (t > 2.6f) fade else 1f))
+            canvas.drawLine(x, y, x + cos(a) * len, y + sin(a) * len, addStroke)
+            addStroke.strokeWidth = dp(3f)
+            addStroke.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), 0.7f * grow * (if (t > 2.6f) fade else 1f))
+            canvas.drawLine(x, y, x + cos(a) * len, y + sin(a) * len, addStroke)
+        }
+        WizardArt.glowSprite(canvas, x, y, dp(120f + 500f * grow), 0xFFFFFFFF.toInt(), 0.5f * grow * fade + 0.15f)
     }
 
     /** Shadow Lord: claws rising toward the player's spells while the grab charges. */
@@ -278,6 +398,58 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
             addStroke.color = ParticleSystem.withAlpha(0xFFB8F8FF.toInt(), 0.45f + 0.15f * sin(time * 3f))
             canvas.drawCircle(x, y, dp(110f), addStroke)
         }
+        val copies = v.mimic
+        if (copies.isNotEmpty()) {
+            // The spells he will copy next, held in floating masks.
+            for ((i, sp) in copies.withIndex()) {
+                val mx = x + (if (i == 0) -1f else 1f) * dp(120f)
+                val my = y - dp(60f) + sin(time * 2f + i) * dp(5f)
+                WizardArt.glowSprite(canvas, mx, my, dp(90f), sp.color, 0.35f)
+                paint.color = 0xDDE8E6F0.toInt()
+                rect.set(mx - dp(30f), my - dp(36f), mx + dp(30f), my + dp(34f))
+                canvas.drawOval(rect, paint)
+                RuneArt.draw(canvas, sp, mx, my, dp(40f), sp.color, dp(3f))
+            }
+        }
+        val seen = v.foreseen
+        if (seen != null) {
+            // The spell he foresees, inside a great eye.
+            val ex = x - dp(124f)
+            val ey = y - dp(40f)
+            WizardArt.glowSprite(canvas, ex, ey, dp(110f), b.boss.glow, 0.35f + 0.1f * sin(time * 3f))
+            path.rewind()
+            path.moveTo(ex - dp(44f), ey)
+            path.quadTo(ex, ey - dp(36f), ex + dp(44f), ey)
+            path.quadTo(ex, ey + dp(36f), ex - dp(44f), ey)
+            path.close()
+            paint.color = 0xEE0A1A22.toInt()
+            canvas.drawPath(path, paint)
+            addStroke.strokeWidth = dp(2.5f)
+            addStroke.color = ParticleSystem.withAlpha(b.boss.glow, 0.9f)
+            canvas.drawPath(path, addStroke)
+            RuneArt.draw(canvas, seen, ex, ey, dp(36f), seen.color, dp(2.5f))
+        }
+        if (b.boss == Boss.DEATH_KNIGHT) {
+            if (v.crack > 0f) {
+                // Glowing cracks across the armor.
+                val k = min(1f, v.crack)
+                addStroke.strokeWidth = dp(3f)
+                addStroke.color = ParticleSystem.withAlpha(0xFFB8FFD8.toInt(), 0.9f * k)
+                val pts = floatArrayOf(-20f, -20f, -6f, 0f, -16f, 24f, 4f, 50f, 18f, -16f, 8f, 10f, 22f, 36f)
+                path.rewind()
+                path.moveTo(x + dp(pts[0]), y + dp(pts[1]))
+                for (i in 1 until 4) path.lineTo(x + dp(pts[i * 2]), y + dp(pts[i * 2 + 1]))
+                path.moveTo(x + dp(pts[8]), y + dp(pts[9]))
+                for (i in 5 until 7) path.lineTo(x + dp(pts[i * 2]), y + dp(pts[i * 2 + 1]))
+                canvas.drawPath(path, addStroke)
+                WizardArt.glowSprite(canvas, x, y, dp(180f), b.boss.glow, 0.25f * k)
+            } else {
+                // Intact armor: a faint dark sheen.
+                addStroke.strokeWidth = dp(2f)
+                addStroke.color = ParticleSystem.withAlpha(0xFF8A8AA0.toInt(), 0.25f + 0.1f * sin(time * 2f))
+                canvas.drawCircle(x, y + dp(10f), dp(96f), addStroke)
+            }
+        }
         val queen = b.mech as? IceQueenMech
         if (queen != null && b.special == BossBrain.Special.SEAL) {
             // The spell she is aiming at, in frost.
@@ -369,12 +541,57 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
             paint.color = ParticleSystem.withAlpha(0xFF8A6430.toInt(), 0.38f * v.sand)
             canvas.drawRect(0f, 0f, w, h, paint)
         }
+        if (v.heat > 0.02f) drawLava(canvas, w, h)
         if (v.timeSlow > 0.02f) {
             // Sepia veil and an hourglass over the player.
             paint.color = ParticleSystem.withAlpha(0xFF6A4A18.toInt(), 0.3f * v.timeSlow)
             canvas.drawRect(0f, sc.meY - h * 0.45f, w, h, paint)
             hourglass(canvas, sc.meX + dp(110f), sc.meY - dp(80f), dp(26f), v.timeSlow)
         }
+    }
+
+    /** The lava rising under the player; it glows red once it burns. */
+    private fun drawLava(canvas: Canvas, w: Float, h: Float) {
+        val heat = v.heat
+        val top = h - h * (0.04f + 0.16f * heat)
+        path.rewind()
+        path.moveTo(0f, h)
+        var x = 0f
+        val step = w / 24f
+        while (x <= w + step) {
+            path.lineTo(x, top + sin(x / dp(40f) + time * 2.5f) * dp(6f) + sin(x / dp(17f) - time * 4f) * dp(3f))
+            x += step
+        }
+        path.lineTo(w, h)
+        path.close()
+        val burning = heat > LavaDemonMech.BURN_FROM
+        paint.shader = android.graphics.LinearGradient(0f, top, 0f, h,
+            ParticleSystem.withAlpha(if (burning) 0xFFFFA020.toInt() else 0xFFFF6A10.toInt(), 0.55f + 0.3f * heat),
+            ParticleSystem.withAlpha(0xFF8A1A04.toInt(), 0.85f), android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawPath(path, paint)
+        paint.shader = null
+        addStroke.strokeWidth = dp(3f)
+        addStroke.color = ParticleSystem.withAlpha(0xFFFFE070.toInt(), 0.5f + 0.4f * heat)
+        canvas.drawPath(path, addStroke)
+        if (burning) {
+            paint.color = ParticleSystem.withAlpha(0xFFFF3010.toInt(), 0.12f * (0.6f + 0.4f * sin(time * 8f)))
+            canvas.drawRect(0f, 0f, w, h, paint)
+        }
+        // A heat gauge beside the player.
+        val gx = sc.meX - dp(130f)
+        val gy = sc.meY - dp(60f)
+        val gh = dp(80f)
+        paint.color = 0xAA000000.toInt()
+        rect.set(gx - dp(6f), gy, gx + dp(6f), gy + gh)
+        canvas.drawRoundRect(rect, dp(6f), dp(6f), paint)
+        paint.color = ParticleSystem.lerpColor(0xFFFFC040.toInt(), 0xFFFF2010.toInt(), heat)
+        rect.set(gx - dp(4f), gy + gh * (1f - heat), gx + dp(4f), gy + gh - dp(2f))
+        canvas.drawRoundRect(rect, dp(4f), dp(4f), paint)
+        stroke.strokeWidth = dp(1.5f)
+        stroke.color = 0xFFFFFFFF.toInt()
+        val mark = gy + gh * (1f - LavaDemonMech.BURN_FROM)
+        canvas.drawLine(gx - dp(9f), mark, gx + dp(9f), mark, stroke)
+        WizardArt.glowSprite(canvas, gx, gy + gh * (1f - heat), dp(26f), 0xFFFF6A10.toInt(), 0.6f)
     }
 
     private fun hourglass(canvas: Canvas, x: Float, y: Float, r: Float, a: Float) {
@@ -451,6 +668,11 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
     /** Shadow Lord's darkness: only the player's trail, orb and spells give light. */
     fun drawDarkness(canvas: Canvas) {
         drawWeather(canvas)
+        if (defeatT in 2.2f..4.5f) {
+            val k = if (defeatT < 2.6f) (defeatT - 2.2f) / 0.4f else 1f - (defeatT - 2.6f) / 1.9f
+            paint.color = ParticleSystem.withAlpha(0xFFFFF6E0.toInt(), 0.85f * k.coerceIn(0f, 1f))
+            canvas.drawRect(0f, 0f, sc.w.toFloat(), sc.h.toFloat(), paint)
+        }
         val d = v.darkness
         if (d <= 0.02f) return
         val w = sc.w.toFloat()
@@ -578,6 +800,77 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 canvas.drawLine(sx, sy, x, y, addStroke)
                 WizardArt.glowSprite(canvas, x, y, dp(90f), 0xFFFFD040.toInt(), 0.9f)
             }
+            ShotKind.LAVA -> {
+                val big = p.baseDamage > 12f
+                val r = dp(if (big) 26f else 15f) * (0.8f + 0.2f * p.progress)
+                WizardArt.glowSprite(canvas, x, y, r * 4.5f, 0xFFFF5A10.toInt(), 0.55f)
+                paint.color = 0xFF2A0C04.toInt()
+                canvas.drawCircle(x, y, r, paint)
+                addStroke.strokeWidth = dp(2.5f)
+                addStroke.color = 0xFFFFA030.toInt()
+                for (i in 0 until 3) {
+                    val a = i * 2.1f + p.id
+                    canvas.drawLine(x + cos(a) * r * 0.2f, y + sin(a) * r * 0.2f, x + cos(a + 0.5f) * r * 0.9f, y + sin(a + 0.5f) * r * 0.9f, addStroke)
+                }
+                WizardArt.glowSprite(canvas, x, y, r * 1.6f, 0xFFFFD040.toInt(), 0.6f)
+            }
+            ShotKind.TWIN -> {
+                // A fire orb and a frost orb spiraling around each other.
+                WizardArt.glowSprite(canvas, x, y, dp(130f), 0xFFFFB0E0.toInt(), 0.45f)
+                for (i in 0..1) {
+                    val a = time * 10f + i * 3.14f
+                    val ox = x + cos(a) * dp(16f)
+                    val oy = y + sin(a) * dp(10f)
+                    val col = if (i == 0) ChaosBossArt.FIRE_TWIN_GLOW else ChaosBossArt.ICE_TWIN_GLOW
+                    WizardArt.glowSprite(canvas, ox, oy, dp(50f), col, 0.9f)
+                    paint.color = WizardArt.lighten(col, 0.5f)
+                    canvas.drawCircle(ox, oy, dp(9f), paint)
+                }
+            }
+            ShotKind.EYE -> {
+                val sx = sc.foeX
+                val sy = sc.foeY - dp(60f)
+                addStroke.strokeWidth = dp(20f)
+                addStroke.color = ParticleSystem.withAlpha(b.boss.glow, 0.35f)
+                canvas.drawLine(sx, sy, x, y, addStroke)
+                addStroke.strokeWidth = dp(6f)
+                addStroke.color = ParticleSystem.withAlpha(0xFFE6FFFF.toInt(), 0.9f)
+                canvas.drawLine(sx, sy, x, y, addStroke)
+                WizardArt.glowSprite(canvas, x, y, dp(80f), b.boss.glow, 0.9f)
+                paint.color = 0xFFFFFFFF.toInt()
+                rect.set(x - dp(16f), y - dp(8f), x + dp(16f), y + dp(8f))
+                canvas.drawOval(rect, paint)
+                paint.color = 0xFF1A3A4A.toInt()
+                canvas.drawCircle(x, y, dp(5f), paint)
+            }
+            ShotKind.SCYTHE -> {
+                val big = p.baseDamage > 14f
+                val r = dp(if (big) 34f else 22f)
+                WizardArt.glowSprite(canvas, x, y, r * 3f, b.boss.glow, 0.45f)
+                canvas.save()
+                canvas.rotate(time * (if (big) 600f else 800f) + p.id * 47f, x, y)
+                path.rewind()
+                path.moveTo(x + r, y)
+                path.quadTo(x, y - r * 1.2f, x - r, y)
+                path.quadTo(x, y - r * 0.5f, x + r, y)
+                path.close()
+                paint.color = 0xFFDCE4EC.toInt()
+                canvas.drawPath(path, paint)
+                addStroke.strokeWidth = dp(2f)
+                addStroke.color = ParticleSystem.withAlpha(b.boss.glow, 0.9f)
+                canvas.drawPath(path, addStroke)
+                canvas.restore()
+            }
+            ShotKind.CHAOS -> {
+                val cols = intArrayOf(0xFFFF5A1F.toInt(), 0xFFB46CFF.toInt(), 0xFF4FD8E8.toInt(), 0xFFFFD040.toInt())
+                WizardArt.glowSprite(canvas, x, y, dp(80f), b.boss.glow, 0.5f)
+                for (i in 0 until 4) {
+                    val a = time * 8f + i * 1.571f
+                    WizardArt.glowSprite(canvas, x + cos(a) * dp(11f), y + sin(a) * dp(11f), dp(26f), cols[i], 0.9f)
+                }
+                paint.color = 0xFF14020A.toInt()
+                canvas.drawCircle(x, y, dp(8f), paint)
+            }
             ShotKind.SHADOW -> {
                 WizardArt.glowSprite(canvas, x, y, dp(70f), b.boss.glow, 0.5f)
                 paint.color = 0xFF07030C.toInt()
@@ -611,6 +904,20 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 ps.spawn(PK.GLOW, x, y, rnd(dp(15f)), dp(40f), 0.5f, dp(6f), dp(2f), 0xFF9AFF4A.toInt(), 0xFF3A8A1A.toInt(), 0f, dp(200f))
             }
             ShotKind.SUNBEAM -> ps.sparks(x, y, 2, dp(300f), 0xFFFFE08A.toInt(), dp(3f), 0.4f, 0f)
+            ShotKind.LAVA -> repeat(max(1, n / 2)) {
+                ps.spawn(PK.FIRE, x + rnd(dp(8f)), y + rnd(dp(8f)), rnd(dp(30f)), -dp(30f), 0.5f, dp(10f), dp(3f), 0xFFFFC040.toInt(), 0xFFFF3010.toInt(), 0f, 0f)
+            }
+            ShotKind.TWIN -> if (Random.nextFloat() < 0.8f) {
+                val c = if (Random.nextBoolean()) ChaosBossArt.FIRE_TWIN_GLOW else ChaosBossArt.ICE_TWIN_GLOW
+                ps.spawn(PK.GLOW, x + rnd(dp(14f)), y + rnd(dp(14f)), rnd(dp(30f)), -dp(20f), 0.5f, dp(9f), dp(2f), c, c, 1f, 0f)
+            }
+            ShotKind.EYE -> ps.sparks(x, y, 2, dp(300f), b.boss.glow, dp(3f), 0.4f, 0f)
+            ShotKind.SCYTHE -> if (Random.nextFloat() < 0.7f) {
+                ps.spawn(PK.SMOKE, x + rnd(dp(10f)), y + rnd(dp(10f)), rnd(dp(20f)), -dp(15f), 0.5f, dp(10f), dp(22f), 0xFF0E1A14.toInt(), 0xFF0E1A14.toInt(), 1f, 0f)
+            }
+            ShotKind.CHAOS -> if (Random.nextFloat() < 0.8f) {
+                ps.spawn(PK.GLOW, x + rnd(dp(10f)), y + rnd(dp(10f)), rnd(dp(30f)), -dp(20f), 0.5f, dp(8f), dp(2f), b.boss.glow, 0xFFB46CFF.toInt(), 1f, 0f)
+            }
             else -> Unit
         }
     }
@@ -747,6 +1054,27 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 SoundEngine.play(Sfx.LIGHTNING, 1f, 0.6f)
             }
             BossBrain.Special.TIME_SLOW -> if (!released) SoundEngine.play(Sfx.TICK, 1f, 0.4f)
+            BossBrain.Special.ERUPTION -> if (!released) {
+                sc.screen.shake(dp(8f))
+                SoundEngine.play(Sfx.GONG, 0.7f, 0.4f)
+            } else {
+                sc.screen.shake(dp(16f))
+                sc.screen.flash(0xFFFF5A10.toInt(), 0.4f)
+                fx.particles.burst(sc.foeX, sc.foeY + dp(60f), 80, dp(900f), 0xFFFFA030.toInt(), dp(14f), 0.8f, PK.FIRE, 0xFFFF2A10.toInt(), -dp(300f))
+                SoundEngine.play(Sfx.BIG_BOOM, 0.9f, 0.7f)
+            }
+            BossBrain.Special.TWIN_STRIKE -> if (!released) SoundEngine.play(Sfx.SHIELD_HUM, 0.7f, 1.2f) else {
+                fx.addRing(sc.foeX, sc.foeY, dp(20f), dp(200f), b.boss.theme, 0.5f, dp(6f))
+                SoundEngine.play(Sfx.COMBO_SHATTER, 0.9f, 0.8f)
+            }
+            BossBrain.Special.VISION -> if (!released) SoundEngine.play(Sfx.SHIELD_HUM, 0.7f, 0.8f) else {
+                sc.screen.flash(b.boss.glow, 0.4f)
+                SoundEngine.play(Sfx.LIGHTNING, 0.9f, 0.7f)
+            }
+            BossBrain.Special.DEATH_STRIKE -> if (!released) {
+                SoundEngine.play(Sfx.WHOOSH, 0.7f, 0.5f)
+                Haptics.tick()
+            } else SoundEngine.play(Sfx.WHOOSH, 1f, 0.8f)
             else -> Unit
         }
     }
@@ -897,6 +1225,53 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 fx.addText(sc.w / 2f, sc.h * 0.58f, "שברת את כישוף הזמן!", 0xFF9FF4FF.toInt(), dp(28f), 1.4f, vy = -10f)
                 SoundEngine.play(Sfx.COMBO_SHATTER, 1f, 1.2f)
             }
+            BossBrain.Cue.LAVA_BURN -> {
+                ps.burst(sc.meX + rnd(dp(80f)), sc.meY + dp(10f), 10, dp(250f), 0xFFFFA030.toInt(), dp(10f), 0.5f, PK.FIRE, 0xFFFF2A10.toInt(), -dp(200f))
+                if (fireWeakCooldown <= 0f) {
+                    fireWeakCooldown = 2.5f
+                    fx.addText(sc.meX, sc.meY - dp(100f), "הלבה שורפת! הטל לחש!", 0xFFFF8A3A.toInt(), dp(22f), 1.2f)
+                }
+            }
+            BossBrain.Cue.TWIN_DOWN -> {
+                val x = laneX(lane)
+                sc.screen.shake(dp(12f))
+                ps.sparks(x, sc.foeY, 90, dp(1000f), 0xFFFFFFFF.toInt(), dp(3f), 0.8f, dp(500f))
+                fx.addText(x, sc.foeY + dp(110f), "נפל!", 0xFFFFE08A.toInt(), dp(30f), 1.3f)
+                SoundEngine.play(Sfx.BIG_BOOM, 0.7f, 1.2f)
+            }
+            BossBrain.Cue.TWIN_REVIVE -> {
+                val x = laneX(lane)
+                sc.screen.flash(theme, 0.5f)
+                fx.addRing(x, sc.foeY, dp(20f), dp(220f), theme, 0.7f, dp(8f))
+                fx.addText(sc.w / 2f, sc.h * 0.42f, "התאום קם לתחייה!", theme, dp(40f), 1.6f, vy = -12f)
+                SoundEngine.play(Sfx.GONG, 1f, 0.6f)
+            }
+            BossBrain.Cue.FORESEEN -> {
+                val x = laneX(lane)
+                fx.addText(x, sc.foeY + dp(120f), "צפה מראש!", b.boss.glow, dp(24f), 1.0f)
+                fx.addRing(x, sc.foeY, dp(40f), dp(130f), b.boss.glow, 0.4f, dp(4f))
+                SoundEngine.play(Sfx.WHOOSH, 0.6f, 1.5f)
+            }
+            BossBrain.Cue.ARMOR_CRACKED -> {
+                sc.screen.shake(dp(8f))
+                ps.sparks(sc.foeX, sc.foeY, 60, dp(800f), 0xFFB8FFD8.toInt(), dp(3f), 0.6f, dp(400f))
+                fx.addText(sc.foeX, sc.foeY + dp(120f), "השריון נסדק!", 0xFFB8FFD8.toInt(), dp(28f), 1.3f)
+                SoundEngine.play(Sfx.COMBO_SHATTER, 1f, 0.7f)
+            }
+            BossBrain.Cue.ARMOR_HOLDS -> if (armorCooldown <= 0f) {
+                armorCooldown = 1.8f
+                fx.addText(laneX(lane), sc.foeY + dp(130f), "השריון בולע! צריך קומבו", 0xFFB8B8C8.toInt(), dp(20f), 1.1f)
+                SoundEngine.play(Sfx.BLOCK, 0.5f, 0.7f)
+            }
+            BossBrain.Cue.MIMIC_COPY -> {
+                val sp = Spell.entries[amount.toInt()]
+                fx.addText(sc.foeX, sc.foeY + dp(120f), "העתיק: ${sp.hebrewName}!", sp.color, dp(22f), 1.0f)
+                fx.addRing(sc.foeX, sc.foeY, dp(20f), dp(150f), sp.color, 0.4f, dp(4f))
+            }
+            BossBrain.Cue.AIR_MISS -> if (fireWeakCooldown <= 0f) {
+                fireWeakCooldown = 1.6f
+                fx.addText(sc.foeX, sc.foeY + dp(100f), "באוויר רק ברק פוגע!", Spell.LIGHTNING.color, dp(22f), 1.1f)
+            }
         }
     }
 
@@ -911,6 +1286,10 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
     }
 
     fun onBossDefeated() {
+        if (b.boss == Boss.CHAOS_GOD) defeatT = 0f
+        v.darkness = 0f
+        v.heat = 0f
+        v.timeSlow = 0f
         v.darkness = min(v.darkness, 0.5f)
         v.bats = 0
         v.strings = 0f

@@ -33,6 +33,8 @@ enum class BossDifficulty(val hpK: Float, val damageK: Float, val cadenceK: Floa
     EASY(0.7f, 0.8f, 1.12f, 2, "מצב קל"),
     NORMAL(1f, 1f, 1f, 3, "רגיל"),
     HARD(1.3f, 1.25f, 0.88f, 3, "מצב קשה"),
+    /** Boss Rush: all 30 in a row with one HP bar, so each boss is shorter. */
+    RUSH(0.4f, 0.9f, 1f, 3, "קרב בוסים"),
 }
 
 /**
@@ -140,7 +142,7 @@ enum class Boss(
         "ענק השלג", "ההר ההולך",
         "הוֹ... הוֹ... עוד קוסם קטן. אני אדרוך עליך – לאט.",
         "הוא איטי, אבל כל מכה שלו ענקית ומראה אזהרה ארוכה. הרם מגן ממש ברגע האחרון (חסימה מושלמת) – והענק נהיה המום ופגיע יותר. מגן מוקדם מדי נסדק מול המפולת!",
-        420f, 0xFFB8D4E8.toInt(), 0xFF8FD8FF.toInt(), 0xFFBFE8FF.toInt(), 820, 190
+        470f, 0xFFB8D4E8.toInt(), 0xFF8FD8FF.toInt(), 0xFFBFE8FF.toInt(), 820, 190
     ),
     STORM_SPIRIT(
         "רוח הסופה", "נשימת הצפון",
@@ -209,6 +211,44 @@ enum class Boss(
         "אני הייתי כאן כשהפירמידות נבנו. אהיה כאן כשהן יתפוררו.",
         "שלב 1: קרני שמש – הרם מגן כשהן נטענות. שלב 2: סופות חול ועקרבים מרעילים – רפא כדי להירפא. שלב 3: הוא מאט את הזמן שלך (מאנה ולחשים איטיים) – חוד קרח שפוגע בו שובר את הכישוף!",
         560f, 0xFF1A2A5A.toInt(), 0xFFFFD040.toInt(), 0xFFFFC83A.toInt(), 2000, 420
+    ),
+
+    // ---------------- Chapter 5: the Gates of Chaos ----------------
+    LAVA_DEMON(
+        "שד הלבה", "לב הר הגעש",
+        "הרגליים שלך כבר מרגישות את החום? זו רק ההתחלה.",
+        "הקרקע מתחת לרגליים שלך מתחממת כל שנייה, וכל לחש שאתה מטיל מקרר אותה. אם תפסיק להטיל – הלבה שורפת אותך! כשההר מתפרץ – הרם מגן.",
+        420f, 0xFF3A0E06.toInt(), 0xFFFF6A1A.toInt(), 0xFFFF4A1A.toInt(), 1400, 290
+    ),
+    TWINS(
+        "התאומים", "אש וכפור",
+        "אחד מאיתנו? קל. שנינו? ...בהצלחה.",
+        "שני בוסים, שני פסי חיים: צייר מעל התאום שאתה רוצה לתקוף. כשאחד נופל – יש לך 10 שניות להפיל את השני, אחרת הוא קם עם 30% חיים. החלש את שניהם יחד!",
+        380f, 0xFF4A1A3A.toInt(), 0xFFFFB0E0.toInt(), 0xFFFF7AB0.toInt(), 1460, 300
+    ),
+    SPELL_MIMIC(
+        "מחקה הכישופים", "הפנים של כולם",
+        "אין לי לחשים משלי. אני לא צריך – יש לי את שלך.",
+        "אין לו לחשים משלו: כל התקפה שלו היא העתק של הלחש האחרון שהטלת! אש תחזור כאש, ריפוי ירפא אותו, ומגן יגן עליו. סיים כל רצף בלחש שלא מסוכן לקבל בחזרה.",
+        360f, 0xFF2E2E3E.toInt(), 0xFFE0E0FF.toInt(), 0xFFB8B8E8.toInt(), 1520, 310
+    ),
+    BLIND_PROPHET(
+        "הנביא העיוור", "העין שרואה הכול",
+        "אין לי עיניים. אני לא צריך עיניים כדי לראות את הסוף שלך.",
+        "הוא צופה מראש את הלחש התוקף שהשתמשת בו הכי הרבה לאחרונה (העין על הכפתור מראה איזה) – ומתחמק ממנו. גוון את הלחשים! קומבו והטלה בשתי ידיים – הוא לא רואה מראש.",
+        340f, 0xFFD8D0B8.toInt(), 0xFF8AF0FF.toInt(), 0xFF9AE8E0.toInt(), 1580, 320
+    ),
+    DEATH_KNIGHT(
+        "אביר המוות", "השריון שלא נשבר",
+        "השריון הזה עמד מול אלף קוסמים. הוא יעמוד גם מולך.",
+        "השריון השחור שלו בולע 65% מהנזק של לחשים רגילים. רק קומבו (שני לחשים שונים ברצף מהיר) או הטלה בשתי ידיים פוגעים בו במלואם – וכל קומבו סודק את השריון לכמה שניות!",
+        300f, 0xFF141418.toInt(), 0xFF7AFFB0.toInt(), 0xFF6AD8A0.toInt(), 1640, 330
+    ),
+    CHAOS_GOD(
+        "אל הכאוס", "סוף ותחילת הכול",
+        "דרקונים, צללים, מצולות וזמן – כולם היו רק הדים שלי. עכשיו תפגוש את המקור.",
+        "4 שלבים, כל אחד בכוח של בוס אחרון קודם: 1. כמו הדרקון – באוויר רק ברק פוגע. 2. חושך והתפצלות – צייר מעל מי שמנצנץ. 3. זרועות מגינות על הגוף – השמד אותן. 4. הזמן שלך מואט – חוד קרח שובר את הכישוף!",
+        600f, 0xFF1A0410.toInt(), 0xFFFF2A6A.toInt(), 0xFFFF2A6A.toInt(), 3000, 600
     );
 
     val number: Int get() = ordinal + 1
@@ -230,7 +270,12 @@ enum class Boss(
     val isFinal: Boolean get() = numberInChapter == BOSSES_PER_CHAPTER
 
     /** Number of phases (shown on the HP bar). */
-    val phases: Int get() = if (isFinal) 3 else if (this == MUMMY) 2 else 1
+    val phases: Int get() = when {
+        this == CHAOS_GOD -> 4
+        isFinal -> 3
+        this == MUMMY -> 2
+        else -> 1
+    }
 
     /** A fight at or under this many seconds can earn 3 stars. */
     val parSeconds: Float get() = maxHp * PAR_SECONDS_PER_HP
@@ -261,6 +306,18 @@ enum class Boss(
         MUMMY -> "רמז: אל תבזבז הכול בהתחלה – המומיה קמה שוב עם 30% חיים."
         GIANT_SCORPION -> "רמז: מורעל? צייר ריפוי (קו למעלה) – זה מנקה את הרעל."
         PHARAOH -> "רמז: בשלב 3, כשהזמן שלך מואט – חוד קרח שפוגע בפרעה משחרר אותך."
+        LAVA_DEMON -> "רמז: אל תחכה! הטל לחש כל שנייה–שתיים, אפילו מגן זול, כדי לקרר את הלבה."
+        TWINS -> "רמז: אל תהרוג תאום אחד מהר מדי. החלש את שניהם, ואז הפל אותם אחד אחרי השני."
+        SPELL_MIMIC -> "רמז: אחרי התקפה – הטל מגן. הוא יעתיק את המגן במקום לתקוף אותך."
+        BLIND_PROPHET -> "רמז: אל תטיל את הלחש שבעין! החלף בין אש, קרח וברק – או השתמש בקומבו."
+        DEATH_KNIGHT -> "רמז: הטל שני לחשים שונים ברצף מהיר (למשל אש ואז קרח) – הקומבו סודק את השריון."
+        CHAOS_GOD -> "רמז: שלב 1 – ברק כשהוא באוויר. שלב 2 – כוון לדמות המנצנצת. שלב 3 – לזרועות. שלב 4 – חוד קרח כשהזמן מואט."
+    }
+
+    /** XP for a victory: Hard Mode pays more. */
+    fun xpFor(first: Boolean, difficulty: BossDifficulty): Int = when (difficulty) {
+        BossDifficulty.HARD -> if (first) xpRepeat * 3 else xpRepeat * 3 / 2
+        else -> if (first) xpFirst else xpRepeat
     }
 
     /** 1-3 stars from the HP left (0..1) and the fight time. */
@@ -282,5 +339,10 @@ enum class Boss(
         const val PAR_SECONDS_PER_HP = 0.3f
         /** Losses in a row before easy mode is offered. */
         const val EASY_AFTER_LOSSES = 3
+        /** Boss Rush: share of max HP healed between fights. */
+        const val RUSH_HEAL = 0.35f
+        /** Boss Rush: XP per boss defeated, and for finishing all of them. */
+        const val RUSH_XP_PER_BOSS = 40
+        const val RUSH_XP_FULL = 1500
     }
 }

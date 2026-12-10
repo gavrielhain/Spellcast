@@ -19,6 +19,7 @@ enum class ShotKind {
     /** Boss attacks from later chapters. */
     DAGGER, BAT, SHADOW,
     BOULDER, AVALANCHE, FANG, FROST_ORB, TENTACLE, SAND, STINGER, SUNBEAM,
+    LAVA, TWIN, EYE, SCYTHE, CHAOS,
     /** Combo projectiles. */
     TORNADO, PHOENIX, SHOWER, BLACK_HOLE, LEGENDARY;
 
@@ -276,6 +277,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     private var countdown = COUNTDOWN_SECONDS
     private var lastCountdownShown = -1
     private var koTimer = 0f
+    /** Seconds of the knockout moment before the results (longer for the last boss's cinematic). */
+    var koSeconds = KO_SECONDS
     private var hpSyncTimer = 0f
     private var nextId = if (net != null && !net.isHost) 1 else 0
 
@@ -1178,7 +1181,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if (_phase.value == Phase.KO || _phase.value == Phase.OVER) return
         _winner.value = loser.other
         _phase.value = Phase.KO
-        koTimer = KO_SECONDS
+        koTimer = koSeconds
         events.add(GameEvent.Knockout(loser))
     }
 

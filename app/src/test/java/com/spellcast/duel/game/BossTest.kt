@@ -610,4 +610,152 @@ class BossTest {
         brain.mech!!.damageToBoss(proj(1, Spell.ICE), 5f)
         assertTrue(run(engine, brain, 1f) { brain.visuals.timeSlow < 0.1f })
     }
+
+    // ------------------------------------------------------------------
+    // Chapter 5 mechanics
+    // ------------------------------------------------------------------
+
+    private fun castNow(engine: DuelEngine, s: Spell) {
+        engine.me.cooldowns.fill(0f); engine.me.mana = 100f
+        engine.castLocal(s, true)
+    }
+
+    @Test
+    fun lavaBurnsUnlessYouKeepCasting() {
+        val (engine, brain) = setup(Boss.LAVA_DEMON)
+        brain.visuals.heat = 0.95f
+        engine.me.hp = 100f
+        // Only the lava hurts here: no boss spells in the air.
+        brain.delayAttack(5f)
+        run(engine, brain, 1.2f, god = false)
+        assertTrue("the lava burns", engine.me.hp < 100f)
+        val heat = brain.visuals.heat
+        castNow(engine, Spell.SHIELD)
+        assertEquals(heat - LavaDemonMech.COOL_PER_CAST, brain.visuals.heat, 0.02f)
+        // It heats up again on its own.
+        brain.visuals.heat = 0f
+        run(engine, brain, 3f)
+        assertTrue(brain.visuals.heat > 0.25f)
+    }
+
+    @Test
+    fun twinsRiseAgainUnlessBothFallWithinTenSeconds() {
+        val (engine, brain) = setup(Boss.TWINS)
+        val m = brain.mech as TwinsMech
+        assertEquals(engine.foe.maxHp / 2f, m.hp[0], 0.01f)
+        assertEquals(2, brain.figures.size)
+        // Kill the fire twin with a spell drawn over it.
+        val p = proj(1, Spell.FIREBALL, TwinsMech.LANES[0])
+        assertNull(m.onPlayerHit(p))
+        val dealt = m.damageToBoss(p, 999f)
+        assertEquals(engine.foe.maxHp / 2f, dealt, 0.01f)
+        engine.foe.hp -= dealt
+        run(engine, brain, 0.1f)
+        assertFalse(m.alive(0))
+        assertTrue(m.window > 9f)
+        // A spell drawn over the fallen twin misses.
+        assertEquals(Outcome.MISS, m.onPlayerHit(proj(2, Spell.FIREBALL, TwinsMech.LANES[0])))
+        // Ten seconds later it rises with 30%.
+        assertTrue(run(engine, brain, 11f) { m.alive(0) })
+        assertEquals(m.max[0] * TwinsMech.REVIVE_HP, m.hp[0], 0.5f)
+        assertEquals(m.hp[0] + m.hp[1], engine.foe.hp, 0.5f)
+        // Damage that isn't a spell (burns) is shared between the living twins.
+        engine.damageBoss(10f)
+        run(engine, brain, 0.05f)
+        assertEquals(m.hp[0] + m.hp[1], engine.foe.hp, 0.5f)
+        // Both fall within the window: the fight is won.
+        engine.foe.hp -= m.damageToBoss(proj(3, Spell.FIREBALL, TwinsMech.LANES[0]), 999f)
+        run(engine, brain, 0.1f)
+        engine.damageBoss(m.hp[1] + 1f)
+        run(engine, brain, 0.1f)
+        assertTrue(engine.phase.value == Phase.KO || engine.phase.value == Phase.OVER)
+    }
+
+    @Test
+    fun mimicCopiesYourLastSpell() {
+        val (engine, brain) = setup(Boss.SPELL_MIMIC)
+        castNow(engine, Spell.ICE)
+        assertTrue(run(engine, brain, 8f) { engine.foe.drawing != null })
+        assertEquals(Spell.ICE, engine.foe.drawing)
+        assertEquals(listOf(Spell.ICE), brain.visuals.mimic)
+        // Heal last: he heals too.
+        run(engine, brain, 1f)
+        castNow(engine, Spell.HEAL)
+        engine.foe.hp = 100f
+        engine.foe.mana = 150f
+        assertTrue(run(engine, brain, 8f) { engine.foe.hp > 105f })
+        // Below half HP he copies your last two spells.
+        engine.foe.hp = engine.foe.maxHp * 0.4f
+        castNow(engine, Spell.FIREBALL)
+        run(engine, brain, 0.1f)
+        assertEquals(listOf(Spell.FIREBALL, Spell.HEAL), brain.visuals.mimic)
+    }
+
+    @Test
+    fun prophetDodgesYourFavouriteSpell() {
+        val (engine, brain) = setup(Boss.BLIND_PROPHET)
+        val m = brain.mech!!
+        repeat(3) { castNow(engine, Spell.FIREBALL); run(engine, brain, 0.4f) }
+        assertEquals(Spell.FIREBALL, brain.visuals.foreseen)
+        castNow(engine, Spell.FIREBALL)
+        val fire = engine.projectiles.last { it.from == Side.ME && it.spell == Spell.FIREBALL }
+        assertEquals(Outcome.MISS, m.onPlayerHit(fire))
+        // A different spell gets through.
+        run(engine, brain, 2f)
+        castNow(engine, Spell.LIGHTNING)
+        val bolt = engine.projectiles.last { it.from == Side.ME && it.spell == Spell.LIGHTNING }
+        assertNull(m.onPlayerHit(bolt))
+    }
+
+    @Test
+    fun deathKnightArmorOnlyYieldsToCombos() {
+        val (engine, brain) = setup(Boss.DEATH_KNIGHT)
+        val m = brain.mech!!
+        assertEquals(10f * DeathKnightMech.ARMOR_K, m.damageToBoss(proj(1, Spell.FIREBALL), 10f), 0.01f)
+        val dual = Projectile(2, Spell.FIREBALL, Side.ME, 1.5f, 1f, 0f, false, partner = Spell.ICE, dual = true)
+        assertEquals(10f, m.damageToBoss(dual, 10f), 0.01f)
+        // Fire then ice quickly: a combo, which cracks the armor.
+        castNow(engine, Spell.FIREBALL)
+        run(engine, brain, 0.5f)
+        castNow(engine, Spell.ICE)
+        assertTrue(brain.visuals.crack > 0f)
+        assertEquals(10f, m.damageToBoss(proj(3, Spell.LIGHTNING), 10f), 0.01f)
+        run(engine, brain, DeathKnightMech.CRACK_TIME + 0.2f)
+        assertEquals(10f * DeathKnightMech.ARMOR_K, m.damageToBoss(proj(4, Spell.LIGHTNING), 10f), 0.01f)
+    }
+
+    @Test
+    fun chaosGodHasFourPhasesOfEarlierFinals() {
+        val (engine, brain) = setup(Boss.CHAOS_GOD)
+        val m = brain.mech!!
+        assertEquals(4, Boss.CHAOS_GOD.phases)
+        // 1: the dragon's flight - only lightning hits him in the air.
+        assertTrue(run(engine, brain, 20f) { brain.flying })
+        assertEquals(Outcome.MISS, m.onPlayerHit(proj(1, Spell.FIREBALL)))
+        assertNull(m.onPlayerHit(proj(2, Spell.LIGHTNING)))
+        // 2: darkness and three copies.
+        engine.foe.hp = engine.foe.maxHp * 0.7f
+        run(engine, brain, 2f)
+        assertEquals(2, brain.phase)
+        assertEquals(3, brain.figures.size)
+        assertTrue(brain.visuals.darkness > 0.5f)
+        // 3: tentacles guard the body.
+        engine.foe.hp = engine.foe.maxHp * 0.45f
+        run(engine, brain, 0.5f)
+        assertEquals(3, brain.phase)
+        assertEquals(2, brain.visuals.tentacles.count { it.alive })
+        assertEquals(Outcome.MISS, m.onPlayerHit(proj(3, Spell.FIREBALL, 0f)))
+        val t = brain.visuals.tentacles.first()
+        assertNull(m.onPlayerHit(proj(4, Spell.FIREBALL, t.lane)))
+        // 4: slowed time, broken by ice.
+        brain.visuals.tentacles.forEach { it.hp = 0f }
+        engine.foe.hp = engine.foe.maxHp * 0.2f
+        run(engine, brain, 0.2f)
+        assertEquals(4, brain.phase)
+        assertTrue(run(engine, brain, 10f) { brain.visuals.timeSlow > 0.9f })
+        m.damageToBoss(proj(5, Spell.ICE), 5f)
+        assertTrue(run(engine, brain, 1f) { brain.visuals.timeSlow < 0.1f })
+        // The cinematic finish lasts longer than a normal knockout.
+        assertTrue(engine.koSeconds > DuelEngine.KO_SECONDS)
+    }
 }
