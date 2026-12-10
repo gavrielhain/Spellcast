@@ -71,6 +71,7 @@ sealed class Screen {
     object SurvivalLobby : Screen()
     object Survival : Screen()
     object Daily : Screen()
+    object ArenaSelect : Screen()
     data class BossFight(val boss: Boss, val difficulty: BossDifficulty = BossDifficulty.NORMAL) : Screen()
 }
 
@@ -113,9 +114,10 @@ fun AppRoot() {
                     }
                     Screen.Menu -> MenuScreen(profile, nav)
                     Screen.Training -> TrainingScreen(profile) { nav.back() }
-                    Screen.AiSelect -> AiSelectScreen(profile, onBack = { nav.back() }) { nav.push(Screen.AiDuel(it)) }
+                    Screen.AiSelect -> AiSelectScreen(profile, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }) { nav.push(Screen.AiDuel(it)) }
+                    Screen.ArenaSelect -> ArenaSelectScreen(profile) { nav.back() }
                     is Screen.AiDuel -> AiDuelScreen(profile, screen.difficulty, onExit = { nav.home() })
-                    Screen.Lobby -> LobbyScreen(profile, onBack = { nav.back() }, onStart = { nav.push(Screen.NetDuel) })
+                    Screen.Lobby -> LobbyScreen(profile, onBack = { nav.back() }, onStart = { nav.push(Screen.NetDuel) }, onArena = { nav.push(Screen.ArenaSelect) })
                     Screen.NetDuel -> NetDuelScreen(profile, onExit = { nav.home() })
                     Screen.Spellbook -> SpellbookScreen(profile) { nav.back() }
                     is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime) { nav.back() }

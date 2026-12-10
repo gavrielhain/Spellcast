@@ -59,6 +59,33 @@ class SnapshotTest {
     }
 
     @Test
+    fun arenaMoments() {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        for (q in listOf(GraphicsQuality.HIGH, GraphicsQuality.LOW)) for (arena in Arena.entries) {
+            if (q == GraphicsQuality.LOW && arena != Arena.VOLCANO && arena != Arena.SKY) continue
+            val engine = DuelEngine(
+                Wizard("גבריאל", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 30),
+                Wizard("מורבק", Difficulty.HARD.robe, Difficulty.HARD.glow, 30),
+            )
+            val scene = DuelScene(context, engine, null, CastingSetup(null, InputMode.TOUCH), 30, false, {})
+            scene.graphics = q
+            scene.arena = arena
+            fun run(frames: Int) = repeat(frames) { engine.me.hp = 100f; engine.foe.hp = 100f; scene.update(1f / 60f, w, h) }
+            fun shot(name: String) { canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR); scene.draw(canvas, w, h); save(bmp, name) }
+            val tag = "arena_${arena.ordinal + 1}_${arena.name.lowercase()}" + if (q == GraphicsQuality.LOW) "_low" else ""
+            run(400); shot("${tag}_a")
+            engine.me.mana = 100f; engine.foe.mana = 100f
+            engine.castLocal(Spell.FIREBALL, true)
+            engine.castFoe(Spell.LIGHTNING)
+            run(46); shot("${tag}_b_impacts")
+        }
+    }
+
+    @Test
     fun duelMoments() {
         val dm = context.resources.displayMetrics
         val w = dm.widthPixels

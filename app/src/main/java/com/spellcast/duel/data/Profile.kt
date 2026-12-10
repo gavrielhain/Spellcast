@@ -69,6 +69,10 @@ data class Profile(
     val music: Boolean = true,
     val haptics: Boolean = true,
     val debug: Boolean = false,
+    /** Chosen arena for AI and local duels (Arena.ordinal). */
+    val arenaId: Int = 0,
+    /** Background detail (GraphicsQuality.ordinal). */
+    val graphicsId: Int = 2,
     val created: Boolean = false,
     /** Named combos the player has performed at least once (shown in the combo book). */
     val discoveredCombos: Set<Combo> = emptySet(),
@@ -106,6 +110,9 @@ data class Profile(
 ) {
     val survivalBest: SurvivalScore? get() = survivalScores.firstOrNull()
     val level: Int get() = Progression.levelForXp(xp)
+    /** The arena for AI and local duels: the saved choice, if it's still unlocked. */
+    val arena: com.spellcast.duel.game.Arena get() = com.spellcast.duel.game.Arena.usable(arenaId, level)
+    val graphics: com.spellcast.duel.game.GraphicsQuality get() = com.spellcast.duel.game.GraphicsQuality.byId(graphicsId)
     val robeColor: Int get() = WizardColors.allRobes[(if (robeUnlocked(robe)) robe else 0).coerceIn(0, WizardColors.allRobes.lastIndex)]
     val glowColor: Int get() = WizardColors.allGlows[(if (glowUnlocked(glow)) glow else 0).coerceIn(0, WizardColors.allGlows.lastIndex)]
     fun robeUnlocked(i: Int) = i < WizardColors.FREE || "robe$i" in cosmetics
@@ -237,6 +244,8 @@ class ProfileRepository(private val context: Context) {
         val MUSIC = booleanPreferencesKey("music")
         val HAPTICS = booleanPreferencesKey("haptics")
         val DEBUG = booleanPreferencesKey("debug")
+        val ARENA = intPreferencesKey("arena")
+        val GRAPHICS = intPreferencesKey("graphics_quality")
         val CREATED = booleanPreferencesKey("created")
         val COMBOS = stringPreferencesKey("discovered_combos")
         val COMBO_COUNTS = stringPreferencesKey("combo_counts")
@@ -276,6 +285,8 @@ class ProfileRepository(private val context: Context) {
             music = p[K.MUSIC] ?: true,
             haptics = p[K.HAPTICS] ?: true,
             debug = p[K.DEBUG] ?: false,
+            arenaId = p[K.ARENA] ?: 0,
+            graphicsId = p[K.GRAPHICS] ?: 2,
             created = p[K.CREATED] ?: false,
             discoveredCombos = decodeCombos(p[K.COMBOS]),
             comboCounts = comboCountsOf(decodeCombos(p[K.COMBOS]), p[K.COMBO_COUNTS]),
@@ -312,6 +323,8 @@ class ProfileRepository(private val context: Context) {
     suspend fun setMusic(on: Boolean) = context.dataStore.edit { it[K.MUSIC] = on }
     suspend fun setHaptics(on: Boolean) = context.dataStore.edit { it[K.HAPTICS] = on }
     suspend fun setDebug(on: Boolean) = context.dataStore.edit { it[K.DEBUG] = on }
+    suspend fun setArena(a: com.spellcast.duel.game.Arena) = context.dataStore.edit { it[K.ARENA] = a.ordinal }
+    suspend fun setGraphics(q: com.spellcast.duel.game.GraphicsQuality) = context.dataStore.edit { it[K.GRAPHICS] = q.ordinal }
 
     /**
      * Records a finished Survival run in the top-10 table. Returns its place (1..10), or 0 when

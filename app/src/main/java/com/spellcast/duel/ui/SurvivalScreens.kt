@@ -157,7 +157,7 @@ fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
         )
     }
     val director = remember(run) { SurvivalDirector(engine) }
-    val scene = remember(run) { duelScene(context, engine, director, casting, profile, null) }
+    val scene = remember(run) { duelScene(context, engine, director, casting, profile, null, arena = com.spellcast.duel.game.Arena.forWave(1)) }
     scene.debug = profile.debug
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (engine.phase.value != Phase.OVER) { paused = true; engine.paused = true }

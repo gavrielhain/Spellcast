@@ -21,7 +21,7 @@ import com.spellcast.duel.fx.ParticleSystem
 import com.spellcast.duel.fx.RuneArt
 import com.spellcast.duel.fx.Scene
 import com.spellcast.duel.fx.ScreenFx
-import com.spellcast.duel.fx.SkyBackground
+import com.spellcast.duel.fx.ArenaBackground
 import com.spellcast.duel.fx.WizardArt
 import com.spellcast.duel.input.CastInput
 import com.spellcast.duel.input.HandTracker
@@ -63,7 +63,20 @@ class DuelScene(
     internal val density = context.resources.displayMetrics.density
     val fx = EffectLayer()
     val screen = ScreenFx()
-    private val sky = SkyBackground()
+    /** The procedurally drawn arena behind the duel. */
+    val arenaBg = ArenaBackground()
+    /** Called (from the game thread) whenever the arena changes, e.g. to switch its ambient sound. */
+    @Volatile var onArenaChanged: ((Arena) -> Unit)? = null
+    var arena: Arena = Arena.TOWER
+        set(v) {
+            field = v
+            arenaBg.arena = v
+            fx.setTint(android.graphics.LightingColorFilter(v.tintMul and 0xFFFFFF, v.tintAdd and 0xFFFFFF))
+            onArenaChanged?.invoke(v)
+        }
+    var graphics: GraphicsQuality
+        get() = arenaBg.quality
+        set(v) { arenaBg.quality = v }
     internal val input = CastInput { pts, src, slot -> onStroke(pts, src, slot) }
     private val handPen = TwoHandPen(input)
     private val dualCaster = DualCaster()
@@ -127,6 +140,7 @@ class DuelScene(
     private var lastWarning: String? = null
 
     init {
+        arena = Arena.TOWER
         ai?.onLine = { line -> speech = line; speechLife = 3f }
         boss?.onSpecial = { sp, released -> onBossSpecial(sp, released) }
         boss?.onCue = { c, lane, amount -> bossLayer?.onCue(c, lane, amount) }
@@ -307,6 +321,7 @@ class DuelScene(
         updateBoss(sdt)
         bossLayer?.update(sdt)
         survivalLayer?.update(sdt)
+        updateArena(sdt)
         handleEvents()
         emitProjectileTrails(sdt)
         emitAmbient(sdt)
@@ -850,6 +865,8 @@ class DuelScene(
         val x = pos[0]; val y = pos[1]
         val spell = e.p.spell
         val onMe = e.target == Side.ME
+        arenaBg.onImpact(x, y, spell.color, if (e.outcome == Outcome.MISS) 0.5f else if (e.p.combo != null) 1.6f else 1f)
+        if (arena == Arena.CAVE && e.outcome != Outcome.MISS) SoundEngine.play(Sfx.CRYSTAL, 0.35f, 0.8f + Random.nextFloat() * 0.5f)
         when (e.outcome) {
             Outcome.MISS -> {
                 fx.particles.burst(x, y - dp(80f), 30, dp(300f), spell.color, dp(9f), 0.5f)
@@ -1225,12 +1242,30 @@ class DuelScene(
         }
     }
 
-    private fun emitAmbient(dt: Float) {
-        // Embers drifting up through the arena.
-        if (Random.nextFloat() < dt * 12f) {
-            fx.particles.spawn(PK.GLOW, Random.nextFloat() * w, h + dp(10f), rnd(dp(20f)), -dp(30f + Random.nextFloat() * 50f),
-                5f, dp(3f + Random.nextFloat() * 3f), dp(1f), 0xFFB46CFF.toInt(), 0xFFB46CFF.toInt(), 0f, 0f)
+    /** Background animation, its parallax and load, the volcano's rumbles and Survival's arena tour. */
+    private fun updateArena(dt: Float) {
+        val bg = arenaBg
+        bg.camera = casting.airActive
+        bg.load = fx.particles.count / 2500f
+        val px = input.pointerX()
+        bg.parallaxTarget = if (px != null && w > 1) (px / w - 0.5f) * 1.2f else 0f
+        bg.update(dt)
+        if (bg.takeRumble()) {
+            screen.shake(dp(7f))
+            SoundEngine.play(Sfx.RUMBLE, 0.9f)
+            if (engine.phase.value == Phase.FIGHT) fx.addText(w / 2f, h * 0.6f, "האדמה רועדת!", 0xFFFF8A3A.toInt(), dp(20f), 1.2f, vy = -20f, pop = false)
         }
+        val sv = survival
+        if (sv != null && sv.wave > 0) {
+            val next = Arena.forWave(sv.wave)
+            if (next != arena) {
+                arena = next
+                fx.addText(w / 2f, h * 0.5f, "זירה חדשה: ${next.hebrewName}", next.accent, dp(24f), 2.2f, vy = -12f, pop = true)
+            }
+        }
+    }
+
+    private fun emitAmbient(dt: Float) {
         // Mana shimmer on the shield / vortex.
         for (side in Side.entries) {
             val wz = engine.wizard(side)
@@ -1313,8 +1348,8 @@ class DuelScene(
 
     override fun draw(canvas: Canvas, width: Int, height: Int) {
         w = width; h = height
-        // The sky stays still so shaking never reveals bare edges.
-        sky.draw(canvas, w, h, time, casting.airActive, density)
+        // The arena stays still so shaking never reveals bare edges.
+        arenaBg.draw(canvas, w, h)
         canvas.save()
         screen.apply(canvas)
 

@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,18 +44,21 @@ import com.spellcast.duel.net.NetMsg
 
 /** Host or join a local duel; confirm the connection with the authentication code. */
 @Composable
-fun LobbyScreen(profile: Profile, onBack: () -> Unit, onStart: () -> Unit) {
-    NearbyPermissionGate(onBack) { LobbyContent(profile, onBack, onStart) }
+fun LobbyScreen(profile: Profile, onBack: () -> Unit, onStart: () -> Unit, onArena: () -> Unit = {}) {
+    NearbyPermissionGate(onBack) { LobbyContent(profile, onBack, onStart, onArena) }
 }
 
 @Composable
-private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Unit) {
+private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Unit, onArena: () -> Unit) {
     val context = LocalContext.current
     val nearby = remember { AppGraph.nearby(context) }
     val state by nearby.state.collectAsState()
     val endpoints by nearby.endpoints.collectAsState()
     val peer by nearby.peer.collectAsState()
     val starts by nearby.starts.collectAsState()
+    val netArena by nearby.arena.collectAsState()
+    // If this phone hosts, its arena is the one both phones play in.
+    LaunchedEffect(profile.arena) { nearby.hostArena = profile.arena.ordinal }
     val initialStarts = remember { starts }
     var startedDuel by remember { mutableStateOf(false) }
     val scene = remember { MenuScene(context) }
@@ -80,6 +84,7 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
                         Text("הקוסם שלך: ${profile.name} (רמה ${profile.level})", color = Palette.text, fontSize = 17.sp)
                         if (s is LinkState.Failed) Text(s.message, color = Palette.red, fontSize = 15.sp)
                         if (s is LinkState.Disconnected) Text("החיבור עם ${s.peerName} נותק.", color = Palette.red, fontSize = 15.sp)
+                        ArenaChip(profile, label = "הזירה שלך (כשאתה פותח זירה)", onClick = onArena)
                         MagicButton("פתח זירה", sub = "החבר שלך יצטרף אליך", color = Palette.ember, height = 76.dp) { nearby.host(hello) }
                         MagicButton("הצטרף לזירה", sub = "מצא זירה שחבר פתח", color = Palette.cyan, height = 76.dp) { nearby.join(hello) }
                         Panel(Modifier.fillMaxWidth()) {
@@ -92,6 +97,7 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
                     }
                     LinkState.Advertising -> {
                         Searching("הזירה פתוחה!", "ממתין שקוסם יצטרף... (שמך: ${profile.name})")
+                        Text("נלחמים ב: ${profile.arena.emoji} ${profile.arena.hebrewName}", color = Color(profile.arena.accent), fontSize = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         MagicButton("ביטול", color = Palette.violet, height = 52.dp) { nearby.stop() }
                     }
                     LinkState.Discovering -> {
@@ -139,6 +145,8 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
                         peer?.let { p ->
                             Text("${p.name} • רמה ${p.level}", color = Palette.gold, fontSize = 18.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         }
+                        val a = if (netArena >= 0) com.spellcast.duel.game.Arena.byId(netArena) else if (nearby.isHost) profile.arena else null
+                        a?.let { Text("זירה: ${it.emoji} ${it.hebrewName}", color = Color(it.accent), fontSize = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                     }
                 }
                 VerticalSpace(24.dp)

@@ -51,6 +51,11 @@ class NearbyDuel(context: Context) {
     /** Increments every time a duel (re)starts; the UI navigates / resets on change. */
     private val _starts = MutableStateFlow(0)
     val starts: StateFlow<Int> = _starts
+    /** The arena of the duel: the host's choice, sent before every Start (-1 = not known yet). */
+    private val _arena = MutableStateFlow(-1)
+    val arena: StateFlow<Int> = _arena
+    /** Host only: the arena to send (set from the host's profile). */
+    @Volatile var hostArena = 0
     private val _rttMs = MutableStateFlow(-1)
     val rttMs: StateFlow<Int> = _rttMs
 
@@ -171,6 +176,7 @@ class NearbyDuel(context: Context) {
         _peer.value = null
         _endpoints.value = emptyList()
         _rttMs.value = -1
+        _arena.value = -1
         samples.clear()
         _state.value = LinkState.Idle
     }
@@ -186,6 +192,8 @@ class NearbyDuel(context: Context) {
     /** Host only: start (or restart) the duel on both phones. */
     fun startDuel() {
         if (!isHost) return
+        _arena.value = hostArena
+        send(NetMsg.ArenaPick(hostArena))
         send(NetMsg.Start)
         _starts.value = _starts.value + 1
     }
@@ -258,6 +266,7 @@ class NearbyDuel(context: Context) {
                     if (isHost) main.postDelayed({ if (_state.value is LinkState.Connected) startDuel() }, 600)
                 }
                 is NetMsg.Start -> _starts.value = _starts.value + 1
+                is NetMsg.ArenaPick -> _arena.value = msg.arena
                 is NetMsg.Leave -> {
                     endpointId = null
                     main.removeCallbacks(pingTask)

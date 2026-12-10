@@ -18,7 +18,8 @@ import com.spellcast.duel.game.Combo
 enum class Sfx {
     WHOOSH, FIRE_CAST, LIGHTNING, BOOM, BIG_BOOM, SHIELD_HUM, BLOCK, ICE, HEAL, VORTEX,
     HIT, FIZZLE, COMBO, TICK, GONG, VICTORY, DEFEAT, CLICK, LEVEL_UP, REFLECT,
-    COMBO_STEAM, COMBO_SHATTER, COMBO_FIRESTORM, COMBO_MIRROR, COMBO_SANCTUARY, DUAL_CAST
+    COMBO_STEAM, COMBO_SHATTER, COMBO_FIRESTORM, COMBO_MIRROR, COMBO_SANCTUARY, DUAL_CAST,
+    RUMBLE, CRYSTAL,
 }
 
 /**
@@ -52,6 +53,23 @@ object SoundEngine {
     private var penPos = 0
     private var thread: Thread? = null
 
+    // Arena ambience: one looping bed per arena, built on demand and cross-faded.
+    private val arenaLoops = java.util.concurrent.ConcurrentHashMap<Int, FloatArray>()
+    private val arenaBuilding = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+    @Volatile private var arenaWanted = -1
+    private var arenaCur = -1
+    private var arenaCurBuf: FloatArray? = null
+    private var arenaCurPos = 0
+    private var arenaCurGain = 0f
+    private var arenaOldBuf: FloatArray? = null
+    private var arenaOldPos = 0
+    private var arenaOldGain = 0f
+    // Cave echo: a feedback delay line on the sound effects.
+    @Volatile private var echoTarget = 0f
+    private var echoGain = 0f
+    private val echoBuf = FloatArray((RATE * 0.29f).toInt())
+    private var echoPos = 0
+
     /** Synthesizes everything on a background thread and starts the mixer. Safe to call twice. */
     fun init() {
         if (thread != null) return
@@ -80,6 +98,20 @@ object SoundEngine {
             if (voices.size > 24) voices.removeAt(0)
             voices.add(Voice(data, 0f, 1f, gain, false, 1000 + c.ordinal))
         }
+    }
+
+    /**
+     * Plays the ambient bed of arena [id] (Arena.ordinal), or none for -1. The cave also gets an
+     * echo on every sound. Safe to call from any thread.
+     */
+    fun setArena(id: Int, echo: Boolean = false) {
+        arenaWanted = id
+        echoTarget = if (echo) 0.34f else 0f
+        if (id < 0 || arenaLoops.containsKey(id) || !arenaBuilding.add(id)) return
+        Thread({
+            try { arenaLoops[id] = arenaAmbience(id) } catch (_: Throwable) {}
+            arenaBuilding.remove(id)
+        }, "spellcast-arena-synth").apply { priority = Thread.NORM_PRIORITY - 1; start() }
     }
 
     fun setAmbient(on: Boolean) { droneTarget = if (on) 0.55f else 0f }
@@ -153,12 +185,47 @@ object SoundEngine {
                 if (pos.toInt() >= d.size - 1) it.remove()
             }
         }
+        // Echo in the cave (sound effects only).
+        val eTarget = if (soundOn) echoTarget else 0f
+        if (eTarget > 0f || echoGain > 0.001f) {
+            for (i in out.indices) {
+                echoGain += (eTarget - echoGain) * 0.001f
+                val d = echoBuf[echoPos]
+                echoBuf[echoPos] = out[i] + d * 0.42f
+                out[i] += d * echoGain
+                echoPos = (echoPos + 1) % echoBuf.size
+            }
+        }
+        // Arena ambience: start the wanted loop once it is built, fading out the old one.
+        val wanted = arenaWanted
+        if (wanted != arenaCur) {
+            val buf = if (wanted < 0) null else arenaLoops[wanted]
+            if (wanted < 0 || buf != null) {
+                arenaOldBuf = arenaCurBuf; arenaOldPos = arenaCurPos; arenaOldGain = arenaCurGain
+                arenaCurBuf = buf; arenaCurPos = 0; arenaCurGain = 0f
+                arenaCur = wanted
+            }
+        }
+        val aTarget = if (soundOn && arenaCurBuf != null) 0.5f else 0f
+        val ab = arenaCurBuf
+        val ob = arenaOldBuf
         // Ambient drone and pen loop with smoothed gains.
         val dr = drone
         val pn = pen
-        val dTarget = if (musicOn) droneTarget else 0f
+        val dTarget = if (musicOn) droneTarget * (if (ab != null) 0.5f else 1f) else 0f
         val pTarget = if (soundOn) penTarget else 0f
         for (i in out.indices) {
+            if (ab != null) {
+                arenaCurGain += (aTarget - arenaCurGain) * 0.00004f
+                out[i] += ab[arenaCurPos] * arenaCurGain
+                arenaCurPos = (arenaCurPos + 1) % ab.size
+            }
+            if (ob != null) {
+                arenaOldGain -= arenaOldGain * 0.00004f
+                out[i] += ob[arenaOldPos] * arenaOldGain
+                arenaOldPos = (arenaOldPos + 1) % ob.size
+                if (arenaOldGain < 0.0005f && i == out.size - 1) arenaOldBuf = null
+            }
             droneGain += (dTarget - droneGain) * 0.0004f
             penGain += (pTarget - penGain) * 0.002f
             if (dr != null && droneGain > 0.0005f) {
@@ -205,6 +272,8 @@ object SoundEngine {
         buffers[Sfx.COMBO_MIRROR] = mirrorShimmer()
         buffers[Sfx.COMBO_SANCTUARY] = sanctuaryChoir()
         buffers[Sfx.DUAL_CAST] = dualCast()
+        buffers[Sfx.RUMBLE] = reverb(layer(2.6f, rumble(2.4f, 1f) to 0f, boom(1.6f, 48f, 0.9f) to 0.15f, crackle(1.8f, 30f, 0.25f) to 0.4f), 0.35f)
+        buffers[Sfx.CRYSTAL] = reverb(chimes(floatArrayOf(1760f, 2637f, 3520f), 0.03f, 1.1f, soft = true), 0.5f)
         drone = ambientDrone()
     }
 
@@ -396,7 +465,7 @@ object SoundEngine {
         return out
     }
 
-    private fun crackle(sec: Float, density: Float, amp: Float): FloatArray {
+    private fun crackle(sec: Float, density: Float, amp: Float, shaped: Boolean = true): FloatArray {
         val len = n(sec)
         val out = FloatArray(len)
         var i = 0
@@ -406,7 +475,7 @@ object SoundEngine {
             val a = amp * (0.3f + Random.nextFloat())
             for (k in 0 until pop) if (i + k < len) out[i + k] += noise() * a * (1f - k.toFloat() / pop)
         }
-        for (k in 0 until len) out[k] *= env(k, len, 0.05f, 1.2f)
+        if (shaped) for (k in 0 until len) out[k] *= env(k, len, 0.05f, 1.2f)
         return out
     }
 
@@ -722,6 +791,162 @@ object SoundEngine {
         val bells = chimes(floatArrayOf(1046f, 1318f, 1568f), 0.12f, 1.2f, soft = true)
         for (i in bells.indices) if (i < len) out[i] += bells[i] * 0.6f
         return reverb(out, 0.5f)
+    }
+
+    // ------------------------------------------------------------------
+    // Arena ambience beds (8 s seamless loops)
+    // ------------------------------------------------------------------
+
+    private fun arenaAmbience(id: Int): FloatArray {
+        val sec = 8f
+        val len = n(sec)
+        val out = FloatArray(len)
+        fun put(src: FloatArray, at: Float, g: Float) {
+            val start = n(at)
+            for (i in src.indices) out[(start + i) % len] += src[i] * g
+        }
+        when (id) {
+            0 -> { // Wizard tower: night breeze, candle crackle, a distant bell.
+                put(steadyWind(sec, 0.35f, 380f, 0.25f), 0f, 1f)
+                put(crackle(sec, 18f, 0.08f, shaped = false), 0f, 1f)
+                put(reverb(chimes(floatArrayOf(392f), 0f, 3f, soft = true), 0.6f), 1.5f, 0.35f)
+                put(reverb(chimes(floatArrayOf(587f), 0f, 3f, soft = true), 0.6f), 5.5f, 0.22f)
+            }
+            1 -> { // Crystal cave: water drops in a big echoing space, a low hum.
+                put(hum(sec, 55f, 0.18f), 0f, 1f)
+                val rnd = Random(11)
+                repeat(9) { put(reverb(drip(900f + rnd.nextFloat() * 900f), 0.7f), rnd.nextFloat() * sec, 0.55f + rnd.nextFloat() * 0.4f) }
+            }
+            2 -> { // Ancient library: room tone, a slow clock, rustling pages.
+                put(hum(sec, 70f, 0.06f), 0f, 1f)
+                put(steadyWind(sec, 0.1f, 900f, 0.4f), 0f, 1f)
+                for (t in 0 until 8) put(reverb(tick(if (t % 2 == 0) 2200f else 1900f), 0.4f), t.toFloat(), 0.35f)
+                val rnd = Random(5)
+                repeat(4) { put(rustle(), rnd.nextFloat() * sec, 0.5f) }
+            }
+            3 -> { // Volcano heart: deep roar, bubbling lava, crackling fire.
+                put(steadyRumble(sec, 0.55f), 0f, 1f)
+                put(crackle(sec, 60f, 0.12f, shaped = false), 0f, 1f)
+                val rnd = Random(3)
+                repeat(14) { put(bubble(120f + rnd.nextFloat() * 160f), rnd.nextFloat() * sec, 0.5f) }
+            }
+            else -> { // Sky temple: rushing wind and a soft airy choir.
+                put(steadyWind(sec, 0.55f, 600f, 0.5f), 0f, 1f)
+                put(airPad(sec), 0f, 0.5f)
+            }
+        }
+        var peak = 0f
+        for (v in out) peak = max(peak, abs(v))
+        if (peak > 0.9f) for (i in out.indices) out[i] *= 0.9f / peak
+        return out
+    }
+
+    /** Makes [gen] (len + fade samples long) loop seamlessly by blending its tail into its head. */
+    private fun seamless(gen: FloatArray, len: Int): FloatArray {
+        val fade = gen.size - len
+        val out = gen.copyOf(len)
+        for (i in 0 until fade) {
+            val k = i.toFloat() / fade
+            out[i] = gen[i] * k + gen[len + i] * (1f - k)
+        }
+        return out
+    }
+
+    /** Endless band-passed wind with gusts; its drift completes whole cycles in [sec]. */
+    private fun steadyWind(sec: Float, amp: Float, center: Float, swing: Float): FloatArray {
+        val len = n(sec)
+        val gen = FloatArray(len + n(0.5f))
+        var low = 0f; var band = 0f
+        for (i in gen.indices) {
+            val t = i.toFloat() / len
+            val gust = 0.6f + 0.4f * sin(2 * PI * 2 * t).toFloat() * sin(2 * PI * 3 * t).toFloat()
+            val fcHz = center * (1f + swing * sin(2 * PI * t).toFloat())
+            val fc = 2f * sin(PI * fcHz / RATE).toFloat()
+            val high = noise() - low - 0.3f * band
+            band += fc * high; low += fc * band
+            gen[i] = band * amp * gust
+        }
+        return seamless(gen, len)
+    }
+
+    private fun steadyRumble(sec: Float, amp: Float): FloatArray {
+        val len = n(sec)
+        val gen = FloatArray(len + n(0.5f))
+        var low = 0f
+        for (i in gen.indices) {
+            low += (noise() - low) * 0.006f
+            val t = i.toFloat() / len
+            gen[i] = (low * 9f * (0.75f + 0.25f * sin(2 * PI * 4 * t).toFloat()) + 0.18f * sin(2 * PI * 38 * i / RATE).toFloat()) * amp
+        }
+        return seamless(gen, len)
+    }
+
+    /** A soft tone whose frequency fits the loop exactly. */
+    private fun hum(sec: Float, f: Float, amp: Float): FloatArray {
+        val len = n(sec)
+        val cycles = (f * sec).toInt().toFloat()
+        return FloatArray(len) { i ->
+            val t = i.toFloat() / len
+            (sin(2 * PI * cycles * t).toFloat() + 0.4f * sin(2 * PI * cycles * 2 * t).toFloat()) * amp * (0.8f + 0.2f * sin(2 * PI * 2 * t).toFloat())
+        }
+    }
+
+    /** A water drop: a quick upward "plink". */
+    private fun drip(f: Float): FloatArray {
+        val len = n(0.18f)
+        var ph = 0.0
+        return FloatArray(len) { i ->
+            val t = i.toFloat() / RATE
+            ph += 2 * PI * f * (1f + t * 9f) / RATE
+            sin(ph).toFloat() * exp(-t * 30f) * 0.5f
+        }
+    }
+
+    private fun tick(f: Float): FloatArray {
+        val len = n(0.05f)
+        return FloatArray(len) { i -> val t = i.toFloat() / RATE; (sin(2 * PI * f * t).toFloat() * 0.5f + noise() * 0.3f) * exp(-t * 120f) * 0.6f }
+    }
+
+    /** A page turning: a short swish of bright noise. */
+    private fun rustle(): FloatArray {
+        val len = n(0.35f)
+        var prev = 0f
+        return FloatArray(len) { i ->
+            val x = noise(); val hp = x - prev; prev = x
+            hp * env(i, len, 0.3f, 2f) * 0.18f * (0.6f + 0.4f * if (Random.nextFloat() < 0.02f) 2f else 1f)
+        }
+    }
+
+    /** A thick lava bubble popping. */
+    private fun bubble(f: Float): FloatArray {
+        val len = n(0.14f)
+        var ph = 0.0
+        return FloatArray(len) { i ->
+            val t = i.toFloat() / len
+            ph += 2 * PI * f * (1f + t * 1.6f) / RATE
+            sin(ph).toFloat() * sin(PI * t).toFloat() * 0.55f
+        }
+    }
+
+    /** A breathy major chord for the sky temple (whole cycles, so it loops). */
+    private fun airPad(sec: Float): FloatArray {
+        val len = n(sec)
+        val freqs = floatArrayOf(261.6f, 392f, 523.3f, 659.3f)
+        val out = FloatArray(len)
+        for ((k, f) in freqs.withIndex()) {
+            val cycles = (f * sec).toInt().toFloat()
+            for (i in 0 until len) {
+                val t = i.toFloat() / len
+                val swell = 0.5f + 0.5f * sin(2 * PI * (t + k * 0.25f)).toFloat()
+                out[i] += sin(2 * PI * cycles * t).toFloat() * swell * 0.06f
+            }
+        }
+        val gen = FloatArray(len + n(0.3f))
+        var low = 0f
+        for (i in gen.indices) { low += (noise() - low) * 0.05f; gen[i] = low * 0.05f }
+        val breath = seamless(gen, len)
+        for (i in 0 until len) out[i] += breath[i]
+        return out
     }
 
     private fun mixOf(a: FloatArray, b: FloatArray, ga: Float, gb: Float): FloatArray {

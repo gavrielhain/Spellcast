@@ -176,6 +176,7 @@ fun LevelUpBanner(level: Int, onDismiss: () -> Unit) {
         Panel(Modifier.padding(24.dp), border = Palette.gold) {
             Text("עלית לרמה $level!", style = glowStyle(Palette.gold, 28))
             for (s in unlocked) Text("✨ לחש חדש נפתח: ${s.hebrewName} (${s.shapeName})", color = Color(s.glow), fontSize = 16.sp)
+            arenaUnlockLine(level)?.let { Text(it, color = Palette.cyan, fontSize = 16.sp) }
         }
     }
 }
@@ -220,6 +221,7 @@ fun AiDuelScreen(profile: Profile, difficulty: Difficulty, onExit: () -> Unit) {
 internal fun duelScene(
     context: android.content.Context, engine: DuelEngine, ai: com.spellcast.duel.game.FoeBrain?, casting: CastingSetup,
     profile: Profile, nearby: NearbyDuel?, spellLevel: Int = profile.level,
+    arena: com.spellcast.duel.game.Arena = profile.arena,
 ): DuelScene {
     val scope = kotlinx.coroutines.MainScope()
     return DuelScene(
@@ -228,6 +230,8 @@ internal fun duelScene(
         latencyMs = { nearby?.rttMs?.value ?: -1 },
     ).apply {
         knownCombos = profile.discoveredCombos.toMutableSet()
+        graphics = profile.graphics
+        this.arena = arena
         onComboPerformed = { c -> scope.launch { AppGraph.repo.recordCombo(c) } }
     }
 }
@@ -238,6 +242,16 @@ internal fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSet
     KeepScreenOn()
     var view by remember { mutableStateOf<GameView?>(null) }
     LaunchedEffect(view) { view?.let { v -> scene.fpsProvider = { v.fps } } }
+    // The arena's ambient sound plays while this duel is on screen.
+    DisposableEffect(scene) {
+        val play: (com.spellcast.duel.game.Arena) -> Unit = { a -> SoundEngine.setArena(a.ordinal, echo = a == com.spellcast.duel.game.Arena.CAVE) }
+        scene.onArenaChanged = play
+        play(scene.arena)
+        onDispose {
+            scene.onArenaChanged = null
+            SoundEngine.setArena(-1)
+        }
+    }
     Box(Modifier.fillMaxSize().background(Palette.night)) {
         CastingCamera(casting)
         GameSurface(scene, Modifier.fillMaxSize()) { view = it }
@@ -356,7 +370,13 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
             NearbyBridge(nearby),
         )
     }
-    val scene = remember { duelScene(context, engine, null, casting, profile, nearby) }
+    val arenaId by nearby.arena.collectAsState()
+    val scene = remember {
+        val id = nearby.arena.value
+        duelScene(context, engine, null, casting, profile, nearby, arena = if (id >= 0) com.spellcast.duel.game.Arena.byId(id) else profile.arena)
+    }
+    // The host's arena choice (sent before every start) is the arena on both phones.
+    LaunchedEffect(arenaId) { if (arenaId >= 0 && scene.arena.ordinal != arenaId) scene.arena = com.spellcast.duel.game.Arena.byId(arenaId) }
     scene.debug = profile.debug
     var localWantsRematch by remember { mutableStateOf(false) }
     var remoteWantsRematch by remember { mutableStateOf(false) }

@@ -69,6 +69,13 @@ class EffectLayer {
         strokeJoin = Paint.Join.ROUND
     }
     private val ringPaint = FxAssets.additive().apply { style = Paint.Style.STROKE }
+
+    /** Tints particles, bolts and rings with the arena's light. */
+    fun setTint(filter: android.graphics.ColorFilter?) {
+        particles.setTint(filter)
+        boltPaint.colorFilter = filter
+        ringPaint.colorFilter = filter
+    }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)

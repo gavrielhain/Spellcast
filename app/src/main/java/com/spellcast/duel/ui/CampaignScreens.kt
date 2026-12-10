@@ -466,7 +466,7 @@ fun BossFightScreen(
         )
     }
     val brain = remember { BossBrain(engine, boss, difficulty) }
-    val scene = remember { duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, boss.spellLevel)) }
+    val scene = remember { duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, boss.spellLevel), arena = com.spellcast.duel.game.Arena.forBoss(boss)) }
     scene.debug = profile.debug
     var paused by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {

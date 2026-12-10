@@ -187,11 +187,12 @@ fun WizardPortrait(robe: Int, glow: Int, modifier: Modifier) {
 }
 
 @Composable
-fun AiSelectScreen(profile: Profile, onBack: () -> Unit, onPick: (Difficulty) -> Unit) {
+fun AiSelectScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit = {}, onPick: (Difficulty) -> Unit) {
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader("בחר יריב", onBack)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                ArenaChip(profile, onClick = onArena)
                 for (d in Difficulty.entries) {
                     Panel(
                         Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -472,6 +473,7 @@ fun SettingsScreen(profile: Profile, onBack: () -> Unit) {
                     )
                     if (!modelOk) Text("מודל זיהוי היד חסר בגרסה הזו – ההטלה תהיה במגע בלבד.", color = Palette.red, fontSize = 13.sp)
                 }
+                GraphicsQualityPanel(profile)
                 Panel(Modifier.fillMaxWidth()) {
                     ToggleRow("אפקטים קוליים", profile.sound) { v -> scope.launch { AppGraph.repo.setSound(v) } }
                     ToggleRow("מוזיקת רקע", profile.music) { v -> scope.launch { AppGraph.repo.setMusic(v) } }

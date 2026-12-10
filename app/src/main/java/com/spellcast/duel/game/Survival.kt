@@ -87,7 +87,7 @@ class SurvivalDirector(val engine: DuelEngine, private val rnd: Random = Random.
 
     val enemies = ArrayList<Enemy>()
     var wave = 0
-        private set
+        internal set
     var state = State.INTRO
         private set
     private var stateTimer = 0f

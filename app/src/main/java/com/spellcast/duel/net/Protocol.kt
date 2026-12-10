@@ -22,6 +22,8 @@ sealed class NetMsg {
     object Rematch : NetMsg()
     data class Pause(val paused: Boolean) : NetMsg()
     object Leave : NetMsg()
+    /** Host -> guest: the arena of the coming duel (Arena.ordinal). Older versions ignore it. */
+    data class ArenaPick(val arena: Int) : NetMsg()
 
     fun encode(): ByteArray {
         val bos = ByteArrayOutputStream(32)
@@ -38,6 +40,7 @@ sealed class NetMsg {
             is Rematch -> o.writeByte(T_REMATCH)
             is Pause -> { o.writeByte(T_PAUSE); o.writeBoolean(paused) }
             is Leave -> o.writeByte(T_LEAVE)
+            is ArenaPick -> { o.writeByte(T_ARENA); o.writeByte(arena) }
         }
         o.flush()
         return bos.toByteArray()
@@ -56,6 +59,7 @@ sealed class NetMsg {
         private const val T_REMATCH = 9
         private const val T_PAUSE = 10
         private const val T_LEAVE = 11
+        private const val T_ARENA = 12
 
         fun decode(bytes: ByteArray): NetMsg? = try {
             val i = DataInputStream(ByteArrayInputStream(bytes))
@@ -71,6 +75,7 @@ sealed class NetMsg {
                 T_REMATCH -> Rematch
                 T_PAUSE -> Pause(i.readBoolean())
                 T_LEAVE -> Leave
+                T_ARENA -> ArenaPick(i.readUnsignedByte())
                 else -> null
             }
         } catch (_: Throwable) {

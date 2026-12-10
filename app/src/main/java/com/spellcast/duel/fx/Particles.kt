@@ -76,6 +76,12 @@ class ParticleSystem(private val capacity: Int = 6000) {
 
     fun clear() { count = 0 }
 
+    /** The arena's light on glowing particles (null = none). */
+    fun setTint(filter: android.graphics.ColorFilter?) {
+        addPaint.colorFilter = filter
+        sparkPaint.colorFilter = filter
+    }
+
     fun spawn(
         k: Int, px: Float, py: Float, pvx: Float, pvy: Float, lifeS: Float,
         s0: Float, s1: Float, c: Int, c2: Int = c, dragK: Float = 0f, gravity: Float = 0f,

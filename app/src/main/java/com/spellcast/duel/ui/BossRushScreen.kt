@@ -72,7 +72,7 @@ fun BossRushScreen(profile: Profile, onExit: () -> Unit) {
     }
     val brain = remember(run, index) { BossBrain(engine, boss, BossDifficulty.RUSH) }
     val scene = remember(run, index) {
-        duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, bosses.maxOf { it.spellLevel }))
+        duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, bosses.maxOf { it.spellLevel }), arena = com.spellcast.duel.game.Arena.forBoss(boss))
     }
     scene.debug = profile.debug
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
