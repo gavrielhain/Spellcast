@@ -312,6 +312,16 @@ enum class Spell(
             SANDSTORM -> Boss.SAND_GUARDIAN
             DECOY -> Boss.MIRROR_DEMON
             CURSE -> Boss.NECROMANCER
+            THORNS -> Boss.DRYAD
+            CAGE -> Boss.SPIDER_QUEEN
+            WATER_WAVE -> Boss.SIREN
+            FAMILIAR -> Boss.ARCANE_ENGINEER
+            BLINK -> Boss.GRIFFIN
+            BLOOD_PACT -> Boss.ALCHEMIST
+            GRAVITY_WELL -> Boss.COSMIC_DEVOURER
+            TIME_STOP -> Boss.CHRONOMANCER
+            LIGHT_BEAM -> Boss.NEWBORN_STAR
+            NOVA -> Boss.THE_VOID
             else -> null
         }
 

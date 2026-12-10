@@ -44,6 +44,8 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }
     /** Seconds since the God of Chaos fell (-1 = not yet): the cinematic finish. */
     private var defeatT = -1f
+    /** The mechanics of chapters 6-9. */
+    private val ext = ExpansionBossLayer(sc, b)
 
     private val fx get() = sc.fx
     private val v get() = b.visuals
@@ -103,7 +105,11 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
         }
         updateDesertAndIce(dt)
         updateChaos(dt)
+        ext.update(dt)
     }
+
+    /** A short mechanic text over the boss or the player. */
+    fun announce(text: String, color: Int, onMe: Boolean) = ext.announce(text, color, onMe)
 
     private fun updateChaos(dt: Float) {
         armorCooldown -= dt
@@ -202,6 +208,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
             drawGrabHands(canvas)
             drawTentacles(canvas)
             drawOnBoss(canvas)
+            ext.drawOnBoss(canvas)
             return
         }
         for ((i, f) in b.figures.withIndex()) {
@@ -619,6 +626,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
     fun drawUnder(canvas: Canvas) {
         drawStrings(canvas)
         drawLatchedBats(canvas)
+        ext.drawUnder(canvas)
     }
 
     /** Puppeteer: strings from his hands to the player, and a copy of your stroke at his side. */
@@ -883,7 +891,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                     canvas.drawArc(rect, st, 70f, false, addStroke)
                 }
             }
-            else -> Unit
+            else -> ext.drawShot(canvas, p, x, y)
         }
     }
 
@@ -918,7 +926,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
             ShotKind.CHAOS -> if (Random.nextFloat() < 0.8f) {
                 ps.spawn(PK.GLOW, x + rnd(dp(10f)), y + rnd(dp(10f)), rnd(dp(30f)), -dp(20f), 0.5f, dp(8f), dp(2f), b.boss.glow, 0xFFB46CFF.toInt(), 1f, 0f)
             }
-            else -> Unit
+            else -> ext.emitTrail(p, x, y, n)
         }
     }
 
@@ -1075,7 +1083,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 SoundEngine.play(Sfx.WHOOSH, 0.7f, 0.5f)
                 Haptics.tick()
             } else SoundEngine.play(Sfx.WHOOSH, 1f, 0.8f)
-            else -> Unit
+            else -> ext.onSpecial(sp, released)
         }
     }
 
@@ -1272,6 +1280,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 fireWeakCooldown = 1.6f
                 fx.addText(sc.foeX, sc.foeY + dp(100f), "באוויר רק ברק פוגע!", Spell.LIGHTNING.color, dp(22f), 1.1f)
             }
+            else -> ext.onCue(c, lane, amount)
         }
     }
 

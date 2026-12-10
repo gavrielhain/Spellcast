@@ -70,7 +70,7 @@ sealed class Screen {
     object Settings : Screen()
     object Campaign : Screen()
     data class BossIntro(val boss: Boss, val hard: Boolean = false) : Screen()
-    object BossRush : Screen()
+    data class BossRush(val short: Boolean = false) : Screen()
     object SurvivalLobby : Screen()
     object Survival : Screen()
     object Daily : Screen()
@@ -126,11 +126,11 @@ fun AppRoot() {
                     Screen.Spellbook -> SpellbookScreen(profile) { nav.back() }
                     is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime) { nav.back() }
                     Screen.Settings -> SettingsScreen(profile, onLoadout = { nav.push(Screen.Loadout) }) { nav.back() }
-                    Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { nav.push(Screen.BossRush) }) { b, hard ->
+                    Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { short -> nav.push(Screen.BossRush(short)) }) { b, hard ->
                         nav.push(Screen.BossIntro(b, hard))
                     }
                     is Screen.BossIntro -> BossIntroScreen(profile, screen.boss, screen.hard, onBack = { nav.back() }, onLoadout = { nav.push(Screen.Loadout) }) { d -> nav.replace(Screen.BossFight(screen.boss, d)) }
-                    Screen.BossRush -> BossRushScreen(profile, onExit = { nav.back() })
+                    is Screen.BossRush -> BossRushScreen(profile, screen.short, onExit = { nav.back() })
                     Screen.SurvivalLobby -> SurvivalLobbyScreen(profile, onBack = { nav.back() }, onLoadout = { nav.push(Screen.Loadout) }, onStart = { nav.push(Screen.Survival) })
                     Screen.Survival -> SurvivalScreen(profile, onExit = { nav.back() })
                     Screen.Daily -> DailyScreen(profile, onBack = { nav.back() }) { goal ->

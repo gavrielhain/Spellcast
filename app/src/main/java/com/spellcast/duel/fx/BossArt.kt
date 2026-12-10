@@ -53,7 +53,8 @@ object BossArt {
             else -> if (!ShadowBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
                 !FrozenBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
                 !DesertBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
-                !ChaosBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose)) {
+                !ChaosBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
+                !ExpansionBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose)) {
                 WizardArt.draw(canvas, cx, cy, s, boss.robe, boss.glow, time, hitFlash, casting)
             }
         }
@@ -69,7 +70,7 @@ object BossArt {
         Boss.LAVA_DEMON, Boss.DEATH_KNIGHT -> 1.25f
         Boss.TWINS -> 1.35f
         Boss.CHAOS_GOD -> 1.35f
-        else -> 1f
+        else -> ExpansionBossArt.widthFactor(boss) ?: 1f
     }
 
     /** Wizard bob, matching [WizardArt.draw]. */

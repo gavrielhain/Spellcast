@@ -94,7 +94,10 @@ class BossBrain(
     override var onLine: ((String) -> Unit)? = null
 
     /** What the boss is charging up (drawn as a telegraph). */
-    enum class Special {
+    enum class Special(
+        /** Not an attack to shield against (a summon, a stance, a spell to interrupt...). */
+        val quiet: Boolean = false,
+    ) {
         BIG_STRIKE, MIRROR, HEAL, BREATH, DIVE, TAKEOFF,
         // Chapter 2.
         VANISH, PUPPET, SPLIT, BITE, SWARM, GRAB,
@@ -104,6 +107,14 @@ class BossBrain(
         SANDSTORM, REWIND, WRAP, STING, SUNBEAM, TIME_SLOW,
         // Chapter 5.
         ERUPTION, TWIN_STRIKE, VISION, DEATH_STRIKE,
+        // Chapter 6.
+        BLOOM(true), HUNT, BROOD(true), MASK(true), SEASON(true), SOUL_STORM,
+        // Chapter 7.
+        SONG(true), GHOST(true), BROADSIDE, PULSE, CLAW_SMASH, WHIRL(true), SUBMERGE(true), DEEP_BITE, TIDAL,
+        // Chapter 8.
+        BUILD(true), RUNE_SLAM, SCREECH(true), ELIXIR(true), GATE(true), DEBRIS, DECREE(true),
+        // Chapter 9.
+        STAR_BEAM, PROPHECY(true), DOOM, SWAP(true), AGE(true), SUPERNOVA, VOID_PULL(true),
     }
 
     /** One-off mechanic moments for the scene (effects and sounds). */
@@ -116,6 +127,9 @@ class BossBrain(
         REPEAT_REFLECT, REWIND, REWIND_BROKEN, REVIVE, POISONED, TIME_SLOWED, TIME_FREED,
         // Chapter 5.
         LAVA_BURN, TWIN_DOWN, TWIN_REVIVE, FORESEEN, ARMOR_CRACKED, ARMOR_HOLDS, MIMIC_COPY, AIR_MISS,
+        // Chapters 6-9.
+        TARGET_SPAWN, TARGET_HIT, TARGET_DOWN, WEAK_HIT, RESISTED, CLEANSED, ABSORBED, SNATCHED,
+        SUBMERGED, SURFACED, DAZED, SUCCESS, FAILED, DRAIN,
     }
 
     var special: Special? = null
@@ -144,6 +158,8 @@ class BossBrain(
     var onSpecial: ((Special, Boolean) -> Unit)? = null
     /** Mechanic moments: (cue, lane, amount). */
     var onCue: ((Cue, Float, Float) -> Unit)? = null
+    /** A short pop-up text: (text, color, over the player instead of the boss). */
+    var onAnnounce: ((String, Int, Boolean) -> Unit)? = null
 
     val visuals = BossVisuals()
     /** Copies of the boss on screen; empty = the boss alone in the center. */
@@ -234,6 +250,8 @@ class BossBrain(
     fun bark(line: String) { lineCooldown = 3f; onLine?.invoke(line) }
 
     fun cue(c: Cue, lane: Float = 0f, amount: Float = 0f) { onCue?.invoke(c, lane, amount) }
+
+    fun announce(text: String, color: Int, onMe: Boolean = false) { onAnnounce?.invoke(text, color, onMe) }
 
     /** Starts charging [sp] for [seconds] (normal attacks wait), with an optional warning. */
     fun beginSpecial(sp: Special, seconds: Float, warningText: String? = null) {

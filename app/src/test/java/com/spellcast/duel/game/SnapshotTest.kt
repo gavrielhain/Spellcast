@@ -267,7 +267,8 @@ class SnapshotTest {
         val h = dm.heightPixels
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        for (boss in Boss.entries) {
+        val only = System.getProperty("snap.bosses")?.split(",")?.filter { it.isNotBlank() }
+        for (boss in Boss.entries.filter { only == null || it.name in only }) {
             val engine = DuelEngine(
                 Wizard("גבריאל", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 10),
                 Wizard(boss.hebrewName, boss.robe, boss.glow, 10),
@@ -438,6 +439,18 @@ class SnapshotTest {
                     run(90); shot("cinematic_a")
                     run(70); shot("cinematic_b")
                     run(120); shot("cinematic_c")
+                }
+                else -> {
+                    // Chapters 6-9: the boss, its special's telegraph and its attack in flight.
+                    run(30); shot("idle")
+                    if (until(2400) { brain.special != null && brain.charge > 0.6f }) shot("special")
+                    if (until(1200) { engine.projectiles.any { it.from == Side.FOE && it.progress > 0.45f } }) shot("attack")
+                    if (boss.isFinal) {
+                        for ((i, m) in brain.phaseMarkers.withIndex()) {
+                            engine.foe.hp = engine.foe.maxHp * (m - 0.05f)
+                            run(240); shot("phase${i + 2}")
+                        }
+                    }
                 }
             }
         }

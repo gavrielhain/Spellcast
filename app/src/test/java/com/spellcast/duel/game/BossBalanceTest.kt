@@ -33,8 +33,13 @@ class BossBalanceTest {
             // With copies on screen: aim at the shimmering one when it shows, else guess.
             val alive = brain.figures.filter { it.alive }
             val tentacles = brain.visuals.tentacles.filter { it.alive }
+            val mech = brain.mech
+            val targets = mech?.laneTargets.orEmpty().filter { it.alive }
+            val best = mech?.bestLane()
             val lane = when {
                 aim != null -> aim
+                best != null -> if (rnd.nextFloat() < 0.85f * skill) best else -best
+                targets.isNotEmpty() -> if (rnd.nextFloat() < 0.7f * skill) targets[rnd.nextInt(targets.size)].lane else 0f
                 tentacles.isNotEmpty() -> if (rnd.nextFloat() < 0.85f * skill) tentacles[rnd.nextInt(tentacles.size)].lane else 0f
                 alive.isEmpty() -> 0f
                 alive.any { it.real && it.shimmer > 0.5f } && rnd.nextFloat() < 0.9f * skill -> brain.realLane
@@ -66,7 +71,7 @@ class BossBalanceTest {
                         ShotKind.FANG -> 0.3f
                         ShotKind.BAT -> 0.25f
                         ShotKind.SKULL -> 0.2f
-                        else -> 0f // handled from the telegraph below
+                        else -> if (p.kind >= ShotKind.THORN) 0.45f else 0f // older special shots: from the telegraph below
                     } * skill
                     // A spell that only shows up close is answered in a hurry.
                     val react = if (p.progress > 0.5f) 0.25f + rnd.nextFloat() * 0.35f else 0.5f + rnd.nextFloat() * 0.5f
@@ -85,7 +90,7 @@ class BossBalanceTest {
                     BossBrain.Special.PUPPET, BossBrain.Special.SWARM, BossBrain.Special.GRAB, BossBrain.Special.VANISH,
                     BossBrain.Special.AVALANCHE, BossBrain.Special.GUST, BossBrain.Special.HOWL, BossBrain.Special.THAW,
                     BossBrain.Special.SANDSTORM, BossBrain.Special.REWIND, BossBrain.Special.TIME_SLOW)
-                if (sp != null && sp !in quiet &&
+                if (sp != null && sp !in quiet && !sp.quiet &&
                     brain.charge > 0.75f && reactedSpecial !== brain.warning) {
                     reactedSpecial = brain.warning
                     if (rnd.nextFloat() < 0.7f * skill) engine.castLocal(Spell.SHIELD, true)
@@ -95,9 +100,19 @@ class BossBalanceTest {
                 if (t > next) {
                     next = t + 1.4f + rnd.nextFloat()
                     if (mirrorDanger && rnd.nextFloat() < 0.75f * skill) continue
+                    run turn@{
+                    val mech = brain.mech
+                    if (mech != null && mech.holdFire() && rnd.nextFloat() < 0.7f * skill) { next = t + 0.3f + rnd.nextFloat() * 0.3f; return@turn }
+                    val counter = mech?.counterSpell()?.takeIf { !engine.me.isSealed(it) && rnd.nextFloat() < 0.6f * skill }
+                    if (counter != null) {
+                        if (counter == Spell.SHIELD) engine.castLocal(Spell.SHIELD, true) else cast(counter)
+                        return@turn
+                    }
                     val skull = engine.projectiles.firstOrNull { it.kind == ShotKind.SKULL }
                     val wind = brain.visuals.wind
+                    val avoid = brain.mech?.avoid().orEmpty()
                     val usable = listOf(Spell.FIREBALL, Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING).filter { !engine.me.isSealed(it) }
+                        .let { l -> if (rnd.nextFloat() < 0.85f * skill) l.filter { it !in avoid }.ifEmpty { l } else l }
                         .let { l -> if (rnd.nextFloat() < 0.85f * skill) l.filter { it !in brain.visuals.mirrorSpells && it != brain.visuals.foreseen }.ifEmpty { l } else l }
                     // Hot lava: cast again soon to cool it down.
                     if (brain.visuals.heat > 0.3f && rnd.nextFloat() < 0.7f * skill) next = t + 0.7f + rnd.nextFloat() * 0.5f
@@ -122,8 +137,10 @@ class BossBalanceTest {
                         else -> {
                             val s = usable[rnd.nextInt(usable.size)]
                             cast(s)
-                            if (boss == Boss.DEATH_KNIGHT && rnd.nextFloat() < 0.7f * skill) { chain = s; next = t + 0.6f + rnd.nextFloat() * 0.6f }
+                            val combos = boss == Boss.DEATH_KNIGHT || (boss == Boss.THE_VOID && brain.phase == 1)
+                            if (combos && rnd.nextFloat() < 0.7f * skill) { chain = s; next = t + 0.6f + rnd.nextFloat() * 0.6f }
                         }
+                    }
                     }
                 }
             }

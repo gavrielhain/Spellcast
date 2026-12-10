@@ -66,6 +66,7 @@ android {
                 // Lets a balance run focus on some bosses: -DbossBalance.only=VAMPIRE,BAT_KING
                 System.getProperty("bossBalance.only")?.let { v -> it.systemProperty("bossBalance.only", v) }
                 System.getProperty("bossBalance.trace")?.let { v -> it.systemProperty("bossBalance.trace", v) }
+                System.getProperty("snap.bosses")?.let { v -> it.systemProperty("snap.bosses", v) }
             }
         }
     }

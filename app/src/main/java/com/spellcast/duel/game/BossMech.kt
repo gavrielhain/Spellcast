@@ -49,6 +49,17 @@ abstract class BossMech(val brain: BossBrain) {
     /** 0..1 how visible the boss's projectile [p] is (sandstorm). */
     open fun shotAlpha(p: Projectile): Float = 1f
 
+    /** Objects in the side lanes the player can shoot (chapters 6-9). */
+    open val laneTargets: List<MechTarget> get() = emptyList()
+    /** The spell a smart player casts now, if any (balance simulation). */
+    open fun counterSpell(): Spell? = null
+    /** A smart player holds back attacks now (shell closed, ghost form...). */
+    open fun holdFire(): Boolean = false
+    /** Spells a smart player doesn't use against this boss. */
+    open fun avoid(): Set<Spell> = emptySet()
+    /** Where a smart player aims (a moving or gated boss), or null. */
+    open fun bestLane(): Float? = null
+
     /** A player's spell reaching a boss that is split into copies: fakes shatter. */
     protected fun hitFigures(p: Projectile): Outcome? {
         if (brain.figures.isEmpty()) return null
@@ -94,6 +105,30 @@ abstract class BossMech(val brain: BossBrain) {
             Boss.BLIND_PROPHET -> ProphetMech(b)
             Boss.DEATH_KNIGHT -> DeathKnightMech(b)
             Boss.CHAOS_GOD -> ChaosGodMech(b)
+            Boss.DRYAD -> DryadMech(b)
+            Boss.GHOST_HUNTER -> GhostHunterMech(b)
+            Boss.SPIDER_QUEEN -> SpiderQueenMech(b)
+            Boss.SHAMAN -> ShamanMech(b)
+            Boss.ANCIENT_TREANT -> TreantMech(b)
+            Boss.FOREST_SPIRIT -> ForestSpiritMech(b)
+            Boss.SIREN -> SirenMech(b)
+            Boss.GHOST_PIRATE -> GhostPirateMech(b)
+            Boss.ELECTRIC_JELLYFISH -> JellyfishMech(b)
+            Boss.CRAB_KING -> CrabKingMech(b)
+            Boss.MAELSTROM -> MaelstromMech(b)
+            Boss.LEVIATHAN -> LeviathanMech(b)
+            Boss.ARCANE_ENGINEER -> EngineerMech(b)
+            Boss.RUNE_GOLEM -> RuneGolemMech(b)
+            Boss.GRIFFIN -> GriffinMech(b)
+            Boss.ALCHEMIST -> AlchemistMech(b)
+            Boss.GATEKEEPER -> GatekeeperMech(b)
+            Boss.SKY_KING -> SkyKingMech(b)
+            Boss.COSMIC_DEVOURER -> DevourerMech(b)
+            Boss.VOID_ORACLE -> OracleMech(b)
+            Boss.DARK_DOPPELGANGER -> DoppelgangerMech(b)
+            Boss.CHRONOMANCER -> ChronomancerMech(b)
+            Boss.NEWBORN_STAR -> NewbornStarMech(b)
+            Boss.THE_VOID -> VoidMech(b)
             else -> null
         }
     }

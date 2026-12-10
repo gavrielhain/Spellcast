@@ -63,6 +63,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
+import com.spellcast.duel.data.HARD_FULL_TITLE
 import com.spellcast.duel.data.HARD_TITLE
 import com.spellcast.duel.data.Profile
 import com.spellcast.duel.fx.BossArt
@@ -99,7 +100,7 @@ private fun currentChapter(profile: Profile): Chapter {
 private var hardMapMode by mutableStateOf(false)
 
 @Composable
-fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onRush: () -> Unit = {}, onPick: (Boss, Boolean) -> Unit) {
+fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onRush: (short: Boolean) -> Unit = {}, onPick: (Boss, Boolean) -> Unit) {
     var hint by remember { mutableStateOf<String?>(null) }
     val hard = hardMapMode && profile.campaignComplete
     var chapter by remember { mutableStateOf(currentChapter(profile)) }
@@ -132,7 +133,7 @@ fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onRush: () -> Unit =
             }
             VerticalSpace(8.dp)
             if (profile.campaignComplete) {
-                // After all 30: Hard Mode and the Boss Rush.
+                // After the first 30: Hard Mode and the Boss Rush.
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (h in listOf(false, true)) {
                         val sel = h == hard
@@ -153,23 +154,33 @@ fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onRush: () -> Unit =
                     }
                 }
                 VerticalSpace(8.dp)
-                MagicButton(
-                    "⚔ קרב בוסים", color = Palette.gold, height = 56.dp,
-                    sub = "כל 30 הבוסים ברצף, פס חיים אחד · שיא: " + ltr("${profile.rushBest}/${Boss.entries.size}") +
-                        (if (profile.rushBestSeconds > 0) " · " + rushTime(profile.rushBestSeconds) else ""),
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    onClick = onRush,
-                )
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MagicButton(
+                        "⚔ קרב בוסים מלא", color = Palette.gold, height = 64.dp,
+                        sub = "בוסים: " + ltr("${profile.rushBosses.size}") + " · שיא " + ltr("${profile.rushBest}") +
+                            (if (profile.rushBestSeconds > 0) " · " + rushTime(profile.rushBestSeconds) else ""),
+                        modifier = Modifier.weight(1f),
+                        onClick = { onRush(false) },
+                    )
+                    MagicButton(
+                        "⚡ קרב בוסים קצר", color = Palette.ember, height = 64.dp,
+                        sub = "בוסי סוף בלבד · שיא " + ltr("${profile.rushShortBest}/${profile.rushShortBosses.size}") +
+                            (if (profile.rushShortSeconds > 0) " · " + rushTime(profile.rushShortSeconds) else ""),
+                        modifier = Modifier.weight(1f),
+                        onClick = { onRush(true) },
+                    )
+                }
                 if (hard) {
                     Text(
-                        "במצב קשה לבוסים " + ltr("+30%") + " חיים, " + ltr("+25%") + " נזק, והם מהירים יותר. פרס: פי 3 XP, ובסוף – התואר „$HARD_TITLE“.",
+                        "במצב קשה לבוסים " + ltr("+30%") + " חיים, " + ltr("+25%") + " נזק, והם מהירים יותר. פרס: פי 3 XP, אחרי " +
+                            ltr("${Boss.CLASSIC_COUNT}") + " בוסים התואר „$HARD_TITLE“, ובסוף כולם – „$HARD_FULL_TITLE“. בפרקים החדשים צריך קודם לנצח את הבוס במסע הרגיל.",
                         color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
                     )
                 }
             } else if (profile.campaignProgress >= Boss.BOSSES_PER_CHAPTER * 4) {
                 Text(
-                    "🔒 נצח את כל 30 הבוסים כדי לפתוח את מצב קשה ואת קרב הבוסים",
+                    "🔒 נצח את " + ltr("${Boss.CLASSIC_COUNT}") + " הבוסים הראשונים כדי לפתוח את מצב קשה ואת קרב הבוסים",
                     color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 )
@@ -234,7 +245,8 @@ fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onRush: () -> Unit =
                         onPick(b, hard)
                     } else {
                         SoundEngine.play(Sfx.FIZZLE, 0.6f)
-                        hint = "נצח את ${Boss.entries[b.ordinal - 1].hebrewName} כדי לפתוח את הבוס הזה"
+                        hint = if (hard && b.ordinal >= Boss.CLASSIC_COUNT && !profile.bossDefeated(b)) "נצח קודם את ${b.hebrewName} במסע הרגיל"
+                        else "נצח את ${Boss.entries[b.ordinal - 1].hebrewName} כדי לפתוח את הבוס הזה"
                     }
                 }
             }
@@ -530,10 +542,15 @@ private fun BossResults(
         Panel(Modifier.padding(24.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (won) Palette.gold else Palette.red) {
             if (won && hard && r?.hardDone == true) {
                 Text("ניצחון אגדי!", style = glowStyle(Palette.gold, 42), modifier = Modifier.fillMaxWidth())
-                Text("סיימת את כל המסע במצב קשה!", color = Palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                val all = boss.ordinal == Boss.entries.lastIndex
+                Text(
+                    if (all) "סיימת את כל " + ltr("${Boss.entries.size}") + " הבוסים במצב קשה!" else "סיימת את המסע הקלאסי במצב קשה!",
+                    color = Palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
                 VerticalSpace(10.dp)
                 Text("קיבלת את התואר", color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                Text("💀 $HARD_TITLE 💀", style = glowStyle(Palette.red, 32), modifier = Modifier.fillMaxWidth())
+                if (all) Text("👑 $HARD_FULL_TITLE 👑", style = glowStyle(Palette.gold, 32), modifier = Modifier.fillMaxWidth())
+                else Text("💀 $HARD_TITLE 💀", style = glowStyle(Palette.red, 32), modifier = Modifier.fillMaxWidth())
             } else if (won && chapterDone != null) {
                 Text("ניצחון אגדי!", style = glowStyle(Palette.gold, 42), modifier = Modifier.fillMaxWidth())
                 Text("${boss.hebrewName} הובס!", color = Palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -565,10 +582,14 @@ private fun BossResults(
             levelUp?.let { lvl ->
                 Text("עלית לרמה $lvl!", style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
             }
+            if (won && !hard && r?.firstClear == true && boss.ordinal == Boss.CLASSIC_COUNT - 1) {
+                VerticalSpace(6.dp)
+                Text("השלמת את מסע הקוסם הקלאסי!", style = glowStyle(Palette.gold, 20, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                Text("נפתחו: 💀 מצב קשה ו־⚔ קרב בוסים", style = glowStyle(Palette.ember, 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+            }
             if (won && !hard && r?.firstClear == true && boss.ordinal == Boss.entries.lastIndex) {
                 VerticalSpace(6.dp)
-                Text("השלמת את מסע הקוסם!", style = glowStyle(Palette.gold, 20, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
-                Text("נפתחו: 💀 מצב קשה ו־⚔ קרב בוסים", style = glowStyle(Palette.ember, 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                Text("השלמת את כל מסע הקוסם – " + ltr("${Boss.entries.size}") + " בוסים!", style = glowStyle(Palette.gold, 20, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
             }
             if (won && (if (hard) r?.hardFirst == true else r?.firstClear == true)) {
                 val next = Boss.entries.getOrNull(boss.ordinal + 1)

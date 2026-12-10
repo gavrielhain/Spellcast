@@ -158,6 +158,7 @@ class DuelScene(
         ai?.onLine = { line -> speech = line; speechLife = 3f }
         boss?.onSpecial = { sp, released -> onBossSpecial(sp, released) }
         boss?.onCue = { c, lane, amount -> bossLayer?.onCue(c, lane, amount) }
+        boss?.onAnnounce = { text, color, onMe -> bossLayer?.announce(text, color, onMe) }
     }
 
     fun say(line: String) { speech = line; speechLife = 3f }

@@ -125,7 +125,7 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
             VerticalSpace(12.dp)
             MagicButton("אימון", sub = "תרגל כל לחש עם הדגמה ודיוק", color = Palette.green) { nav.push(Screen.Training()) }
             VerticalSpace(12.dp)
-            MagicButton("מסע הקוסם", sub = "30 בוסים ב־5 פרקים – מהשוליה ועד אל הכאוס", color = Palette.gold) { nav.push(Screen.Campaign) }
+            MagicButton("מסע הקוסם", sub = "מסע של " + ltr("${com.spellcast.duel.game.Boss.entries.size}") + " בוסים ב־" + ltr("${com.spellcast.duel.game.Chapter.entries.size}") + " פרקים – מהשוליה ועד הריק", color = Palette.gold) { nav.push(Screen.Campaign) }
             VerticalSpace(12.dp)
             MagicButton(
                 "הישרדות",

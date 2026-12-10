@@ -245,12 +245,13 @@ class UiFlowTest {
         back()
         waitText("דו־קרב מקומי")
 
-        // All 30 bosses beaten: Hard Mode and the Boss Rush open on the map.
+        // All 54 bosses beaten: Hard Mode and the Boss Rush open on the map.
         kotlinx.coroutines.runBlocking {
             for (b in com.spellcast.duel.game.Boss.entries) com.spellcast.duel.ui.AppGraph.repo.recordBossWin(b)
         }
         click("מסע הקוסם")
-        waitText("⚔ קרב בוסים")
+        waitText("⚔ קרב בוסים מלא")
+        waitText("⚡ קרב בוסים קצר")
         runFrames(1)
         shot("campaign_complete")
         rule.onAllNodesWithText("💀 מצב קשה", substring = true)[0].performClick()
@@ -260,13 +261,20 @@ class UiFlowTest {
         runFrames(1)
         shot("boss_intro_hard")
         back()
-        click("⚔ קרב בוסים")
+        click("⚔ קרב בוסים מלא")
         runFrames(8)
         shot("boss_rush")
         click("II")
         waitText("קרב הבוסים מושהה")
         click("פרישה (הריצה תאבד)")
-        waitText("⚔ קרב בוסים")
+        waitText("⚡ קרב בוסים קצר")
+        click("⚡ קרב בוסים קצר")
+        runFrames(8)
+        shot("boss_rush_short")
+        click("II")
+        waitText("קרב הבוסים מושהה")
+        click("פרישה (הריצה תאבד)")
+        waitText("⚔ קרב בוסים מלא")
         back()
         waitText("דו־קרב מקומי")
 

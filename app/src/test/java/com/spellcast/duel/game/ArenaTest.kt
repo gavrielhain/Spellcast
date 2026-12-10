@@ -33,7 +33,8 @@ class ArenaTest {
         // Every chapter has its own arena, and every arena is used by a chapter.
         assertEquals(Arena.entries.toSet(), Chapter.entries.map { Arena.forChapter(it) }.toSet())
         assertEquals(Arena.TOWER, Arena.forBoss(Boss.entries.first()))
-        assertEquals(Arena.VOLCANO, Arena.forBoss(Boss.entries.last()))
+        assertEquals(Arena.VOLCANO, Arena.forBoss(Boss.CHAOS_GOD))
+        assertEquals(Arena.SKY, Arena.forBoss(Boss.entries.last()))
         // Survival: five waves per arena, then it tours the next one and wraps around.
         assertEquals(Arena.TOWER, Arena.forWave(1))
         assertEquals(Arena.TOWER, Arena.forWave(5))

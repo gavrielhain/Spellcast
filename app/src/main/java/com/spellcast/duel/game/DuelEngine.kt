@@ -34,7 +34,12 @@ enum class ShotKind {
      * attacks, an ambush from the side (Blink family, ignores shields and walls), small shards
      * of a volley, a meteor from the future and a tidal wave.
      */
-    ECHO, FUSION, AMBUSH, SHARD, FUTURE, WAVE;
+    ECHO, FUSION, AMBUSH, SHARD, FUTURE, WAVE,
+    /** Boss attacks of chapters 6-9. */
+    THORN, ARROW, WEB, SPIRIT, LEAF, SEED,
+    NOTE, CANNON, JOLT, CLAW, TIDE,
+    GEAR, RUNE, FEATHER, POTION, KEY, DEBRIS,
+    STAR, VOID, DOOM, TIME_ECHO;
 
     /** Kept when the projectile is reflected (boss attacks turn into plain spells). */
     val keepsOnReflect: Boolean get() = this == TORNADO || this == PHOENIX || this == SHOWER || this == BLACK_HOLE ||
@@ -811,6 +816,12 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val w = wizard(side)
         w.sealedSpell = spell
         w.sealed = seconds
+    }
+
+    /** A boss mechanic sets [side] on fire. */
+    fun bossBurn(side: Side, dps: Float, seconds: Float) {
+        if (_phase.value != Phase.FIGHT) return
+        burn(side, dps, seconds)
     }
 
     /** A boss mechanic stuns [side] (can't cast) for [seconds]. */

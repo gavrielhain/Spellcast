@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
 import com.spellcast.duel.data.Profile
+import com.spellcast.duel.data.RUSH_FULL_TITLE
 import com.spellcast.duel.data.RUSH_TITLE
 import com.spellcast.duel.game.Boss
 import com.spellcast.duel.game.BossBrain
@@ -48,15 +49,17 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Boss Rush: all 30 bosses in a row with one HP bar. The player's HP carries over from
- * fight to fight, with a partial heal ([Boss.RUSH_HEAL]) between them.
+ * Boss Rush: every boss beaten in the campaign, in a row, with one HP bar ([short]: only the
+ * chapter finals). The player's HP carries over from fight to fight, with a partial heal
+ * ([Boss.RUSH_HEAL]) between them.
  */
 @Composable
-fun BossRushScreen(profile: Profile, onExit: () -> Unit) {
+fun BossRushScreen(profile: Profile, short: Boolean, onExit: () -> Unit) {
     val context = LocalContext.current
     val casting = remember { CastingSetup(HandTracker(context), profile.inputMode) }
     casting.mode = profile.inputMode
-    val bosses = Boss.entries
+    // Fixed for the whole visit, so a profile update mid-run can't change the list.
+    val bosses = remember { (if (short) profile.rushShortBosses else profile.rushBosses).ifEmpty { listOf(Boss.entries.first()) } }
     var run by remember { mutableIntStateOf(0) }
     var index by remember { mutableIntStateOf(0) }
     var carriedHp by remember { mutableFloatStateOf(DuelEngine.MAX_HP) }
@@ -80,9 +83,9 @@ fun BossRushScreen(profile: Profile, onExit: () -> Unit) {
     }
     DuelFrame(engine, scene, casting) {
         ReportMatch(engine) { won, sec -> MatchReport.of(MatchMode.BOSS, won, engine.me.hp / engine.me.maxHp, sec, scene.stats) }
-        RushTopBar(index, bosses.size)
+        RushTopBar(index, bosses.size, short)
         RushResults(
-            engine, brain, profile, index, bosses.size, totalTime,
+            engine, brain, profile, bosses, short, index, totalTime,
             onNext = { hp, t ->
                 totalTime = t
                 carriedHp = hp
@@ -109,10 +112,10 @@ fun BossRushScreen(profile: Profile, onExit: () -> Unit) {
 
 /** "Boss 7 / 30" at the top of the arena. */
 @Composable
-private fun RushTopBar(index: Int, total: Int) {
+private fun RushTopBar(index: Int, total: Int, short: Boolean) {
     Box(Modifier.fillMaxSize().padding(top = 86.dp), contentAlignment = Alignment.TopCenter) {
         Text(
-            "⚔ קרב בוסים · " + ltr("${index + 1}/$total"),
+            (if (short) "⚡ קרב בוסים קצר · " else "⚔ קרב בוסים · ") + ltr("${index + 1}/$total"),
             color = Palette.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.background(Color(0x66000000), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                 .padding(horizontal = 10.dp, vertical = 3.dp),
@@ -123,7 +126,7 @@ private fun RushTopBar(index: Int, total: Int) {
 /** Between fights: heal and move on. After a loss or the last boss: the run's summary. */
 @Composable
 private fun RushResults(
-    engine: DuelEngine, brain: BossBrain, profile: Profile, index: Int, total: Int, timeBefore: Float,
+    engine: DuelEngine, brain: BossBrain, profile: Profile, bosses: List<Boss>, short: Boolean, index: Int, timeBefore: Float,
     onNext: (hp: Float, time: Float) -> Unit, onRestart: () -> Unit, onExit: () -> Unit,
 ) {
     val phase by engine.phase.collectAsState()
@@ -133,6 +136,7 @@ private fun RushResults(
     var newRecord by remember(engine) { mutableStateOf(false) }
     var levelUp by remember(engine) { mutableStateOf<Int?>(null) }
     val won = winner == Side.ME
+    val total = bosses.size
     val last = index == total - 1
     val runOver = phase == Phase.OVER && (!won || last)
     val time = timeBefore + brain.fightTime
@@ -142,8 +146,8 @@ private fun RushResults(
         if (runOver && !done) {
             done = true
             AppGraph.repo.recordResult(won)
-            newRecord = AppGraph.repo.recordRush(defeated, time.toInt())
-            xp = defeated * Boss.RUSH_XP_PER_BOSS + (if (won && last) Boss.RUSH_XP_FULL else 0)
+            newRecord = AppGraph.repo.recordRush(defeated, total, time.toInt(), short)
+            xp = rushXp(defeated, won && last, short)
             val (before, after) = AppGraph.repo.addXp(xp)
             if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }
         }
@@ -159,7 +163,7 @@ private fun RushResults(
                 // Interlude: heal and meet the next boss.
                 val heal = engine.me.maxHp * Boss.RUSH_HEAL
                 val hpNext = min(engine.me.maxHp, engine.me.hp + heal)
-                val next = Boss.entries[index + 1]
+                val next = bosses[index + 1]
                 Text("${boss.hebrewName} הובס!", style = glowStyle(Palette.gold, 32), modifier = Modifier.fillMaxWidth())
                 Text(
                     "בוס " + ltr("${index + 1}/$total") + " · זמן " + rushTime(time.toInt()),
@@ -183,7 +187,7 @@ private fun RushResults(
                 VerticalSpace(10.dp)
                 MagicButton("פרישה", color = Palette.violet, height = 48.dp, onClick = {
                     // Leaving between fights still counts the bosses beaten so far.
-                    quitRun(defeated, time.toInt())
+                    quitRun(defeated, total, time.toInt(), short)
                     onExit()
                 })
             } else {
@@ -200,10 +204,16 @@ private fun RushResults(
                 Text("בוסים שהובסו: " + ltr("$defeated/$total"), style = glowStyle(Palette.cyan, 22), modifier = Modifier.fillMaxWidth())
                 Text("זמן: " + rushTime(time.toInt()), color = Palette.dim, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 if (newRecord) Text("🏆 שיא חדש!", style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
-                if (full && !profile.rushComplete) {
+                val newTitle = when {
+                    short || !full -> null
+                    total >= Boss.entries.size && !profile.rushFullComplete -> RUSH_FULL_TITLE
+                    total >= Boss.CLASSIC_COUNT && !profile.rushComplete -> RUSH_TITLE
+                    else -> null
+                }
+                if (newTitle != null) {
                     VerticalSpace(6.dp)
                     Text("קיבלת את התואר", color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                    Text("⚔ $RUSH_TITLE ⚔", style = glowStyle(Palette.ember, 30), modifier = Modifier.fillMaxWidth())
+                    Text("⚔ $newTitle ⚔", style = glowStyle(Palette.ember, 30), modifier = Modifier.fillMaxWidth())
                 }
                 VerticalSpace(8.dp)
                 if (done) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
@@ -218,9 +228,13 @@ private fun RushResults(
 }
 
 /** Saves a run the player left between fights (outlives the screen). */
-private fun quitRun(defeated: Int, seconds: Int) {
+private fun quitRun(defeated: Int, total: Int, seconds: Int, short: Boolean) {
     MainScope().launch {
-        AppGraph.repo.recordRush(defeated, seconds)
-        AppGraph.repo.addXp(defeated * Boss.RUSH_XP_PER_BOSS)
+        AppGraph.repo.recordRush(defeated, total, seconds, short)
+        AppGraph.repo.addXp(rushXp(defeated, false, short))
     }
 }
+
+/** Finals are worth more per boss; the short run's completion bonus is smaller. */
+private fun rushXp(defeated: Int, full: Boolean, short: Boolean): Int =
+    defeated * Boss.RUSH_XP_PER_BOSS * (if (short) 3 else 1) + (if (full) (if (short) Boss.RUSH_XP_FULL / 2 else Boss.RUSH_XP_FULL) else 0)
