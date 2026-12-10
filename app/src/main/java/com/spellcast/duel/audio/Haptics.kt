@@ -86,6 +86,12 @@ object Haptics {
         Combo.REBIRTH -> wave(longArrayOf(0, 60, 200, 60, 150, 60, 100, 500), intArrayOf(0, 120, 0, 160, 0, 200, 0, 255))
         Combo.ICE_AGE -> wave(longArrayOf(0, 20, 30, 20, 30, 20, 30, 600), intArrayOf(0, 255, 0, 255, 0, 255, 0, 120))
         Combo.PLASMA_STORM -> wave(longArrayOf(0, 12, 15, 12, 15, 12, 15, 12, 15, 300, 40, 300), intArrayOf(0, 255, 0, 255, 0, 255, 0, 255, 0, 200, 0, 255))
+        // The expansion's combos: one pulse per spell, then a merge as strong as the tier.
+        else -> when (c.tier) {
+            Combo.Tier.TRIPLE -> wave(longArrayOf(0, 80, 40, 80, 40, 120, 60, 400), intArrayOf(0, 180, 0, 220, 0, 255, 0, 255))
+            Combo.Tier.STRONG -> wave(longArrayOf(0, 60, 40, 60, 60, 260), intArrayOf(0, 160, 0, 200, 0, 255))
+            Combo.Tier.REGULAR -> wave(longArrayOf(0, 40, 40, 40, 60, 180), intArrayOf(0, 120, 0, 160, 0, 220))
+        }
     }
 
     /** Two quick pulses (one per hand) and a heavy merge. */

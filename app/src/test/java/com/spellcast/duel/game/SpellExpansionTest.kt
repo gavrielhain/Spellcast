@@ -22,7 +22,11 @@ class SpellExpansionTest {
 
     private fun DuelEngine.run(seconds: Float) = repeat((seconds * 60).toInt()) { update(1f / 60f) }
     private fun DuelEngine.impacts() = events.filterIsInstance<GameEvent.Impact>()
-    private fun DuelEngine.ready() { me.cooldowns.fill(0f); foe.cooldowns.fill(0f); me.mana = 100f; foe.mana = 100f }
+    private fun DuelEngine.ready() {
+        me.cooldowns.fill(0f); foe.cooldowns.fill(0f); me.mana = 100f; foe.mana = 100f
+        // Each step stands alone: no combo with the spell before it.
+        me.lastSpell = null; me.prevSpell = null; foe.lastSpell = null; foe.prevSpell = null
+    }
 
     @Test
     fun everySpellHasCompleteData() {
@@ -93,6 +97,7 @@ class SpellExpansionTest {
         assertEquals(100f - Spell.PACT_HP, e.me.hp, 0.01f)
         assertEquals(10f + Spell.PACT_MANA, e.me.mana, 0.01f)
         e.me.mana = 20f; e.foe.mana = 60f
+        e.me.lastSpell = null // no Pact + Magnet combo here
         e.castLocal(Spell.MANA_MAGNET, true)
         assertEquals(60f - Spell.MAGNET_STEAL, e.foe.mana, 0.01f)
         assertEquals(20f - Spell.MANA_MAGNET.manaCost + Spell.MAGNET_STEAL, e.me.mana, 0.01f)

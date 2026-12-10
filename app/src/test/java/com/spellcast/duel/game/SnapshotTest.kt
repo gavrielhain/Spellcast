@@ -208,12 +208,16 @@ class SnapshotTest {
         val h = dm.heightPixels
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        for (c in Combo.entries.drop(5)) {
+        // The classic combos, every signature combo and triple, and one generated combo of each recipe.
+        val sample = Combo.entries.filter { it.isClassic }.drop(5) + Combo.signatures.filter { !it.isClassic && it.recipe == Combo.Recipe.SIGNATURE } +
+            Combo.pairs.filter { !it.isSignature }.groupBy { it.recipe }.values.map { it.first() } +
+            Combo.pairs.filter { it.recipe == Combo.Recipe.AMBUSH }.take(2)
+        for (c in sample) {
             val engine = DuelEngine(
-                Wizard("גבריאל", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 30),
+                Wizard("גבריאל", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 60),
                 Wizard("אלדרה", Difficulty.MEDIUM.robe, Difficulty.MEDIUM.glow, 30),
             )
-            val scene = DuelScene(context, engine, null, CastingSetup(null, InputMode.TOUCH), 30, false, {})
+            val scene = DuelScene(context, engine, null, CastingSetup(null, InputMode.TOUCH), 60, false, {})
             fun run(frames: Int) = repeat(frames) { engine.me.mana = 100f; engine.me.maxMana = 160f; scene.update(1f / 60f, w, h) }
             fun shot(name: String) { canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR); scene.draw(canvas, w, h); save(bmp, name) }
             run(280)
@@ -226,7 +230,7 @@ class SnapshotTest {
                 engine.me.mana = 160f
                 engine.castLocal(sp, true)
             }
-            val n = "c%02d_%s".format(c.ordinal, c.name.lowercase())
+            val n = "c%03d_%s".format(c.ordinal, c.name.lowercase())
             run(10); shot("${n}_a")
             run(if (c.has(Spell.METEOR)) 80 else 45); shot("${n}_b")
         }

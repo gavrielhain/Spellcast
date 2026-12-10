@@ -224,9 +224,30 @@ fun AiSelectScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit = {
 
 @Composable
 fun SpellbookScreen(profile: Profile, onBack: () -> Unit) {
+    var tab by remember { mutableIntStateOf(0) }
     FullScreenBox {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader("ספר הלחשים", onBack)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((i, label) in listOf("הלחשים", "ספר השילובים").withIndex()) {
+                    val sel = i == tab
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(if (sel) Palette.violet.copy(alpha = 0.45f) else Color(0x33000000))
+                            .border(1.dp, if (sel) Palette.cyan else Palette.panelBorder, RoundedCornerShape(12.dp))
+                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); tab = i }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, color = Palette.text, fontSize = 15.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
+            VerticalSpace(8.dp)
+            if (tab == 1) {
+                ComboBook(profile)
+                return@Column
+            }
             LazyColumn(
                 Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -262,71 +283,8 @@ fun SpellbookScreen(profile: Profile, onBack: () -> Unit) {
                         Text("⚔ ${s.counters}", color = Palette.dim, fontSize = 13.sp)
                     }
                 }
-                item {
-                    VerticalSpace(8.dp)
-                    Text("ספר השילובים", style = glowStyle(Palette.gold, 26), modifier = Modifier.fillMaxWidth())
-                    Text(
-                        "גילית ${profile.discoveredCombos.size} מתוך ${Combo.entries.size}",
-                        style = glowStyle(Palette.cyan, 18), modifier = Modifier.fillMaxWidth().testTag("comboCount"),
-                    )
-                    VerticalSpace(4.dp)
-                    Text(
-                        "כל שני לחשים שונים תוך 1.5 שניות יוצרים שילוב בעל שם. השילוב עולה מאנה נוספת " +
-                            "(רגיל +10%, חזק +20%), ואותו שילוב נטען 8 שניות. אם אין מספיק מאנה – הלחש יוצא רגיל. " +
-                            "בכישוף כפול (שתי ידיים) השילוב חזק ב־30% ועולה עוד 5%.",
-                        color = Palette.text, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                    )
-                }
-                items(Combo.pairs) { c -> ComboCard(c, c in profile.discoveredCombos, profile.comboCounts[c] ?: 0) }
-                item {
-                    VerticalSpace(8.dp)
-                    Text("שילובים אגדיים", style = glowStyle(Color(0xFFFF6AD5), 24), modifier = Modifier.fillMaxWidth())
-                    Text(
-                        "שלושה לחשים שונים תוך 2.5 שניות. כל אחד עובד פעם אחת בכל דו־קרב, ועולה עוד 35% מאנה. אילו שלושה? תגלה לבד...",
-                        color = Palette.dim, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                    )
-                }
-                items(Combo.triples) { c -> ComboCard(c, c in profile.discoveredCombos, profile.comboCounts[c] ?: 0) }
                 item { VerticalSpace(24.dp) }
             }
-        }
-    }
-}
-
-@Composable
-private fun ComboCard(c: Combo, discovered: Boolean, count: Int) {
-    // Pairs always show their spells (every pair is a combo); legendary triples stay secret.
-    val showSpells = discovered || !c.isTriple
-    Panel(Modifier.fillMaxWidth(), border = if (discovered) Color(c.color) else Palette.panelBorder) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (showSpells) {
-                for ((i, s) in c.spells.withIndex()) {
-                    if (i > 0) Text("+", style = glowStyle(if (discovered) Color(c.color) else Palette.dim, 22))
-                    RuneIcon(s, Modifier.size(if (c.isTriple) 40.dp else 48.dp), color = if (discovered) s.color else 0xFF8A8098.toInt())
-                }
-            } else {
-                Text("?  +  ?  +  ?", style = glowStyle(Palette.dim, 24))
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(if (discovered) c.hebrewName else "???", style = glowStyle(if (discovered) Color(c.color) else Palette.dim, 21).copy(textAlign = TextAlign.Start))
-                Text(
-                    if (showSpells) c.spells.joinToString(" + ") { it.hebrewName } else "שילוב סודי",
-                    color = Palette.text, fontSize = 13.sp,
-                )
-                if (showSpells) Text("צורות: " + c.spells.joinToString(" + ") { it.shapeName }, color = Palette.dim, fontSize = 12.sp)
-            }
-        }
-        VerticalSpace(6.dp)
-        Text(
-            if (discovered) c.description else if (c.isTriple) "הטל שלושה לחשים שונים ברצף מהיר כדי לגלות אותו." else "הטל את שני הלחשים האלה ברצף מהיר כדי לגלות מה הם עושים ביחד.",
-            color = if (discovered) Palette.text else Palette.dim, fontSize = 14.sp,
-        )
-        VerticalSpace(6.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("סוג", c.tier.hebrew)
-            Stat("מאנה נוספת", ltr("+${c.extraMana().toInt()}%"))
-            if (discovered) Stat("בוצע", if (count == 1) "פעם אחת" else "$count פעמים")
         }
     }
 }

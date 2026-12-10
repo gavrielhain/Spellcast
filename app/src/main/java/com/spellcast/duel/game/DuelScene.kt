@@ -130,6 +130,7 @@ class DuelScene(
     private val bossLayer: BossLayer? = boss?.let { BossLayer(this, it) }
     /** Visuals of the expansion spells (walls, cages, curses...). */
     private val spellFx = SpellVisuals(this)
+    private val comboFx = ComboVisuals(this)
     /** The equipped loadout: the only spells the recognizer listens for. */
     var activeSpells: List<Spell> = Spell.classic
     /** The spell hint bar: expanded shows bigger shapes with names. */
@@ -641,7 +642,7 @@ class DuelScene(
                 rise(sx, sy + dp(30f), dp(130f), 90, c.color, 0xFFFFFFFF.toInt())
                 screen.flash(0xFFFFF4C0.toInt(), 0.4f)
             }
-            else -> Unit
+            else -> comboFx.burst(c, cx, cy, sx, sy, tx, ty)
         }
         if (side == Side.ME) comboFeedback(c, cx, cy)
     }
@@ -679,7 +680,7 @@ class DuelScene(
             Combo.PLASMA_STORM -> repeat(12) {
                 fx.addBolt(cx, cy, Random.nextFloat() * w, Random.nextFloat() * h, if (it % 2 == 0) c.color else 0xFFFF7A1A.toInt(), 0.6f, dp(2.5f), dp(50f))
             }
-            else -> Unit
+            else -> comboFx.legendary(c, cx, cy)
         }
         if (side == Side.ME) comboFeedback(c, cx, cy + dp(40f))
     }
@@ -724,6 +725,7 @@ class DuelScene(
         val ps = fx.particles
         val onMe = e.side == Side.ME
         if (spellFx.effect(e)) return
+        if (comboFx.effect(e)) return
         when (e.fx) {
             Fx.STUN -> {
                 fx.addText(x, y + (if (onMe) -dp(120f) else dp(70f)), "מהומם!", 0xFFFFE04A.toInt(), dp(30f), 1.2f)
@@ -960,6 +962,8 @@ class DuelScene(
     private fun comboImpact(e: GameEvent.Impact, x: Float, y: Float): Boolean {
         val p = e.p
         val ps = fx.particles
+        comboFx.impact(p, x, y)
+        if (p.kind == ShotKind.FUTURE || p.kind == ShotKind.WAVE) return true
         when (p.combo) {
             Combo.THUNDER_STAR -> repeat(8) {
                 val a = Random.nextFloat() * 6.283f
@@ -1167,6 +1171,7 @@ class DuelScene(
             val x = pos[0]; val y = pos[1]
             val n = max(1, (dt * 240f).toInt())
             val k = if (p.dual) 1.5f else 1f
+            if (p.combo?.isClassic == false && comboFx.trail(p, x, y, n)) continue
             when (p.kind) {
                 ShotKind.SKULL -> {
                     if (Random.nextFloat() < 0.6f) ps.spawn(PK.GLOW, x + rnd(dp(10f)), y + rnd(dp(10f)), rnd(dp(30f)), -dp(40f), 0.6f, dp(12f), dp(2f),
@@ -1460,6 +1465,7 @@ class DuelScene(
                 wz.shieldMod == ShieldMod.FLAME -> Combo.FLAME_SHIELD.color
                 wz.shieldMod == ShieldMod.STATIC -> Combo.STATIC_BARRIER.color
                 wz.shieldMod == ShieldMod.FROST -> Combo.FROST_ARMOR.color
+                wz.shieldMod == ShieldMod.BUBBLE -> Combo.BUBBLE_SHIELD.color
                 else -> Spell.SHIELD.color
             }
             if (side == Side.FOE) {
@@ -1614,6 +1620,15 @@ class DuelScene(
                     return
                 }
                 ShotKind.BLACK_HOLE -> { drawBlackHole(canvas, x, y, 0.6f + 0.6f * p.progress); return }
+                ShotKind.FUTURE, ShotKind.WAVE -> { comboFx.drawShot(canvas, p, x, y); return }
+                ShotKind.ECHO, ShotKind.FUSION, ShotKind.AMBUSH, ShotKind.SHARD -> {
+                    if (comboFx.drawShot(canvas, p, x, y)) return
+                    comboFx.drawHalo(canvas, p, x, y)
+                    val sk = comboFx.shotScale(p)
+                    drawShot(canvas, p, p.spell, x, y, hover, sk)
+                    p.partner?.let { if (it != p.spell) drawShot(canvas, p, it, x, y, hover, sk * 0.75f) }
+                    return
+                }
                 ShotKind.LEGENDARY -> {
                     val c = p.combo ?: Combo.APOCALYPSE
                     WizardArt.glowSprite(canvas, x, y, dp(150f), c.color, 0.7f)

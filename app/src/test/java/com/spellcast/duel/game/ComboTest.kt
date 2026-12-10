@@ -134,9 +134,9 @@ class AllCombosTest {
 
     @Test
     fun everyPairHasItsOwnNamedCombo() {
-        assertEquals(21, Combo.pairs.size)
-        assertEquals(6, Combo.triples.size)
-        assertEquals(27, Combo.entries.size)
+        assertEquals(21, Combo.pairs.count { it.isClassic })
+        assertEquals(6, Combo.triples.count { it.isClassic })
+        assertEquals(27, Combo.entries.count { it.isClassic })
         val seen = HashSet<Combo>()
         for (x in Spell.classic) for (y in Spell.classic) {
             if (x == y) continue
@@ -154,7 +154,7 @@ class AllCombosTest {
 
     @Test
     fun everyPairTriggersInADuel() {
-        for (c in Combo.pairs) {
+        for (c in Combo.pairs.filter { it.isClassic }) {
             val e = fight()
             val cast = e.pair(c.spells[0], c.spells[1])
             assertEquals("${c.spells}", c, cast.named)

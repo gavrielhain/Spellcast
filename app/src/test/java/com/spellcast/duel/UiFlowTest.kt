@@ -5,6 +5,7 @@ import android.app.Application
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -134,10 +135,16 @@ class UiFlowTest {
         click("לחשים ושילובים")
         waitText("כדור אש")
         shot("spellbook")
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("ספר השילובים", substring = true))
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("גילית 0 מתוך 27"))
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("שילוב סודי"))
+        click("ספר השילובים")
+        waitText("גילית 0 מתוך 396")
         shot("combo_book")
+        click("חתימה")
+        rule.onNodeWithTag("bookSpell23").performScrollTo().performClick()
+        waitText("כדור אש + שיגור")
+        shot("combo_book_filtered")
+        rule.onNodeWithTag("bookSpell23").performScrollTo().performClick()
+        click("אגדיים")
+        waitText("שילוב סודי")
         back()
 
         // Settings.

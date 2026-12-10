@@ -13,6 +13,7 @@ import kotlin.math.sin
 import kotlin.math.tanh
 import kotlin.random.Random
 import com.spellcast.duel.game.Combo
+import com.spellcast.duel.game.Element
 import com.spellcast.duel.game.Spell
 
 /** Every sound in the game. All of them are synthesized in code, no audio files. */
@@ -97,7 +98,7 @@ object SoundEngine {
     /** The combo's own synthesized sound. */
     fun playCombo(c: Combo, gain: Float = 1f) {
         if (!ready || !soundOn) return
-        val data = comboBuffers[c] ?: buffers[Sfx.COMBO] ?: return
+        val data = comboBuffers[c] ?: expansionCombo(c) ?: buffers[Sfx.COMBO] ?: return
         synchronized(lock) {
             if (voices.size > 24) voices.removeAt(0)
             voices.add(Voice(data, 0f, 1f, gain, false, 1000 + c.ordinal))
@@ -312,10 +313,48 @@ object SoundEngine {
             }
         }
         for (c in Combo.entries) {
+            if (!c.isClassic) continue
             try {
                 comboBuffers[c] = comboSound(c)
             } catch (_: Throwable) {
             }
+        }
+        try {
+            for (e in Element.entries) elementStings[e] = elementSting(e)
+            flourishes[Combo.Tier.STRONG] = boom(1.2f, 70f, 0.6f)
+            flourishes[Combo.Tier.TRIPLE] = layer(2.4f, gong() to 0f, choirChord(floatArrayOf(261.6f, 329.6f, 392f, 523.3f), 2f) to 0.2f)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** One short sound per element; the expansion's combos mix those of their spells. */
+    private val elementStings = java.util.concurrent.ConcurrentHashMap<Element, FloatArray>()
+    private val flourishes = java.util.concurrent.ConcurrentHashMap<Combo.Tier, FloatArray>()
+
+    private fun elementSting(e: Element): FloatArray = when (e) {
+        Element.FIRE -> layer(1.0f, crackle(0.9f, 70f, 0.5f) to 0f, whoosh(0.6f, 300f, 1400f) to 0f)
+        Element.ICE -> ice()
+        Element.LIGHTNING -> lightning()
+        Element.EARTH -> layer(1.2f, rumble(1f, 0.9f) to 0f, boom(0.8f, 55f, 0.8f) to 0.05f)
+        Element.WATER -> layer(1.1f, whoosh(0.9f, 150f, 900f) to 0f, drip(700f) to 0.3f, drip(900f) to 0.5f)
+        Element.AIR -> wind(1f, 0.8f)
+        Element.NATURE -> layer(1.2f, chimes(floatArrayOf(523f, 659f, 784f), 0.1f, 1f, soft = true) to 0f, bubble(240f) to 0.1f)
+        Element.SHADOW -> sweep(1f, 330f, 90f, 0.3f, 4f)
+        Element.LIGHT -> chimes(floatArrayOf(1568f, 2093f, 2637f), 0.07f, 1.1f)
+        Element.ARCANE -> mirrorShimmer()
+        Element.TIME -> chimes(floatArrayOf(1760f, 1760f, 1760f, 2349f), 0.18f, 1f)
+    }
+
+    /** The sound of an expansion combo: its spells' element sounds in turn, then its tier's flourish. */
+    private fun expansionCombo(c: Combo): FloatArray? {
+        if (c.isClassic || elementStings.isEmpty()) return null
+        return try {
+            val parts = ArrayList<Pair<FloatArray, Float>>()
+            for ((i, e) in c.spells.map { it.element }.distinct().withIndex()) elementStings[e]?.let { parts.add(it to i * 0.12f) }
+            if (c.isSignature) flourishes[c.tier]?.let { parts.add(it to 0.25f) }
+            layer(1.2f, *parts.toTypedArray()).also { comboBuffers[c] = it }
+        } catch (_: Throwable) {
+            null
         }
     }
 
@@ -392,6 +431,7 @@ object SoundEngine {
         Combo.REBIRTH -> reverb(layer(3f, sweep(1.2f, 400f, 2400f, 0.2f, 8f) to 0f, crackle(1.4f, 60f, 0.45f) to 0f, choirChord(floatArrayOf(261.6f, 329.6f, 392f, 523.3f), 2.2f) to 0.8f), 0.55f)
         Combo.ICE_AGE -> reverb(layer(3f, wind(2.6f, 1f) to 0f, glassShatter() to 0.3f, rumble(1.2f, 0.6f) to 0.3f, chimes(floatArrayOf(3520f, 2637f, 2093f), 0.15f, 1.6f) to 0.9f), 0.6f)
         Combo.PLASMA_STORM -> reverb(layer(3f, buzz(2.4f, 70f, 0.4f) to 0f, firestormRoar() to 0.1f, lightning() to 0.3f, lightning() to 0.9f, spin(sweep(1.6f, 600f, 300f, 0.15f, 0f), 6f) to 0.6f), 0.4f)
+        else -> buffers[Sfx.COMBO]!!
     }
 
     /** Mixes sources, each starting at its own time (seconds), into a buffer [sec] long (or longer). */

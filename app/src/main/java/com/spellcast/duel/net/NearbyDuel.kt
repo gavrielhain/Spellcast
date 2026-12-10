@@ -310,6 +310,6 @@ class NearbyDuel(context: Context) {
     companion object {
         const val SERVICE_ID = "com.spellcast.duel.arena"
         val STRATEGY: Strategy = Strategy.P2P_POINT_TO_POINT
-        const val PROTOCOL_VERSION = 5
+        const val PROTOCOL_VERSION = 6
     }
 }
