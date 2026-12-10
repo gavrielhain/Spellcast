@@ -193,7 +193,7 @@ fun AiSelectScreen(profile: Profile, onBack: () -> Unit, onPick: (Difficulty) ->
                                 Text(d.wizardName, style = glowStyle(Color(d.glow), 22).copy(textAlign = TextAlign.Start))
                                 Text(d.title, color = Palette.dim, fontSize = 14.sp)
                                 Text("רמת קושי: ${d.hebrew}", color = Palette.text, fontSize = 14.sp)
-                                Text("ניצחון: +${d.xpWin} XP", color = Palette.gold, fontSize = 13.sp)
+                                Text("ניצחון: " + ltr("+${d.xpWin} XP"), color = Palette.gold, fontSize = 13.sp)
                             }
                         }
                     }

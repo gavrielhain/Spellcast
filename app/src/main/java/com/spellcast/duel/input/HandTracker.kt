@@ -33,19 +33,27 @@ import kotlin.math.hypot
 enum class HandStatus { IDLE, STARTING, RUNNING, NO_MODEL, FAILED }
 
 /**
- * One hand observation. Coordinates are normalized (0..1) in the upright, mirrored camera
- * image (the same orientation the user sees in the front camera preview).
+ * One hand. Coordinates are normalized (0..1) in the upright, mirrored camera image
+ * (the same orientation the user sees in the front camera preview).
  */
-class HandFrame(
-    val present: Boolean,
+class HandObs(
     val tipX: Float,
     val tipY: Float,
     /** Thumb-to-index distance divided by palm length. Small = pinching. */
     val pinch: Float,
+    /** True for the user's real left hand. */
+    val left: Boolean,
+)
+
+/** All hands seen in one camera frame (0, 1 or 2). */
+class HandFrame(
+    val hands: List<HandObs>,
     val imageW: Int,
     val imageH: Int,
     val timeMs: Long,
-)
+) {
+    val present: Boolean get() = hands.isNotEmpty()
+}
 
 /**
  * Front camera (CameraX) + MediaPipe Hand Landmarker in LIVE_STREAM mode.
@@ -58,6 +66,22 @@ class HandTracker(private val context: Context) {
     val latest = AtomicReference<HandFrame?>(null)
     var usingGpu = false
         private set
+
+    /** How many hands the landmarker tracks: 2, or 1 after a performance fallback. */
+    @Volatile var maxHands = 2
+        private set
+    private val _downgraded = MutableStateFlow(false)
+    /** True once two-hand tracking was turned off because the device was too slow. */
+    val downgraded: StateFlow<Boolean> = _downgraded
+    /** Game frame rate reported by the scene, used for the performance fallback. */
+    @Volatile var renderFps = 60f
+    /** Detection results per second (debug display). */
+    @Volatile var detectionFps = 0f
+        private set
+    private var windowStart = 0L
+    private var windowCount = 0
+    private var slowWindows = 0
+    private var firstResultAt = 0L
 
     private var landmarker: HandLandmarker? = null
     private var executor: ExecutorService? = null
@@ -95,15 +119,15 @@ class HandTracker(private val context: Context) {
         val gpuCrashed = prefs.getBoolean("gpu_init_pending", false)
         if (!gpuCrashed) {
             prefs.edit().putBoolean("gpu_init_pending", true).commit()
-            val gpu = build(Delegate.GPU)
+            val gpu = build(Delegate.GPU, maxHands)
             prefs.edit().putBoolean("gpu_init_pending", false).commit()
             if (gpu != null) { usingGpu = true; return gpu }
         }
         usingGpu = false
-        return build(Delegate.CPU)
+        return build(Delegate.CPU, maxHands)
     }
 
-    private fun build(delegate: Delegate): HandLandmarker? = try {
+    private fun build(delegate: Delegate, hands: Int): HandLandmarker? = try {
         val base = BaseOptions.builder()
             .setModelAssetPath(MODEL)
             .setDelegate(delegate)
@@ -111,7 +135,7 @@ class HandTracker(private val context: Context) {
         val options = HandLandmarker.HandLandmarkerOptions.builder()
             .setBaseOptions(base)
             .setRunningMode(RunningMode.LIVE_STREAM)
-            .setNumHands(1)
+            .setNumHands(hands)
             .setMinHandDetectionConfidence(0.5f)
             .setMinHandPresenceConfidence(0.5f)
             .setMinTrackingConfidence(0.5f)
@@ -178,20 +202,73 @@ class HandTracker(private val context: Context) {
     }
 
     private fun onResult(result: HandLandmarkerResult) {
-        val hands = result.landmarks()
-        if (hands.isEmpty() || hands[0].size < 21) {
-            latest.set(HandFrame(false, 0f, 0f, 1f, frameW, frameH, result.timestampMs()))
-            return
+        val all = result.landmarks()
+        val labels = result.handedness()
+        val out = ArrayList<HandObs>(2)
+        for ((i, lm) in all.withIndex()) {
+            if (lm.size < 21) continue
+            val tip = lm[8]
+            val thumb = lm[4]
+            val wrist = lm[0]
+            val mcp = lm[9]
+            // Use pixel space so the ratio is independent of the image aspect ratio.
+            val palm = hypot((wrist.x() - mcp.x()) * frameW, (wrist.y() - mcp.y()) * frameH).coerceAtLeast(1f)
+            val pinch = hypot((thumb.x() - tip.x()) * frameW, (thumb.y() - tip.y()) * frameH) / palm
+            val label = labels.getOrNull(i)?.firstOrNull()?.categoryName() ?: ""
+            out.add(HandObs(tip.x(), tip.y(), pinch, isUserLeft(label, wrist.x())))
         }
-        val lm = hands[0]
-        val tip = lm[8]
-        val thumb = lm[4]
-        val wrist = lm[0]
-        val mcp = lm[9]
-        // Use pixel space so the ratio is independent of the image aspect ratio.
-        val palm = hypot((wrist.x() - mcp.x()) * frameW, (wrist.y() - mcp.y()) * frameH).coerceAtLeast(1f)
-        val pinch = hypot((thumb.x() - tip.x()) * frameW, (thumb.y() - tip.y()) * frameH) / palm
-        latest.set(HandFrame(true, tip.x(), tip.y(), pinch, frameW, frameH, result.timestampMs()))
+        // Two hands with the same label: trust their positions instead (mirrored view: the
+        // user's left hand is on the left side of the image).
+        if (out.size == 2 && out[0].left == out[1].left) {
+            val firstIsLeft = out[0].tipX < out[1].tipX
+            out[0] = HandObs(out[0].tipX, out[0].tipY, out[0].pinch, firstIsLeft)
+            out[1] = HandObs(out[1].tipX, out[1].tipY, out[1].pinch, !firstIsLeft)
+        }
+        latest.set(HandFrame(out, frameW, frameH, result.timestampMs()))
+        trackPerformance()
+    }
+
+    /**
+     * MediaPipe labels handedness assuming a mirrored (selfie) image. We mirror the front camera
+     * frames ourselves before detection, so its label already names the user's real hand. If a
+     * label is missing, fall back to the side of the image the wrist is on.
+     */
+    private fun isUserLeft(label: String, wristX: Float): Boolean = when {
+        label.equals("Left", ignoreCase = true) -> LABELS_MATCH_USER
+        label.equals("Right", ignoreCase = true) -> !LABELS_MATCH_USER
+        else -> wristX < 0.5f
+    }
+
+    /**
+     * Two-hand tracking costs about twice the inference time. If detection or the game frame
+     * rate stays too low for a few seconds, rebuild the landmarker for one hand.
+     */
+    private fun trackPerformance() {
+        val now = SystemClock.uptimeMillis()
+        if (firstResultAt == 0L) { firstResultAt = now; windowStart = now }
+        windowCount++
+        val span = now - windowStart
+        if (span < 1000) return
+        detectionFps = windowCount * 1000f / span
+        windowStart = now
+        windowCount = 0
+        if (maxHands < 2 || now - firstResultAt < 4000) return
+        val slow = detectionFps < MIN_DETECTION_FPS || renderFps < MIN_RENDER_FPS
+        slowWindows = if (slow) slowWindows + 1 else 0
+        if (slowWindows >= 3) downgradeToOneHand()
+    }
+
+    private fun downgradeToOneHand() {
+        val exec = executor ?: return
+        maxHands = 1
+        _downgraded.value = true
+        exec.execute {
+            if (stopped) return@execute
+            val one = build(if (usingGpu) Delegate.GPU else Delegate.CPU, 1) ?: return@execute
+            val old = landmarker
+            landmarker = one
+            try { old?.close() } catch (_: Throwable) {}
+        }
     }
 
     fun stop() {
@@ -215,6 +292,10 @@ class HandTracker(private val context: Context) {
 
     companion object {
         const val MODEL = "hand_landmarker.task"
+        /** See [isUserLeft]: true because frames are mirrored before detection. */
+        const val LABELS_MATCH_USER = true
+        const val MIN_DETECTION_FPS = 12f
+        const val MIN_RENDER_FPS = 28f
 
         fun modelAvailable(context: Context): Boolean = try {
             context.assets.open(MODEL).use { it.read() >= 0 }
@@ -225,29 +306,27 @@ class HandTracker(private val context: Context) {
 }
 
 /**
- * Turns hand frames into pen strokes: maps camera coordinates to the screen (FILL_CENTER crop),
- * smooths the fingertip with One Euro filters and detects pinches with hysteresis.
+ * Turns one hand into pen strokes for one [CastInput] slot: maps camera coordinates to the
+ * screen (FILL_CENTER crop), smooths the fingertip with its own One Euro filters and detects
+ * pinches with hysteresis.
  */
-class HandPen(private val input: CastInput) {
+class HandPen(private val input: CastInput, val slot: Int) {
     private val fx = OneEuroFilter()
     private val fy = OneEuroFilter()
     private var pinched = false
     private var releaseFrames = 0
-    private var lastTime = -1L
+    var lastX = 0f
+        private set
+    var lastY = 0f
+        private set
     var lastSeenMs = 0L
         private set
 
-    /** True when a hand was seen in the last 0.6 s. */
-    val handRecentlyVisible: Boolean
-        get() = SystemClock.uptimeMillis() - lastSeenMs < 600
+    val drawing: Boolean get() = pinched
 
-    fun update(frame: HandFrame?, viewW: Int, viewH: Int) {
-        if (frame == null || frame.timeMs == lastTime) return
-        lastTime = frame.timeMs
-        if (!frame.present) {
-            input.handVisible = false
-            if (pinched) { pinched = false; input.end() }
-            fx.reset(); fy.reset()
+    fun update(obs: HandObs?, frame: HandFrame, viewW: Int, viewH: Int) {
+        if (obs == null) {
+            lost()
             return
         }
         lastSeenMs = SystemClock.uptimeMillis()
@@ -255,43 +334,53 @@ class HandPen(private val input: CastInput) {
         val scale = maxOf(viewW.toFloat() / frame.imageW, viewH.toFloat() / frame.imageH)
         val offX = (frame.imageW * scale - viewW) / 2f
         val offY = (frame.imageH * scale - viewH) / 2f
-        val sx = frame.tipX * frame.imageW * scale - offX
-        val sy = frame.tipY * frame.imageH * scale - offY
+        val sx = obs.tipX * frame.imageW * scale - offX
+        val sy = obs.tipY * frame.imageH * scale - offY
         val t = frame.timeMs / 1000.0
         val x = fx.filter(sx, t)
         val y = fy.filter(sy, t)
-        input.handVisible = true
-        input.handX = x
-        input.handY = y
+        lastX = x; lastY = y
+        val cursor = input.cursor(slot)
+        cursor.visible = true
+        cursor.x = x
+        cursor.y = y
 
         if (!pinched) {
-            if (frame.pinch < PINCH_DOWN) {
+            if (obs.pinch < PINCH_DOWN) {
                 pinched = true
                 releaseFrames = 0
-                input.handPinching = true
-                input.begin(x, y, InputSource.AIR)
+                cursor.pinching = true
+                input.begin(slot, x, y, InputSource.AIR)
             }
         } else {
-            if (frame.pinch > PINCH_UP) {
+            if (obs.pinch > PINCH_UP) {
                 releaseFrames++
                 if (releaseFrames >= 2) {
                     pinched = false
-                    input.handPinching = false
-                    input.end()
+                    cursor.pinching = false
+                    input.end(slot)
                     return
                 }
             } else {
                 releaseFrames = 0
             }
-            input.move(x, y)
+            input.move(slot, x, y)
         }
     }
 
+    /** The hand left the frame: finish its stroke. */
+    fun lost() {
+        input.cursor(slot).visible = false
+        if (pinched) { pinched = false; input.cursor(slot).pinching = false; input.end(slot) }
+        fx.reset(); fy.reset()
+    }
+
     fun reset() {
-        if (pinched) input.cancel()
+        if (pinched) input.cancel(slot)
         pinched = false
-        input.handPinching = false
-        input.handVisible = false
+        val c = input.cursor(slot)
+        c.pinching = false
+        c.visible = false
         fx.reset(); fy.reset()
     }
 
@@ -299,4 +388,44 @@ class HandPen(private val input: CastInput) {
         const val PINCH_DOWN = 0.28f
         const val PINCH_UP = 0.42f
     }
+}
+
+/**
+ * Routes up to two tracked hands to two pens: slot [CastInput.LEFT] for the user's left hand
+ * and [CastInput.RIGHT] for the right hand. A hand that is mid-stroke keeps its slot even if
+ * MediaPipe briefly flips its handedness label.
+ */
+class TwoHandPen(input: CastInput) {
+    private val pens = arrayOf(HandPen(input, CastInput.LEFT), HandPen(input, CastInput.RIGHT))
+    private var lastTime = -1L
+
+    /** True when a hand was seen in the last 0.6 s. */
+    val handRecentlyVisible: Boolean
+        get() = pens.any { SystemClock.uptimeMillis() - it.lastSeenMs < 600 }
+
+    fun update(frame: HandFrame?, viewW: Int, viewH: Int) {
+        if (frame == null || frame.timeMs == lastTime) return
+        lastTime = frame.timeMs
+        val hands = frame.hands
+        var left: HandObs? = hands.firstOrNull { it.left }
+        var right: HandObs? = hands.firstOrNull { !it.left }
+        if (hands.size == 1) {
+            // Keep continuity: one hand that is close to the other pen's stroke stays with it.
+            val h = hands[0]
+            val mine = if (h.left) pens[0] else pens[1]
+            val other = if (h.left) pens[1] else pens[0]
+            if (!mine.drawing && other.drawing) {
+                val scale = maxOf(viewW.toFloat() / frame.imageW, viewH.toFloat() / frame.imageH)
+                val sx = h.tipX * frame.imageW * scale - (frame.imageW * scale - viewW) / 2f
+                val sy = h.tipY * frame.imageH * scale - (frame.imageH * scale - viewH) / 2f
+                if (kotlin.math.hypot(sx - other.lastX, sy - other.lastY) < viewW * 0.18f) {
+                    if (h.left) { left = null; right = h } else { right = null; left = h }
+                }
+            }
+        }
+        pens[0].update(left, frame, viewW, viewH)
+        pens[1].update(right, frame, viewW, viewH)
+    }
+
+    fun reset() { pens.forEach { it.reset() } }
 }

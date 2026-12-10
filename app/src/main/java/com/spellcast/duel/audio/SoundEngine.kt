@@ -17,7 +17,7 @@ import kotlin.random.Random
 enum class Sfx {
     WHOOSH, FIRE_CAST, LIGHTNING, BOOM, BIG_BOOM, SHIELD_HUM, BLOCK, ICE, HEAL, VORTEX,
     HIT, FIZZLE, COMBO, TICK, GONG, VICTORY, DEFEAT, CLICK, LEVEL_UP, REFLECT,
-    COMBO_STEAM, COMBO_SHATTER, COMBO_FIRESTORM, COMBO_MIRROR, COMBO_SANCTUARY
+    COMBO_STEAM, COMBO_SHATTER, COMBO_FIRESTORM, COMBO_MIRROR, COMBO_SANCTUARY, DUAL_CAST
 }
 
 /**
@@ -191,6 +191,7 @@ object SoundEngine {
         buffers[Sfx.COMBO_FIRESTORM] = firestormRoar()
         buffers[Sfx.COMBO_MIRROR] = mirrorShimmer()
         buffers[Sfx.COMBO_SANCTUARY] = sanctuaryChoir()
+        buffers[Sfx.DUAL_CAST] = dualCast()
         drone = ambientDrone()
         pen = penLoop()
     }
@@ -508,6 +509,25 @@ object SoundEngine {
         val sw = vortex()
         for (i in 0 until min(len, sw.size)) out[i] += sw[i] * 0.3f
         return reverb(out, 0.5f)
+    }
+
+    /** Two rising sweeps that meet in a bright chord and a deep impact. */
+    private fun dualCast(): FloatArray {
+        val len = n(1.6f)
+        val out = FloatArray(len)
+        var p1 = 0.0; var p2 = 0.0
+        val rise = n(0.45f)
+        for (i in 0 until rise) {
+            val t = i.toFloat() / rise
+            p1 += 2 * PI * (220.0 + 660.0 * t * t) / RATE
+            p2 += 2 * PI * (330.0 + 990.0 * t * t) / RATE
+            out[i] += (sin(p1).toFloat() + sin(p2).toFloat()) * 0.18f * t
+        }
+        val chord = chimes(floatArrayOf(523f, 784f, 1046f, 1568f), 0.0f, 1.1f)
+        val b = boom(1.0f, 80f, 0.7f)
+        for (i in chord.indices) if (rise + i < len) out[rise + i] += chord[i] * 0.9f
+        for (i in b.indices) if (rise + i < len) out[rise + i] += b[i] * 0.6f
+        return reverb(out, 0.35f)
     }
 
     /** A warm choir-like major chord with vibrato and soft bells. */

@@ -98,6 +98,10 @@ class SnapshotTest {
         engine.castLocal(Spell.ICE, true); run(10); engine.castLocal(Spell.LIGHTNING, true)
         run(80); shot("24_shatter")
         run(8); shot("25_shatter_later")
+        run(200); refill(); engine.me.dualCooldown = 0f
+        engine.castDualLocal(Spell.FIREBALL, Spell.LIGHTNING, true, true)
+        run(8); shot("26_dual_cast")
+        run(16); shot("27_dual_projectile")
     }
 
     @Test
@@ -107,10 +111,14 @@ class SnapshotTest {
         val h = dm.heightPixels
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val t = TrainingScene(context, CastingSetup(null, InputMode.TOUCH), 0xFF7FF3FF.toInt()) { _, _, _ -> }
+        val t = TrainingScene(context, CastingSetup(null, InputMode.TOUCH), 0xFF7FF3FF.toInt(), onResult = { _, _, _ -> })
         t.target = Spell.METEOR
         repeat(70) { t.update(1f / 60f, w, h) }
         t.draw(canvas, w, h); save(bmp, "10_training")
+        t.dualLesson = true
+        repeat(50) { t.update(1f / 60f, w, h) }
+        canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+        t.draw(canvas, w, h); save(bmp, "12_dual_lesson")
         val m = MenuScene(context)
         repeat(120) { m.update(1f / 60f, w, h) }
         m.draw(canvas, w, h); save(bmp, "11_menu_bg")

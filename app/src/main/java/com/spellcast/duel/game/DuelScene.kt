@@ -22,9 +22,9 @@ import com.spellcast.duel.fx.ScreenFx
 import com.spellcast.duel.fx.SkyBackground
 import com.spellcast.duel.fx.WizardArt
 import com.spellcast.duel.input.CastInput
-import com.spellcast.duel.input.HandPen
 import com.spellcast.duel.input.HandTracker
 import com.spellcast.duel.input.InputSource
+import com.spellcast.duel.input.TwoHandPen
 import com.spellcast.duel.recognition.Pt
 import com.spellcast.duel.recognition.SpellRecognizer
 import kotlin.math.PI
@@ -62,8 +62,10 @@ class DuelScene(
     val fx = EffectLayer()
     val screen = ScreenFx()
     private val sky = SkyBackground()
-    private val input = CastInput { pts, src -> onStroke(pts, src) }
-    private val handPen = HandPen(input)
+    private val input = CastInput { pts, src, slot -> onStroke(pts, src, slot) }
+    private val handPen = TwoHandPen(input)
+    private val dualCaster = DualCaster()
+    private var announcedDowngrade = false
     private var time = 0f
     private var w = 1
     private var h = 1
@@ -80,7 +82,8 @@ class DuelScene(
     private val rect = RectF()
     private val pos = FloatArray(2)
 
-    // Corner rune display after each cast.
+    // Corner rune display after each cast (two runes for a dual cast).
+    private var runeSpell2: Spell? = null
     private var runeSpell: Spell? = null
     private var runeLife = 0f
     // AI / opponent speech bubble.
@@ -151,7 +154,7 @@ class DuelScene(
         return input.onTouch(event)
     }
 
-    private fun onStroke(points: List<Pt>, src: InputSource) {
+    private fun onStroke(points: List<Pt>, src: InputSource, slot: Int) {
         if (engine.phase.value != Phase.FIGHT) return
         val minSize = dp(if (src == InputSource.AIR) 50f else 40f)
         if (points.size < 3) return
@@ -160,11 +163,40 @@ class DuelScene(
         if (r.spell == null) {
             onCastAttempt(null)
             fizzle(last.x, last.y)
+        } else {
+            onCastAttempt(r.spell)
+        }
+        perform(dualCaster.stroke(r.spell, slot, input.isDrawing(1 - slot)))
+    }
+
+    private fun perform(actions: List<DualCaster.Action>) {
+        for (a in actions) when (a) {
+            is DualCaster.Action.Single -> castSingle(a.spell)
+            is DualCaster.Action.Dual -> castDual(a.first, a.second)
+        }
+    }
+
+    private fun castSingle(spell: Spell) {
+        val fail = engine.castLocal(spell, playerLevel >= spell.unlockLevel)
+        if (fail == null) { runeSpell = spell; runeSpell2 = null; runeLife = 1.4f }
+    }
+
+    private fun castDual(a: Spell, b: Spell) {
+        val fail = engine.castDualLocal(a, b, playerLevel >= a.unlockLevel, playerLevel >= b.unlockLevel)
+        if (fail == null) {
+            runeSpell = a; runeSpell2 = b; runeLife = 1.8f
             return
         }
-        onCastAttempt(r.spell)
-        val fail = engine.castLocal(r.spell, playerLevel >= r.spell.unlockLevel)
-        if (fail == null) { runeSpell = r.spell; runeLife = 1.4f }
+        val msg = when (fail) {
+            CastFail.NO_MANA -> "אין מספיק מאנה לכישוף כפול"
+            CastFail.DUAL_COOLDOWN -> "כישוף כפול עוד נטען..."
+            CastFail.DUAL_METEOR -> "מטאור לא נכנס לכישוף כפול"
+            else -> null
+        }
+        if (msg != null) fx.addText(w / 2f, h * 0.64f, msg, 0xFFFFC26A.toInt(), dp(20f), 1.3f, vy = -30f, pop = false)
+        // Fall back to casting them one after the other (which can still make a combo).
+        castSingle(a)
+        castSingle(b)
     }
 
     private fun fizzle(x: Float, y: Float) {
@@ -186,7 +218,24 @@ class DuelScene(
         time += sdt
 
         input.enabled = engine.phase.value == Phase.FIGHT && !engine.paused
-        if (airEnabled) handPen.update(casting.hand?.latest?.get(), w, h) else if (input.handVisible) handPen.reset()
+        if (airEnabled) {
+            input.colors[0] = CastInput.LEFT_COLOR
+            input.colors[1] = CastInput.RIGHT_COLOR
+            handPen.update(casting.hand?.latest?.get(), w, h)
+        } else {
+            val tc = CastInput.touchColors(engine.me.glow)
+            input.colors[0] = tc[0]; input.colors[1] = tc[1]
+            if (input.anyHandVisible) handPen.reset()
+        }
+        casting.hand?.let { hand ->
+            hand.renderFps = fpsProvider()
+            if (!announcedDowngrade && hand.downgraded.value) {
+                announcedDowngrade = true
+                fx.addText(w / 2f, h * 0.66f, "המכשיר עמוס – עוברים למעקב אחרי יד אחת", 0xFFB8C4FF.toInt(), dp(16f), 2.5f, vy = -10f, pop = false)
+            }
+        }
+        if (engine.phase.value == Phase.FIGHT && !engine.paused) perform(dualCaster.update(dt, input::isDrawing))
+        else dualCaster.reset()
 
         if (!engine.paused) {
             engine.update(sdt)
@@ -195,7 +244,7 @@ class DuelScene(
         handleEvents()
         emitProjectileTrails(sdt)
         emitAmbient(sdt)
-        input.update(sdt, fx, engine.me.glow)
+        input.update(sdt, fx)
         fx.update(sdt)
         if (runeLife > 0f) runeLife -= dt
         if (speechLife > 0f) speechLife -= dt
@@ -230,15 +279,65 @@ class DuelScene(
     }
 
     private fun onCast(e: GameEvent.Cast) {
+        val partner = e.partner
+        if (partner != null) {
+            dualBurst(e.side, e.spell, partner)
+            castFx(e, e.spell)
+            if (partner != e.spell) castFx(e, partner)
+        } else {
+            castFx(e, e.spell)
+        }
+        val named = e.named
+        if (named != null) {
+            comboBurst(e.side, named, e.comboK, lower = partner != null)
+        } else if (e.combo) {
+            val cy = if (e.side == Side.ME) h * 0.62f else h * 0.38f
+            fx.addText(w / 2f, cy, "COMBO!", 0xFFFFD54A.toInt(), dp(60f), 1.3f, vy = -60f)
+            fx.particles.burst(w / 2f, cy - dp(20f), 90, dp(600f), 0xFFFFD54A.toInt(), dp(9f), 0.9f)
+            fx.particles.sparks(w / 2f, cy - dp(20f), 40, dp(900f), 0xFFFFFFFF.toInt(), dp(2.5f), 0.6f)
+            SoundEngine.play(Sfx.COMBO)
+            screen.shake(dp(5f))
+        }
+    }
+
+    /** "DUAL CAST!": two colored streams (one per hand) converge and merge with a flash. */
+    private fun dualBurst(side: Side, a: Spell, b: Spell) {
+        val cy = if (side == Side.ME) h * 0.42f else h * 0.3f
+        val cx = w / 2f
+        val ps = fx.particles
+        for ((i, sp) in listOf(a, b).withIndex()) {
+            val fromX = if (i == 0) w * 0.08f else w * 0.92f
+            val col = if (side == Side.ME) input.colors[i] else sp.color
+            repeat(60) {
+                val sx = fromX + rnd(dp(30f))
+                val sy = cy + dp(40f) + rnd(dp(60f))
+                val life = 0.35f + Random.nextFloat() * 0.1f
+                ps.spawn(PK.GLOW, sx, sy, (cx - sx) / life, (cy - sy) / life, life, dp(10f), dp(4f), col, col, 0f, 0f)
+            }
+            ps.burst(cx, cy, 70, dp(700f), sp.color, dp(14f), 0.8f)
+        }
+        ps.sparks(cx, cy, 90, dp(1400f), 0xFFFFFFFF.toInt(), dp(3f), 0.7f)
+        fx.addRing(cx, cy, dp(20f), w * 0.6f, a.color, 0.7f, dp(8f))
+        fx.addRing(cx, cy, dp(10f), w * 0.45f, b.color, 0.6f, dp(6f))
+        fx.addText(cx, cy - dp(10f), "DUAL CAST!", 0xFFFFFFFF.toInt(), dp(52f), 1.6f, vy = -30f)
+        fx.addText(cx, cy + dp(34f), "כישוף כפול", 0xFFFFE08A.toInt(), dp(26f), 1.6f, vy = -30f)
+        screen.flash(ParticleSystem.lerpColor(a.color, b.color, 0.5f), 0.4f)
+        screen.shake(dp(12f))
+        SoundEngine.play(Sfx.DUAL_CAST)
+        if (side == Side.ME) Haptics.dual()
+    }
+
+    /** Burst, ring and sound for one spell of a cast. */
+    private fun castFx(e: GameEvent.Cast, spell: Spell) {
         target(e.side, pos)
         val x = if (e.side == Side.FOE) foeX + dp(56f) * 0.85f else pos[0]
         val y = if (e.side == Side.FOE) foeY - dp(60f) * 0.85f else pos[1]
-        val c = e.spell.color
+        val c = spell.color
         fx.particles.burst(x, y, 40, dp(260f), c, dp(12f), 0.6f)
-        fx.particles.sparks(x, y, 16, dp(500f), e.spell.glow, dp(2.5f), 0.4f, 0f)
+        fx.particles.sparks(x, y, 16, dp(500f), spell.glow, dp(2.5f), 0.4f, 0f)
         fx.addRing(x, y, dp(10f), dp(90f), c, 0.4f, dp(4f))
-        if (e.side == Side.ME) Haptics.cast(e.spell)
-        when (e.spell) {
+        if (e.side == Side.ME && e.partner == null) Haptics.cast(spell)
+        when (spell) {
             Spell.FIREBALL -> SoundEngine.play(Sfx.FIRE_CAST)
             Spell.LIGHTNING -> { SoundEngine.play(Sfx.LIGHTNING, 0.8f); screen.flash(0xFFCFEFFF.toInt(), 0.25f) }
             Spell.ICE -> SoundEngine.play(Sfx.ICE, 0.8f)
@@ -260,25 +359,14 @@ class DuelScene(
                 fx.addText(w / 2f, h * 0.45f, "מטאור!", 0xFFFF6A20.toInt(), dp(56f), 1.2f)
             }
         }
-        val named = e.named
-        if (named != null) {
-            comboBurst(e.side, named, e.comboK)
-        } else if (e.combo) {
-            val cy = if (e.side == Side.ME) h * 0.62f else h * 0.38f
-            fx.addText(w / 2f, cy, "COMBO!", 0xFFFFD54A.toInt(), dp(60f), 1.3f, vy = -60f)
-            fx.particles.burst(w / 2f, cy - dp(20f), 90, dp(600f), 0xFFFFD54A.toInt(), dp(9f), 0.9f)
-            fx.particles.sparks(w / 2f, cy - dp(20f), 40, dp(900f), 0xFFFFFFFF.toInt(), dp(2.5f), 0.6f)
-            SoundEngine.play(Sfx.COMBO)
-            screen.shake(dp(5f))
-        }
     }
 
     /** The big moment of a named combo: glowing name, a unique burst, sound and haptics. */
-    private fun comboBurst(side: Side, c: Combo, k: Float) {
-        val cy = if (side == Side.ME) h * 0.6f else h * 0.4f
+    private fun comboBurst(side: Side, c: Combo, k: Float, lower: Boolean = false) {
+        val cy = (if (side == Side.ME) h * 0.6f else h * 0.4f) + if (lower) dp(30f) else 0f
         val cx = w / 2f
         val ps = fx.particles
-        fx.addText(cx, cy, c.hebrewName + "!", c.color, dp(56f), 1.7f, vy = -40f)
+        fx.addText(cx, cy, c.hebrewName + (if (k > 1f) " מוגבר!" else "!"), c.color, dp(if (k > 1f) 46f else 56f), 1.7f, vy = -40f)
         fx.addRing(cx, cy - dp(16f), dp(20f), w * 0.55f, c.color, 0.8f, dp(8f))
         fx.addRing(cx, cy - dp(16f), dp(10f), w * 0.35f, c.glow, 0.6f, dp(4f))
         screen.shake(dp(9f))
@@ -384,7 +472,7 @@ class DuelScene(
             CastFail.NO_MANA -> if (e.spell == Spell.METEOR) "מטאור דורש מאנה מלאה!" else "אין מספיק מאנה"
             CastFail.COOLDOWN -> "${e.spell.hebrewName} עוד נטען..."
             CastFail.LOCKED -> "${e.spell.hebrewName} נפתח ברמה ${e.spell.unlockLevel}"
-            CastFail.NOT_NOW -> return
+            CastFail.NOT_NOW, CastFail.DUAL_COOLDOWN, CastFail.DUAL_METEOR -> return
         }
         fx.addText(w / 2f, h * 0.68f, msg, 0xFFB8C4FF.toInt(), dp(22f), 1.2f, vy = -30f, pop = false)
         fx.particles.smoke(meX, meY - dp(30f), 8, dp(18f))
@@ -425,7 +513,12 @@ class DuelScene(
             }
             Outcome.HIT -> {
                 if (e.shatter) shatterBurst(x, y)
-                hitBurst(spell, x, y, if (e.p.power > 1f) 1.3f else 1f)
+                hitBurst(spell, x, y, if (e.p.dual) 1.6f else if (e.p.power > 1f) 1.3f else 1f)
+                e.p.partner?.let { if (it != spell) hitBurst(it, x, y, 1.2f) }
+                if (e.p.dual) {
+                    fx.addRing(x, y, dp(30f), dp(260f), (e.p.partner ?: spell).color, 0.6f, dp(10f))
+                    screen.shake(dp(14f))
+                }
                 damageText(x, y, e.damage, "")
                 hitFeedback(onMe, e.damage, spell)
             }
@@ -544,30 +637,44 @@ class DuelScene(
             projectilePos(p, pos)
             val x = pos[0]; val y = pos[1]
             val n = max(1, (dt * 240f).toInt())
-            when (p.spell) {
-                Spell.FIREBALL -> repeat(n) {
-                    ps.spawn(PK.FIRE, x + rnd(dp(8f)), y + rnd(dp(8f)), rnd(dp(60f)), rnd(dp(60f)) - dp(30f),
-                        0.45f, dp(16f), dp(3f), 0xFFFFE070.toInt(), 0xFFFF2A10.toInt(), 1.5f, -dp(60f))
-                    if (Random.nextFloat() < 0.15f) ps.smoke(x, y, 1, dp(14f), 0xFF3A2A2A.toInt(), 0.8f)
-                }
-                Spell.ICE -> repeat(n) {
-                    ps.spawn(PK.GLOW, x + rnd(dp(10f)), y + rnd(dp(10f)), rnd(dp(40f)), rnd(dp(40f)),
-                        0.5f, dp(7f), dp(1f), Spell.ICE.color, Spell.ICE.color, 1f, dp(40f))
-                }
-                Spell.LIGHTNING -> {
-                    if (Random.nextFloat() < 0.6f) ps.sparks(x, y, 2, dp(500f), 0xFFE6F6FF.toInt(), dp(2f), 0.25f, 0f)
-                }
-                Spell.METEOR -> repeat(n * 2) {
-                    ps.spawn(PK.FIRE, x + rnd(dp(26f)), y + rnd(dp(26f)), rnd(dp(80f)), -dp(100f) + rnd(dp(60f)),
-                        0.7f, dp(28f), dp(4f), 0xFFFFE070.toInt(), 0xFFFF2010.toInt(), 1.2f, -dp(40f))
-                    if (Random.nextFloat() < 0.25f) ps.smoke(x, y, 1, dp(30f), 0xFF2A1A1A.toInt(), 1.4f)
-                }
-                else -> Unit
-            }
+            val k = if (p.dual) 1.5f else 1f
+            emitTrail(p.spell, x, y, n, k)
+            p.partner?.let { if (it != p.spell) emitTrail(it, x, y, n, k) }
             if (p.reflected && Random.nextFloat() < 0.5f) {
                 ps.spawn(PK.GLOW, x + rnd(dp(14f)), y + rnd(dp(14f)), rnd(dp(80f)), rnd(dp(80f)), 0.4f, dp(8f), dp(1f),
                     Spell.VORTEX.color, Spell.VORTEX.color, 1f, 0f)
             }
+            if (p.dual && Random.nextFloat() < 0.8f) {
+                // Two-colored sparks spiralling around a merged dual projectile.
+                val a = time * 14f
+                val c2 = p.partner ?: p.spell
+                ps.spawn(PK.GLOW, x + cos(a) * dp(26f), y + sin(a) * dp(26f), 0f, 0f, 0.35f, dp(8f), dp(2f), p.spell.glow, p.spell.glow, 0f, 0f)
+                ps.spawn(PK.GLOW, x - cos(a) * dp(26f), y - sin(a) * dp(26f), 0f, 0f, 0.35f, dp(8f), dp(2f), c2.color, c2.color, 0f, 0f)
+            }
+        }
+    }
+
+    private fun emitTrail(spell: Spell, x: Float, y: Float, n: Int, k: Float) {
+        val ps = fx.particles
+        when (spell) {
+            Spell.FIREBALL -> repeat(n) {
+                ps.spawn(PK.FIRE, x + rnd(dp(8f) * k), y + rnd(dp(8f) * k), rnd(dp(60f)), rnd(dp(60f)) - dp(30f),
+                    0.45f, dp(16f) * k, dp(3f), 0xFFFFE070.toInt(), 0xFFFF2A10.toInt(), 1.5f, -dp(60f))
+                if (Random.nextFloat() < 0.15f) ps.smoke(x, y, 1, dp(14f), 0xFF3A2A2A.toInt(), 0.8f)
+            }
+            Spell.ICE -> repeat(n) {
+                ps.spawn(PK.GLOW, x + rnd(dp(10f) * k), y + rnd(dp(10f) * k), rnd(dp(40f)), rnd(dp(40f)),
+                    0.5f, dp(7f) * k, dp(1f), Spell.ICE.color, Spell.ICE.color, 1f, dp(40f))
+            }
+            Spell.LIGHTNING -> {
+                if (Random.nextFloat() < 0.6f) ps.sparks(x, y, 2, dp(500f), 0xFFE6F6FF.toInt(), dp(2f), 0.25f, 0f)
+            }
+            Spell.METEOR -> repeat(n * 2) {
+                ps.spawn(PK.FIRE, x + rnd(dp(26f)), y + rnd(dp(26f)), rnd(dp(80f)), -dp(100f) + rnd(dp(60f)),
+                    0.7f, dp(28f), dp(4f), 0xFFFFE070.toInt(), 0xFFFF2010.toInt(), 1.2f, -dp(40f))
+                if (Random.nextFloat() < 0.25f) ps.smoke(x, y, 1, dp(30f), 0xFF2A1A1A.toInt(), 1.4f)
+            }
+            else -> Unit
         }
     }
 
@@ -658,8 +765,8 @@ class DuelScene(
         drawProjectiles(canvas)
         fx.drawOver(canvas)
         drawComboStates(canvas)
-        input.draw(canvas, me.glow, dp(5f))
-        input.drawHandCursor(canvas, me.glow, density, add)
+        input.draw(canvas, dp(5f))
+        input.drawHandCursors(canvas, density, add)
         canvas.restore()
 
         drawHud(canvas)
@@ -719,37 +826,55 @@ class DuelScene(
             projectilePos(p, pos)
             val x = pos[0]; val y = pos[1]
             val hover = if (p.awaiting) 0.7f + 0.3f * sin(time * 30f) else 1f
-            when (p.spell) {
-                Spell.FIREBALL -> {
-                    WizardArt.glowSprite(canvas, x, y, dp(70f) * hover, 0xFFFF6A10.toInt(), 0.55f)
-                    WizardArt.glowSprite(canvas, x, y, dp(30f), 0xFFFFD060.toInt(), 1f)
-                    WizardArt.glowSprite(canvas, x, y, dp(12f), 0xFFFFFFFF.toInt(), 1f)
+            val k = if (p.dual) 1.45f else 1f
+            if (p.dual) {
+                // Merged dual projectile: a two-colored halo with counter-rotating rings.
+                val c2 = (p.partner ?: p.spell).color
+                WizardArt.glowSprite(canvas, x, y, dp(90f), ParticleSystem.lerpColor(p.spell.color, c2, 0.5f), 0.45f)
+                addStroke.strokeWidth = dp(2.5f)
+                for (i in 0 until 2) {
+                    addStroke.color = ParticleSystem.withAlpha(if (i == 0) p.spell.glow else c2, 0.9f)
+                    val start = (time * (if (i == 0) 420f else -420f)) % 360f
+                    rect.set(x - dp(40f), y - dp(40f), x + dp(40f), y + dp(40f))
+                    canvas.drawArc(rect, start, 220f, false, addStroke)
                 }
-                Spell.LIGHTNING -> {
-                    val sx = if (p.from == Side.ME) meX else foeX + dp(48f)
-                    val sy = if (p.from == Side.ME) meY - dp(20f) else foeY - dp(40f)
-                    fx.drawBolt(canvas, com.spellcast.duel.fx.LightningGen.bolt(sx, sy, x, y, dp(60f)), Spell.LIGHTNING.color, dp(2.5f), 0.9f)
-                    WizardArt.glowSprite(canvas, x, y, dp(50f), Spell.LIGHTNING.color, 0.7f)
-                    WizardArt.glowSprite(canvas, x, y, dp(14f), 0xFFFFFFFF.toInt(), 1f)
-                }
-                Spell.ICE -> drawIceSpike(canvas, p, x, y)
-                Spell.METEOR -> {
-                    val grow = 0.6f + 0.6f * p.progress
-                    WizardArt.glowSprite(canvas, x, y, dp(140f) * grow, 0xFFFF4A10.toInt(), 0.6f)
-                    paint.color = 0xFF2A1408.toInt()
-                    canvas.drawCircle(x, y, dp(30f) * grow, paint)
-                    addStroke.strokeWidth = dp(5f) * grow
-                    addStroke.color = 0xFFFF8A20.toInt()
-                    canvas.drawCircle(x, y, dp(30f) * grow, addStroke)
-                    WizardArt.glowSprite(canvas, x - dp(6f), y - dp(6f), dp(20f) * grow, 0xFFFFD27A.toInt(), 0.8f)
-                }
-                else -> WizardArt.glowSprite(canvas, x, y, dp(30f), p.spell.color, 1f)
             }
+            drawShot(canvas, p, p.spell, x, y, hover, k)
+            p.partner?.let { if (it != p.spell) drawShot(canvas, p, it, x, y, hover, k * 0.8f) }
             if (p.reflected) {
                 addStroke.strokeWidth = dp(2f)
                 addStroke.color = ParticleSystem.withAlpha(Spell.VORTEX.glow, 0.8f)
-                canvas.drawCircle(x, y, dp(34f + 4f * sin(time * 20f)), addStroke)
+                canvas.drawCircle(x, y, dp(34f + 4f * sin(time * 20f)) * k, addStroke)
             }
+        }
+    }
+
+    private fun drawShot(canvas: Canvas, p: Projectile, spell: Spell, x: Float, y: Float, hover: Float, k: Float) {
+        when (spell) {
+            Spell.FIREBALL -> {
+                WizardArt.glowSprite(canvas, x, y, dp(70f) * hover * k, 0xFFFF6A10.toInt(), 0.55f)
+                WizardArt.glowSprite(canvas, x, y, dp(30f) * k, 0xFFFFD060.toInt(), 1f)
+                WizardArt.glowSprite(canvas, x, y, dp(12f) * k, 0xFFFFFFFF.toInt(), 1f)
+            }
+            Spell.LIGHTNING -> {
+                val sx = if (p.from == Side.ME) meX else foeX + dp(48f)
+                val sy = if (p.from == Side.ME) meY - dp(20f) else foeY - dp(40f)
+                fx.drawBolt(canvas, com.spellcast.duel.fx.LightningGen.bolt(sx, sy, x, y, dp(60f)), Spell.LIGHTNING.color, dp(2.5f) * k, 0.9f)
+                WizardArt.glowSprite(canvas, x, y, dp(50f) * k, Spell.LIGHTNING.color, 0.7f)
+                WizardArt.glowSprite(canvas, x, y, dp(14f) * k, 0xFFFFFFFF.toInt(), 1f)
+            }
+            Spell.ICE -> drawIceSpike(canvas, p, x, y, k)
+            Spell.METEOR -> {
+                val grow = 0.6f + 0.6f * p.progress
+                WizardArt.glowSprite(canvas, x, y, dp(140f) * grow, 0xFFFF4A10.toInt(), 0.6f)
+                paint.color = 0xFF2A1408.toInt()
+                canvas.drawCircle(x, y, dp(30f) * grow, paint)
+                addStroke.strokeWidth = dp(5f) * grow
+                addStroke.color = 0xFFFF8A20.toInt()
+                canvas.drawCircle(x, y, dp(30f) * grow, addStroke)
+                WizardArt.glowSprite(canvas, x - dp(6f), y - dp(6f), dp(20f) * grow, 0xFFFFD27A.toInt(), 0.8f)
+            }
+            else -> WizardArt.glowSprite(canvas, x, y, dp(30f) * k, spell.color, 1f)
         }
     }
 
@@ -829,7 +954,7 @@ class DuelScene(
     }
 
     private val icePath = android.graphics.Path()
-    private fun drawIceSpike(canvas: Canvas, p: Projectile, x: Float, y: Float) {
+    private fun drawIceSpike(canvas: Canvas, p: Projectile, x: Float, y: Float, k: Float = 1f) {
         // Point the spike along its direction of travel.
         val back = FloatArray(2)
         val saved = p.t
@@ -837,7 +962,7 @@ class DuelScene(
         projectilePos(p, back)
         p.t = saved
         val ang = atan2(y - back[1], x - back[0])
-        val len = dp(46f); val wid = dp(11f)
+        val len = dp(46f) * k; val wid = dp(11f) * k
         val cs = cos(ang); val sn = sin(ang)
         icePath.rewind()
         icePath.moveTo(x + cs * len * 0.5f, y + sn * len * 0.5f)
@@ -887,13 +1012,15 @@ class DuelScene(
         val rs = runeSpell
         if (runeLife > 0f && rs != null) {
             val a = min(1f, runeLife / 0.4f)
-            val cx = dp(52f)
-            val cy = topPad + dp(110f)
-            WizardArt.glowSprite(canvas, cx, cy, dp(56f), rs.color, 0.35f * a)
-            RuneArt.draw(canvas, rs, cx, cy, dp(56f), rs.color, dp(3f), 1f, a)
-            text.textSize = dp(13f)
-            text.color = ParticleSystem.withAlpha(rs.glow, a)
-            canvas.drawText(rs.hebrewName, cx, cy + dp(46f), text)
+            for ((i, sp) in listOfNotNull(rs, runeSpell2).withIndex()) {
+                val cx = dp(52f)
+                val cy = topPad + dp(110f) + i * dp(100f)
+                WizardArt.glowSprite(canvas, cx, cy, dp(56f), sp.color, 0.35f * a)
+                RuneArt.draw(canvas, sp, cx, cy, dp(56f), sp.color, dp(3f), 1f, a)
+                text.textSize = dp(13f)
+                text.color = ParticleSystem.withAlpha(sp.glow, a)
+                canvas.drawText(sp.hebrewName, cx, cy + dp(46f), text)
+            }
         }
 
         // Speech bubble.
@@ -924,7 +1051,7 @@ class DuelScene(
         }
 
         // Input hint.
-        if (engine.phase.value == Phase.FIGHT && airEnabled && !input.handVisible && casting.mode == InputMode.AIR) {
+        if (engine.phase.value == Phase.FIGHT && airEnabled && !input.anyHandVisible && casting.mode == InputMode.AIR) {
             text.textSize = dp(14f)
             text.color = 0xAAFFFFFF.toInt()
             canvas.drawText("הראה את היד למצלמה וצבוט כדי לצייר", w / 2f, h * 0.6f, text)
@@ -975,7 +1102,7 @@ class DuelScene(
         val lines = listOf(
             "FPS ${fpsProvider().toInt()}  particles ${fx.particles.count}",
             "latency ${latencyMs()} ms",
-            "hand ${casting.hand?.status?.value ?: "-"} gpu=${casting.hand?.usingGpu ?: false} visible=${input.handVisible}",
+            "hand ${casting.hand?.status?.value ?: "-"} gpu=${casting.hand?.usingGpu ?: false} hands=${casting.hand?.maxHands ?: 0} det=${casting.hand?.detectionFps?.toInt() ?: 0}fps visible=${input.anyHandVisible}",
             "mode ${casting.mode} air=${casting.airActive}",
         )
         text.textSize = dp(11f)

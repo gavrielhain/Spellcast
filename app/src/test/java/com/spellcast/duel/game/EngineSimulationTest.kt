@@ -46,8 +46,8 @@ class EngineSimulationTest {
 
         fun bridge(isHost: Boolean, out: Wire, peer: () -> DuelEngine) = object : DuelNet {
             override val isHost = isHost
-            override fun sendCast(projId: Int, spell: Spell, comboCode: Int) {
-                out.queue.add(now + latency to { peer().remoteCast(projId, spell, comboCode, latency) })
+            override fun sendCast(projId: Int, spell: Spell, partner: Spell?, comboCode: Int) {
+                out.queue.add(now + latency to { peer().remoteCast(projId, spell, partner, comboCode, latency) })
             }
             override fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int) {
                 out.queue.add(now + latency to { peer().remoteImpact(projId, outcome, damage, newProjId, latency) })
@@ -76,7 +76,8 @@ class EngineSimulationTest {
             }
             if (host.phase.value == Phase.FIGHT && now > hostNext) {
                 hostNext = now + 0.7f + rnd.nextFloat()
-                host.castLocal(spells[rnd.nextInt(spells.size)], true)
+                if (rnd.nextFloat() < 0.3f) host.castDualLocal(spells[rnd.nextInt(6)], spells[rnd.nextInt(6)], true, true)
+                else host.castLocal(spells[rnd.nextInt(spells.size)], true)
             }
             if (guest.phase.value == Phase.FIGHT && now > guestNext) {
                 guestNext = now + 0.7f + rnd.nextFloat()

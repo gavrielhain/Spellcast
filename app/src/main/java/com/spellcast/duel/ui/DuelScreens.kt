@@ -69,21 +69,30 @@ fun TrainingScreen(profile: Profile, onBack: () -> Unit) {
     val casting = remember { CastingSetup(HandTracker(context), profile.inputMode) }
     casting.mode = profile.inputMode
     var target by remember { mutableStateOf(Spell.FIREBALL) }
+    var dualLesson by remember { mutableStateOf(false) }
     var successes by remember { mutableIntStateOf(0) }
     var levelUp by remember { mutableStateOf<Int?>(null) }
-    val scene = remember {
-        TrainingScene(context, casting, profile.glowColor) { tgt, got, _ ->
-            scope.launch {
-                AppGraph.repo.recordCast(got)
-                if (got == tgt) {
-                    successes++
-                    val (before, after) = AppGraph.repo.addXp(XP_TRAINING)
-                    if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }
-                }
-            }
+    val award = { xp: Int ->
+        scope.launch {
+            val (before, after) = AppGraph.repo.addXp(xp)
+            if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }
         }
     }
+    val scene = remember {
+        TrainingScene(
+            context, casting, profile.glowColor,
+            onResult = { tgt, got, _ ->
+                scope.launch { AppGraph.repo.recordCast(got) }
+                if (got == tgt) { successes++; award(XP_TRAINING) }
+            },
+            onLessonStep = { step ->
+                successes++
+                award(if (step == 2) XP_DUAL_LESSON else XP_TRAINING)
+            },
+        )
+    }
     scene.target = target
+    scene.dualLesson = dualLesson
     KeepScreenOn()
     Box(Modifier.fillMaxSize().background(Palette.night)) {
         CastingCamera(casting)
@@ -94,13 +103,27 @@ fun TrainingScreen(profile: Profile, onBack: () -> Unit) {
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Column(
+                    Modifier.clip(RoundedCornerShape(14.dp))
+                        .background(if (dualLesson) Palette.gold.copy(alpha = 0.3f) else Color(0x55000000))
+                        .border(1.dp, if (dualLesson) Palette.gold else Color(0x33FFFFFF), RoundedCornerShape(14.dp))
+                        .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); dualLesson = true }
+                        .padding(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        Text("✋✋", fontSize = 15.sp, maxLines = 1, softWrap = false)
+                    }
+                    Text("כישוף כפול", color = Palette.gold, fontSize = 11.sp)
+                    Text("שיעור", color = Palette.dim, fontSize = 9.sp)
+                }
                 for (s in Spell.entries) {
-                    val sel = s == target
+                    val sel = s == target && !dualLesson
                     Column(
                         Modifier.clip(RoundedCornerShape(14.dp))
                             .background(if (sel) Color(s.color).copy(alpha = 0.3f) else Color(0x55000000))
                             .border(1.dp, if (sel) Color(s.glow) else Color(0x33FFFFFF), RoundedCornerShape(14.dp))
-                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); target = s }
+                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); target = s; dualLesson = false }
                             .padding(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -112,7 +135,8 @@ fun TrainingScreen(profile: Profile, onBack: () -> Unit) {
             }
         }
         Text(
-            "הצלחות: $successes  •  +$XP_TRAINING XP לכל הצלחה",
+            if (dualLesson) "הצלחות: $successes  •  ${ltr("+$XP_DUAL_LESSON XP")} על הכישוף הכפול הראשון"
+            else "הצלחות: $successes  •  ${ltr("+$XP_TRAINING XP")} לכל הצלחה",
             color = Palette.dim, fontSize = 13.sp,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
         )
@@ -121,6 +145,7 @@ fun TrainingScreen(profile: Profile, onBack: () -> Unit) {
 }
 
 const val XP_TRAINING = 12
+const val XP_DUAL_LESSON = 40
 const val XP_NET_WIN = 150
 const val XP_NET_LOSS = 50
 
@@ -237,7 +262,7 @@ private fun DuelResults(
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             VerticalSpace(10.dp)
-            Text("+${if (won) xpWin else xpLoss} XP", style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
+            Text(ltr("+${if (won) xpWin else xpLoss} XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
             levelUp?.let { lvl ->
                 Text("עלית לרמה $lvl!", style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
                 for (s in Spell.entries.filter { it.unlockLevel in (profile.level + 1)..lvl || it.unlockLevel == lvl }) {
@@ -285,7 +310,8 @@ private fun PauseButton(onClick: () -> Unit) {
 
 private class NearbyBridge(private val n: NearbyDuel) : DuelNet {
     override val isHost: Boolean get() = n.isHost
-    override fun sendCast(projId: Int, spell: Spell, comboCode: Int) = n.send(NetMsg.Cast(projId, spell.id, n.now(), comboCode))
+    override fun sendCast(projId: Int, spell: Spell, partner: Spell?, comboCode: Int) =
+        n.send(NetMsg.Cast(projId, spell.id, partner?.id ?: NetMsg.NO_SPELL, n.now(), comboCode))
     override fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int) =
         n.send(NetMsg.Impact(projId, outcome.ordinal, damage, newProjId))
     override fun sendHp(hostHp: Float, guestHp: Float) = n.send(NetMsg.HpSync(hostHp, guestHp))
@@ -340,7 +366,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     DisposableEffect(nearby) {
         nearby.listener = { msg ->
             when (msg) {
-                is NetMsg.Cast -> Spell.byId(msg.spellId)?.let { engine.remoteCast(msg.projId, it, msg.comboCode, nearby.elapsedSince(msg.castTime)) }
+                is NetMsg.Cast -> Spell.byId(msg.spellId)?.let { engine.remoteCast(msg.projId, it, Spell.byId(msg.partnerId), msg.comboCode, nearby.elapsedSince(msg.castTime)) }
                 is NetMsg.Impact -> engine.remoteImpact(msg.projId, Outcome.entries[msg.outcome.coerceIn(0, Outcome.entries.size - 1)], msg.damage, msg.newProjId, nearby.oneWaySeconds)
                 is NetMsg.HpSync -> engine.remoteHp(msg.hostHp, msg.guestHp)
                 is NetMsg.GameOver -> engine.remoteGameOver(iWon = !msg.hostWon)

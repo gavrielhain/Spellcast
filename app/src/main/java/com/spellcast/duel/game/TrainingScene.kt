@@ -19,8 +19,8 @@ import com.spellcast.duel.fx.ScreenFx
 import com.spellcast.duel.fx.SkyBackground
 import com.spellcast.duel.fx.WizardArt
 import com.spellcast.duel.input.CastInput
-import com.spellcast.duel.input.HandPen
 import com.spellcast.duel.input.InputSource
+import com.spellcast.duel.input.TwoHandPen
 import com.spellcast.duel.recognition.Pt
 import com.spellcast.duel.recognition.SpellRecognizer
 import kotlin.math.cos
@@ -37,13 +37,16 @@ class TrainingScene(
     private val casting: CastingSetup,
     private val glowColor: Int,
     private val onResult: (target: Spell, got: Spell?, accuracy: Int) -> Unit,
+    /** Dual cast lesson: called with the index of each completed step. */
+    private val onLessonStep: (Int) -> Unit = {},
 ) : Scene {
     private val density = context.resources.displayMetrics.density
     private val fx = EffectLayer()
     private val screen = ScreenFx()
     private val sky = SkyBackground()
-    private val input = CastInput { pts, src -> onStroke(pts, src) }
-    private val handPen = HandPen(input)
+    private val input = CastInput { pts, src, slot -> onStroke(pts, src, slot) }
+    private val handPen = TwoHandPen(input)
+    private val dualCaster = DualCaster()
     private var time = 0f
     private var w = 1
     private var h = 1
@@ -56,6 +59,16 @@ class TrainingScene(
 
     var target: Spell = Spell.FIREBALL
         set(v) { field = v; demoT = 0f }
+
+    /** Step-by-step dual casting lesson instead of single-spell practice. */
+    var dualLesson = false
+        set(v) {
+            if (field != v) { lessonStep = 0; demoT = 0f; dualCaster.reset() }
+            field = v
+        }
+    var lessonStep = 0
+        private set
+    private val air get() = casting.airActive && casting.mode != InputMode.TOUCH
     private var demoT = 0f
     private var crystalFlash = 0f
 
@@ -69,7 +82,8 @@ class TrainingScene(
         return input.onTouch(event)
     }
 
-    private fun onStroke(points: List<Pt>, src: InputSource) {
+    private fun onStroke(points: List<Pt>, src: InputSource, slot: Int) {
+        if (dualLesson) { lessonStroke(points, src, slot); return }
         val r = SpellRecognizer.recognize(points, dp(if (src == InputSource.AIR) 50f else 40f))
         val acc = SpellRecognizer.accuracyPercent(r.score)
         val last = points.lastOrNull() ?: return
@@ -96,6 +110,100 @@ class TrainingScene(
                 fx.particles.burst(last.x, last.y, 30, dp(200f), got.color, dp(9f), 0.6f)
                 SoundEngine.play(Sfx.WHOOSH, 0.6f)
             }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Dual cast lesson
+    // ------------------------------------------------------------------
+
+    private val lessonLeft = Spell.FIREBALL
+    private val lessonRight = Spell.ICE
+    private val leftX get() = w * 0.28f
+    private val rightX get() = w * 0.72f
+    private val pairSize get() = min(w * 0.34f, dp(150f))
+
+    private fun lessonStroke(points: List<Pt>, src: InputSource, slot: Int) {
+        val r = SpellRecognizer.recognize(points, dp(if (src == InputSource.AIR) 50f else 40f))
+        val last = points.lastOrNull() ?: return
+        if (r.spell == null) {
+            fx.particles.smoke(last.x, last.y, 10, dp(22f), 0xFF4A4458.toInt())
+            fx.addText(last.x, last.y - dp(30f), "פוף...", 0xFFB8A8D0.toInt(), dp(20f), 0.9f)
+            SoundEngine.play(Sfx.FIZZLE, 0.7f)
+        }
+        for (a in dualCaster.stroke(r.spell, slot, input.isDrawing(1 - slot))) lessonAction(a)
+    }
+
+    private fun lessonAction(a: DualCaster.Action) {
+        when (lessonStep) {
+            0, 1 -> {
+                val want = if (lessonStep == 0) lessonLeft else lessonRight
+                val got = when (a) { is DualCaster.Action.Single -> a.spell; is DualCaster.Action.Dual -> a.second }
+                if (got == want || (a is DualCaster.Action.Dual && a.first == want)) {
+                    celebrateAt(want, if (lessonStep == 0) leftX else rightX)
+                    fx.addText(w / 2f, h * 0.6f, if (lessonStep == 0) "מצוין! עכשיו היד השנייה" else "יפה! עכשיו שתיהן ביחד", 0xFF9CFFB0.toInt(), dp(26f), 1.6f)
+                    completeStep()
+                } else {
+                    fx.addText(w / 2f, h * 0.6f, "זה היה ${got.hebrewName} – צייר ${want.hebrewName} (${want.shapeName})", 0xFFFFC26A.toInt(), dp(20f), 1.6f, pop = false)
+                }
+            }
+            2, 3 -> when (a) {
+                is DualCaster.Action.Dual -> {
+                    celebrateAt(a.first, leftX)
+                    celebrateAt(a.second, rightX)
+                    dualFlash(a.first, a.second)
+                    val combo = Combo.of(a.first, a.second)
+                    val gap = "%.2f".format(a.gap)
+                    val line = if (combo != null) "${combo.hebrewName} מוגבר!" else "הפרש: $gap שנ׳"
+                    fx.addText(w / 2f, h * 0.66f, line, combo?.color ?: 0xFF9CFFB0.toInt(), dp(24f), 2f, vy = -20f)
+                    if (lessonStep == 2) completeStep() else onLessonStep(3)
+                }
+                is DualCaster.Action.Single -> {
+                    fx.addText(w / 2f, h * 0.6f, "רק ${a.spell.hebrewName}... סיימו את שתי הצורות יחד!", 0xFFFFC26A.toInt(), dp(20f), 1.6f, pop = false)
+                    SoundEngine.play(Sfx.WHOOSH, 0.5f)
+                }
+            }
+        }
+    }
+
+    private fun completeStep() {
+        onLessonStep(lessonStep)
+        lessonStep = (lessonStep + 1).coerceAtMost(3)
+        demoT = 0f
+        SoundEngine.play(Sfx.LEVEL_UP, 0.6f)
+    }
+
+    private fun dualFlash(a: Spell, b: Spell) {
+        val cx = w / 2f; val cy = demoY
+        fx.addText(cx, cy, "DUAL CAST!", 0xFFFFFFFF.toInt(), dp(48f), 1.6f, vy = -30f)
+        fx.addText(cx, cy + dp(36f), "כישוף כפול", 0xFFFFE08A.toInt(), dp(24f), 1.6f, vy = -30f)
+        fx.addRing(cx, cy, dp(20f), w * 0.6f, a.color, 0.7f, dp(8f))
+        fx.addRing(cx, cy, dp(10f), w * 0.45f, b.color, 0.6f, dp(6f))
+        fx.particles.sparks(cx, cy, 90, dp(1300f), 0xFFFFFFFF.toInt(), dp(3f), 0.7f)
+        screen.shake(dp(12f))
+        SoundEngine.play(Sfx.DUAL_CAST)
+        Haptics.dual()
+    }
+
+    private fun celebrateAt(spell: Spell, x: Float) {
+        fx.particles.burst(x, demoY, 120, dp(450f), spell.color, dp(14f), 0.8f)
+        fx.particles.sparks(x, demoY, 40, dp(900f), spell.glow, dp(2.5f), 0.5f)
+        fx.addRing(x, demoY, dp(20f), dp(140f), spell.color, 0.5f, dp(6f))
+        Haptics.cast(spell)
+        SoundEngine.play(if (spell == Spell.ICE) Sfx.ICE else Sfx.FIRE_CAST)
+    }
+
+    /** Instruction lines for the current lesson step. */
+    private fun lessonText(): Pair<String, String> {
+        val one = if (air) "יד" else "אצבע"
+        return when (lessonStep) {
+            0 -> "שלב 1 מתוך 3: ${lessonLeft.hebrewName}" to
+                (if (air) "צבוט ביד שמאל וצייר משולש בצד שמאל" else "צייר משולש באצבע אחת בצד שמאל")
+            1 -> "שלב 2 מתוך 3: ${lessonRight.hebrewName}" to
+                (if (air) "עכשיו צבוט ביד ימין וצייר V בצד ימין" else "עכשיו צייר V באצבע אחרת בצד ימין")
+            2 -> "שלב 3 מתוך 3: שתיהן ביחד!" to
+                (if (air) "צבוט בשתי הידיים, צייר את שתי הצורות ושחרר כמעט יחד" else "צייר בשתי אצבעות בו־זמנית והרם את שתיהן כמעט יחד")
+            else -> "סיימת את השיעור!" to "כישוף כפול: נזק פי 1.5, עולה את המאנה של שני הלחשים. נסה צמדים אחרים – $one לכל לחש"
         }
     }
 
@@ -153,20 +261,37 @@ class TrainingScene(
         w = width; h = height
         screen.update(dt)
         time += dt
-        val air = casting.airActive && casting.mode != InputMode.TOUCH
-        if (air) handPen.update(casting.hand?.latest?.get(), w, h) else if (input.handVisible) handPen.reset()
+        if (air) {
+            input.colors[0] = CastInput.LEFT_COLOR
+            input.colors[1] = CastInput.RIGHT_COLOR
+            handPen.update(casting.hand?.latest?.get(), w, h)
+        } else {
+            val tc = CastInput.touchColors(glowColor)
+            input.colors[0] = tc[0]; input.colors[1] = tc[1]
+            if (input.anyHandVisible) handPen.reset()
+        }
+        if (dualLesson) for (a in dualCaster.update(dt, input::isDrawing)) lessonAction(a)
         demoT += dt
         crystalFlash = (crystalFlash - dt * 2f).coerceAtLeast(0f)
-        // Sparkles following the demo pen.
+        // Sparkles following the demo pen(s).
         val cycle = DEMO_DRAW + DEMO_PAUSE
         val p = ((demoT % cycle) / DEMO_DRAW).coerceAtMost(1f)
         if (p < 1f) {
-            val (tx, ty) = RuneArt.tip(target, demoX, demoY, demoSize, p)
-            fx.particles.spawn(PK.GLOW, tx, ty, (Random.nextFloat() - 0.5f) * dp(60f), (Random.nextFloat() - 0.5f) * dp(60f),
-                0.5f, dp(8f), dp(1f), target.color, target.color, 2f, 0f)
+            for ((spell, x, size) in demoRunes()) {
+                val (tx, ty) = RuneArt.tip(spell, x, demoY, size, p)
+                fx.particles.spawn(PK.GLOW, tx, ty, (Random.nextFloat() - 0.5f) * dp(60f), (Random.nextFloat() - 0.5f) * dp(60f),
+                    0.5f, dp(8f), dp(1f), spell.color, spell.color, 2f, 0f)
+            }
         }
-        input.update(dt, fx, glowColor)
+        input.update(dt, fx)
         fx.update(dt)
+    }
+
+    /** The rune(s) to demonstrate: (spell, center x, size). Colors follow the hand that draws them. */
+    private fun demoRunes(): List<Triple<Spell, Float, Float>> = if (!dualLesson) listOf(Triple(target, demoX, demoSize)) else when (lessonStep) {
+        0 -> listOf(Triple(lessonLeft, leftX, pairSize))
+        1 -> listOf(Triple(lessonRight, rightX, pairSize))
+        else -> listOf(Triple(lessonLeft, leftX, pairSize), Triple(lessonRight, rightX, pairSize))
     }
 
     override fun draw(canvas: Canvas, width: Int, height: Int) {
@@ -174,35 +299,46 @@ class TrainingScene(
         sky.draw(canvas, w, h, time, casting.airActive, density)
         canvas.save()
         screen.apply(canvas)
-        MagicCircle.draw(canvas, demoX, demoY + demoSize * 0.62f, demoSize * 0.6f, demoSize * 0.14f, target.color, time, 0.7f)
+        val mainColor = if (dualLesson) 0xFFFFD54A.toInt() else target.color
+        MagicCircle.draw(canvas, demoX, demoY + demoSize * 0.62f, demoSize * 0.6f, demoSize * 0.14f, mainColor, time, 0.7f)
         fx.drawUnder(canvas)
 
         // Practice crystal behind the demo.
         val bob = sin(time * 1.6f) * dp(6f)
-        WizardArt.glowSprite(canvas, demoX, demoY + bob, demoSize * 0.75f, target.color, 0.15f + crystalFlash * 0.5f)
+        if (!dualLesson) WizardArt.glowSprite(canvas, demoX, demoY + bob, demoSize * 0.75f, target.color, 0.15f + crystalFlash * 0.5f)
 
-        // Animated demo: the rune traces itself, then lingers.
+        // Animated demo: the rune(s) trace themselves, then linger.
         val cycle = DEMO_DRAW + DEMO_PAUSE
         val local = demoT % cycle
         val p = (local / DEMO_DRAW).coerceAtMost(1f)
         val fade = if (local > DEMO_DRAW + DEMO_PAUSE * 0.6f) 1f - (local - DEMO_DRAW - DEMO_PAUSE * 0.6f) / (DEMO_PAUSE * 0.4f) else 1f
-        RuneArt.draw(canvas, target, demoX, demoY, demoSize, target.color, dp(5f), 1f, 0.12f)
-        RuneArt.draw(canvas, target, demoX, demoY, demoSize, target.color, dp(5f), p, fade.coerceIn(0f, 1f))
-        val (tx, ty) = RuneArt.tip(target, demoX, demoY, demoSize, p)
-        if (p < 1f) {
-            WizardArt.glowSprite(canvas, tx, ty, dp(28f), target.glow, 0.9f)
-            add.color = 0xFFFFFFFF.toInt()
-            canvas.drawCircle(tx, ty, dp(4f), add)
+        for ((spell, x, size) in demoRunes()) {
+            // In the lesson the left rune uses the left hand's color and the right rune the right hand's.
+            val col = if (dualLesson) input.colors[if (spell == lessonLeft) 0 else 1] else spell.color
+            if (dualLesson) WizardArt.glowSprite(canvas, x, demoY + bob, size * 0.75f, col, 0.12f + crystalFlash * 0.4f)
+            RuneArt.draw(canvas, spell, x, demoY, size, col, dp(5f), 1f, 0.12f)
+            RuneArt.draw(canvas, spell, x, demoY, size, col, dp(5f), p, fade.coerceIn(0f, 1f))
+            val (tx, ty) = RuneArt.tip(spell, x, demoY, size, p)
+            if (p < 1f) {
+                WizardArt.glowSprite(canvas, tx, ty, dp(28f), spell.glow, 0.9f)
+                add.color = 0xFFFFFFFF.toInt()
+                canvas.drawCircle(tx, ty, dp(4f), add)
+            }
+            // Start marker.
+            val (sx, sy) = RuneArt.tip(spell, x, demoY, size, 0f)
+            WizardArt.glowSprite(canvas, sx, sy, dp(14f), 0xFFFFFFFF.toInt(), 0.5f + 0.5f * sin(time * 6f))
         }
-        // Start marker.
-        val (sx, sy) = RuneArt.tip(target, demoX, demoY, demoSize, 0f)
-        WizardArt.glowSprite(canvas, sx, sy, dp(14f), 0xFFFFFFFF.toInt(), 0.5f + 0.5f * sin(time * 6f))
 
         fx.drawOver(canvas)
-        input.draw(canvas, glowColor, dp(5f))
-        input.drawHandCursor(canvas, glowColor, density, add)
+        input.draw(canvas, dp(5f))
+        input.drawHandCursors(canvas, density, add)
         canvas.restore()
 
+        if (dualLesson) {
+            drawLessonText(canvas)
+            screen.drawFlash(canvas, flashPaint)
+            return
+        }
         text.textSize = dp(26f)
         text.color = target.glow
         text.setShadowLayer(dp(10f), 0f, 0f, target.color)
@@ -215,6 +351,36 @@ class TrainingScene(
         text.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), 0.6f)
         canvas.drawText("הנקודה המהבהבת = נקודת ההתחלה", w / 2f, demoY + demoSize * 0.62f + dp(106f), text)
         screen.drawFlash(canvas, flashPaint)
+    }
+
+    private fun drawLessonText(canvas: Canvas) {
+        val (title, line) = lessonText()
+        val y0 = demoY + demoSize * 0.62f + dp(56f)
+        text.textSize = dp(24f)
+        text.color = 0xFFFFE08A.toInt()
+        text.setShadowLayer(dp(10f), 0f, 0f, 0xFFFFA040.toInt())
+        canvas.drawText(title, w / 2f, y0, text)
+        text.clearShadowLayer()
+        text.textSize = dp(15f)
+        text.color = 0xE6FFFFFF.toInt()
+        drawWrapped(canvas, line, y0 + dp(30f), w * 0.9f)
+        text.textSize = dp(13f)
+        text.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), 0.65f)
+        val tip = if (air) "יד שמאל = שובל כחול, יד ימין = שובל כתום" else "כל אצבע מציירת בצבע משלה"
+        canvas.drawText(tip, w / 2f, y0 + dp(84f), text)
+        canvas.drawText("לחש שמחכה ליד השנייה ממתין עד 0.8 שנ׳", w / 2f, y0 + dp(104f), text)
+    }
+
+    /** Draws centered text, wrapping by words onto at most two lines. */
+    private fun drawWrapped(canvas: Canvas, s: String, y: Float, maxW: Float) {
+        if (text.measureText(s) <= maxW) { canvas.drawText(s, w / 2f, y, text); return }
+        val words = s.split(" ")
+        var best = 1
+        for (i in 1 until words.size) {
+            if (text.measureText(words.take(i).joinToString(" ")) <= maxW) best = i
+        }
+        canvas.drawText(words.take(best).joinToString(" "), w / 2f, y, text)
+        canvas.drawText(words.drop(best).joinToString(" "), w / 2f, y + text.textSize * 1.3f, text)
     }
 
     companion object {

@@ -15,123 +15,199 @@ import kotlin.random.Random
 enum class InputSource { TOUCH, AIR }
 
 /**
- * Collects one stroke at a time from touch or from the hand tracker, renders the glowing trail
- * and reports the finished stroke.
+ * Collects strokes from two independent pens (two hands in the air, or two fingers on the
+ * screen), renders each pen's glowing trail and reports every finished stroke with its slot.
  */
-class CastInput(private val onStroke: (List<Pt>, InputSource) -> Unit) {
-    private val maxPts = 1024
-    private val xs = FloatArray(maxPts)
-    private val ys = FloatArray(maxPts)
-    private var n = 0
-    var drawing = false
-        private set
-    private var source = InputSource.TOUCH
+class CastInput(private val onStroke: (points: List<Pt>, source: InputSource, slot: Int) -> Unit) {
 
-    // The last stroke fading out after release.
-    private val fadeXs = FloatArray(maxPts)
-    private val fadeYs = FloatArray(maxPts)
-    private var fadeN = 0
-    private var fadeLife = 0f
+    /** A hand cursor shown while a hand is tracked in the air. */
+    class Cursor {
+        var visible = false
+        var x = 0f
+        var y = 0f
+        var pinching = false
+    }
+
+    private class Pen {
+        val xs = FloatArray(MAX_PTS)
+        val ys = FloatArray(MAX_PTS)
+        var n = 0
+        var drawing = false
+        var source = InputSource.TOUCH
+        /** The last stroke fading out after release. */
+        val fadeXs = FloatArray(MAX_PTS)
+        val fadeYs = FloatArray(MAX_PTS)
+        var fadeN = 0
+        var fadeLife = 0f
+        var sparkleTimer = 0f
+        val cursor = Cursor()
+        val glow = GlowStroke()
+    }
+
+    private val pens = arrayOf(Pen(), Pen())
+    /** Touch pointer id per pen slot (-1 = free). */
+    private val pointerOf = intArrayOf(-1, -1)
 
     var touchEnabled = true
     var enabled = true
+        set(v) {
+            if (field && !v) cancelAll()
+            field = v
+        }
 
-    // Hand cursor (screen px).
-    var handVisible = false
-    var handX = 0f
-    var handY = 0f
-    var handPinching = false
+    /** Trail color per slot (left hand / first finger, right hand / second finger). */
+    val colors = intArrayOf(0xFF59C8FF.toInt(), 0xFFFFA040.toInt())
 
-    private val glow = GlowStroke()
-    private var sparkleTimer = 0f
+    fun cursor(slot: Int): Cursor = pens[slot].cursor
+    fun isDrawing(slot: Int) = pens[slot].drawing
+    val anyDrawing: Boolean get() = pens.any { it.drawing }
+    val anyHandVisible: Boolean get() = pens.any { it.cursor.visible }
 
-    fun begin(x: Float, y: Float, src: InputSource) {
+    fun begin(slot: Int, x: Float, y: Float, src: InputSource) {
         if (!enabled) return
-        drawing = true
-        source = src
-        n = 0
-        add(x, y)
+        val p = pens[slot]
+        p.drawing = true
+        p.source = src
+        p.n = 0
+        add(p, x, y)
         SoundEngine.setPen(true)
         Haptics.penDown()
     }
 
-    fun move(x: Float, y: Float) {
-        if (!drawing) return
-        if (n > 0 && hypot(x - xs[n - 1], y - ys[n - 1]) < 3f) return
-        add(x, y)
+    fun move(slot: Int, x: Float, y: Float) {
+        val p = pens[slot]
+        if (!p.drawing) return
+        if (p.n > 0 && hypot(x - p.xs[p.n - 1], y - p.ys[p.n - 1]) < 3f) return
+        add(p, x, y)
     }
 
-    fun end() {
-        if (!drawing) return
-        drawing = false
-        SoundEngine.setPen(false)
-        System.arraycopy(xs, 0, fadeXs, 0, n)
-        System.arraycopy(ys, 0, fadeYs, 0, n)
-        fadeN = n
-        fadeLife = 0.35f
-        val pts = (0 until n).map { Pt(xs[it], ys[it]) }
-        n = 0
-        onStroke(pts, source)
+    fun end(slot: Int) {
+        val p = pens[slot]
+        if (!p.drawing) return
+        p.drawing = false
+        if (!anyDrawing) SoundEngine.setPen(false)
+        System.arraycopy(p.xs, 0, p.fadeXs, 0, p.n)
+        System.arraycopy(p.ys, 0, p.fadeYs, 0, p.n)
+        p.fadeN = p.n
+        p.fadeLife = 0.35f
+        val pts = (0 until p.n).map { Pt(p.xs[it], p.ys[it]) }
+        p.n = 0
+        onStroke(pts, p.source, slot)
     }
 
-    fun cancel() {
-        drawing = false
-        n = 0
-        SoundEngine.setPen(false)
+    fun cancel(slot: Int) {
+        val p = pens[slot]
+        p.drawing = false
+        p.n = 0
+        if (!anyDrawing) SoundEngine.setPen(false)
     }
 
-    private fun add(x: Float, y: Float) {
-        if (n >= maxPts) return
-        xs[n] = x; ys[n] = y; n++
+    fun cancelAll() {
+        for (i in pens.indices) cancel(i)
+        pointerOf.fill(-1)
     }
+
+    private fun add(p: Pen, x: Float, y: Float) {
+        if (p.n >= MAX_PTS) return
+        p.xs[p.n] = x; p.ys[p.n] = y; p.n++
+    }
+
+    private fun slotOfPointer(id: Int) = pointerOf.indexOf(id)
 
     fun onTouch(e: MotionEvent): Boolean {
         if (!touchEnabled || !enabled) return false
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> begin(e.x, e.y, InputSource.TOUCH)
-            MotionEvent.ACTION_MOVE -> if (source == InputSource.TOUCH) {
-                for (h in 0 until e.historySize) move(e.getHistoricalX(h), e.getHistoricalY(h))
-                move(e.x, e.y)
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                val idx = e.actionIndex
+                val id = e.getPointerId(idx)
+                // First finger takes slot 0, a second simultaneous finger slot 1.
+                val slot = (0 until 2).firstOrNull { pointerOf[it] == -1 && !pens[it].drawing }
+                if (slot != null) {
+                    pointerOf[slot] = id
+                    begin(slot, e.getX(idx), e.getY(idx), InputSource.TOUCH)
+                }
             }
-            MotionEvent.ACTION_UP -> if (source == InputSource.TOUCH) end()
-            MotionEvent.ACTION_CANCEL -> cancel()
+            MotionEvent.ACTION_MOVE -> {
+                for (i in 0 until e.pointerCount) {
+                    val slot = slotOfPointer(e.getPointerId(i))
+                    if (slot < 0 || pens[slot].source != InputSource.TOUCH) continue
+                    for (h in 0 until e.historySize) move(slot, e.getHistoricalX(i, h), e.getHistoricalY(i, h))
+                    move(slot, e.getX(i), e.getY(i))
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                val slot = slotOfPointer(e.getPointerId(e.actionIndex))
+                if (slot >= 0) {
+                    pointerOf[slot] = -1
+                    if (pens[slot].source == InputSource.TOUCH) end(slot)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> cancelAll()
         }
         return true
     }
 
-    fun update(dt: Float, fx: EffectLayer, color: Int) {
-        if (fadeLife > 0f) fadeLife -= dt
-        sparkleTimer += dt
-        if (drawing && n > 0 && sparkleTimer > 0.016f) {
-            sparkleTimer = 0f
-            val x = xs[n - 1]; val y = ys[n - 1]
-            fx.particles.spawn(
-                PK.GLOW, x, y, (Random.nextFloat() - 0.5f) * 120f, (Random.nextFloat() - 0.5f) * 120f,
-                0.5f, 10f + Random.nextFloat() * 8f, 1f, color, color, 2f, 40f
-            )
-            fx.particles.spawn(
-                PK.SPARK, x, y, (Random.nextFloat() - 0.5f) * 500f, (Random.nextFloat() - 0.5f) * 500f,
-                0.3f, 3f, 1f, 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 3f, 300f
-            )
+    fun update(dt: Float, fx: EffectLayer) {
+        for ((slot, p) in pens.withIndex()) {
+            if (p.fadeLife > 0f) p.fadeLife -= dt
+            p.sparkleTimer += dt
+            if (p.drawing && p.n > 0 && p.sparkleTimer > 0.016f) {
+                p.sparkleTimer = 0f
+                val x = p.xs[p.n - 1]; val y = p.ys[p.n - 1]
+                val color = colors[slot]
+                fx.particles.spawn(
+                    PK.GLOW, x, y, (Random.nextFloat() - 0.5f) * 120f, (Random.nextFloat() - 0.5f) * 120f,
+                    0.5f, 10f + Random.nextFloat() * 8f, 1f, color, color, 2f, 40f
+                )
+                fx.particles.spawn(
+                    PK.SPARK, x, y, (Random.nextFloat() - 0.5f) * 500f, (Random.nextFloat() - 0.5f) * 500f,
+                    0.3f, 3f, 1f, 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 3f, 300f
+                )
+            }
         }
     }
 
-    fun draw(canvas: Canvas, color: Int, width: Float) {
-        if (fadeLife > 0f && fadeN > 1) {
-            glow.draw(canvas, fadeXs, fadeYs, fadeN, color, width, (fadeLife / 0.35f).coerceIn(0f, 1f))
+    fun draw(canvas: Canvas, width: Float) {
+        for ((slot, p) in pens.withIndex()) {
+            val color = colors[slot]
+            if (p.fadeLife > 0f && p.fadeN > 1) {
+                p.glow.draw(canvas, p.fadeXs, p.fadeYs, p.fadeN, color, width, (p.fadeLife / 0.35f).coerceIn(0f, 1f))
+            }
+            if (p.drawing && p.n > 1) p.glow.draw(canvas, p.xs, p.ys, p.n, color, width)
         }
-        if (drawing && n > 1) glow.draw(canvas, xs, ys, n, color, width)
     }
 
-    /** The hand cursor: a glowing orb that gets brighter while pinching. */
-    fun drawHandCursor(canvas: Canvas, color: Int, density: Float, paint: android.graphics.Paint) {
-        if (!handVisible) return
-        val r = (if (handPinching) 16f else 11f) * density
-        paint.color = ParticleSystem.withAlpha(color, if (handPinching) 0.35f else 0.18f)
-        canvas.drawCircle(handX, handY, r * 2.4f, paint)
-        paint.color = ParticleSystem.withAlpha(color, if (handPinching) 0.9f else 0.55f)
-        canvas.drawCircle(handX, handY, r, paint)
-        paint.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), if (handPinching) 1f else 0.6f)
-        canvas.drawCircle(handX, handY, r * 0.4f, paint)
+    /** Hand cursors: glowing orbs in each hand's color that get brighter while pinching. */
+    fun drawHandCursors(canvas: Canvas, density: Float, paint: android.graphics.Paint) {
+        for ((slot, p) in pens.withIndex()) {
+            val c = p.cursor
+            if (!c.visible) continue
+            val color = colors[slot]
+            val r = (if (c.pinching) 16f else 11f) * density
+            paint.color = ParticleSystem.withAlpha(color, if (c.pinching) 0.35f else 0.18f)
+            canvas.drawCircle(c.x, c.y, r * 2.4f, paint)
+            paint.color = ParticleSystem.withAlpha(color, if (c.pinching) 0.9f else 0.55f)
+            canvas.drawCircle(c.x, c.y, r, paint)
+            paint.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), if (c.pinching) 1f else 0.6f)
+            canvas.drawCircle(c.x, c.y, r * 0.4f, paint)
+        }
+    }
+
+    companion object {
+        const val MAX_PTS = 1024
+        const val LEFT = 0
+        const val RIGHT = 1
+        /** Color of the user's left hand trail. */
+        const val LEFT_COLOR = 0xFF59C8FF.toInt()
+        /** Color of the user's right hand trail. */
+        const val RIGHT_COLOR = 0xFFFFA040.toInt()
+
+        /** Touch trail colors: the first finger keeps the wizard's glow, the second contrasts with it. */
+        fun touchColors(glow: Int): IntArray {
+            val r = (glow shr 16) and 0xFF
+            val b = glow and 0xFF
+            val second = if (r > b) LEFT_COLOR else RIGHT_COLOR
+            return intArrayOf(glow, second)
+        }
     }
 }

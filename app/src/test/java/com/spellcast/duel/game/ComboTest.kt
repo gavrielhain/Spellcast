@@ -107,3 +107,75 @@ class ComboTest {
         assertNull(cast.named)
     }
 }
+
+class DualCastTest {
+    private fun fight(): DuelEngine {
+        val e = DuelEngine(Wizard("me", 0, 0, 30), Wizard("foe", 0, 0, 30))
+        while (e.phase.value != Phase.FIGHT) e.update(0.1f)
+        e.me.mana = 100f; e.foe.mana = 100f
+        return e
+    }
+
+    private fun DuelEngine.run(seconds: Float) { repeat((seconds * 60).toInt()) { update(1f / 60f) } }
+
+    @Test
+    fun dualFireballsMergeWithBonusDamage() {
+        val e = fight()
+        assertEquals(null, e.castDualLocal(Spell.FIREBALL, Spell.FIREBALL, true, true))
+        assertEquals(100f - 2 * Spell.FIREBALL.manaCost, e.me.mana, 0.01f)
+        assertEquals(1, e.projectiles.size)
+        e.run(2f)
+        val hit = e.events.filterIsInstance<GameEvent.Impact>().single()
+        assertEquals(Spell.FIREBALL.damage * 2 * DuelEngine.DUAL_MULTIPLIER, hit.damage, 0.01f)
+        assertTrue(hit.p.dual)
+    }
+
+    @Test
+    fun dualComboIsStrongerAndHasSharedCooldown() {
+        val e = fight()
+        assertEquals(null, e.castDualLocal(Spell.FIREBALL, Spell.ICE, true, true))
+        assertEquals(Combo.STEAM_TIME * DuelEngine.DUAL_COMBO_K, e.foe.steam, 0.01f)
+        e.me.mana = 100f
+        e.me.cooldowns.fill(0f)
+        assertEquals(CastFail.DUAL_COOLDOWN, e.castDualLocal(Spell.SHIELD, Spell.HEAL, true, true))
+        e.run(DuelEngine.DUAL_COOLDOWN + 0.1f)
+        e.me.mana = 100f
+        assertEquals(null, e.castDualLocal(Spell.SHIELD, Spell.HEAL, true, true))
+        assertTrue(e.me.sanctuary > 0f && e.me.sanctuaryHps > Combo.SANCTUARY_HPS)
+    }
+
+    @Test
+    fun dualNeedsManaForBothAndNoMeteor() {
+        val e = fight()
+        e.me.mana = 30f
+        assertEquals(CastFail.NO_MANA, e.castDualLocal(Spell.FIREBALL, Spell.ICE, true, true))
+        e.me.mana = 100f
+        assertEquals(CastFail.DUAL_METEOR, e.castDualLocal(Spell.METEOR, Spell.ICE, true, true))
+    }
+
+    @Test
+    fun dualLightningIcePiercesAndShatters() {
+        val e = fight()
+        e.castDualLocal(Spell.LIGHTNING, Spell.ICE, true, true)
+        e.run(1.5f)
+        val hit = e.events.filterIsInstance<GameEvent.Impact>().single()
+        assertTrue(hit.shatter)
+        val expected = (Spell.LIGHTNING.damage + Spell.ICE.damage) * DuelEngine.DUAL_MULTIPLIER * (1f + Combo.SHATTER_BONUS * DuelEngine.DUAL_COMBO_K)
+        assertEquals(expected, hit.damage, 0.01f)
+    }
+
+    @Test
+    fun casterHoldsSpellForTheOtherHand() {
+        val d = DualCaster()
+        assertEquals(0, d.stroke(Spell.FIREBALL, 0, otherDrawing = true).size)
+        val r = d.stroke(Spell.ICE, 1, otherDrawing = false)
+        assertTrue(r.single() is DualCaster.Action.Dual)
+        // The other hand never finishes: released as a single after the window.
+        assertEquals(0, d.stroke(Spell.SHIELD, 1, otherDrawing = true).size)
+        var out = emptyList<DualCaster.Action>()
+        repeat(60) { if (out.isEmpty()) out = d.update(1f / 60f) { true } }
+        assertTrue((out.single() as DualCaster.Action.Single).spell == Spell.SHIELD)
+        // One hand only: no delay at all.
+        assertTrue(d.stroke(Spell.HEAL, 0, otherDrawing = false).single() is DualCaster.Action.Single)
+    }
+}

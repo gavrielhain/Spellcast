@@ -45,6 +45,9 @@ object Haptics {
         Combo.SANCTUARY -> wave(longArrayOf(0, 150, 80, 150, 80, 250), intArrayOf(0, 80, 0, 140, 0, 200))
     }
 
+    /** Two quick pulses (one per hand) and a heavy merge. */
+    fun dual() = wave(longArrayOf(0, 30, 50, 30, 60, 220), intArrayOf(0, 200, 0, 200, 0, 255))
+
     fun hitTaken(heavy: Boolean) =
         if (heavy) wave(longArrayOf(0, 80, 40, 220), intArrayOf(0, 255, 0, 255))
         else wave(longArrayOf(0, 55, 35, 90), intArrayOf(0, 255, 0, 160))

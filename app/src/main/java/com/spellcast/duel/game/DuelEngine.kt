@@ -15,7 +15,7 @@ enum class Outcome { HIT, BLOCK, PIERCE, REFLECT }
 
 enum class Phase { COUNTDOWN, FIGHT, KO, OVER }
 
-enum class CastFail { NO_MANA, COOLDOWN, LOCKED, NOT_NOW }
+enum class CastFail { NO_MANA, COOLDOWN, LOCKED, NOT_NOW, DUAL_COOLDOWN, DUAL_METEOR }
 
 class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int) {
     var hp = DuelEngine.MAX_HP
@@ -48,6 +48,8 @@ class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int) {
     /** Mirror wall: reflections left and seconds it lasts. */
     var mirrorCharges = 0
     var mirrorTime = 0f
+    /** Shared cooldown after a dual cast. */
+    var dualCooldown = 0f
 
     fun reset() {
         hp = DuelEngine.MAX_HP; ghostHp = hp; mana = DuelEngine.START_MANA
@@ -56,7 +58,7 @@ class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int) {
         hitFlash = 0f; drawing = null; drawProgress = 0f
         steam = 0f; firestorm = 0f; firestormDps = 0f; firestormTick = 0f
         sanctuary = 0f; sanctuaryHps = 0f; sanctuaryTick = 0f
-        mirrorCharges = 0; mirrorTime = 0f
+        mirrorCharges = 0; mirrorTime = 0f; dualCooldown = 0f
     }
 }
 
@@ -74,7 +76,19 @@ class Projectile(
     val combo: Combo? = null,
     /** Strength of the carried combo (1 = normal). */
     val comboK: Float = 1f,
+    /** Second projectile spell merged into this one by a dual cast. */
+    val partner: Spell? = null,
+    /** Created by a dual cast (bigger, stronger). */
+    val dual: Boolean = false,
 ) {
+    /** True if this projectile is, or carries, [s]. */
+    fun has(s: Spell) = spell == s || partner == s
+
+    fun reflectedCopy(newId: Int, duration: Float) = Projectile(
+        newId, spell, target, power, duration, -curve, reflected = true,
+        baseDamage = baseDamage, partner = partner, dual = dual,
+    )
+
     var t = 0f
     /** Waiting for the remote peer to tell us how the impact went (network duels). */
     var awaiting = false
@@ -86,7 +100,12 @@ class Projectile(
 /** Everything the scene needs to react to (visuals, sound, haptics, stats). */
 sealed class GameEvent {
     /** [combo] = generic COMBO bonus, [named] = a named special combo. */
-    class Cast(val side: Side, val spell: Spell, val combo: Boolean, val projectile: Projectile?, val named: Combo? = null, val comboK: Float = 1f) : GameEvent()
+    class Cast(
+        val side: Side, val spell: Spell, val combo: Boolean, val projectile: Projectile?,
+        val named: Combo? = null, val comboK: Float = 1f,
+        /** Non-null for a dual cast: the spell drawn by the other hand. */
+        val partner: Spell? = null,
+    ) : GameEvent()
     class Impact(
         val p: Projectile, val target: Side, val outcome: Outcome, val damage: Float, val reflection: Projectile?,
         val shatter: Boolean = false,
@@ -103,8 +122,8 @@ sealed class GameEvent {
 /** Network hooks (null in single player). */
 interface DuelNet {
     val isHost: Boolean
-    /** [comboCode] = [Combo.NONE], [Combo.GENERIC] or a named [Combo.code]. */
-    fun sendCast(projId: Int, spell: Spell, comboCode: Int)
+    /** [comboCode] = [Combo.NONE], [Combo.GENERIC] or a named [Combo.code]; [partner] is set for a dual cast. */
+    fun sendCast(projId: Int, spell: Spell, partner: Spell?, comboCode: Int)
     fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int)
     fun sendHp(hostHp: Float, guestHp: Float)
     fun sendGameOver(hostWon: Boolean)
@@ -167,7 +186,31 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         }
         val id = newId()
         val code = performCast(Side.ME, spell, id, elapsed = 0f)
-        net?.sendCast(id, spell, code)
+        net?.sendCast(id, spell, null, code)
+        return null
+    }
+
+    /** Why a dual cast of [a] + [b] cannot happen now, or null if it can. Records nothing. */
+    fun dualFailure(a: Spell, b: Spell, unlockedA: Boolean, unlockedB: Boolean): CastFail? {
+        if (_phase.value != Phase.FIGHT || paused) return CastFail.NOT_NOW
+        if (!unlockedA || !unlockedB) return CastFail.LOCKED
+        if (a == Spell.METEOR || b == Spell.METEOR) return CastFail.DUAL_METEOR
+        if (me.dualCooldown > 0f) return CastFail.DUAL_COOLDOWN
+        if (me.cooldowns[a.id] > 0f || me.cooldowns[b.id] > 0f) return CastFail.COOLDOWN
+        if (me.mana < a.manaCost + b.manaCost) return CastFail.NO_MANA
+        return null
+    }
+
+    /**
+     * The local player casts two spells at once (one per hand). Both merge into one stronger
+     * spell; a named combo pair triggers at extra strength. Returns null on success.
+     */
+    fun castDualLocal(a: Spell, b: Spell, unlockedA: Boolean, unlockedB: Boolean): CastFail? {
+        val fail = dualFailure(a, b, unlockedA, unlockedB)
+        if (fail != null) return fail
+        val id = newId()
+        val code = performDual(Side.ME, a, b, id, elapsed = 0f)
+        net?.sendCast(id, a, b, code)
         return null
     }
 
@@ -179,8 +222,13 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     }
 
     /** A cast message from the remote peer. [elapsed] = estimated seconds since it was cast. */
-    fun remoteCast(projId: Int, spell: Spell, comboCode: Int, elapsed: Float) {
+    fun remoteCast(projId: Int, spell: Spell, partner: Spell?, comboCode: Int, elapsed: Float) {
         if (_phase.value == Phase.KO || _phase.value == Phase.OVER) return
+        if (partner != null) {
+            foe.mana = max(0f, foe.mana - spell.manaCost - partner.manaCost)
+            performDual(Side.FOE, spell, partner, projId, elapsed, forcedCode = comboCode)
+            return
+        }
         foe.mana = max(0f, foe.mana - if (spell == Spell.METEOR) foe.mana else spell.manaCost)
         performCast(Side.FOE, spell, projId, elapsed, forcedCode = comboCode)
     }
@@ -242,6 +290,52 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if (named != null) applyCombo(side, named, 1f)
         events.add(GameEvent.Cast(side, spell, generic, projectile, named, 1f))
         return named?.code ?: if (generic) Combo.GENERIC else Combo.NONE
+    }
+
+    /** A dual cast: self spells apply stronger, projectile spells merge into one big projectile. */
+    private fun performDual(side: Side, a: Spell, b: Spell, id: Int, elapsed: Float, forcedCode: Int? = null): Int {
+        val w = wizard(side)
+        if (side == Side.ME || net == null) w.mana -= a.manaCost + b.manaCost
+        val named = if (forcedCode != null) Combo.byCode(forcedCode) else Combo.of(a, b)
+        w.lastSpell = b
+        w.lastCastAt = time
+        w.cooldowns[a.id] = a.cooldown
+        w.cooldowns[b.id] = b.cooldown
+        w.dualCooldown = DUAL_COOLDOWN
+        w.drawing = null
+        // The same self spell in both hands doubles it; mixed with something else it is 1.5x.
+        val selfK = if (a == b) 2f else DUAL_SELF_K
+        for (s in listOf(a, b).distinct()) when (s) {
+            Spell.SHIELD -> w.shield = max(w.shield, Spell.SHIELD_DURATION * selfK)
+            Spell.VORTEX -> w.vortex = Spell.VORTEX_DURATION * selfK
+            Spell.HEAL -> {
+                val amount = Spell.HEAL_AMOUNT * selfK
+                w.hp = min(MAX_HP, w.hp + amount)
+                events.add(GameEvent.Healed(side, amount))
+                hpChanged()
+            }
+            else -> Unit
+        }
+        val shots = listOf(a, b).filter { it.isProjectile }.sortedByDescending { it.damage }
+        var projectile: Projectile? = null
+        if (shots.isNotEmpty()) {
+            val duration = shots.map { it.travelTime }.average().toFloat()
+            val p = Projectile(
+                id, shots[0], side, DUAL_MULTIPLIER, duration,
+                (Random.nextFloat() - 0.5f) * 0.6f, reflected = false,
+                baseDamage = shots.sumOf { it.damage.toDouble() }.toFloat(),
+                combo = if (named == Combo.SHATTER) named else null,
+                comboK = DUAL_COMBO_K,
+                partner = shots.getOrNull(1),
+                dual = true,
+            )
+            p.t = min(elapsed, duration * 0.5f)
+            projectiles.add(p)
+            projectile = p
+        }
+        if (named != null) applyCombo(side, named, DUAL_COMBO_K)
+        events.add(GameEvent.Cast(side, a, false, projectile, named, DUAL_COMBO_K, partner = b))
+        return named?.code ?: Combo.NONE
     }
 
     /** Starts the lasting effect of a named combo cast by [side] with strength [k]. */
@@ -321,6 +415,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 tickCombos(side, w, dt)
             }
             w.steam = max(0f, w.steam - dt)
+            w.dualCooldown = max(0f, w.dualCooldown - dt)
             w.mirrorTime = max(0f, w.mirrorTime - dt)
             if (w.mirrorTime <= 0f) w.mirrorCharges = 0
             w.shield = max(0f, w.shield - dt)
@@ -398,19 +493,19 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if ((d.mirrorCharges > 0 && d.mirrorTime > 0f) || d.vortex > 0f) {
             if (d.mirrorCharges > 0 && d.mirrorTime > 0f) d.mirrorCharges-- else d.vortex = 0f
             outcome = Outcome.REFLECT
-            reflection = Projectile(newId(), p.spell, target, p.power, p.spell.travelTime * 0.85f, -p.curve, reflected = true, baseDamage = p.baseDamage)
+            reflection = p.reflectedCopy(newId(), p.spell.travelTime * 0.85f)
             projectiles.add(reflection)
         } else if (d.shield > 0f) {
             d.shield = 0f
-            when (p.spell) {
-                Spell.LIGHTNING -> { outcome = Outcome.PIERCE; damage = base * Spell.LIGHTNING_PIERCE }
-                Spell.METEOR -> { outcome = Outcome.PIERCE; damage = base * Spell.METEOR_SHIELD_PIERCE }
+            when {
+                p.has(Spell.LIGHTNING) -> { outcome = Outcome.PIERCE; damage = base * Spell.LIGHTNING_PIERCE }
+                p.has(Spell.METEOR) -> { outcome = Outcome.PIERCE; damage = base * Spell.METEOR_SHIELD_PIERCE }
                 else -> outcome = Outcome.BLOCK
             }
         } else {
             outcome = Outcome.HIT
             damage = base
-            if (p.spell == Spell.ICE) d.slow = Spell.ICE_SLOW_DURATION
+            if (p.has(Spell.ICE)) d.slow = Spell.ICE_SLOW_DURATION
             if (p.combo == Combo.SHATTER && d.slow > 0f) {
                 damage *= 1f + Combo.SHATTER_BONUS * p.comboK
                 shatter = true
@@ -466,7 +561,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val spell = p?.spell ?: return
         var reflection: Projectile? = null
         if (outcome == Outcome.REFLECT && newProjId >= 0) {
-            reflection = Projectile(newProjId, spell, Side.FOE, p.power, spell.travelTime * 0.85f, -p.curve, reflected = true, baseDamage = p.baseDamage)
+            reflection = p.reflectedCopy(newProjId, spell.travelTime * 0.85f)
             reflection.t = min(latency, reflection.duration * 0.5f)
             projectiles.add(reflection)
             if (foe.mirrorCharges > 0) foe.mirrorCharges-- else foe.vortex = 0f
@@ -502,5 +597,13 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         const val COUNTDOWN_SECONDS = 3.2f
         const val KO_SECONDS = 2.2f
         const val AWAIT_TIMEOUT = 1.5f
+        /** Both hands must finish their shapes within this many seconds of each other. */
+        const val DUAL_WINDOW = 0.8f
+        /** A dual cast's merged projectile deals 1.5x the sum of both spells' damage. */
+        const val DUAL_MULTIPLIER = 1.5f
+        const val DUAL_SELF_K = 1.5f
+        /** Named combos triggered by a dual cast are this much stronger. */
+        const val DUAL_COMBO_K = 1.5f
+        const val DUAL_COOLDOWN = 3f
     }
 }
