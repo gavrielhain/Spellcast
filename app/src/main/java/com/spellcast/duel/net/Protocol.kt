@@ -10,7 +10,8 @@ sealed class NetMsg {
     data class Hello(val name: String, val robe: Int, val glow: Int, val level: Int, val version: Int) : NetMsg()
     /** Host -> guest: start (or restart) a duel; both run a countdown. */
     object Start : NetMsg()
-    data class Cast(val projId: Int, val spellId: Int, val castTime: Long, val combo: Boolean) : NetMsg()
+    /** comboCode: 0 none, 1 generic, 2+ named combo (see Combo.code). */
+    data class Cast(val projId: Int, val spellId: Int, val castTime: Long, val comboCode: Int) : NetMsg()
     /** Defender -> attacker: how a projectile ended. outcome = Outcome.ordinal. */
     data class Impact(val projId: Int, val outcome: Int, val damage: Float, val newProjId: Int) : NetMsg()
     /** Host -> guest: authoritative HP. */
@@ -28,7 +29,7 @@ sealed class NetMsg {
         when (this) {
             is Hello -> { o.writeByte(T_HELLO); o.writeUTF(name); o.writeByte(robe); o.writeByte(glow); o.writeByte(level); o.writeShort(version) }
             is Start -> o.writeByte(T_START)
-            is Cast -> { o.writeByte(T_CAST); o.writeInt(projId); o.writeByte(spellId); o.writeLong(castTime); o.writeBoolean(combo) }
+            is Cast -> { o.writeByte(T_CAST); o.writeInt(projId); o.writeByte(spellId); o.writeLong(castTime); o.writeByte(comboCode) }
             is Impact -> { o.writeByte(T_IMPACT); o.writeInt(projId); o.writeByte(outcome); o.writeFloat(damage); o.writeInt(newProjId) }
             is HpSync -> { o.writeByte(T_HP); o.writeFloat(hostHp); o.writeFloat(guestHp) }
             is GameOver -> { o.writeByte(T_OVER); o.writeBoolean(hostWon) }
@@ -60,7 +61,7 @@ sealed class NetMsg {
             when (i.readUnsignedByte()) {
                 T_HELLO -> Hello(i.readUTF(), i.readUnsignedByte(), i.readUnsignedByte(), i.readUnsignedByte(), i.readUnsignedShort())
                 T_START -> Start
-                T_CAST -> Cast(i.readInt(), i.readUnsignedByte(), i.readLong(), i.readBoolean())
+                T_CAST -> Cast(i.readInt(), i.readUnsignedByte(), i.readLong(), i.readUnsignedByte())
                 T_IMPACT -> Impact(i.readInt(), i.readUnsignedByte(), i.readFloat(), i.readInt())
                 T_HP -> HpSync(i.readFloat(), i.readFloat())
                 T_OVER -> GameOver(i.readBoolean())

@@ -34,11 +34,29 @@ class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int) {
     /** Delayed HP shown by the "ghost" damage bar. */
     var ghostHp = DuelEngine.MAX_HP
 
+    // Named combo states.
+    /** Seconds this wizard's view is covered by a steam cloud. */
+    var steam = 0f
+    /** Fire raining on this wizard: seconds left, damage per second, time to the next tick. */
+    var firestorm = 0f
+    var firestormDps = 0f
+    var firestormTick = 0f
+    /** Sanctuary heal over time on this wizard. */
+    var sanctuary = 0f
+    var sanctuaryHps = 0f
+    var sanctuaryTick = 0f
+    /** Mirror wall: reflections left and seconds it lasts. */
+    var mirrorCharges = 0
+    var mirrorTime = 0f
+
     fun reset() {
         hp = DuelEngine.MAX_HP; ghostHp = hp; mana = DuelEngine.START_MANA
         shield = 0f; vortex = 0f; slow = 0f
         cooldowns.fill(0f); lastSpell = null; lastCastAt = -100f
         hitFlash = 0f; drawing = null; drawProgress = 0f
+        steam = 0f; firestorm = 0f; firestormDps = 0f; firestormTick = 0f
+        sanctuary = 0f; sanctuaryHps = 0f; sanctuaryTick = 0f
+        mirrorCharges = 0; mirrorTime = 0f
     }
 }
 
@@ -50,6 +68,12 @@ class Projectile(
     val duration: Float,
     val curve: Float,
     val reflected: Boolean,
+    /** Damage before [power] is applied. */
+    val baseDamage: Float = spell.damage,
+    /** Named combo carried by this projectile (only Shatter changes its impact). */
+    val combo: Combo? = null,
+    /** Strength of the carried combo (1 = normal). */
+    val comboK: Float = 1f,
 ) {
     var t = 0f
     /** Waiting for the remote peer to tell us how the impact went (network duels). */
@@ -61,8 +85,14 @@ class Projectile(
 
 /** Everything the scene needs to react to (visuals, sound, haptics, stats). */
 sealed class GameEvent {
-    class Cast(val side: Side, val spell: Spell, val combo: Boolean, val projectile: Projectile?) : GameEvent()
-    class Impact(val p: Projectile, val target: Side, val outcome: Outcome, val damage: Float, val reflection: Projectile?) : GameEvent()
+    /** [combo] = generic COMBO bonus, [named] = a named special combo. */
+    class Cast(val side: Side, val spell: Spell, val combo: Boolean, val projectile: Projectile?, val named: Combo? = null, val comboK: Float = 1f) : GameEvent()
+    class Impact(
+        val p: Projectile, val target: Side, val outcome: Outcome, val damage: Float, val reflection: Projectile?,
+        val shatter: Boolean = false,
+    ) : GameEvent()
+    /** Damage (firestorm) or healing (sanctuary) over time. */
+    class Tick(val side: Side, val amount: Float, val heal: Boolean) : GameEvent()
     class Healed(val side: Side, val amount: Float) : GameEvent()
     class Rejected(val spell: Spell, val reason: CastFail) : GameEvent()
     class Countdown(val n: Int) : GameEvent()
@@ -73,7 +103,8 @@ sealed class GameEvent {
 /** Network hooks (null in single player). */
 interface DuelNet {
     val isHost: Boolean
-    fun sendCast(projId: Int, spell: Spell, combo: Boolean)
+    /** [comboCode] = [Combo.NONE], [Combo.GENERIC] or a named [Combo.code]. */
+    fun sendCast(projId: Int, spell: Spell, comboCode: Int)
     fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int)
     fun sendHp(hostHp: Float, guestHp: Float)
     fun sendGameOver(hostWon: Boolean)
@@ -135,8 +166,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             return fail
         }
         val id = newId()
-        val (combo, _) = performCast(Side.ME, spell, id, elapsed = 0f)
-        net?.sendCast(id, spell, combo)
+        val code = performCast(Side.ME, spell, id, elapsed = 0f)
+        net?.sendCast(id, spell, code)
         return null
     }
 
@@ -148,10 +179,10 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     }
 
     /** A cast message from the remote peer. [elapsed] = estimated seconds since it was cast. */
-    fun remoteCast(projId: Int, spell: Spell, combo: Boolean, elapsed: Float) {
+    fun remoteCast(projId: Int, spell: Spell, comboCode: Int, elapsed: Float) {
         if (_phase.value == Phase.KO || _phase.value == Phase.OVER) return
         foe.mana = max(0f, foe.mana - if (spell == Spell.METEOR) foe.mana else spell.manaCost)
-        performCast(Side.FOE, spell, projId, elapsed, forcedCombo = combo)
+        performCast(Side.FOE, spell, projId, elapsed, forcedCode = comboCode)
     }
 
     private fun check(w: Wizard, spell: Spell, unlocked: Boolean): CastFail? {
@@ -164,17 +195,21 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         return null
     }
 
-    private fun performCast(side: Side, spell: Spell, id: Int, elapsed: Float, forcedCombo: Boolean? = null): Pair<Boolean, Projectile?> {
+    /** Applies a cast and returns its combo code ([Combo.NONE], [Combo.GENERIC] or a named code). */
+    private fun performCast(side: Side, spell: Spell, id: Int, elapsed: Float, forcedCode: Int? = null): Int {
         val w = wizard(side)
         if (side == Side.ME || net == null) {
             w.mana = if (spell == Spell.METEOR) 0f else w.mana - spell.manaCost
         }
-        val combo = forcedCombo ?: (w.lastSpell != null && w.lastSpell != spell && time - w.lastCastAt <= Spell.COMBO_WINDOW)
+        val prev = w.lastSpell
+        val recent = prev != null && prev != spell && time - w.lastCastAt <= Spell.COMBO_WINDOW
+        val named: Combo? = if (forcedCode != null) Combo.byCode(forcedCode) else if (recent) Combo.of(prev!!, spell) else null
+        val generic = if (forcedCode != null) forcedCode == Combo.GENERIC else recent && named == null
         w.lastSpell = spell
         w.lastCastAt = time
         w.cooldowns[spell.id] = spell.cooldown
         w.drawing = null
-        val power = if (combo) Spell.COMBO_MULTIPLIER else 1f
+        val power = if (generic) Spell.COMBO_MULTIPLIER else 1f
         var projectile: Projectile? = null
         when (spell) {
             Spell.SHIELD -> { w.shield = Spell.SHIELD_DURATION * power }
@@ -187,17 +222,51 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 hpChanged()
             }
             else -> {
+                var duration = spell.travelTime
+                if (named == Combo.SHATTER && spell == Spell.LIGHTNING) {
+                    // The lightning waits for our ice spike to land first, so the target is frozen.
+                    val ice = projectiles.filter { it.from == side && it.spell == Spell.ICE && !it.reflected }
+                        .maxOfOrNull { it.duration - it.t }
+                    if (ice != null) duration = max(duration, ice + 0.15f)
+                }
                 val p = Projectile(
-                    id, spell, side, power, spell.travelTime,
-                    (Random.nextFloat() - 0.5f) * 1.2f, reflected = false
+                    id, spell, side, power, duration,
+                    (Random.nextFloat() - 0.5f) * 1.2f, reflected = false,
+                    combo = if (named == Combo.SHATTER) named else null,
                 )
-                p.t = min(elapsed, spell.travelTime * 0.5f)
+                p.t = min(elapsed, duration * 0.5f)
                 projectiles.add(p)
                 projectile = p
             }
         }
-        events.add(GameEvent.Cast(side, spell, combo, projectile))
-        return combo to projectile
+        if (named != null) applyCombo(side, named, 1f)
+        events.add(GameEvent.Cast(side, spell, generic, projectile, named, 1f))
+        return named?.code ?: if (generic) Combo.GENERIC else Combo.NONE
+    }
+
+    /** Starts the lasting effect of a named combo cast by [side] with strength [k]. */
+    private fun applyCombo(side: Side, combo: Combo, k: Float) {
+        val w = wizard(side)
+        val target = wizard(side.other)
+        when (combo) {
+            Combo.STEAM -> target.steam = Combo.STEAM_TIME * k
+            Combo.SHATTER -> Unit // carried by the projectile
+            Combo.FIRESTORM -> {
+                target.firestorm = Combo.FIRESTORM_TIME
+                target.firestormDps = Combo.FIRESTORM_DPS * k
+                target.firestormTick = Combo.FIRESTORM_TICK
+            }
+            Combo.MIRROR -> {
+                w.mirrorCharges = if (k > 1f) Combo.MIRROR_CHARGES + 1 else Combo.MIRROR_CHARGES
+                w.mirrorTime = Combo.MIRROR_TIME
+            }
+            Combo.SANCTUARY -> {
+                w.sanctuary = Combo.SANCTUARY_TIME
+                w.sanctuaryHps = Combo.SANCTUARY_HPS * k
+                w.sanctuaryTick = Combo.SANCTUARY_TICK
+                w.shield = max(w.shield, Combo.SANCTUARY_TIME)
+            }
+        }
     }
 
     private fun newId(): Int { val id = nextId; nextId += 2; return id }
@@ -244,11 +313,16 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     }
 
     private fun tickWizards(dt: Float, regen: Boolean) {
-        for (w in arrayOf(me, foe)) {
+        for (side in Side.entries) {
+            val w = wizard(side)
             if (regen) {
                 val rate = MANA_REGEN * (if (w.slow > 0f) 0.5f else 1f)
                 w.mana = min(MAX_MANA, w.mana + rate * dt)
+                tickCombos(side, w, dt)
             }
+            w.steam = max(0f, w.steam - dt)
+            w.mirrorTime = max(0f, w.mirrorTime - dt)
+            if (w.mirrorTime <= 0f) w.mirrorCharges = 0
             w.shield = max(0f, w.shield - dt)
             w.vortex = max(0f, w.vortex - dt)
             w.slow = max(0f, w.slow - dt)
@@ -256,6 +330,31 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             for (i in w.cooldowns.indices) w.cooldowns[i] = max(0f, w.cooldowns[i] - dt)
             // The ghost bar lags behind, then drains.
             if (w.ghostHp > w.hp) w.ghostHp = max(w.hp, w.ghostHp - dt * 30f) else w.ghostHp = w.hp
+        }
+    }
+
+    /** Firestorm damage and sanctuary healing over time (both engines tick; the host is authoritative). */
+    private fun tickCombos(side: Side, w: Wizard, dt: Float) {
+        if (w.firestorm > 0f) {
+            w.firestorm -= dt
+            w.firestormTick -= dt
+            if (w.firestormTick <= 0f) {
+                w.firestormTick += Combo.FIRESTORM_TICK
+                val dmg = w.firestormDps * Combo.FIRESTORM_TICK * (if (w.shield > 0f) 0.5f else 1f)
+                applyDamage(side, dmg, flash = false)
+                events.add(GameEvent.Tick(side, dmg, heal = false))
+            }
+        }
+        if (w.sanctuary > 0f) {
+            w.sanctuary -= dt
+            w.sanctuaryTick -= dt
+            if (w.sanctuaryTick <= 0f) {
+                w.sanctuaryTick += Combo.SANCTUARY_TICK
+                val amount = w.sanctuaryHps * Combo.SANCTUARY_TICK
+                w.hp = min(MAX_HP, w.hp + amount)
+                events.add(GameEvent.Tick(side, amount, heal = true))
+                hpChanged()
+            }
         }
     }
 
@@ -291,14 +390,15 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     private fun resolve(p: Projectile) {
         val target = p.target
         val d = wizard(target)
-        val base = p.spell.damage * p.power
+        val base = p.baseDamage * p.power
         var reflection: Projectile? = null
         val outcome: Outcome
         var damage = 0f
-        if (d.vortex > 0f) {
-            d.vortex = 0f
+        var shatter = false
+        if ((d.mirrorCharges > 0 && d.mirrorTime > 0f) || d.vortex > 0f) {
+            if (d.mirrorCharges > 0 && d.mirrorTime > 0f) d.mirrorCharges-- else d.vortex = 0f
             outcome = Outcome.REFLECT
-            reflection = Projectile(newId(), p.spell, target, p.power, p.spell.travelTime * 0.85f, -p.curve, reflected = true)
+            reflection = Projectile(newId(), p.spell, target, p.power, p.spell.travelTime * 0.85f, -p.curve, reflected = true, baseDamage = p.baseDamage)
             projectiles.add(reflection)
         } else if (d.shield > 0f) {
             d.shield = 0f
@@ -311,17 +411,21 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             outcome = Outcome.HIT
             damage = base
             if (p.spell == Spell.ICE) d.slow = Spell.ICE_SLOW_DURATION
+            if (p.combo == Combo.SHATTER && d.slow > 0f) {
+                damage *= 1f + Combo.SHATTER_BONUS * p.comboK
+                shatter = true
+            }
         }
         applyDamage(target, damage)
-        events.add(GameEvent.Impact(p, target, outcome, damage, reflection))
+        events.add(GameEvent.Impact(p, target, outcome, damage, reflection, shatter))
         if (target == Side.ME && net != null) net.sendImpact(p.id, outcome, damage, reflection?.id ?: -1)
     }
 
-    private fun applyDamage(target: Side, damage: Float) {
+    private fun applyDamage(target: Side, damage: Float, flash: Boolean = true) {
         if (damage <= 0f) return
         val w = wizard(target)
         w.hp = max(0f, w.hp - damage)
-        w.hitFlash = 1f
+        if (flash) w.hitFlash = 1f else w.hitFlash = max(w.hitFlash, 0.35f)
         hpChanged()
     }
 
@@ -362,14 +466,15 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val spell = p?.spell ?: return
         var reflection: Projectile? = null
         if (outcome == Outcome.REFLECT && newProjId >= 0) {
-            reflection = Projectile(newProjId, spell, Side.FOE, p.power, spell.travelTime * 0.85f, -p.curve, reflected = true)
+            reflection = Projectile(newProjId, spell, Side.FOE, p.power, spell.travelTime * 0.85f, -p.curve, reflected = true, baseDamage = p.baseDamage)
             reflection.t = min(latency, reflection.duration * 0.5f)
             projectiles.add(reflection)
-            foe.vortex = 0f
+            if (foe.mirrorCharges > 0) foe.mirrorCharges-- else foe.vortex = 0f
         }
         if (outcome == Outcome.BLOCK || outcome == Outcome.PIERCE) foe.shield = 0f
         applyDamage(Side.FOE, damage)
-        events.add(GameEvent.Impact(p, Side.FOE, outcome, damage, reflection))
+        val shatter = outcome == Outcome.HIT && p.combo == Combo.SHATTER && damage > p.baseDamage * p.power * 1.2f
+        events.add(GameEvent.Impact(p, Side.FOE, outcome, damage, reflection, shatter))
         if (authoritative) checkKnockout()
     }
 

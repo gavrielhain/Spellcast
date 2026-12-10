@@ -16,7 +16,8 @@ import kotlin.random.Random
 /** Every sound in the game. All of them are synthesized in code, no audio files. */
 enum class Sfx {
     WHOOSH, FIRE_CAST, LIGHTNING, BOOM, BIG_BOOM, SHIELD_HUM, BLOCK, ICE, HEAL, VORTEX,
-    HIT, FIZZLE, COMBO, TICK, GONG, VICTORY, DEFEAT, CLICK, LEVEL_UP, REFLECT
+    HIT, FIZZLE, COMBO, TICK, GONG, VICTORY, DEFEAT, CLICK, LEVEL_UP, REFLECT,
+    COMBO_STEAM, COMBO_SHATTER, COMBO_FIRESTORM, COMBO_MIRROR, COMBO_SANCTUARY
 }
 
 /**
@@ -185,6 +186,11 @@ object SoundEngine {
         buffers[Sfx.CLICK] = chimes(floatArrayOf(1200f), 0f, 0.08f)
         buffers[Sfx.LEVEL_UP] = reverb(chimes(floatArrayOf(784f, 988f, 1175f, 1568f, 1976f, 2349f), 0.07f, 1.6f), 0.4f)
         buffers[Sfx.REFLECT] = mixOf(vortex(), clang(), 0.7f, 0.8f)
+        buffers[Sfx.COMBO_STEAM] = steamHiss()
+        buffers[Sfx.COMBO_SHATTER] = glassShatter()
+        buffers[Sfx.COMBO_FIRESTORM] = firestormRoar()
+        buffers[Sfx.COMBO_MIRROR] = mirrorShimmer()
+        buffers[Sfx.COMBO_SANCTUARY] = sanctuaryChoir()
         drone = ambientDrone()
         pen = penLoop()
     }
@@ -416,6 +422,113 @@ object SoundEngine {
             out[i] = out[i] * a + out[len - fade + i] * (1f - a)
         }
         return out
+    }
+
+    // ------------------------------------------------------------------
+    // Named combo sounds
+    // ------------------------------------------------------------------
+
+    /** A pressure-release hiss over a soft low rumble, swelling then fading. */
+    private fun steamHiss(): FloatArray {
+        val len = n(1.6f)
+        val out = FloatArray(len)
+        var prev = 0f
+        var low = 0f
+        for (i in 0 until len) {
+            val t = i.toFloat() / len
+            val nz = noise()
+            val high = nz - prev // crude high-pass: bright hiss
+            prev = nz
+            low += (noise() - low) * 0.02f
+            val swell = if (t < 0.12f) t / 0.12f else (1f - t).pow(1.4f)
+            out[i] = (high * 0.35f * (0.6f + 0.4f * sin(2 * PI * 13 * t).toFloat()) + low * 2.2f) * swell
+        }
+        return reverb(out, 0.35f)
+    }
+
+    /** Breaking glass: a sharp crack and a shower of bright detuned pings. */
+    private fun glassShatter(): FloatArray {
+        val len = n(1.3f)
+        val out = FloatArray(len)
+        for (i in 0 until n(0.04f)) out[i] += noise() * (1f - i.toFloat() / n(0.04f))
+        repeat(40) {
+            val start = n(Random.nextFloat().pow(2) * 0.7f)
+            val f = 2500f + Random.nextFloat() * 6000f
+            val dur = n(0.08f + Random.nextFloat() * 0.25f)
+            val a = 0.08f + Random.nextFloat() * 0.12f
+            for (k in 0 until dur) {
+                if (start + k >= len) break
+                val t = k.toFloat() / RATE
+                out[start + k] += (sin(2 * PI * f * t).toFloat() + 0.4f * sin(2 * PI * f * 2.76 * t).toFloat()) * exp(-t * 30f) * a
+            }
+        }
+        val zap = lightning()
+        for (i in 0 until min(len, zap.size)) out[i] += zap[i] * 0.35f
+        return reverb(out, 0.3f)
+    }
+
+    /** A roaring wall of fire: low band noise, dense crackle and a falling whoosh. */
+    private fun firestormRoar(): FloatArray {
+        val len = n(1.9f)
+        val out = FloatArray(len)
+        var low = 0f; var band = 0f
+        for (i in 0 until len) {
+            val t = i.toFloat() / len
+            val fc = 2f * sin(PI * (180f + 220f * sin(PI * t).toFloat()) / RATE).toFloat()
+            val high = noise() - low - 0.5f * band
+            band += fc * high; low += fc * band
+            out[i] = band * 1.4f * env(i, len, 0.1f, 1.2f)
+        }
+        val cr = crackle(1.9f, 90f, 0.55f)
+        val wh = whoosh(1.2f, 900f, 200f)
+        for (i in 0 until len) out[i] += cr[i] + (if (i < wh.size) wh[i] * 0.6f else 0f)
+        return reverb(boomTail(out), 0.3f)
+    }
+
+    private fun boomTail(x: FloatArray): FloatArray {
+        val b = boom(0.9f, 70f, 0.6f)
+        for (i in b.indices) if (i < x.size) x[i] += b[i] * 0.5f
+        return x
+    }
+
+    /** Shimmering bells with a slow chorus, like light bouncing between mirrors. */
+    private fun mirrorShimmer(): FloatArray {
+        val len = n(1.7f)
+        val out = FloatArray(len)
+        val freqs = floatArrayOf(1046f, 1318f, 1568f, 2093f)
+        for ((idx, f) in freqs.withIndex()) {
+            val start = n(idx * 0.06f)
+            for (k in 0 until len - start) {
+                val t = k.toFloat() / RATE
+                val decay = exp(-t * 2.4f)
+                val s = sin(2 * PI * f * t).toFloat() + sin(2 * PI * f * 1.007 * t).toFloat() + 0.5f * sin(2 * PI * f * 0.5 * t).toFloat()
+                out[start + k] += s * decay * min(1f, t / 0.01f) * 0.12f
+            }
+        }
+        val sw = vortex()
+        for (i in 0 until min(len, sw.size)) out[i] += sw[i] * 0.3f
+        return reverb(out, 0.5f)
+    }
+
+    /** A warm choir-like major chord with vibrato and soft bells. */
+    private fun sanctuaryChoir(): FloatArray {
+        val len = n(2.0f)
+        val out = FloatArray(len)
+        val freqs = floatArrayOf(261.6f, 329.6f, 392f, 523.3f, 659.3f)
+        for (i in 0 until len) {
+            val t = i.toFloat() / RATE
+            val vib = 1f + 0.004f * sin(2 * PI * 5.5 * t).toFloat()
+            var s = 0f
+            for ((k, f) in freqs.withIndex()) {
+                // Each voice: fundamental plus soft "vowel" partials.
+                val ph = 2 * PI * f * vib * t
+                s += (sin(ph).toFloat() + 0.35f * sin(2 * ph).toFloat() + 0.15f * sin(3 * ph).toFloat()) / (k + 2f)
+            }
+            out[i] = s * env(i, len, 0.25f, 1.3f) * 0.5f
+        }
+        val bells = chimes(floatArrayOf(1046f, 1318f, 1568f), 0.12f, 1.2f, soft = true)
+        for (i in bells.indices) if (i < len) out[i] += bells[i] * 0.6f
+        return reverb(out, 0.5f)
     }
 
     private fun mixOf(a: FloatArray, b: FloatArray, ga: Float, gb: Float): FloatArray {

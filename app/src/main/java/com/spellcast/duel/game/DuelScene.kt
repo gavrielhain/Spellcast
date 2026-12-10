@@ -87,6 +87,14 @@ class DuelScene(
     private var speech: String? = null
     private var speechLife = 0f
 
+    /** Named combos the player has already discovered, and a callback for new ones. */
+    var knownCombos: MutableSet<Combo> = HashSet()
+    var onComboDiscovered: ((Combo) -> Unit)? = null
+
+    private val smokePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    // Steam cloud puffs: (x, y) in 0..1, size factor and phase.
+    private val steamPuffs = Array(22) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), 0.7f + Random.nextFloat() * 0.6f, Random.nextFloat() * 6.28f) }
+
     init {
         ai?.onLine = { line -> speech = line; speechLife = 3f }
     }
@@ -202,6 +210,7 @@ class DuelScene(
             is GameEvent.Impact -> onImpact(e)
             is GameEvent.Healed -> onHealed(e)
             is GameEvent.Rejected -> onRejected(e)
+            is GameEvent.Tick -> onTick(e)
             is GameEvent.Countdown -> {
                 fx.addText(w / 2f, h * 0.5f, e.n.toString(), 0xFFFFE08A.toInt(), dp(110f), 0.9f, vy = 0f)
                 fx.addRing(w / 2f, h * 0.47f, dp(20f), dp(160f), 0xFFFFE08A.toInt(), 0.7f, dp(4f))
@@ -251,7 +260,10 @@ class DuelScene(
                 fx.addText(w / 2f, h * 0.45f, "מטאור!", 0xFFFF6A20.toInt(), dp(56f), 1.2f)
             }
         }
-        if (e.combo) {
+        val named = e.named
+        if (named != null) {
+            comboBurst(e.side, named, e.comboK)
+        } else if (e.combo) {
             val cy = if (e.side == Side.ME) h * 0.62f else h * 0.38f
             fx.addText(w / 2f, cy, "COMBO!", 0xFFFFD54A.toInt(), dp(60f), 1.3f, vy = -60f)
             fx.particles.burst(w / 2f, cy - dp(20f), 90, dp(600f), 0xFFFFD54A.toInt(), dp(9f), 0.9f)
@@ -259,6 +271,98 @@ class DuelScene(
             SoundEngine.play(Sfx.COMBO)
             screen.shake(dp(5f))
         }
+    }
+
+    /** The big moment of a named combo: glowing name, a unique burst, sound and haptics. */
+    private fun comboBurst(side: Side, c: Combo, k: Float) {
+        val cy = if (side == Side.ME) h * 0.6f else h * 0.4f
+        val cx = w / 2f
+        val ps = fx.particles
+        fx.addText(cx, cy, c.hebrewName + "!", c.color, dp(56f), 1.7f, vy = -40f)
+        fx.addRing(cx, cy - dp(16f), dp(20f), w * 0.55f, c.color, 0.8f, dp(8f))
+        fx.addRing(cx, cy - dp(16f), dp(10f), w * 0.35f, c.glow, 0.6f, dp(4f))
+        screen.shake(dp(9f))
+        SoundEngine.play(Sfx.COMBO, 0.6f)
+        when (c) {
+            Combo.STEAM -> {
+                SoundEngine.play(Sfx.COMBO_STEAM)
+                ps.smoke(cx, cy, 30, dp(70f), 0xFFB8C8D4.toInt(), 1.8f)
+                ps.burst(cx, cy, 120, dp(500f), 0xFFE6F2FA.toInt(), dp(18f), 1.2f, PK.GLOW, 0, -dp(40f))
+                screen.flash(0xFFE8F4FF.toInt(), 0.45f)
+            }
+            Combo.SHATTER -> {
+                SoundEngine.play(Sfx.COMBO_SHATTER, 0.8f)
+                ps.sparks(cx, cy, 120, dp(1400f), 0xFFE6FCFF.toInt(), dp(3f), 0.7f, dp(700f))
+                ps.burst(cx, cy, 70, dp(500f), c.color, dp(12f), 0.6f)
+                repeat(5) {
+                    val a = Random.nextFloat() * 6.283f
+                    fx.addBolt(cx, cy, cx + cos(a) * dp(150f), cy + sin(a) * dp(110f), 0xFFE6FCFF.toInt(), 0.3f, dp(2f))
+                }
+            }
+            Combo.FIRESTORM -> {
+                SoundEngine.play(Sfx.COMBO_FIRESTORM)
+                ps.burst(cx, cy, 220, dp(800f), 0xFFFFE070.toInt(), dp(18f), 1.0f, PK.FIRE, 0xFFFF2A10.toInt(), -dp(120f))
+                ps.sparks(cx, cy, 70, dp(1200f), 0xFFFFC040.toInt(), dp(3f), 0.8f)
+                screen.flash(0xFFFF6A20.toInt(), 0.4f)
+            }
+            Combo.MIRROR -> {
+                SoundEngine.play(Sfx.COMBO_MIRROR)
+                repeat(90) {
+                    val a = it / 90f * 6.283f
+                    ps.spawn(PK.SPARK, cx + cos(a) * dp(40f), cy + sin(a) * dp(40f), cos(a) * dp(700f), sin(a) * dp(700f),
+                        0.6f, dp(3f), dp(1f), 0xFFFFFFFF.toInt(), c.color, 3f, 0f)
+                }
+                ps.burst(cx, cy, 60, dp(300f), c.color, dp(14f), 0.8f)
+            }
+            Combo.SANCTUARY -> {
+                SoundEngine.play(Sfx.COMBO_SANCTUARY)
+                repeat(140) {
+                    ps.spawn(PK.GLOW, cx + rnd(dp(140f)), cy + dp(60f) + rnd(dp(30f)), rnd(dp(20f)), -dp(200f + Random.nextFloat() * 300f),
+                        1.2f, dp(10f), dp(2f), c.color, c.glow, 0.5f, 0f)
+                }
+                screen.flash(0xFFFFF0C0.toInt(), 0.35f)
+            }
+        }
+        if (side == Side.ME) {
+            Haptics.combo(c)
+            if (knownCombos.add(c)) {
+                fx.addText(cx, cy + dp(44f), "צירוף חדש נחשף בספר הלחשים!", 0xFFFFD54A.toInt(), dp(18f), 2.2f, vy = -20f, pop = false)
+                onComboDiscovered?.invoke(c)
+            }
+        }
+    }
+
+    private fun onTick(e: GameEvent.Tick) {
+        target(e.side, pos)
+        val ox = rnd(dp(50f))
+        if (e.heal) {
+            fx.addText(pos[0] + dp(50f) + ox, pos[1] - dp(40f), "+${e.amount.toInt()}", Combo.SANCTUARY.color, dp(20f), 0.9f, pop = false)
+        } else {
+            fx.addText(pos[0] + ox, pos[1] - dp(50f), "-${e.amount.toInt()}", 0xFFFF8A3D.toInt(), dp(22f), 0.9f, pop = false)
+            if (e.side == Side.ME) { screen.shake(dp(3f)); Haptics.hitDealt() }
+        }
+    }
+
+    /** Glass breaking: shards with gravity, crack lines and a cold flash. */
+    private fun shatterBurst(x: Float, y: Float) {
+        val ps = fx.particles
+        repeat(110) {
+            val a = Random.nextFloat() * 6.283f
+            val sp = dp(300f + Random.nextFloat() * 1100f)
+            ps.spawn(PK.SPARK, x, y, cos(a) * sp, sin(a) * sp - dp(200f), 0.5f + Random.nextFloat() * 0.6f,
+                dp(2f + Random.nextFloat() * 3f), dp(1f), 0xFFFFFFFF.toInt(), Combo.SHATTER.color, 1.5f, dp(1600f))
+        }
+        ps.burst(x, y, 60, dp(260f), Combo.SHATTER.glow, dp(16f), 0.5f)
+        repeat(7) {
+            val a = Random.nextFloat() * 6.283f
+            val r = dp(60f + Random.nextFloat() * 90f)
+            fx.addBolt(x, y, x + cos(a) * r, y + sin(a) * r, 0xFFFFFFFF.toInt(), 0.45f, dp(1.6f), dp(18f))
+        }
+        fx.addRing(x, y, dp(10f), dp(200f), Combo.SHATTER.color, 0.5f, dp(6f))
+        fx.addText(x, y - dp(100f), "ניפוץ!", Combo.SHATTER.color, dp(40f), 1.2f)
+        screen.flash(0xFFDFFBFF.toInt(), 0.55f)
+        screen.shake(dp(14f))
+        SoundEngine.play(Sfx.COMBO_SHATTER)
     }
 
     private fun onHealed(e: GameEvent.Healed) {
@@ -320,6 +424,7 @@ class DuelScene(
                 }
             }
             Outcome.HIT -> {
+                if (e.shatter) shatterBurst(x, y)
                 hitBurst(spell, x, y, if (e.p.power > 1f) 1.3f else 1f)
                 damageText(x, y, e.damage, "")
                 hitFeedback(onMe, e.damage, spell)
@@ -478,6 +583,35 @@ class DuelScene(
             if (wz.vortex > 0f && Random.nextFloat() < dt * 40f) {
                 target(side, pos); swirl(pos[0], pos[1], Spell.VORTEX.color, 2)
             }
+            if (wz.firestorm > 0f) fireRain(side, dt)
+            if (wz.sanctuary > 0f && Random.nextFloat() < dt * 50f) {
+                target(side, pos)
+                val spread = if (side == Side.ME) w * 0.35f else dp(70f)
+                fx.particles.spawn(PK.GLOW, pos[0] + rnd(spread), pos[1] + dp(20f), rnd(dp(10f)), -dp(90f + Random.nextFloat() * 120f),
+                    1.0f, dp(7f), dp(1.5f), Combo.SANCTUARY.color, Combo.SANCTUARY.glow, 0.3f, 0f)
+            }
+        }
+    }
+
+    /** Fire drops falling from above onto a wizard under a firestorm. */
+    private fun fireRain(side: Side, dt: Float) {
+        target(side, pos)
+        val spread = if (side == Side.ME) w * 0.42f else dp(110f)
+        val groundY = pos[1] + if (side == Side.ME) dp(10f) else dp(40f)
+        val n = max(1, (dt * 90f).toInt())
+        repeat(n) {
+            val x = pos[0] + rnd(spread)
+            val y0 = groundY - dp(260f + Random.nextFloat() * 200f)
+            val vy = dp(900f + Random.nextFloat() * 300f)
+            val life = (groundY - y0) / vy
+            fx.particles.spawn(PK.FIRE, x, y0, dp(60f), vy, life, dp(11f), dp(6f), 0xFFFFE070.toInt(), 0xFFFF3010.toInt(), 0f, 0f)
+            // A bright streak so the falling drops read clearly.
+            fx.particles.spawn(PK.SPARK, x, y0, dp(60f), vy, life, dp(3f), dp(2f), 0xFFFFC850.toInt(), 0xFFFF5020.toInt(), 0f, 0f)
+        }
+        target(side, pos)
+        if (Random.nextFloat() < dt * 8f) fx.particles.smoke(pos[0] + rnd(spread), groundY - dp(20f), 1, dp(40f), 0xFF3A1A12.toInt(), 1.4f)
+        if (Random.nextFloat() < dt * 25f) {
+            fx.particles.burst(pos[0] + rnd(spread), groundY, 8, dp(160f), 0xFFFFB040.toInt(), dp(9f), 0.4f, PK.FIRE, 0xFFFF2A10.toInt(), -dp(100f))
         }
     }
 
@@ -523,6 +657,7 @@ class DuelScene(
 
         drawProjectiles(canvas)
         fx.drawOver(canvas)
+        drawComboStates(canvas)
         input.draw(canvas, me.glow, dp(5f))
         input.drawHandCursor(canvas, me.glow, density, add)
         canvas.restore()
@@ -618,6 +753,81 @@ class DuelScene(
         }
     }
 
+    /** Steam clouds, mirror walls and sanctuary halos. */
+    private fun drawComboStates(canvas: Canvas) {
+        val me = engine.me
+        val foe = engine.foe
+        // Sanctuary: golden halo pillars.
+        for (side in Side.entries) {
+            val wz = engine.wizard(side)
+            if (wz.sanctuary <= 0f) continue
+            target(side, pos)
+            val a = min(1f, wz.sanctuary / 0.5f) * (0.75f + 0.25f * sin(time * 5f))
+            val r = if (side == Side.ME) w * 0.4f else dp(80f)
+            WizardArt.glowSprite(canvas, pos[0], pos[1] - dp(30f), r, Combo.SANCTUARY.color, 0.22f * a)
+            addStroke.strokeWidth = dp(2.5f)
+            addStroke.color = ParticleSystem.withAlpha(Combo.SANCTUARY.glow, 0.6f * a)
+            rect.set(pos[0] - r * 0.8f, pos[1] - r * 0.18f, pos[0] + r * 0.8f, pos[1] + r * 0.18f)
+            canvas.drawOval(rect, addStroke)
+        }
+        // Mirror walls: a faceted crystal arc with a sweeping glint, one gem per charge left.
+        for (side in Side.entries) {
+            val wz = engine.wizard(side)
+            if (wz.mirrorCharges <= 0 || wz.mirrorTime <= 0f) continue
+            val a = min(1f, wz.mirrorTime / 0.5f) * (0.8f + 0.2f * sin(time * 7f))
+            val c = Combo.MIRROR.color
+            val cx: Float; val cy: Float; val rx: Float; val ry: Float; val start: Float; val sweep: Float
+            if (side == Side.ME) { cx = meX; cy = meY + dp(30f); rx = w * 0.72f; ry = dp(260f); start = 200f; sweep = 140f }
+            else { cx = foeX; cy = foeY + dp(5f); rx = dp(125f); ry = dp(125f); start = 0f; sweep = 360f }
+            rect.set(cx - rx, cy - ry, cx + rx, cy + ry)
+            addStroke.strokeWidth = dp(18f)
+            addStroke.color = ParticleSystem.withAlpha(c, 0.14f * a)
+            canvas.drawArc(rect, start, sweep, false, addStroke)
+            addStroke.strokeWidth = dp(3f)
+            addStroke.color = ParticleSystem.withAlpha(Combo.MIRROR.glow, 0.85f * a)
+            canvas.drawArc(rect, start, sweep, false, addStroke)
+            rect.inset(dp(9f), dp(9f))
+            addStroke.strokeWidth = dp(1.5f)
+            addStroke.color = ParticleSystem.withAlpha(c, 0.6f * a)
+            canvas.drawArc(rect, start, sweep, false, addStroke)
+            // Facet lines across the band.
+            val facets = if (side == Side.ME) 12 else 16
+            for (i in 0..facets) {
+                val ang = Math.toRadians((start + sweep * i / facets).toDouble())
+                val x0 = cx + cos(ang).toFloat() * (rx - dp(9f)); val y0 = cy + sin(ang).toFloat() * (ry - dp(9f))
+                val x1 = cx + cos(ang).toFloat() * (rx + dp(4f)); val y1 = cy + sin(ang).toFloat() * (ry + dp(4f))
+                canvas.drawLine(x0, y0, x1, y1, addStroke)
+            }
+            // Glint travelling along the arc.
+            val g = Math.toRadians((start + sweep * ((time * 0.7f) % 1f)).toDouble())
+            WizardArt.glowSprite(canvas, cx + cos(g).toFloat() * rx, cy + sin(g).toFloat() * ry, dp(36f), 0xFFFFFFFF.toInt(), 0.7f * a)
+            // Gems = charges left.
+            for (i in 0 until wz.mirrorCharges) {
+                val ga = Math.toRadians((start + sweep * (if (side == Side.ME) 0.5f + (i - (wz.mirrorCharges - 1) / 2f) * 0.08f else 0.75f + i * 0.06f)).toDouble())
+                val gx = cx + cos(ga).toFloat() * rx; val gy = cy + sin(ga).toFloat() * ry
+                WizardArt.glowSprite(canvas, gx, gy, dp(16f), c, 0.95f * a)
+                add.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), a)
+                canvas.drawCircle(gx, gy, dp(3.5f), add)
+            }
+        }
+        // Steam on the opponent: a small cloud around them.
+        if (foe.steam > 0f) drawSteam(canvas, foeX, foeY, dp(170f), dp(150f), min(1f, foe.steam / 0.6f) * 0.7f)
+        // Steam on me: a thick cloud over the whole arena that hides incoming spells.
+        if (me.steam > 0f) drawSteam(canvas, w / 2f, h * 0.45f, w * 0.75f, h * 0.36f, min(1f, me.steam / 0.6f))
+    }
+
+    private fun drawSteam(canvas: Canvas, cx: Float, cy: Float, rx: Float, ry: Float, alpha: Float) {
+        if (alpha <= 0f) return
+        for ((i, p) in steamPuffs.withIndex()) {
+            val px = cx + (p[0] - 0.5f) * 2f * rx + sin(time * 0.6f + p[3]) * rx * 0.08f
+            val py = cy + (p[1] - 0.5f) * 2f * ry + cos(time * 0.4f + p[3]) * ry * 0.06f
+            val r = (rx * 0.55f) * p[2]
+            smokePaint.color = ParticleSystem.withAlpha(if (i % 3 == 0) 0xFFF2F7FA.toInt() else 0xFFC4D2DC.toInt(), alpha * 0.85f)
+            rect.set(px - r, py - r * 0.8f, px + r, py + r * 0.8f)
+            canvas.drawBitmap(FxAssets.puff, null, rect, smokePaint)
+        }
+    }
+
     private val icePath = android.graphics.Path()
     private fun drawIceSpike(canvas: Canvas, p: Projectile, x: Float, y: Float) {
         // Point the spike along its direction of travel.
@@ -705,6 +915,12 @@ class DuelScene(
             paint.style = Paint.Style.FILL
             text.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), a)
             canvas.drawText(sp, w / 2f, cy - dp(1f), text)
+        }
+
+        if (me.steam > 0f) {
+            text.textSize = dp(15f)
+            text.color = 0xCCFFFFFF.toInt()
+            canvas.drawText("ענן קיטור! אי אפשר לראות את הלחשים של היריב", w / 2f, h * 0.7f, text)
         }
 
         // Input hint.

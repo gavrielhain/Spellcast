@@ -26,6 +26,10 @@ enum class Difficulty(
 
     val spells: List<Spell>
         get() = Spell.entries.filter { it.unlockLevel <= level }
+
+    /** Chance to follow a spell with its partner for a named combo (medium and hard only). */
+    val namedComboChance: Float
+        get() = when (this) { EASY -> 0f; MEDIUM -> 0.25f; HARD -> 0.4f }
 }
 
 /** Personality lines in Hebrew, per difficulty. */
@@ -98,11 +102,13 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) {
         if (!saidLowHp && foe.hp < 30f) { saidLowHp = true; say(AiLines.Moment.LOW_HP, force = true) }
 
         // Notice new incoming projectiles and maybe plan a defense.
+        // A steam cloud on the AI hides incoming spells: it reacts later and less often.
+        val blinded = foe.steam > 0f
         for (p in engine.incoming(Side.FOE)) {
             if (seen.add(p.id)) {
-                val chance = difficulty.defendChance * (if (p.spell == Spell.METEOR) 1.2f else 1f)
+                val chance = difficulty.defendChance * (if (p.spell == Spell.METEOR) 1.2f else 1f) * (if (blinded) 0.5f else 1f)
                 if (Random.nextFloat() < chance) {
-                    val react = difficulty.reactMin + Random.nextFloat() * (difficulty.reactMax - difficulty.reactMin)
+                    val react = (difficulty.reactMin + Random.nextFloat() * (difficulty.reactMax - difficulty.reactMin)) * (if (blinded) 2.2f else 1f)
                     pendingDefense.add(react to p.id)
                 }
             }
@@ -123,9 +129,13 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) {
                 drawing = null
                 foe.drawing = null
                 if (!engine.castFoe(s)) think = 0.4f
-                else if (s.isProjectile && Random.nextFloat() < difficulty.comboChance) {
-                    // Chain a different attack inside the combo window.
-                    chooseAttack(exclude = s)?.let { startDrawing(it) }
+                else {
+                    val partner = comboPartner(s)
+                    if (partner != null) startDrawing(partner)
+                    else if (s.isProjectile && Random.nextFloat() < difficulty.comboChance) {
+                        // Chain a different attack inside the combo window.
+                        chooseAttack(exclude = s)?.let { startDrawing(it) }
+                    }
                 }
             }
             return
@@ -160,6 +170,20 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) {
         drawTotal = base / difficulty.drawSpeed * (if (urgent) 0.8f else 1f)
         foe.drawing = spell
         foe.drawProgress = 0f
+    }
+
+    /** Picks the second half of a named combo after [first], or null. */
+    private fun comboPartner(first: Spell): Spell? {
+        if (Random.nextFloat() >= difficulty.namedComboChance) return null
+        val options = when (first) {
+            Spell.FIREBALL -> listOf(Spell.ICE, Spell.LIGHTNING)
+            Spell.ICE -> listOf(Spell.LIGHTNING)
+            Spell.LIGHTNING -> listOf(Spell.FIREBALL, Spell.ICE)
+            Spell.SHIELD -> listOf(Spell.VORTEX)
+            Spell.HEAL -> listOf(Spell.SHIELD)
+            else -> emptyList()
+        }.filter { usable(it) }
+        return options.randomOrNull()
     }
 
     private fun usable(s: Spell): Boolean {

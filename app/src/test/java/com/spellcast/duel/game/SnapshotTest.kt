@@ -68,6 +68,39 @@ class SnapshotTest {
     }
 
     @Test
+    fun comboMoments() {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val engine = DuelEngine(
+            Wizard("גבריאל", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 30),
+            Wizard("אלדרה", Difficulty.MEDIUM.robe, Difficulty.MEDIUM.glow, 30),
+        )
+        val scene = DuelScene(context, engine, null, CastingSetup(null, InputMode.TOUCH), 30, false, {})
+        fun run(frames: Int) = repeat(frames) { scene.update(1f / 60f, w, h) }
+        fun shot(name: String) { canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR); scene.draw(canvas, w, h); save(bmp, name) }
+        fun refill() { engine.me.mana = 100f; engine.foe.mana = 100f; engine.me.cooldowns.fill(0f); engine.foe.cooldowns.fill(0f) }
+        run(220)
+        refill()
+        engine.castLocal(Spell.FIREBALL, true); run(10); engine.castLocal(Spell.LIGHTNING, true)
+        run(12); shot("20_firestorm_cast")
+        run(60); shot("21_firestorm_rain")
+        refill()
+        engine.castFoe(Spell.FIREBALL); run(10); engine.castFoe(Spell.ICE)
+        run(20); shot("22_steam_on_me")
+        run(200); refill()
+        engine.castLocal(Spell.SHIELD, true); run(10); engine.castLocal(Spell.VORTEX, true)
+        engine.castFoe(Spell.HEAL); run(10); engine.castFoe(Spell.SHIELD)
+        run(30); shot("23_mirror_and_sanctuary")
+        run(200); refill()
+        engine.castLocal(Spell.ICE, true); run(10); engine.castLocal(Spell.LIGHTNING, true)
+        run(80); shot("24_shatter")
+        run(8); shot("25_shatter_later")
+    }
+
+    @Test
     fun trainingAndMenu() {
         val dm = context.resources.displayMetrics
         val w = dm.widthPixels

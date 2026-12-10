@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import com.spellcast.duel.game.Combo
 import com.spellcast.duel.game.Spell
 
 /** A distinct vibration pattern for every spell and for hits. */
@@ -33,6 +34,15 @@ object Haptics {
         Spell.VORTEX -> wave(longArrayOf(0, 40, 40, 40, 40, 60), intArrayOf(0, 50, 100, 150, 210, 255))
         Spell.HEAL -> wave(longArrayOf(0, 40, 90, 60), intArrayOf(0, 70, 0, 110))
         Spell.METEOR -> wave(longArrayOf(0, 120, 60, 320), intArrayOf(0, 200, 0, 255))
+    }
+
+    /** Named combos get longer, stronger patterns than single spells. */
+    fun combo(c: Combo) = when (c) {
+        Combo.STEAM -> wave(longArrayOf(0, 200, 60, 160, 60, 120), intArrayOf(0, 90, 0, 150, 0, 220))
+        Combo.SHATTER -> wave(longArrayOf(0, 25, 20, 25, 20, 25, 30, 180), intArrayOf(0, 255, 0, 255, 0, 255, 0, 255))
+        Combo.FIRESTORM -> wave(longArrayOf(0, 60, 30, 60, 30, 60, 30, 260), intArrayOf(0, 200, 0, 230, 0, 255, 0, 255))
+        Combo.MIRROR -> wave(longArrayOf(0, 40, 40, 40, 40, 40, 40, 200), intArrayOf(0, 120, 0, 180, 0, 230, 0, 255))
+        Combo.SANCTUARY -> wave(longArrayOf(0, 150, 80, 150, 80, 250), intArrayOf(0, 80, 0, 140, 0, 200))
     }
 
     fun hitTaken(heavy: Boolean) =

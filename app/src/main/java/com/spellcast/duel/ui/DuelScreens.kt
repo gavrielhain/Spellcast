@@ -181,7 +181,10 @@ private fun duelScene(
         context, engine, ai, casting, profile.level, profile.debug,
         onCastAttempt = { spell -> scope.launch { AppGraph.repo.recordCast(spell) } },
         latencyMs = { nearby?.rttMs?.value ?: -1 },
-    )
+    ).apply {
+        knownCombos = profile.discoveredCombos.toMutableSet()
+        onComboDiscovered = { c -> scope.launch { AppGraph.repo.discoverCombo(c) } }
+    }
 }
 
 /** Camera + arena + any overlays. */
@@ -282,7 +285,7 @@ private fun PauseButton(onClick: () -> Unit) {
 
 private class NearbyBridge(private val n: NearbyDuel) : DuelNet {
     override val isHost: Boolean get() = n.isHost
-    override fun sendCast(projId: Int, spell: Spell, combo: Boolean) = n.send(NetMsg.Cast(projId, spell.id, n.now(), combo))
+    override fun sendCast(projId: Int, spell: Spell, comboCode: Int) = n.send(NetMsg.Cast(projId, spell.id, n.now(), comboCode))
     override fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int) =
         n.send(NetMsg.Impact(projId, outcome.ordinal, damage, newProjId))
     override fun sendHp(hostHp: Float, guestHp: Float) = n.send(NetMsg.HpSync(hostHp, guestHp))
@@ -337,7 +340,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     DisposableEffect(nearby) {
         nearby.listener = { msg ->
             when (msg) {
-                is NetMsg.Cast -> Spell.byId(msg.spellId)?.let { engine.remoteCast(msg.projId, it, msg.combo, nearby.elapsedSince(msg.castTime)) }
+                is NetMsg.Cast -> Spell.byId(msg.spellId)?.let { engine.remoteCast(msg.projId, it, msg.comboCode, nearby.elapsedSince(msg.castTime)) }
                 is NetMsg.Impact -> engine.remoteImpact(msg.projId, Outcome.entries[msg.outcome.coerceIn(0, Outcome.entries.size - 1)], msg.damage, msg.newProjId, nearby.oneWaySeconds)
                 is NetMsg.HpSync -> engine.remoteHp(msg.hostHp, msg.guestHp)
                 is NetMsg.GameOver -> engine.remoteGameOver(iWon = !msg.hostWon)
@@ -372,6 +375,22 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
             },
             onExit = onExit,
         )
+        val peerVersion = peer?.version
+        if (peerVersion != null && peerVersion != NearbyDuel.PROTOCOL_VERSION) {
+            LaunchedEffect(Unit) { engine.paused = true }
+            Box(Modifier.fillMaxSize().background(Color(0xE005020C)), contentAlignment = Alignment.Center) {
+                Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.red) {
+                    Text("גרסאות שונות", style = glowStyle(Palette.red, 30), modifier = Modifier.fillMaxWidth())
+                    VerticalSpace(10.dp)
+                    Text(
+                        "לשני הטלפונים יש גרסאות שונות של Spellcast. עדכנו את שניהם לגרסה האחרונה מעמוד ההורדה ונסו שוב.",
+                        color = Palette.text, fontSize = 15.sp,
+                    )
+                    VerticalSpace(18.dp)
+                    MagicButton("חזרה לתפריט", color = Palette.violet, height = 52.dp, onClick = onExit)
+                }
+            }
+        }
         if (peerPaused && link is LinkState.Connected) {
             Box(Modifier.fillMaxSize().background(Color(0x9905020C)), contentAlignment = Alignment.Center) {
                 Text("${engine.foe.name} יצא לרגע מהמשחק...\nממתין שיחזור", style = glowStyle(Palette.cyan, 22))

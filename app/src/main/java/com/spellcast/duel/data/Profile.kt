@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.spellcast.duel.game.Combo
 import com.spellcast.duel.game.Spell
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -44,6 +45,8 @@ data class Profile(
     val haptics: Boolean = true,
     val debug: Boolean = false,
     val created: Boolean = false,
+    /** Named combos the player has performed at least once (shown in the combo book). */
+    val discoveredCombos: Set<Combo> = emptySet(),
 ) {
     val level: Int get() = Progression.levelForXp(xp)
     val robeColor: Int get() = WizardColors.robes[robe.coerceIn(0, WizardColors.robes.lastIndex)]
@@ -100,6 +103,7 @@ class ProfileRepository(private val context: Context) {
         val HAPTICS = booleanPreferencesKey("haptics")
         val DEBUG = booleanPreferencesKey("debug")
         val CREATED = booleanPreferencesKey("created")
+        val COMBOS = stringPreferencesKey("discovered_combos")
     }
 
     val profile: Flow<Profile> = context.dataStore.data.map { p ->
@@ -119,6 +123,7 @@ class ProfileRepository(private val context: Context) {
             haptics = p[K.HAPTICS] ?: true,
             debug = p[K.DEBUG] ?: false,
             created = p[K.CREATED] ?: false,
+            discoveredCombos = decodeCombos(p[K.COMBOS]),
         )
     }
 
@@ -163,6 +168,14 @@ class ProfileRepository(private val context: Context) {
             it[K.COUNTS] = counts.entries.joinToString(",") { e -> "${e.key}:${e.value}" }
         }
     }
+
+    suspend fun discoverCombo(c: Combo) = context.dataStore.edit {
+        val set = decodeCombos(it[K.COMBOS]) + c
+        it[K.COMBOS] = set.joinToString(",") { x -> x.name }
+    }
+
+    private fun decodeCombos(s: String?): Set<Combo> =
+        s?.split(",")?.mapNotNull { name -> runCatching { Combo.valueOf(name) }.getOrNull() }?.toSet() ?: emptySet()
 
     private fun decodeCounts(s: String?): Map<Int, Int> {
         if (s.isNullOrBlank()) return emptyMap()

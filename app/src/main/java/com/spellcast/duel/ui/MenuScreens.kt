@@ -60,6 +60,7 @@ import com.spellcast.duel.data.Profile
 import com.spellcast.duel.data.Progression
 import com.spellcast.duel.data.WizardColors
 import com.spellcast.duel.fx.WizardArt
+import com.spellcast.duel.game.Combo
 import com.spellcast.duel.game.Difficulty
 import com.spellcast.duel.game.MenuScene
 import com.spellcast.duel.game.Spell
@@ -245,13 +246,50 @@ fun SpellbookScreen(profile: Profile, onBack: () -> Unit) {
                 }
                 item {
                     Panel(Modifier.fillMaxWidth(), border = Palette.gold) {
-                        Text("COMBO!", style = glowStyle(Palette.gold, 22))
+                        Text(ltr("COMBO!"), style = glowStyle(Palette.gold, 22))
                         Text("שני לחשים שונים תוך 1.5 שניות = הלחש השני חזק ב־35%.", color = Palette.text, fontSize = 14.sp)
                     }
-                    VerticalSpace(24.dp)
                 }
+                item {
+                    VerticalSpace(8.dp)
+                    Text("ספר הצירופים", style = glowStyle(Palette.gold, 26), modifier = Modifier.fillMaxWidth())
+                    Text(
+                        "צמדים מיוחדים של שני לחשים שונים תוך 1.5 שניות. " + ltr("${profile.discoveredCombos.size}/${Combo.entries.size}") + " התגלו.",
+                        color = Palette.dim, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    )
+                }
+                items(Combo.entries) { c -> ComboCard(c, c in profile.discoveredCombos) }
+                item { VerticalSpace(24.dp) }
             }
         }
+    }
+}
+
+@Composable
+private fun ComboCard(c: Combo, discovered: Boolean) {
+    Panel(Modifier.fillMaxWidth(), border = if (discovered) Color(c.color) else Palette.panelBorder) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (discovered) {
+                RuneIcon(c.a, Modifier.size(52.dp))
+                Text("+", style = glowStyle(Color(c.color), 24))
+                RuneIcon(c.b, Modifier.size(52.dp))
+            } else {
+                Text("?  +  ?", style = glowStyle(Palette.dim, 26))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (discovered) c.hebrewName else "???", style = glowStyle(if (discovered) Color(c.color) else Palette.dim, 22).copy(textAlign = TextAlign.Start))
+                Text(
+                    if (discovered) "${c.a.hebrewName} + ${c.b.hebrewName}" else "צירוף שעוד לא גילית",
+                    color = Palette.text, fontSize = 14.sp,
+                )
+            }
+        }
+        VerticalSpace(6.dp)
+        Text(
+            if (discovered) c.description else "הטל שני לחשים שונים ברצף מהיר כדי לגלות אותו.",
+            color = if (discovered) Palette.text else Palette.dim, fontSize = 14.sp,
+        )
     }
 }
 
