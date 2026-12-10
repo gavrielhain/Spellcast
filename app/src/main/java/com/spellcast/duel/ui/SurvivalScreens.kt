@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.game.MatchMode
+import com.spellcast.duel.game.MatchReport
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -161,6 +163,9 @@ fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
         if (engine.phase.value != Phase.OVER) { paused = true; engine.paused = true }
     }
     DuelFrame(engine, scene, casting) {
+        ReportMatch(engine) { won, sec ->
+            MatchReport.of(MatchMode.SURVIVAL, won, engine.me.hp / engine.me.maxHp, sec, scene.stats).copy(waves = director.wavesSurvived, kills = director.kills, score = director.score)
+        }
         val choice by director.choice.collectAsState()
         val phase by engine.phase.collectAsState()
         choice?.let { UpgradeChoice(director, it) }

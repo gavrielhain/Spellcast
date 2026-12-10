@@ -3,6 +3,9 @@ package com.spellcast.duel.ui
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,6 +28,7 @@ import com.spellcast.duel.game.Boss
 import com.spellcast.duel.game.BossDifficulty
 import com.spellcast.duel.game.Difficulty
 import com.spellcast.duel.net.NearbyDuel
+import kotlinx.coroutines.launch
 
 /** App-wide singletons. */
 object AppGraph {
@@ -34,6 +38,16 @@ object AppGraph {
 
     fun init(context: Context) {
         if (!::repo.isInitialized) repo = ProfileRepository(context.applicationContext)
+    }
+
+    /** Daily challenge progress made by a match (shown as a banner over any screen). */
+    val dailyEvents = kotlinx.coroutines.flow.MutableSharedFlow<com.spellcast.duel.data.ProfileRepository.DailyOutcome>(extraBufferCapacity = 8)
+
+    /** Counts a finished match toward today's challenge (outlives the screen). */
+    fun report(r: com.spellcast.duel.game.MatchReport) {
+        kotlinx.coroutines.MainScope().launch {
+            repo.reportMatch(r)?.let { dailyEvents.tryEmit(it) }
+        }
     }
 
     fun nearby(context: Context): NearbyDuel =
@@ -56,6 +70,7 @@ sealed class Screen {
     object BossRush : Screen()
     object SurvivalLobby : Screen()
     object Survival : Screen()
+    object Daily : Screen()
     data class BossFight(val boss: Boss, val difficulty: BossDifficulty = BossDifficulty.NORMAL) : Screen()
 }
 
@@ -85,6 +100,7 @@ fun AppRoot() {
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         SpellcastTheme {
+          Box(Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = nav.current,
                 transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(250)) },
@@ -111,6 +127,15 @@ fun AppRoot() {
                     Screen.BossRush -> BossRushScreen(profile, onExit = { nav.back() })
                     Screen.SurvivalLobby -> SurvivalLobbyScreen(profile, onBack = { nav.back() }, onStart = { nav.push(Screen.Survival) })
                     Screen.Survival -> SurvivalScreen(profile, onExit = { nav.back() })
+                    Screen.Daily -> DailyScreen(profile, onBack = { nav.back() }) { goal ->
+                        nav.push(
+                            when (goal) {
+                                com.spellcast.duel.game.ChallengeGoal.SURVIVAL -> Screen.SurvivalLobby
+                                com.spellcast.duel.game.ChallengeGoal.CAMPAIGN -> Screen.Campaign
+                                else -> Screen.AiSelect
+                            }
+                        )
+                    }
                     is Screen.BossFight -> BossFightScreen(
                         profile, screen.boss, screen.difficulty,
                         onExit = { nav.back() },
@@ -118,6 +143,8 @@ fun AppRoot() {
                     )
                 }
             }
+            DailyToast()
+          }
         }
     }
 }

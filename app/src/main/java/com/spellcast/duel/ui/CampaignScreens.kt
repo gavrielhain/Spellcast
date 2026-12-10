@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.game.MatchMode
+import com.spellcast.duel.game.MatchReport
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -471,6 +473,7 @@ fun BossFightScreen(
         if (engine.phase.value != Phase.OVER) { paused = true; engine.paused = true }
     }
     DuelFrame(engine, scene, casting) {
+        ReportMatch(engine) { won, sec -> MatchReport.of(MatchMode.BOSS, won, engine.me.hp / engine.me.maxHp, sec, scene.stats) }
         BossResults(engine, brain, profile, onRetry = { brain.reset(); engine.restart() }, onRetryEasy = onRetryEasy, onExit = onExit)
         val phase by engine.phase.collectAsState()
         if (!paused && phase != Phase.OVER) PauseButton { paused = true; engine.paused = true }

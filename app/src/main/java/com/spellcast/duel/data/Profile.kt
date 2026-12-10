@@ -10,6 +10,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.spellcast.duel.game.Boss
 import com.spellcast.duel.game.Chapter
+import com.spellcast.duel.game.ChallengeKind
+import com.spellcast.duel.game.DailyChallenge
+import com.spellcast.duel.game.MatchReport
+import androidx.datastore.preferences.core.longPreferencesKey
 import com.spellcast.duel.game.Combo
 import com.spellcast.duel.game.Spell
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +33,25 @@ object WizardColors {
         0xFFFF5C8A.toInt(), 0xFFFFFFFF.toInt(), 0xFFFF7A1A.toInt(), 0xFF8FA8FF.toInt(),
     )
     val glowNames = listOf("טורקיז", "זהב", "סגול", "ירוק", "ורוד", "לבן", "אש", "תכלת")
+
+    /** The first colors are free; the rest are unlocked by daily challenges and streaks. */
+    const val FREE = 8
+    val specialRobes = listOf(0xFFC8962A.toInt(), 0xFF0B1F4A.toInt(), 0xFF5A0A0A.toInt(), 0xFFE8E8F4.toInt())
+    val specialRobeNames = listOf("גלימת השמש", "גלימת הכוכבים", "גלימת הדרקון", "גלימת השלג")
+    val specialGlows = listOf(0xFFFF2AD4.toInt(), 0xFF00FFB2.toInt(), 0xFFFFE600.toInt(), 0xFFFF2A2A.toInt())
+    val specialGlowNames = listOf("להבת הנצח", "זוהר צפוני", "ברק זהוב", "אש הדם")
+    val allRobes get() = robes + specialRobes
+    val allRobeNames get() = robeNames + specialRobeNames
+    val allGlows get() = glows + specialGlows
+    val allGlowNames get() = glowNames + specialGlowNames
+
+    /** The order in which rewards unlock the special colors ("robe8", "glow8", ...). */
+    val unlockOrder = (0 until 4).flatMap { listOf("robe${FREE + it}", "glow${FREE + it}") }
+
+    fun cosmeticName(id: String): String {
+        val i = id.filter { it.isDigit() }.toInt() - FREE
+        return if (id.startsWith("robe")) specialRobeNames[i] else "זוהר: " + specialGlowNames[i]
+    }
 }
 
 data class Profile(
@@ -67,11 +90,36 @@ data class Profile(
     val rushBestSeconds: Int = 0,
     /** Survival: the 10 best runs, best first. */
     val survivalScores: List<SurvivalScore> = emptyList(),
+    /** Daily challenge: the day it was made for (local epoch day), its kind, goal, progress. */
+    val dailyDay: Long = -1,
+    val dailyKind: String? = null,
+    val dailyGoal: Int = 1,
+    val dailyCosmetic: Boolean = false,
+    val dailyProgress: Int = 0,
+    val dailyComplete: Boolean = false,
+    /** Days in a row with the challenge done, and the last day it was done. */
+    val dailyStreak: Int = 0,
+    val dailyLastDone: Long = -10,
+    val dailyBestStreak: Int = 0,
+    /** Unlocked special colors ("robe8", "glow9", ...). */
+    val cosmetics: Set<String> = emptySet(),
 ) {
     val survivalBest: SurvivalScore? get() = survivalScores.firstOrNull()
     val level: Int get() = Progression.levelForXp(xp)
-    val robeColor: Int get() = WizardColors.robes[robe.coerceIn(0, WizardColors.robes.lastIndex)]
-    val glowColor: Int get() = WizardColors.glows[glow.coerceIn(0, WizardColors.glows.lastIndex)]
+    val robeColor: Int get() = WizardColors.allRobes[(if (robeUnlocked(robe)) robe else 0).coerceIn(0, WizardColors.allRobes.lastIndex)]
+    val glowColor: Int get() = WizardColors.allGlows[(if (glowUnlocked(glow)) glow else 0).coerceIn(0, WizardColors.allGlows.lastIndex)]
+    fun robeUnlocked(i: Int) = i < WizardColors.FREE || "robe$i" in cosmetics
+    fun glowUnlocked(i: Int) = i < WizardColors.FREE || "glow$i" in cosmetics
+
+    /** Today's challenge (null until it is generated for [today]). */
+    fun daily(today: Long): DailyChallenge? {
+        if (dailyDay != today) return null
+        val k = ChallengeKind.entries.firstOrNull { it.name == dailyKind } ?: return null
+        return DailyChallenge(today, k, dailyGoal, dailyCosmetic)
+    }
+    fun dailyDone(today: Long) = dailyDay == today && dailyComplete
+    /** The streak still counts if the last challenge was done today or yesterday. */
+    fun streakNow(today: Long) = if (dailyLastDone >= today - 1) dailyStreak else 0
     val accuracy: Int get() = if (castsAttempted == 0) 0 else castsRecognized * 100 / castsAttempted
     val favoriteSpell: Spell? get() = spellCounts.maxByOrNull { it.value }?.key?.let { Spell.byId(it) }
     fun isUnlocked(spell: Spell) = level >= spell.unlockLevel
@@ -200,6 +248,16 @@ class ProfileRepository(private val context: Context) {
         val RUSH_BEST = intPreferencesKey("rush_best")
         val RUSH_TIME = intPreferencesKey("rush_best_seconds")
         val SURVIVAL = stringPreferencesKey("survival_scores")
+        val D_DAY = longPreferencesKey("daily_day")
+        val D_KIND = stringPreferencesKey("daily_kind")
+        val D_GOAL = intPreferencesKey("daily_goal")
+        val D_COSMETIC = booleanPreferencesKey("daily_cosmetic")
+        val D_PROGRESS = intPreferencesKey("daily_progress")
+        val D_DONE = booleanPreferencesKey("daily_done")
+        val D_STREAK = intPreferencesKey("daily_streak")
+        val D_LAST = longPreferencesKey("daily_last_done")
+        val D_BEST = intPreferencesKey("daily_best_streak")
+        val COSMETICS = stringPreferencesKey("cosmetics")
     }
 
     val profile: Flow<Profile> = context.dataStore.data.map { p ->
@@ -229,6 +287,16 @@ class ProfileRepository(private val context: Context) {
             rushBest = (p[K.RUSH_BEST] ?: 0).coerceIn(0, Boss.entries.size),
             rushBestSeconds = p[K.RUSH_TIME] ?: 0,
             survivalScores = SurvivalScore.decode(p[K.SURVIVAL]),
+            dailyDay = p[K.D_DAY] ?: -1,
+            dailyKind = p[K.D_KIND],
+            dailyGoal = p[K.D_GOAL] ?: 1,
+            dailyCosmetic = p[K.D_COSMETIC] ?: false,
+            dailyProgress = p[K.D_PROGRESS] ?: 0,
+            dailyComplete = p[K.D_DONE] ?: false,
+            dailyStreak = p[K.D_STREAK] ?: 0,
+            dailyLastDone = p[K.D_LAST] ?: -10,
+            dailyBestStreak = p[K.D_BEST] ?: 0,
+            cosmetics = p[K.COSMETICS]?.split(',')?.filter { it.isNotEmpty() }?.toSet() ?: emptySet(),
         )
     }
 
@@ -258,6 +326,57 @@ class ProfileRepository(private val context: Context) {
             if (r > 0) it[K.SURVIVAL] = SurvivalScore.encode(table)
         }
         return rank
+    }
+
+    /** Makes today's challenge if it isn't there yet (the date seeds it). */
+    suspend fun ensureDaily(today: Long) = context.dataStore.edit { ensureDaily(it, today) }
+
+    private fun ensureDaily(p: androidx.datastore.preferences.core.MutablePreferences, today: Long): DailyChallenge {
+        val stored = p[K.D_KIND]?.let { n -> ChallengeKind.entries.firstOrNull { it.name == n } }
+        if (p[K.D_DAY] == today && stored != null) return DailyChallenge(today, stored, p[K.D_GOAL] ?: 1, p[K.D_COSMETIC] ?: false)
+        val c = DailyChallenge.forDay(today, Progression.levelForXp(p[K.XP] ?: 0))
+        p[K.D_DAY] = today
+        p[K.D_KIND] = c.kind.name
+        p[K.D_GOAL] = c.goal
+        p[K.D_COSMETIC] = c.cosmetic
+        p[K.D_PROGRESS] = 0
+        p[K.D_DONE] = false
+        return c
+    }
+
+    /** What a match did to today's challenge. */
+    data class DailyOutcome(
+        val challenge: DailyChallenge, val before: Int, val after: Int, val completed: Boolean,
+        val xp: Int = 0, val cosmetics: List<String> = emptyList(), val streak: Int = 0, val milestone: Int? = null,
+    )
+
+    /**
+     * Counts a finished match toward today's challenge. Completing it pays the XP, extends the
+     * streak (with milestone bonuses) and may unlock a color. Null when nothing changed.
+     */
+    suspend fun reportMatch(r: MatchReport, today: Long = java.time.LocalDate.now().toEpochDay()): DailyOutcome? {
+        var out: DailyOutcome? = null
+        context.dataStore.edit {
+            val c = ensureDaily(it, today)
+            if (it[K.D_DONE] == true) return@edit
+            val before = it[K.D_PROGRESS] ?: 0
+            val after = c.advance(before, r)
+            if (after == before) return@edit
+            it[K.D_PROGRESS] = after
+            if (after < c.goal) { out = DailyOutcome(c, before, after, false); return@edit }
+            it[K.D_DONE] = true
+            val streak = DailyChallenge.nextStreak(it[K.D_LAST] ?: -10, it[K.D_STREAK] ?: 0, today)
+            it[K.D_STREAK] = streak
+            it[K.D_LAST] = today
+            it[K.D_BEST] = maxOf(it[K.D_BEST] ?: 0, streak)
+            val milestone = DailyChallenge.MILESTONES[streak]
+            val owned = it[K.COSMETICS]?.split(',')?.filter { s -> s.isNotEmpty() }?.toSet() ?: emptySet()
+            val (xp, gained) = DailyChallenge.reward(c, streak, owned, WizardColors.unlockOrder)
+            it[K.COSMETICS] = (owned + gained).joinToString(",")
+            it[K.XP] = (it[K.XP] ?: 0) + xp
+            out = DailyOutcome(c, before, after, true, xp, gained, streak, if (milestone != null) streak else null)
+        }
+        return out
     }
 
     /** Adds XP and returns (oldLevel, newLevel). */

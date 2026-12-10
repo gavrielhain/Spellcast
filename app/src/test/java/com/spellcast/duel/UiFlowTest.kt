@@ -107,6 +107,13 @@ class UiFlowTest {
         shot("settings")
         back()
 
+        // Daily challenge: today's challenge, the streak and its rewards.
+        click("אתגר יומי")
+        waitText("פרסי רצף")
+        runFrames(1)
+        shot("daily")
+        back()
+
         // Profile with stats.
         click("מרלין")
         waitText("סטטיסטיקות")

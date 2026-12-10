@@ -116,6 +116,8 @@ class DuelScene(
     /** Visuals of later bosses' mechanics (copies, darkness, bats...). */
     private val bossLayer: BossLayer? = boss?.let { BossLayer(this, it) }
     private val pose = BossPose()
+    /** What the player did this match (daily challenges). */
+    val stats = MatchStats()
     /** Non-null in Survival mode (waves of enemies). */
     internal val survival: SurvivalDirector? = ai as? SurvivalDirector
     private val survivalLayer: SurvivalLayer? = survival?.let { SurvivalLayer(this, it) }
@@ -194,9 +196,11 @@ class DuelScene(
         val last = points.last()
         if (r.spell == null) {
             onCastAttempt(null)
+            stats.onAttempt(null)
             fizzle(last.x, last.y)
         } else {
             onCastAttempt(r.spell)
+            stats.onAttempt(r.spell)
             if (r.spell.travelTime > 0f && aimAtSkull(points, r.spell)) return
             if (r.spell.travelTime > 0f) bossLayer?.let { aimLane = it.aimLane(points) }
             // Survival: the spell goes to the enemy under the fingertip when the stroke ends.
@@ -319,6 +323,7 @@ class DuelScene(
         if (engine.events.isEmpty()) return
         val list = ArrayList(engine.events)
         engine.events.clear()
+        for (e in list) stats.onEvent(e)
         for (e in list) when (e) {
             is GameEvent.Cast -> onCast(e)
             is GameEvent.Impact -> onImpact(e)

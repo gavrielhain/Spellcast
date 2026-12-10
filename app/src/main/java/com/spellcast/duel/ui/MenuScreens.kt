@@ -121,6 +121,8 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
             VerticalSpace(18.dp)
             ProfileChip(profile) { nav.push(Screen.ProfileEdit(firstTime = false)) }
             VerticalSpace(22.dp)
+            DailyMenuButton(profile) { nav.push(Screen.Daily) }
+            VerticalSpace(12.dp)
             MagicButton("אימון", sub = "תרגל כל לחש עם הדגמה ודיוק", color = Palette.green) { nav.push(Screen.Training) }
             VerticalSpace(12.dp)
             MagicButton("מסע הקוסם", sub = "30 בוסים ב־5 פרקים – מהשוליה ועד אל הכאוס", color = Palette.gold) { nav.push(Screen.Campaign) }
@@ -339,8 +341,8 @@ private fun Stat(label: String, value: String) {
 fun ProfileScreen(profile: Profile, firstTime: Boolean, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(if (profile.created) profile.name else "") }
-    var robe by remember { mutableIntStateOf(profile.robe) }
-    var glow by remember { mutableIntStateOf(profile.glow) }
+    var robe by remember { mutableIntStateOf(profile.robe.takeIf { it in WizardColors.allRobes.indices && profile.robeUnlocked(it) } ?: 0) }
+    var glow by remember { mutableIntStateOf(profile.glow.takeIf { it in WizardColors.allGlows.indices && profile.glowUnlocked(it) } ?: 0) }
     val save = {
         scope.launch {
             AppGraph.repo.saveIdentity(name, robe, glow)
@@ -352,7 +354,7 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onDone: () -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(if (firstTime) "ברוך הבא, קוסם!" else "פרופיל קוסם", onBack = save)
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                WizardPortrait(WizardColors.robes[robe], WizardColors.glows[glow], Modifier.size(170.dp))
+                WizardPortrait(WizardColors.allRobes[robe], WizardColors.allGlows[glow], Modifier.size(170.dp))
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(16) },
@@ -366,11 +368,12 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onDone: () -> Unit) {
                     ),
                 )
                 VerticalSpace(16.dp)
-                Text("צבע גלימה: ${WizardColors.robeNames[robe]}", color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
-                ColorRow(WizardColors.robes, robe) { robe = it }
+                Text("צבע גלימה: ${WizardColors.allRobeNames[robe]}", color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
+                ColorRow(WizardColors.allRobes, robe, profile::robeUnlocked) { robe = it }
                 VerticalSpace(12.dp)
-                Text("זוהר המטה: ${WizardColors.glowNames[glow]}", color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
-                ColorRow(WizardColors.glows, glow) { glow = it }
+                Text("זוהר המטה: ${WizardColors.allGlowNames[glow]}", color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
+                ColorRow(WizardColors.allGlows, glow, profile::glowUnlocked) { glow = it }
+                Text("🔒 צבעים מיוחדים נפתחים באתגר היומי ובימי רצף", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
                 VerticalSpace(20.dp)
                 MagicButton(if (firstTime) "צא להרפתקה!" else "שמור", color = Palette.cyan, onClick = save)
                 if (!firstTime) {
@@ -416,14 +419,19 @@ private fun StatLine(label: String, value: String) {
 }
 
 @Composable
-private fun ColorRow(colors: List<Int>, selected: Int, onPick: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        for ((i, c) in colors.withIndex()) {
-            Box(
-                Modifier.size(36.dp).clip(CircleShape).background(Color(c))
-                    .border(if (i == selected) 3.dp else 1.dp, if (i == selected) Color.White else Color(0x55FFFFFF), CircleShape)
-                    .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); onPick(i) }
-            )
+private fun ColorRow(colors: List<Int>, selected: Int, unlocked: (Int) -> Boolean, onPick: (Int) -> Unit) {
+    // Two rows of six: the free colors, then the special ones.
+    for (row in colors.indices.chunked(6)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            for (i in row) {
+                val open = unlocked(i)
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).background(Color(colors[i]).copy(alpha = if (open) 1f else 0.35f))
+                        .border(if (i == selected) 3.dp else 1.dp, if (i == selected) Color.White else Color(0x55FFFFFF), CircleShape)
+                        .clickable { if (open) { SoundEngine.play(Sfx.CLICK, 0.5f); onPick(i) } else SoundEngine.play(Sfx.FIZZLE, 0.4f) },
+                    contentAlignment = Alignment.Center,
+                ) { if (!open) Text("🔒", fontSize = 14.sp) }
+            }
         }
     }
 }

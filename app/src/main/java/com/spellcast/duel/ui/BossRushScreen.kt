@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.game.MatchMode
+import com.spellcast.duel.game.MatchReport
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -77,6 +79,7 @@ fun BossRushScreen(profile: Profile, onExit: () -> Unit) {
         if (engine.phase.value != Phase.OVER) { paused = true; engine.paused = true }
     }
     DuelFrame(engine, scene, casting) {
+        ReportMatch(engine) { won, sec -> MatchReport.of(MatchMode.BOSS, won, engine.me.hp / engine.me.maxHp, sec, scene.stats) }
         RushTopBar(index, bosses.size)
         RushResults(
             engine, brain, profile, index, bosses.size, totalTime,

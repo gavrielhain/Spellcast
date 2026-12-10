@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.game.MatchMode
+import com.spellcast.duel.game.MatchReport
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -201,6 +203,7 @@ fun AiDuelScreen(profile: Profile, difficulty: Difficulty, onExit: () -> Unit) {
         if (engine.phase.value != Phase.OVER) { paused = true; engine.paused = true }
     }
     DuelFrame(engine, scene, casting) {
+        ReportMatch(engine) { won, sec -> MatchReport.of(MatchMode.AI, won, engine.me.hp / engine.me.maxHp, sec, scene.stats, difficulty) }
         DuelResults(
             engine, profile,
             xpWin = difficulty.xpWin, xpLoss = difficulty.xpLoss,
@@ -348,8 +351,8 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
         val p = peer
         DuelEngine(
             Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level),
-            Wizard(p?.name ?: "יריב", com.spellcast.duel.data.WizardColors.robes.getOrElse(p?.robe ?: 2) { 0xFF9E1F3A.toInt() },
-                com.spellcast.duel.data.WizardColors.glows.getOrElse(p?.glow ?: 4) { 0xFFFF5C8A.toInt() }, p?.level ?: 1),
+            Wizard(p?.name ?: "יריב", com.spellcast.duel.data.WizardColors.allRobes.getOrElse(p?.robe ?: 2) { 0xFF9E1F3A.toInt() },
+                com.spellcast.duel.data.WizardColors.allGlows.getOrElse(p?.glow ?: 4) { 0xFFFF5C8A.toInt() }, p?.level ?: 1),
             NearbyBridge(nearby),
         )
     }
@@ -365,8 +368,8 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     LaunchedEffect(peer) {
         peer?.let { p ->
             engine.foe.name = p.name
-            engine.foe.robe = com.spellcast.duel.data.WizardColors.robes.getOrElse(p.robe) { engine.foe.robe }
-            engine.foe.glow = com.spellcast.duel.data.WizardColors.glows.getOrElse(p.glow) { engine.foe.glow }
+            engine.foe.robe = com.spellcast.duel.data.WizardColors.allRobes.getOrElse(p.robe) { engine.foe.robe }
+            engine.foe.glow = com.spellcast.duel.data.WizardColors.allGlows.getOrElse(p.glow) { engine.foe.glow }
         }
     }
     // Every Start from the host (re)starts the match on both phones.
@@ -407,6 +410,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     }
 
     DuelFrame(engine, scene, casting) {
+        ReportMatch(engine) { won, sec -> MatchReport.of(MatchMode.NET, won, engine.me.hp / engine.me.maxHp, sec, scene.stats) }
         DuelResults(
             engine, profile, XP_NET_WIN, XP_NET_LOSS,
             rematchLabel = if (remoteWantsRematch) "היריב רוצה עוד סיבוב!" else "עוד סיבוב",
