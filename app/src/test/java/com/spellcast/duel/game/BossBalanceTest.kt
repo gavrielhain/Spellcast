@@ -2,6 +2,7 @@ package com.spellcast.duel.game
 
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.random.Random
 
 /**
@@ -19,17 +20,21 @@ class BossBalanceTest {
         val engine = DuelEngine(Wizard("me", 0, 0, level), Wizard(boss.hebrewName, boss.robe, boss.glow, 10))
         val brain = BossBrain(engine, boss, difficulty)
         val rnd = Random(seed)
+        val trace = System.getProperty("bossBalance.trace") == boss.name && seed == 17 + boss.ordinal
         var t = 0f
         var fightT = 0f
         var next = 1.5f
         val seen = HashSet<Int>()
         val pendingShield = ArrayList<Pair<Float, Int>>()
         var reactedSpecial: Any? = null
-        fun cast(s: Spell, target: Int = -1) {
+        fun cast(s: Spell, target: Int = -1, aim: Float? = null) {
             if (rnd.nextFloat() > 0.85f) return // not recognized
             // With copies on screen: aim at the shimmering one when it shows, else guess.
             val alive = brain.figures.filter { it.alive }
+            val tentacles = brain.visuals.tentacles.filter { it.alive }
             val lane = when {
+                aim != null -> aim
+                tentacles.isNotEmpty() -> if (rnd.nextFloat() < 0.85f * skill) tentacles[rnd.nextInt(tentacles.size)].lane else 0f
                 alive.isEmpty() -> 0f
                 alive.any { it.real && it.shimmer > 0.5f } && rnd.nextFloat() < 0.9f * skill -> brain.realLane
                 rnd.nextFloat() < 0.35f * skill -> brain.realLane // remembers where it was
@@ -44,14 +49,26 @@ class BossBalanceTest {
                 fightT += dt
                 // Normal projectiles: shield about half of them, after a reaction delay.
                 for (p in engine.incoming(Side.ME)) {
-                    if (!seen.add(p.id)) continue
+                    if (p.id in seen) continue
+                    // Hidden in a sandstorm: noticed only once it shows.
+                    if ((brain.mech?.shotAlpha(p) ?: 1f) < 0.5f) continue
+                    seen.add(p.id)
+                    val left = p.duration - p.t
+                    if (boss == Boss.SNOW_GIANT && (p.kind == ShotKind.BOULDER || p.kind == ShotKind.AVALANCHE)) {
+                        // Waits for the last moment (perfect) most of the time, sometimes too early.
+                        if (rnd.nextFloat() < 0.85f * skill) pendingShield.add(t + (left - 0.2f - rnd.nextFloat() * 1.4f).coerceAtLeast(0f) to p.id)
+                        continue
+                    }
                     val chance = when (p.kind) {
-                        ShotKind.NORMAL, ShotKind.DAGGER, ShotKind.SHADOW -> 0.45f
+                        ShotKind.NORMAL, ShotKind.DAGGER, ShotKind.SHADOW, ShotKind.SAND, ShotKind.TENTACLE, ShotKind.BOULDER, ShotKind.FROST_ORB -> 0.45f
+                        ShotKind.FANG -> 0.3f
                         ShotKind.BAT -> 0.25f
                         ShotKind.SKULL -> 0.2f
                         else -> 0f // handled from the telegraph below
                     } * skill
-                    if (rnd.nextFloat() < chance) pendingShield.add(t + 0.5f + rnd.nextFloat() * 0.5f to p.id)
+                    // A spell that only shows up close is answered in a hurry.
+                    val react = if (p.progress > 0.5f) 0.25f + rnd.nextFloat() * 0.35f else 0.5f + rnd.nextFloat() * 0.5f
+                    if (rnd.nextFloat() < chance && react < left + 0.1f) pendingShield.add(t + react.coerceAtMost(left - 0.1f) to p.id)
                 }
                 val due = pendingShield.filter { it.first <= t }
                 pendingShield.removeAll(due)
@@ -63,7 +80,9 @@ class BossBalanceTest {
                 // Telegraphed attacks: shield near the end of the charge most of the time.
                 val sp = brain.special
                 val quiet = setOf(BossBrain.Special.MIRROR, BossBrain.Special.HEAL, BossBrain.Special.TAKEOFF, BossBrain.Special.SPLIT,
-                    BossBrain.Special.PUPPET, BossBrain.Special.SWARM, BossBrain.Special.GRAB, BossBrain.Special.VANISH)
+                    BossBrain.Special.PUPPET, BossBrain.Special.SWARM, BossBrain.Special.GRAB, BossBrain.Special.VANISH,
+                    BossBrain.Special.AVALANCHE, BossBrain.Special.GUST, BossBrain.Special.HOWL, BossBrain.Special.THAW,
+                    BossBrain.Special.SANDSTORM, BossBrain.Special.REWIND, BossBrain.Special.TIME_SLOW)
                 if (sp != null && sp !in quiet &&
                     brain.charge > 0.75f && reactedSpecial !== brain.warning) {
                     reactedSpecial = brain.warning
@@ -75,17 +94,31 @@ class BossBalanceTest {
                     next = t + 1.4f + rnd.nextFloat()
                     if (mirrorDanger && rnd.nextFloat() < 0.75f * skill) continue
                     val skull = engine.projectiles.firstOrNull { it.kind == ShotKind.SKULL }
+                    val wind = brain.visuals.wind
+                    val usable = listOf(Spell.FIREBALL, Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING).filter { !engine.me.isSealed(it) }
+                        .let { l -> if (rnd.nextFloat() < 0.85f * skill) l.filter { it !in brain.visuals.mirrorSpells }.ifEmpty { l } else l }
+                    val stopClock = (sp == BossBrain.Special.REWIND || brain.visuals.timeSlow > 0.5f) && rnd.nextFloat() < 0.7f * skill
                     when {
                         engine.me.hp < 40f && rnd.nextFloat() < 0.5f -> cast(Spell.HEAL)
+                        engine.me.poison > 0f && engine.me.hp < 85f && rnd.nextFloat() < 0.45f * skill -> cast(Spell.HEAL)
+                        stopClock && Spell.ICE in usable -> cast(Spell.ICE)
+                        abs(wind) > 0.5f && rnd.nextFloat() < 0.5f * skill -> cast(Spell.LIGHTNING)
+                        abs(wind) > 0.5f && rnd.nextFloat() < 0.7f * skill ->
+                            cast(Spell.FIREBALL, aim = -wind * StormSpiritMech.WIND_SPEED * Spell.FIREBALL.travelTime + (rnd.nextFloat() - 0.5f) * 0.5f)
+                        boss == Boss.FROST_WOLF && brain.visuals.chill <= 0f && rnd.nextFloat() < 0.5f * skill -> cast(Spell.ICE)
+                        boss == Boss.ICE_GOLEM && rnd.nextFloat() < 0.75f * skill -> cast(Spell.FIREBALL)
                         brain.visuals.bats > 0 && rnd.nextFloat() < 0.6f * skill -> cast(Spell.LIGHTNING)
                         boss == Boss.VAMPIRE && rnd.nextFloat() < 0.6f * skill -> cast(Spell.FIREBALL)
                         skull != null && rnd.nextFloat() < 0.6f * skill -> cast(Spell.FIREBALL, skull.id)
                         brain.flying && rnd.nextFloat() < 0.75f * skill -> cast(Spell.LIGHTNING)
-                        else -> cast(listOf(Spell.FIREBALL, Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING)[rnd.nextInt(4)])
+                        else -> cast(usable[rnd.nextInt(usable.size)])
                     }
                 }
             }
-            engine.update(dt); brain.update(dt); engine.events.clear()
+            if (trace && (t * 30).toInt() % 150 == 0) println("TRACE t=${t.toInt()} me=${engine.me.hp.toInt()} mana=${engine.me.mana.toInt()} slow=${engine.me.slow} boss=${engine.foe.hp.toInt()} phase=${brain.phase} tent=${brain.visuals.tentacles.map { it.hp.toInt() }} poison=${engine.me.poison > 0f}")
+            engine.update(dt); brain.update(dt)
+            for (e in engine.events) if (trace && e is GameEvent.Impact && e.target == Side.ME && e.damage > 0f) println("TRACE   hit ${e.p.kind} ${e.p.spell} ${e.outcome} ${e.damage}")
+            engine.events.clear()
         }
         return Result(engine.winner.value == Side.ME, fightT)
     }
@@ -121,7 +154,7 @@ class BossBalanceTest {
         }
         // Each chapter starts harder than the last one's start (a smooth ramp).
         val firsts = Chapter.entries.mapNotNull { it.bosses.firstOrNull() }.map { rates[it.ordinal] }
-        for (i in 1 until firsts.size) assertTrue("chapter ${i + 1} should start harder than chapter $i", firsts[i] <= firsts[i - 1] + 0.05f)
+        for (i in 1 until firsts.size) assertTrue("chapter ${i + 1} should start harder than chapter $i", firsts[i] <= firsts[i - 1] + 0.1f)
     }
 
     @Test

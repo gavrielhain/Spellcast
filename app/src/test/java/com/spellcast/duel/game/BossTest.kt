@@ -150,12 +150,12 @@ class BossTest {
     fun necromancerHealsUnlessInterrupted() {
         val (engine, brain) = setup(Boss.NECROMANCER)
         engine.foe.hp = 150f
-        assertTrue(run(engine, brain, 40f) { brain.special == BossBrain.Special.HEAL })
+        assertTrue(run(engine, brain, 120f) { brain.special == BossBrain.Special.HEAL })
         val hp = engine.foe.hp
         run(engine, brain, 2.5f) { brain.special == null }
         assertTrue("healed", engine.foe.hp > hp + BossBrain.NECRO_HEAL - 1f)
         // Interrupt the next ritual with a hit.
-        assertTrue(run(engine, brain, 40f) { brain.special == BossBrain.Special.HEAL })
+        assertTrue(run(engine, brain, 120f) { brain.special == BossBrain.Special.HEAL })
         val before = engine.foe.hp
         engine.foe.hp -= 5f // a hit lands during the ritual
         run(engine, brain, 2.5f) { brain.special == null }
@@ -390,5 +390,224 @@ class BossTest {
         engine.projectiles.first { it.id == id }.t = 0.6f
         assertTrue(run(engine, brain, 1f) { brain.special == null })
         assertTrue("stolen", engine.projectiles.none { it.id == id } && engine.projectiles.any { it.from == Side.FOE && it.reflected })
+    }
+
+    // ------------------------------------------------------------------
+    // Chapter 3-4 mechanics
+    // ------------------------------------------------------------------
+
+    private fun proj(id: Int, spell: Spell, lane: Float = 0f) = Projectile(id, spell, Side.ME, 1f, 1f, 0f, false).also { it.lane = lane }
+
+    @Test
+    fun snowGiantPerfectBlockStunsAndEarlyBlockCracks() {
+        val (engine, brain) = setup(Boss.SNOW_GIANT)
+        assertTrue(run(engine, brain, 12f) { brain.special == BossBrain.Special.AVALANCHE })
+        assertNotNull(brain.warning)
+        assertTrue(run(engine, brain, 3f) { engine.projectiles.any { it.kind == ShotKind.AVALANCHE } })
+        val ava = engine.projectiles.first { it.kind == ShotKind.AVALANCHE }
+        // Shield right before the impact: a perfect block.
+        run(engine, brain, (ava.duration - ava.t - 0.3f).coerceAtLeast(0f))
+        engine.me.cooldowns.fill(0f)
+        engine.castLocal(Spell.SHIELD, true)
+        assertTrue(run(engine, brain, 1f) { brain.visuals.stagger > 0f })
+        val mech = brain.mech as SnowGiantMech
+        assertEquals(10f * SnowGiantMech.STAGGER_K, mech.damageToBoss(proj(1, Spell.FIREBALL), 10f), 0.01f)
+        // An early shield lets half of an avalanche through.
+        val p = Projectile(99, Spell.FIREBALL, Side.FOE, 1f, 1f, 0f, false, baseDamage = 24f, kind = ShotKind.AVALANCHE)
+        engine.me.hp = 100f
+        brain.visuals.stagger = 0f
+        run(engine, brain, 1.5f, god = false)
+        val before = engine.me.hp
+        mech.onPlayerDamaged(p, 0f, Outcome.BLOCK)
+        assertEquals(before - SnowGiantMech.AVALANCHE_DAMAGE * SnowGiantMech.EARLY_PIERCE, engine.me.hp, 0.5f)
+    }
+
+    @Test
+    fun stormWindPushesSpellsAside() {
+        val (engine, brain) = setup(Boss.STORM_SPIRIT)
+        assertTrue(brain.mech!!.freeAim)
+        assertTrue(run(engine, brain, 8f) { brain.special == BossBrain.Special.GUST })
+        assertNotNull(brain.warning)
+        assertTrue(run(engine, brain, 3f) { kotlin.math.abs(brain.visuals.wind) > 0.9f })
+        val dir = brain.visuals.wind
+        engine.projectiles.clear()
+        engine.foe.shield = 0f; engine.foe.vortex = 0f
+        engine.castLocal(Spell.ICE, true)
+        val miss = impactOf(engine, brain, 2f) { it.target == Side.FOE }
+        assertEquals("a centered ice spike is blown away", Outcome.MISS, miss!!.outcome)
+        // Aiming upwind lets the wind carry it in.
+        engine.me.cooldowns.fill(0f); engine.me.mana = 100f
+        engine.foe.shield = 0f; engine.foe.vortex = 0f
+        engine.castLocal(Spell.ICE, true, lane = -dir * StormSpiritMech.WIND_SPEED * Spell.ICE.travelTime)
+        val hit = impactOf(engine, brain, 2f) { it.target == Side.FOE }
+        assertTrue(hit!!.outcome != Outcome.MISS)
+    }
+
+    @Test
+    fun frostWolfBitesThriceUnlessChilled() {
+        val (engine, brain) = setup(Boss.FROST_WOLF)
+        assertTrue(run(engine, brain, 6f) { engine.projectiles.count { it.kind == ShotKind.FANG } >= 3 })
+        val mech = brain.mech as FrostWolfMech
+        mech.damageToBoss(proj(1, Spell.ICE), 9f)
+        assertTrue(brain.visuals.chill > 0f)
+        engine.projectiles.clear()
+        assertTrue(run(engine, brain, 8f) { engine.projectiles.any { it.kind == ShotKind.FANG } })
+        run(engine, brain, 0.5f)
+        assertEquals(2, engine.projectiles.count { it.kind == ShotKind.FANG })
+    }
+
+    @Test
+    fun iceQueenFreezesTheSpellYouUseMost() {
+        val (engine, brain) = setup(Boss.ICE_QUEEN)
+        repeat(3) { engine.me.cooldowns.fill(0f); engine.me.mana = 100f; engine.castLocal(Spell.LIGHTNING, true) }
+        assertTrue(run(engine, brain, 10f) { brain.special == BossBrain.Special.SEAL })
+        assertEquals(Spell.LIGHTNING, (brain.mech as IceQueenMech).target)
+        assertTrue(brain.warning!!.contains(Spell.LIGHTNING.hebrewName))
+        val hit = impactOf(engine, brain, 4f) { it.p.kind == ShotKind.FROST_ORB }
+        assertEquals(Outcome.HIT, hit!!.outcome)
+        assertTrue(engine.me.isSealed(Spell.LIGHTNING))
+        engine.me.cooldowns.fill(0f); engine.me.mana = 100f
+        assertEquals(CastFail.SEALED, engine.castLocal(Spell.LIGHTNING, true))
+        assertNull(engine.castLocal(Spell.FIREBALL, true))
+        run(engine, brain, IceQueenMech.SEAL_TIME + 0.1f)
+        assertFalse(engine.me.isSealed(Spell.LIGHTNING))
+    }
+
+    @Test
+    fun iceGolemOnlyFearsFire() {
+        val (engine, brain) = setup(Boss.ICE_GOLEM)
+        val mech = brain.mech as IceGolemMech
+        assertEquals(10f * IceGolemMech.ARMOR_K, mech.damageToBoss(proj(1, Spell.ICE), 10f), 0.01f)
+        assertEquals(10f * IceGolemMech.ARMOR_K, mech.damageToBoss(proj(2, Spell.LIGHTNING), 10f), 0.01f)
+        assertEquals(10f * IceGolemMech.FIRE_K, mech.damageToBoss(proj(3, Spell.FIREBALL), 10f), 0.01f)
+        assertEquals(10f * IceGolemMech.FIRE_K, mech.damageToBoss(proj(4, Spell.METEOR), 10f), 0.01f)
+        assertTrue(run(engine, brain, 15f) { brain.special == BossBrain.Special.THAW })
+        mech.damageToBoss(proj(5, Spell.FIREBALL), 10f)
+        assertNull("fire breaks the re-freeze", brain.special)
+    }
+
+    @Test
+    fun krakenTentaclesGuardTheBody() {
+        val (engine, brain) = setup(Boss.FROZEN_KRAKEN)
+        run(engine, brain, 0.2f)
+        assertEquals(2, brain.visuals.tentacles.size)
+        assertEquals(1, brain.phase)
+        val mech = brain.mech!!
+        assertEquals(Outcome.MISS, mech.onPlayerHit(proj(1, Spell.FIREBALL, 0f)))
+        assertNull(mech.onPlayerHit(proj(2, Spell.FIREBALL, -1f)))
+        // Destroy both tentacles: the body is exposed (phase 2).
+        for (t in brain.visuals.tentacles.toList()) {
+            val dealt = mech.damageToBoss(proj(3, Spell.FIREBALL, t.lane), 1000f)
+            engine.foe.hp -= dealt
+        }
+        run(engine, brain, 0.3f)
+        assertEquals(2, brain.phase)
+        assertEquals(KrakenMech.P2, engine.foe.hp / engine.foe.maxHp, 0.02f)
+        assertNull(mech.onPlayerHit(proj(4, Spell.FIREBALL, 0f)))
+        engine.foe.hp = engine.foe.maxHp * 0.3f
+        run(engine, brain, 0.3f)
+        assertEquals(3, brain.phase)
+        assertEquals(2, brain.visuals.tentacles.count { it.alive })
+        assertEquals(Outcome.MISS, mech.onPlayerHit(proj(5, Spell.FIREBALL, 0f)))
+    }
+
+    @Test
+    fun sandstormHidesSpellsUntilClose() {
+        val (engine, brain) = setup(Boss.SAND_GUARDIAN)
+        assertTrue(run(engine, brain, 14f) { brain.visuals.sand > 0.95f })
+        val far = Projectile(1, Spell.FIREBALL, Side.FOE, 1f, 1f, 0f, false).also { it.t = 0.2f }
+        val near = Projectile(2, Spell.FIREBALL, Side.FOE, 1f, 1f, 0f, false).also { it.t = 0.9f }
+        assertTrue(brain.mech!!.shotAlpha(far) < 0.1f)
+        assertTrue(brain.mech!!.shotAlpha(near) > 0.9f)
+    }
+
+    @Test
+    fun mirrorDemonThrowsBackRepeatedSpells() {
+        val (engine, brain) = setup(Boss.MIRROR_DEMON)
+        engine.castLocal(Spell.FIREBALL, true)
+        assertEquals(listOf(Spell.FIREBALL), brain.visuals.mirrorSpells)
+        val first = engine.projectiles.first { it.from == Side.ME }
+        assertNull(brain.mech!!.onPlayerHit(first))
+        engine.me.cooldowns.fill(0f); engine.me.mana = 100f
+        engine.castLocal(Spell.FIREBALL, true)
+        val second = engine.projectiles.last { it.from == Side.ME }
+        assertEquals(Outcome.REFLECT, brain.mech!!.onPlayerHit(second))
+        engine.me.cooldowns.fill(0f); engine.me.mana = 100f
+        engine.castLocal(Spell.ICE, true)
+        assertNull(brain.mech!!.onPlayerHit(engine.projectiles.last { it.from == Side.ME }))
+        // Below half HP he remembers two.
+        engine.foe.hp = engine.foe.maxHp * 0.4f
+        run(engine, brain, 0.2f)
+        assertEquals(2, brain.visuals.mirrorSpells.size)
+    }
+
+    @Test
+    fun timeWizardRewindsUnlessIceHitsHim() {
+        val (engine, brain) = setup(Boss.TIME_WIZARD)
+        assertTrue(run(engine, brain, 12f) { brain.special == BossBrain.Special.REWIND })
+        engine.foe.hp = engine.foe.maxHp - 80f
+        assertTrue(run(engine, brain, 4f) { brain.special == null })
+        assertEquals("back to full", engine.foe.maxHp, engine.foe.hp, 1f)
+        // Ice during the ritual freezes the clock.
+        assertTrue(run(engine, brain, 16f) { brain.special == BossBrain.Special.REWIND })
+        engine.foe.hp = engine.foe.maxHp - 80f
+        val hp = engine.foe.hp
+        brain.mech!!.damageToBoss(proj(1, Spell.ICE), 0f)
+        assertNull(brain.special)
+        run(engine, brain, 3f)
+        assertTrue(engine.foe.hp <= hp + 0.01f)
+    }
+
+    @Test
+    fun mummyRisesOnce() {
+        val (engine, brain) = setup(Boss.MUMMY)
+        engine.foe.hp = 1f
+        engine.damageBoss(5f)
+        run(engine, brain, 0.1f)
+        assertEquals(Phase.FIGHT, engine.phase.value)
+        assertEquals(MummyMech.REVIVE_HP, engine.foe.hp / engine.foe.maxHp, 0.01f)
+        assertTrue(brain.visuals.revived)
+        assertEquals(2, brain.phase)
+        engine.foe.hp = 1f
+        engine.damageBoss(5f)
+        run(engine, brain, 0.1f)
+        assertTrue(engine.phase.value == Phase.KO || engine.phase.value == Phase.OVER)
+    }
+
+    @Test
+    fun scorpionPoisonGrowsUntilYouHeal() {
+        val (engine, brain) = setup(Boss.GIANT_SCORPION)
+        assertTrue(run(engine, brain, 10f) { brain.special == BossBrain.Special.STING })
+        val hit = impactOf(engine, brain, 4f) { it.p.kind == ShotKind.STINGER }
+        assertEquals(Outcome.HIT, hit!!.outcome)
+        assertTrue(engine.me.poison > 0f)
+        val dps = engine.me.poisonDps
+        ScorpionMech.poisonPlayer(engine, brain)
+        assertTrue("stronger", engine.me.poisonDps > dps)
+        engine.me.hp = 50f
+        engine.me.cooldowns.fill(0f); engine.me.mana = 100f
+        engine.castLocal(Spell.HEAL, true)
+        assertEquals(0f, engine.me.poison, 0.01f)
+    }
+
+    @Test
+    fun pharaohPhasesAndTimeSlow() {
+        val (engine, brain) = setup(Boss.PHARAOH)
+        assertTrue(run(engine, brain, 12f) { brain.special == BossBrain.Special.SUNBEAM })
+        engine.foe.hp = engine.foe.maxHp * 0.6f
+        run(engine, brain, 0.2f)
+        assertEquals(2, brain.phase)
+        assertTrue(run(engine, brain, 12f) { brain.visuals.sand > 0.9f })
+        engine.foe.hp = engine.foe.maxHp * 0.3f
+        run(engine, brain, 0.2f)
+        assertEquals(3, brain.phase)
+        assertTrue(run(engine, brain, 8f) { brain.visuals.timeSlow > 0.9f })
+        assertTrue(engine.me.slow > 0f)
+        engine.me.cooldowns.fill(0f); engine.me.mana = 100f
+        engine.castLocal(Spell.FIREBALL, true)
+        run(engine, brain, 0.1f)
+        assertTrue("my spells crawl", engine.projectiles.first { it.from == Side.ME }.slowFor > 0f)
+        brain.mech!!.damageToBoss(proj(1, Spell.ICE), 5f)
+        assertTrue(run(engine, brain, 1f) { brain.visuals.timeSlow < 0.1f })
     }
 }

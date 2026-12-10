@@ -246,6 +246,58 @@ class SnapshotTest {
                     engine.foe.hp = engine.foe.maxHp * 0.3f
                     until(1200) { brain.special == BossBrain.Special.GRAB && brain.charge > 0.75f }; shot("grab")
                 }
+                Boss.SNOW_GIANT -> {
+                    until(1200) { brain.special == BossBrain.Special.AVALANCHE && brain.charge > 0.6f }; shot("avalanche_warning")
+                    until(300) { engine.projectiles.any { it.kind == ShotKind.AVALANCHE && it.progress > 0.5f } }; shot("avalanche")
+                    brain.visuals.stagger = 3f; run(20); shot("stagger")
+                }
+                Boss.STORM_SPIRIT -> {
+                    until(1200) { brain.special == BossBrain.Special.GUST && brain.charge > 0.5f }; shot("gust_warning")
+                    until(300) { kotlin.math.abs(brain.visuals.wind) > 0.8f }
+                    engine.castLocal(Spell.FIREBALL, true); run(45); shot("wind")
+                }
+                Boss.FROST_WOLF -> {
+                    until(1200) { engine.projectiles.count { it.kind == ShotKind.FANG } >= 2 }; shot("bites")
+                    brain.visuals.chill = 5f; run(20); shot("chilled")
+                }
+                Boss.ICE_QUEEN -> {
+                    engine.castLocal(Spell.LIGHTNING, true)
+                    until(1200) { brain.special == BossBrain.Special.SEAL && brain.charge > 0.6f }; shot("seal_aim")
+                    engine.sealSpell(Side.ME, Spell.FIREBALL, 8f); run(20); shot("sealed")
+                }
+                Boss.ICE_GOLEM -> {
+                    run(30); shot("idle")
+                    until(1200) { brain.special == BossBrain.Special.THAW && brain.charge > 0.5f }; shot("refreeze")
+                }
+                Boss.FROZEN_KRAKEN -> {
+                    run(60); shot("tentacles")
+                    until(900) { engine.projectiles.any { it.kind == ShotKind.TENTACLE && it.progress > 0.4f } }; shot("lash")
+                    brain.visuals.tentacles.forEach { it.hp = 0f }; run(150); shot("body")
+                }
+                Boss.SAND_GUARDIAN -> {
+                    until(1500) { brain.visuals.sand > 0.9f && engine.projectiles.any { it.from == Side.FOE && it.progress > 0.75f } }; shot("sandstorm")
+                }
+                Boss.MIRROR_DEMON -> {
+                    engine.castLocal(Spell.FIREBALL, true); run(40); shot("memory")
+                }
+                Boss.TIME_WIZARD -> {
+                    until(1200) { brain.special == BossBrain.Special.REWIND && brain.charge > 0.5f }; shot("rewind")
+                }
+                Boss.MUMMY -> {
+                    run(30); shot("idle")
+                    engine.foe.hp = 0.5f; engine.damageBoss(1f); run(40); shot("revived")
+                }
+                Boss.GIANT_SCORPION -> {
+                    until(1200) { brain.special == BossBrain.Special.STING && brain.charge > 0.7f }; shot("sting_warning")
+                    engine.poison(Side.ME, 2f); run(40); shot("poisoned")
+                }
+                Boss.PHARAOH -> {
+                    until(1200) { engine.projectiles.any { it.kind == ShotKind.SUNBEAM && it.progress > 0.3f } }; shot("sunbeam")
+                    engine.foe.hp = engine.foe.maxHp * 0.6f
+                    until(1200) { brain.visuals.sand > 0.9f }; shot("sands")
+                    engine.foe.hp = engine.foe.maxHp * 0.3f
+                    until(1200) { brain.visuals.timeSlow > 0.9f }; run(10); shot("time_slow")
+                }
             }
         }
     }

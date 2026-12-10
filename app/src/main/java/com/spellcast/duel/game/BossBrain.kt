@@ -17,6 +17,46 @@ class BossVisuals {
     var vanish = 0f
     /** 0..1 charge of the Shadow Lord's grabbing hands. */
     var grab = 0f
+
+    // Chapter 3-4.
+    /** Wind blowing the player's spells sideways: -1 (left) .. 1 (right), 0 = calm. */
+    var wind = 0f
+    /** Direction of the gust that is about to blow (shown before it starts). */
+    var windComing = 0f
+    /** Tentacles that protect the Kraken's body. */
+    val tentacles = ArrayList<Tentacle>()
+    /** 0..1 sandstorm hiding the boss's spells until they are close. */
+    var sand = 0f
+    /** Seconds the boss is stunned (Snow Giant after a perfect block). */
+    var stagger = 0f
+    /** Seconds the boss is slowed by the player's ice. */
+    var chill = 0f
+    /** Seconds of the Frost Wolf's frenzy. */
+    var frenzy = 0f
+    /** Spells the Mirror Demon will throw back if cast again. */
+    var mirrorSpells: List<Spell> = emptyList()
+    /** 0..1 the player's time is slowed (Pharaoh). */
+    var timeSlow = 0f
+    /** The Mummy rose again. */
+    var revived = false
+
+    fun reset() {
+        darkness = 0f; strings = 0f; bats = 0; vanish = 0f; grab = 0f
+        wind = 0f; windComing = 0f; tentacles.clear(); sand = 0f; stagger = 0f; chill = 0f; frenzy = 0f
+        mirrorSpells = emptyList(); timeSlow = 0f; revived = false
+    }
+}
+
+/** A Kraken tentacle: its own HP, hit by spells drawn over its lane. */
+class Tentacle(val lane: Float, val maxHp: Float) {
+    var hp = maxHp
+    val alive: Boolean get() = hp > 0f
+    var appear = 0f
+    /** 0..1 after it was destroyed. */
+    var pop = 0f
+    var hitFlash = 0f
+    /** 0..1 slam wind-up. */
+    var raise = 0f
 }
 
 /** One visible copy of the boss (Illusionist, Shadow Lord's split). */
@@ -47,12 +87,20 @@ class BossBrain(
         BIG_STRIKE, MIRROR, HEAL, BREATH, DIVE, TAKEOFF,
         // Chapter 2.
         VANISH, PUPPET, SPLIT, BITE, SWARM, GRAB,
+        // Chapter 3.
+        AVALANCHE, GUST, HOWL, SEAL, THAW, SLAM,
+        // Chapter 4.
+        SANDSTORM, REWIND, WRAP, STING, SUNBEAM, TIME_SLOW,
     }
 
     /** One-off mechanic moments for the scene (effects and sounds). */
     enum class Cue {
         MANA_STOLEN, ILLUSION_POP, SPELL_COPIED, BATS_CLEARED, BAT_LATCHED, SPELLS_GRABBED,
         PHASE, FIRE_WEAK, LIFESTEAL, SPLIT, VANISHED,
+        // Chapter 3.
+        STAGGER, EARLY_BLOCK, WIND_MISS, CHILLED, SEALED, ARMOR, ARMOR_BROKEN, TENTACLE_HIT, TENTACLE_DOWN, BODY_IMMUNE, TENTACLES_RISE,
+        // Chapter 4.
+        REPEAT_REFLECT, REWIND, REWIND_BROKEN, REVIVE, POISONED, TIME_SLOWED, TIME_FREED,
     }
 
     var special: Special? = null
@@ -140,7 +188,7 @@ class BossBrain(
         drawing = null; queued.clear(); seen.clear(); pendingDefense.clear()
         saidLowHp = false; doomed.clear(); knownMine.clear(); landedTimer = 0f; flyTimer = 0f
         figures.clear()
-        visuals.darkness = 0f; visuals.strings = 0f; visuals.bats = 0; visuals.vanish = 0f; visuals.grab = 0f
+        visuals.reset()
         mech?.reset()
     }
 

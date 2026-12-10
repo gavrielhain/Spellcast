@@ -42,6 +42,13 @@ abstract class BossMech(val brain: BossBrain) {
     open fun onPlayerCast(spell: Spell, p: Projectile?, combo: Combo?) {}
     open fun preventKnockout(): Boolean = false
 
+    /** Lanes a stroke can aim at, besides the boss's copies (Kraken tentacles); null = none. */
+    open fun aimLanes(): List<Float>? = null
+    /** The stroke's position sets any lane (the Storm Spirit's wind needs aiming upwind). */
+    open val freeAim: Boolean get() = false
+    /** 0..1 how visible the boss's projectile [p] is (sandstorm). */
+    open fun shotAlpha(p: Projectile): Float = 1f
+
     /** A player's spell reaching a boss that is split into copies: fakes shatter. */
     protected fun hitFigures(p: Projectile): Outcome? {
         if (brain.figures.isEmpty()) return null
@@ -69,6 +76,18 @@ abstract class BossMech(val brain: BossBrain) {
             Boss.VAMPIRE -> VampireMech(b)
             Boss.BAT_KING -> BatKingMech(b)
             Boss.SHADOW_LORD -> ShadowLordMech(b)
+            Boss.SNOW_GIANT -> SnowGiantMech(b)
+            Boss.STORM_SPIRIT -> StormSpiritMech(b)
+            Boss.FROST_WOLF -> FrostWolfMech(b)
+            Boss.ICE_QUEEN -> IceQueenMech(b)
+            Boss.ICE_GOLEM -> IceGolemMech(b)
+            Boss.FROZEN_KRAKEN -> KrakenMech(b)
+            Boss.SAND_GUARDIAN -> SandGuardianMech(b)
+            Boss.MIRROR_DEMON -> MirrorDemonMech(b)
+            Boss.TIME_WIZARD -> TimeWizardMech(b)
+            Boss.MUMMY -> MummyMech(b)
+            Boss.GIANT_SCORPION -> ScorpionMech(b)
+            Boss.PHARAOH -> PharaohMech(b)
             else -> null
         }
     }

@@ -18,6 +18,7 @@ enum class ShotKind {
     NORMAL, BIG_STRIKE, SKULL, BREATH, DIVE,
     /** Boss attacks from later chapters. */
     DAGGER, BAT, SHADOW,
+    BOULDER, AVALANCHE, FANG, FROST_ORB, TENTACLE, SAND, STINGER, SUNBEAM,
     /** Combo projectiles. */
     TORNADO, PHOENIX, SHOWER, BLACK_HOLE, LEGENDARY;
 
@@ -44,7 +45,7 @@ interface BossRules {
 
 enum class Phase { COUNTDOWN, FIGHT, KO, OVER }
 
-enum class CastFail { NO_MANA, COOLDOWN, LOCKED, NOT_NOW, DUAL_COOLDOWN, DUAL_METEOR, STUNNED }
+enum class CastFail { NO_MANA, COOLDOWN, LOCKED, NOT_NOW, DUAL_COOLDOWN, DUAL_METEOR, STUNNED, SEALED }
 
 /** Why a combo didn't happen although the two (or three) spells were cast in time. */
 enum class ComboFail { NO_MANA, COOLDOWN, REPEAT }
@@ -108,6 +109,9 @@ class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int) {
     var plasmaTick = 0f
     /** Poison drains HP until the wizard heals. */
     var poison = 0f
+    /** A spell frozen by a boss (can't be cast) and the seconds left. */
+    var sealedSpell: Spell? = null
+    var sealed = 0f
     var poisonDps = 0f
     var poisonTick = 0f
     /** Can't cast while stunned or frozen. */
@@ -131,6 +135,8 @@ class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int) {
     var lastNamed: Combo? = null
 
     val canCast: Boolean get() = stun <= 0f && frozen <= 0f
+    /** True if [s] can't be cast because a boss froze it. */
+    fun isSealed(s: Spell) = sealed > 0f && sealedSpell == s
 
     fun reset() {
         hp = maxHp; ghostHp = hp; mana = min(DuelEngine.START_MANA, maxMana)
@@ -142,14 +148,16 @@ class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int) {
         mirrorCharges = 0; mirrorTime = 0f; dualCooldown = 0f; shieldMod = ShieldMod.NONE
         burn = 0f; burnDps = 0f; burnTick = 0f; plasma = 0f; plasmaDps = 0f; plasmaTick = 0f
         poison = 0f; poisonDps = 0f; poisonTick = 0f; stun = 0f; frozen = 0f
+        sealedSpell = null; sealed = 0f
         invulnerable = 0f; divine = 0f; divineTick = 0f; adrenaline = 0f; drain = 0f; drainTick = 0f
         comboCooldowns.fill(0f); usedTriples.clear(); lastNamed = null
     }
 
     /** Removes every negative effect (Frozen Heart). Returns true if there was any. */
     fun cleanse(): Boolean {
-        val any = burn > 0f || plasma > 0f || poison > 0f || stun > 0f || frozen > 0f || slow > 0f || steam > 0f || firestorm > 0f
+        val any = burn > 0f || plasma > 0f || poison > 0f || stun > 0f || frozen > 0f || slow > 0f || steam > 0f || firestorm > 0f || sealed > 0f
         burn = 0f; plasma = 0f; poison = 0f; stun = 0f; frozen = 0f; slow = 0f; steam = 0f; firestorm = 0f
+        sealed = 0f; sealedSpell = null
         return any
     }
 }
@@ -203,7 +211,7 @@ class Projectile(
     val target: Side get() = from.other
     val progress: Float get() = min(1f, t / duration)
     /** Weak projectiles can be destroyed by a Fire Tornado. */
-    val weak: Boolean get() = (kind == ShotKind.NORMAL || kind == ShotKind.SKULL || kind == ShotKind.DAGGER || kind == ShotKind.BAT) && spell != Spell.METEOR
+    val weak: Boolean get() = (kind == ShotKind.NORMAL || kind == ShotKind.SKULL || kind == ShotKind.DAGGER || kind == ShotKind.BAT || kind == ShotKind.FANG || kind == ShotKind.SAND) && spell != Spell.METEOR
 }
 
 /** Everything the scene needs to react to (visuals, sound, haptics, stats). */
@@ -324,6 +332,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if (_phase.value != Phase.FIGHT || paused) return CastFail.NOT_NOW
         if (!me.canCast) return CastFail.STUNNED
         if (!unlockedA || !unlockedB) return CastFail.LOCKED
+        if (me.isSealed(a) || me.isSealed(b)) return CastFail.SEALED
         if (a == Spell.METEOR || b == Spell.METEOR) return CastFail.DUAL_METEOR
         if (me.dualCooldown > 0f) return CastFail.DUAL_COOLDOWN
         if (me.cooldowns[a.id] > 0f || me.cooldowns[b.id] > 0f) return CastFail.COOLDOWN
@@ -376,6 +385,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if (_phase.value != Phase.FIGHT || paused) return CastFail.NOT_NOW
         if (!w.canCast) return CastFail.STUNNED
         if (!unlocked) return CastFail.LOCKED
+        if (w.isSealed(spell)) return CastFail.SEALED
         if (w.cooldowns[spell.id] > 0f) return CastFail.COOLDOWN
         if (w.mana < spell.manaCost) return CastFail.NO_MANA
         return null
@@ -617,6 +627,19 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val back = p.reflectedCopy(newId(), travel)
         projectiles.add(back)
         return back
+    }
+
+    /** A boss freezes one of [side]'s spells for [seconds]. */
+    fun sealSpell(side: Side, spell: Spell, seconds: Float) {
+        val w = wizard(side)
+        w.sealedSpell = spell
+        w.sealed = seconds
+    }
+
+    /** A boss mechanic stuns [side] (can't cast) for [seconds]. */
+    fun bossStun(side: Side, seconds: Float) {
+        if (_phase.value != Phase.FIGHT) return
+        stun(side, seconds)
     }
 
     /** Removes a projectile without resolving it (cleared by a mechanic). */
@@ -902,6 +925,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             w.slow = max(0f, w.slow - dt)
             w.stun = max(0f, w.stun - dt)
             w.frozen = max(0f, w.frozen - dt)
+            w.sealed = max(0f, w.sealed - dt)
+            if (w.sealed <= 0f) w.sealedSpell = null
             w.invulnerable = max(0f, w.invulnerable - dt)
             w.adrenaline = max(0f, w.adrenaline - dt)
             w.hitFlash = max(0f, w.hitFlash - dt * 3f)

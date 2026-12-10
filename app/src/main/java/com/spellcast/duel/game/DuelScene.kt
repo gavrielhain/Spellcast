@@ -83,6 +83,7 @@ class DuelScene(
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         color = 0xFFFFFFFF.toInt()
     }
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val flashPaint = Paint()
     private val rect = RectF()
     private val pos = FloatArray(2)
@@ -443,11 +444,14 @@ class DuelScene(
     /** Burst, ring and sound for one spell of a cast. */
     private fun castFx(e: GameEvent.Cast, spell: Spell) {
         target(e.side, pos)
-        val x = if (e.side == Side.FOE) foeX + dp(56f) * 0.85f else pos[0]
+        val lane = e.projectile?.lane ?: 0f
+        val x = if (e.side == Side.FOE) foeX + lane * laneW + dp(56f) * 0.85f else pos[0]
         val y = if (e.side == Side.FOE) foeY - dp(60f) * 0.85f else pos[1]
-        val c = spell.color
-        fx.particles.burst(x, y, 40, dp(260f), c, dp(12f), 0.6f)
-        fx.particles.sparks(x, y, 16, dp(500f), spell.glow, dp(2.5f), 0.4f, 0f)
+        // Boss attacks of their own kind (bites, boulders, sand...) flash in the boss's colors.
+        val own = e.side == Side.FOE && boss != null && e.projectile != null && e.projectile.kind != ShotKind.NORMAL
+        val c = if (own) boss!!.boss.theme else spell.color
+        fx.particles.burst(x, y, if (own) 20 else 40, dp(260f), c, dp(12f), 0.6f)
+        fx.particles.sparks(x, y, 16, dp(500f), if (own) boss!!.boss.glow else spell.glow, dp(2.5f), 0.4f, 0f)
         fx.addRing(x, y, dp(10f), dp(90f), c, 0.4f, dp(4f))
         if (e.side == Side.ME && e.partner == null) Haptics.cast(spell)
         when (spell) {
@@ -820,6 +824,7 @@ class DuelScene(
             CastFail.STUNNED -> "אתה מהומם – אי אפשר להטיל!"
             CastFail.COOLDOWN -> "${e.spell.hebrewName} עוד נטען..."
             CastFail.LOCKED -> "${e.spell.hebrewName} נפתח ברמה ${e.spell.unlockLevel}"
+            CastFail.SEALED -> "${e.spell.hebrewName} קפוא! עוד ⁦${engine.me.sealed.toInt() + 1}⁩ שניות"
             CastFail.NOT_NOW, CastFail.DUAL_COOLDOWN, CastFail.DUAL_METEOR -> return
         }
         fx.addText(w / 2f, h * 0.68f, msg, 0xFFB8C4FF.toInt(), dp(22f), 1.2f, vy = -30f, pop = false)
@@ -1102,6 +1107,7 @@ class DuelScene(
     private fun emitProjectileTrails(dt: Float) {
         val ps = fx.particles
         for (p in engine.projectiles) {
+            if ((bossLayer?.shotAlpha(p) ?: 1f) < 0.5f) continue
             projectilePos(p, pos)
             val x = pos[0]; val y = pos[1]
             val n = max(1, (dt * 240f).toInt())
@@ -1113,7 +1119,8 @@ class DuelScene(
                     continue
                 }
                 ShotKind.BREATH, ShotKind.DIVE -> { emitTrail(Spell.METEOR, x, y, n, 1f); continue }
-                ShotKind.DAGGER, ShotKind.BAT, ShotKind.SHADOW -> { bossLayer?.emitTrail(p, x, y, n); continue }
+                ShotKind.DAGGER, ShotKind.BAT, ShotKind.SHADOW, ShotKind.BOULDER, ShotKind.AVALANCHE, ShotKind.FANG, ShotKind.FROST_ORB,
+                ShotKind.TENTACLE, ShotKind.SAND, ShotKind.STINGER, ShotKind.SUNBEAM -> { bossLayer?.emitTrail(p, x, y, n); continue }
                 ShotKind.TORNADO -> {
                     repeat(n) {
                         val a = time * 9f + Random.nextFloat() * 6.283f
@@ -1464,6 +1471,16 @@ class DuelScene(
 
     private fun drawProjectiles(canvas: Canvas) {
         for (p in engine.projectiles) {
+            val vis = bossLayer?.shotAlpha(p) ?: 1f
+            if (vis < 0.03f) continue
+            val save = if (vis < 0.99f) canvas.saveLayerAlpha(0f, 0f, w.toFloat(), h.toFloat(), (vis * 255).toInt()) else -1
+            drawProjectile(canvas, p)
+            if (save >= 0) canvas.restoreToCount(save)
+        }
+    }
+
+    private fun drawProjectile(canvas: Canvas, p: Projectile) {
+        run {
             projectilePos(p, pos)
             val x = pos[0]; val y = pos[1]
             val hover = if (p.awaiting) 0.7f + 0.3f * sin(time * 30f) else 1f
@@ -1481,21 +1498,22 @@ class DuelScene(
                 }
             }
             when (p.kind) {
-                ShotKind.SKULL -> { BossArt.skull(canvas, x, y, dp(17f), time, if (p.progress > 0.55f) 0.5f + 0.5f * sin(time * 16f) else 0f); continue }
-                ShotKind.DAGGER, ShotKind.BAT, ShotKind.SHADOW -> { bossLayer?.drawShot(canvas, p, x, y); continue }
-                ShotKind.BREATH -> { drawBreath(canvas, p, x, y); continue }
+                ShotKind.SKULL -> { BossArt.skull(canvas, x, y, dp(17f), time, if (p.progress > 0.55f) 0.5f + 0.5f * sin(time * 16f) else 0f); return }
+                ShotKind.DAGGER, ShotKind.BAT, ShotKind.SHADOW, ShotKind.BOULDER, ShotKind.AVALANCHE, ShotKind.FANG, ShotKind.FROST_ORB,
+                ShotKind.TENTACLE, ShotKind.SAND, ShotKind.STINGER, ShotKind.SUNBEAM -> { bossLayer?.drawShot(canvas, p, x, y); return }
+                ShotKind.BREATH -> { drawBreath(canvas, p, x, y); return }
                 ShotKind.DIVE -> {
                     WizardArt.glowSprite(canvas, x, y, dp(150f), 0xFFFF3D1F.toInt(), 0.5f)
                     WizardArt.glowSprite(canvas, x, y, dp(50f), 0xFFFFD060.toInt(), 0.9f)
-                    continue
+                    return
                 }
                 ShotKind.BIG_STRIKE -> {
                     WizardArt.glowSprite(canvas, x, y, dp(120f), Spell.LIGHTNING.color, 0.6f)
                     drawShot(canvas, p, p.spell, x, y, hover, 2.2f)
-                    continue
+                    return
                 }
-                ShotKind.TORNADO -> { drawTornado(canvas, x, y); continue }
-                ShotKind.PHOENIX -> { drawPhoenix(canvas, p, x, y); continue }
+                ShotKind.TORNADO -> { drawTornado(canvas, x, y); return }
+                ShotKind.PHOENIX -> { drawPhoenix(canvas, p, x, y); return }
                 ShotKind.SHOWER -> {
                     WizardArt.glowSprite(canvas, x, y, dp(70f), 0xFFFF4A10.toInt(), 0.6f)
                     paint.color = 0xFF2A1408.toInt()
@@ -1503,9 +1521,9 @@ class DuelScene(
                     addStroke.strokeWidth = dp(3f)
                     addStroke.color = 0xFFFF8A20.toInt()
                     canvas.drawCircle(x, y, dp(14f), addStroke)
-                    continue
+                    return
                 }
-                ShotKind.BLACK_HOLE -> { drawBlackHole(canvas, x, y, 0.6f + 0.6f * p.progress); continue }
+                ShotKind.BLACK_HOLE -> { drawBlackHole(canvas, x, y, 0.6f + 0.6f * p.progress); return }
                 ShotKind.LEGENDARY -> {
                     val c = p.combo ?: Combo.APOCALYPSE
                     WizardArt.glowSprite(canvas, x, y, dp(150f), c.color, 0.7f)
@@ -1514,7 +1532,7 @@ class DuelScene(
                         val a = time * 8f + i * 2.094f
                         WizardArt.glowSprite(canvas, x + cos(a) * dp(46f), y + sin(a) * dp(46f), dp(30f), sp.color, 0.95f)
                     }
-                    continue
+                    return
                 }
                 else -> Unit
             }
@@ -1524,7 +1542,7 @@ class DuelScene(
                 add.color = 0xDDDFFBFF.toInt()
                 canvas.drawCircle(x, y, dp(28f) * grow, add)
                 WizardArt.glowSprite(canvas, x, y, dp(24f) * grow, 0xFFFFFFFF.toInt(), 1f)
-                continue
+                return
             }
             if (p.combo == Combo.THUNDER_STAR) {
                 repeat(2) {
@@ -2052,7 +2070,34 @@ class DuelScene(
                 text.color = 0xCCFFFFFF.toInt()
                 canvas.drawText("${sp.unlockLevel}", cx, y + dp(4f), text)
             }
+            if (me.isSealed(sp)) drawSealedChip(canvas, cx, y, r, me.sealed)
+            if (boss?.visuals?.mirrorSpells?.contains(sp) == true) {
+                // The Mirror Demon will throw this one back: a cracked red ring.
+                addStroke.strokeWidth = dp(2.5f)
+                addStroke.color = ParticleSystem.withAlpha(0xFFFF5A3A.toInt(), 0.7f + 0.3f * sin(time * 8f))
+                canvas.drawCircle(cx, y, r + dp(3f), addStroke)
+                stroke.strokeWidth = dp(1.5f)
+                stroke.color = 0xFFFFB0A0.toInt()
+                canvas.drawLine(cx - r * 0.7f, y - r * 0.7f, cx + r * 0.7f, y + r * 0.7f, stroke)
+                canvas.drawLine(cx - r * 0.7f, y + r * 0.7f, cx + r * 0.7f, y - r * 0.7f, stroke)
+            }
         }
+    }
+
+    /** A spell frozen by the Ice Queen: an ice cover, a snowflake and the seconds left. */
+    private fun drawSealedChip(canvas: Canvas, cx: Float, y: Float, r: Float, left: Float) {
+        paint.color = 0xCC9FE8FF.toInt()
+        canvas.drawCircle(cx, y, r, paint)
+        stroke.strokeWidth = dp(1.6f)
+        stroke.color = 0xFFFFFFFF.toInt()
+        for (i in 0 until 3) {
+            val a = i * 1.047f + 0.52f
+            canvas.drawLine(cx - cos(a) * r * 0.75f, y - sin(a) * r * 0.75f, cx + cos(a) * r * 0.75f, y + sin(a) * r * 0.75f, stroke)
+        }
+        WizardArt.glowSprite(canvas, cx, y, r * 2f, 0xFF9FF4FF.toInt(), 0.5f)
+        text.textSize = dp(11f)
+        text.color = 0xFF0A2A4A.toInt()
+        canvas.drawText("${left.toInt() + 1}", cx, y + r + dp(11f), text)
     }
 
     var fpsProvider: () -> Float = { 0f }
