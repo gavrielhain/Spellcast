@@ -1403,7 +1403,7 @@ class DuelScene(
             else BossArt.draw(canvas, b.boss, foeX, foeY, s, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f, pose, fx)
             drawBossCharge(canvas, b)
         } else {
-            WizardArt.draw(canvas, foeX, foeY, s, foe.robe, foe.glow, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f)
+            WizardArt.draw(canvas, foeX, foeY, s, foe.robe, foe.glow, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f, foe.gear)
         }
         drawDefenses(canvas, Side.FOE)
         spellFx.drawStates(canvas, Side.FOE)

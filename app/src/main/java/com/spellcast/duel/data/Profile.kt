@@ -16,6 +16,13 @@ import com.spellcast.duel.game.MatchReport
 import androidx.datastore.preferences.core.longPreferencesKey
 import com.spellcast.duel.game.Combo
 import com.spellcast.duel.game.Spell
+import com.spellcast.duel.game.Gear
+import com.spellcast.duel.game.GearProgress
+import com.spellcast.duel.game.GearSlot
+import com.spellcast.duel.game.GearUnlock
+import com.spellcast.duel.game.Hat
+import com.spellcast.duel.game.RobeStyle
+import com.spellcast.duel.game.Staff
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -116,8 +123,34 @@ data class Profile(
     val activeLoadout: Int = 0,
     /** Spells whose "new spell" screen was already shown. */
     val seenSpells: Set<Int> = emptySet(),
-) {
+    /** Equipped gear ids (hat, robe style, staff) and the items already seen in the wardrobe ("h3", "r1", "s7"). */
+    val hatId: Int = 0,
+    val robeStyleId: Int = 0,
+    val staffId: Int = 0,
+    val seenGear: Set<String> = emptySet(),
+) : GearProgress {
     val survivalBest: SurvivalScore? get() = survivalScores.firstOrNull()
+
+    // Gear: unlocks follow progress, so nothing has to be stored when an item is earned.
+    override val gearLevel: Int get() = level
+    override fun gearBossBeaten(b: Boss): Boolean = bossDefeated(b)
+    override val gearBestStreak: Int get() = dailyBestStreak
+    override val gearBestWave: Int get() = survivalScores.maxOfOrNull { it.wave } ?: 0
+    fun hatUnlocked(h: Hat) = Gear.unlocked(h.unlock, this)
+    fun robeStyleUnlocked(r: RobeStyle) = Gear.unlocked(r.unlock, this)
+    fun staffUnlocked(s: Staff) = Gear.unlocked(s.unlock, this)
+    /** The outfit worn, with anything locked swapped for the classic item. */
+    val gear: Gear get() = Gear(
+        Hat.byId(hatId).takeIf { hatUnlocked(it) } ?: Hat.CLASSIC,
+        RobeStyle.byId(robeStyleId).takeIf { robeStyleUnlocked(it) } ?: RobeStyle.CLASSIC,
+        Staff.byId(staffId).takeIf { staffUnlocked(it) } ?: Staff.CLASSIC,
+    )
+    /** Unlocked items not yet seen in the wardrobe (the free ones never count). */
+    val newGearKeys: List<String> get() =
+        Hat.entries.filter { it.unlock != GearUnlock.Free && hatUnlocked(it) }.map { "h${it.id}" } +
+            RobeStyle.entries.filter { it.unlock != GearUnlock.Free && robeStyleUnlocked(it) }.map { "r${it.id}" } +
+            Staff.entries.filter { it.unlock != GearUnlock.Free && staffUnlocked(it) }.map { "s${it.id}" }
+    val newGear: List<String> get() = newGearKeys.filter { it !in seenGear }
     val level: Int get() = Progression.levelForXp(xp)
     /** The arena for AI and local duels: the saved choice, if it's still unlocked. */
     val arena: com.spellcast.duel.game.Arena get() = com.spellcast.duel.game.Arena.usable(arenaId, level)
@@ -340,6 +373,10 @@ class ProfileRepository(private val context: Context) {
         val LOADOUT_NAMES = stringPreferencesKey("loadout_names")
         val LOADOUT_ACTIVE = intPreferencesKey("loadout_active")
         val SEEN_SPELLS = stringPreferencesKey("seen_spells")
+        val GEAR_HAT = intPreferencesKey("gear_hat")
+        val GEAR_ROBE = intPreferencesKey("gear_robe")
+        val GEAR_STAFF = intPreferencesKey("gear_staff")
+        val GEAR_SEEN = stringPreferencesKey("gear_seen")
     }
 
     val profile: Flow<Profile> = context.dataStore.data.map { p ->
@@ -387,6 +424,10 @@ class ProfileRepository(private val context: Context) {
             loadoutNames = p[K.LOADOUT_NAMES]?.split('\t').orEmpty(),
             activeLoadout = (p[K.LOADOUT_ACTIVE] ?: 0).coerceIn(0, Loadouts.COUNT - 1),
             seenSpells = p[K.SEEN_SPELLS]?.split(',')?.mapNotNull { it.toIntOrNull() }?.toSet() ?: emptySet(),
+            hatId = p[K.GEAR_HAT] ?: 0,
+            robeStyleId = p[K.GEAR_ROBE] ?: 0,
+            staffId = p[K.GEAR_STAFF] ?: 0,
+            seenGear = p[K.GEAR_SEEN]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
         )
     }
 
@@ -422,6 +463,21 @@ class ProfileRepository(private val context: Context) {
     suspend fun setMusic(on: Boolean) = context.dataStore.edit { it[K.MUSIC] = on }
     suspend fun setHaptics(on: Boolean) = context.dataStore.edit { it[K.HAPTICS] = on }
     suspend fun setDebug(on: Boolean) = context.dataStore.edit { it[K.DEBUG] = on }
+    /** Wears item [id] in [slot]. */
+    suspend fun setGear(slot: GearSlot, id: Int) = context.dataStore.edit {
+        when (slot) {
+            GearSlot.HAT -> it[K.GEAR_HAT] = id
+            GearSlot.ROBE -> it[K.GEAR_ROBE] = id
+            GearSlot.STAFF -> it[K.GEAR_STAFF] = id
+        }
+    }
+
+    /** The wardrobe was opened: its new items are no longer new. */
+    suspend fun markGearSeen(keys: Collection<String>) = context.dataStore.edit {
+        val seen = it[K.GEAR_SEEN]?.split(',')?.filter { x -> x.isNotBlank() }?.toSet() ?: emptySet()
+        it[K.GEAR_SEEN] = (seen + keys).joinToString(",")
+    }
+
     suspend fun setArena(a: com.spellcast.duel.game.Arena) = context.dataStore.edit { it[K.ARENA] = a.ordinal }
     suspend fun setGraphics(q: com.spellcast.duel.game.GraphicsQuality) = context.dataStore.edit { it[K.GRAPHICS] = q.ordinal }
 

@@ -17,7 +17,7 @@ class SirenMech(b: BossBrain) : ExpansionMech(b) {
     override fun cadence() = 2.7f to 3.3f
     override fun firstSpecial() = 7f
     override fun chooseAttack() = Spell.FIREBALL
-    override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 11f, 1.5f, ShotKind.NOTE, curve = (Random.nextFloat() - 0.5f) * 2f) }
+    override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 10.4f, 1.5f, ShotKind.NOTE, curve = (Random.nextFloat() - 0.5f) * 2f) }
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.SONG, 1.0f, "הסירנה מתחילה לשיר – ברק יקטע את השיר!")

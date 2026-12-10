@@ -32,6 +32,14 @@ enum class Difficulty(
             HARD -> listOf(Spell.SHADOW_BOLT, Spell.EARTHQUAKE, Spell.THORNS, Spell.BUBBLE)
         }
 
+    /** Each opponent's own outfit. */
+    val gear: Gear
+        get() = when (this) {
+            EASY -> Gear(Hat.APPRENTICE, RobeStyle.SHORT, Staff.WAND)
+            MEDIUM -> Gear(Hat.WIDE, RobeStyle.CAPE, Staff.STORM)
+            HARD -> Gear(Hat.HORNS, RobeStyle.SHADOW, Staff.SKULL)
+        }
+
     /** Chance to follow a spell with a partner on purpose for a named combo. */
     val namedComboChance: Float
         get() = when (this) { EASY -> 0.1f; MEDIUM -> 0.3f; HARD -> 0.5f }

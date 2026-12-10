@@ -291,6 +291,26 @@ class UiFlowTest {
         shot("loadout_custom")
         back()
 
+        // The wardrobe: every boss is beaten, so the new gear waits there.
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("ארון הבגדים 🎁"))
+        click("ארון הבגדים 🎁")
+        waitText("חדש!")
+        runFrames(2)
+        shot("wardrobe")
+        click("כתר הדרקון")
+        rule.onNodeWithTag("tab_ROBE").performClick()
+        waitText("גלימת אש")
+        click("גלימת אש")
+        rule.onNodeWithTag("tab_STAFF").performClick()
+        waitText("מטה הכוכב")
+        click("מטה הכוכב") // locked: a 30-day streak
+        waitText("30 ימים ברצף באתגר היומי", 3_000)
+        runFrames(2)
+        shot("wardrobe_locked")
+        back()
+        waitText("ארון הבגדים")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("דו־קרב מקומי"))
+
         // Local duel: permission explanation first, then the lobby.
         click("דו־קרב מקומי")
         waitText("אשר הרשאות")

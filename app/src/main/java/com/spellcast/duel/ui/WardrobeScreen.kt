@@ -1,0 +1,193 @@
+package com.spellcast.duel.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.spellcast.duel.audio.Sfx
+import com.spellcast.duel.audio.SoundEngine
+import com.spellcast.duel.data.Profile
+import com.spellcast.duel.game.Gear
+import com.spellcast.duel.game.GearSlot
+import com.spellcast.duel.game.GearUnlock
+import com.spellcast.duel.game.Hat
+import com.spellcast.duel.game.RobeStyle
+import com.spellcast.duel.game.Staff
+import kotlinx.coroutines.launch
+
+/** One wardrobe item, whatever its slot. */
+private class GearItem(val slot: GearSlot, val id: Int, val name: String, val unlock: GearUnlock, val unlocked: Boolean) {
+    val key get() = when (slot) { GearSlot.HAT -> "h"; GearSlot.ROBE -> "r"; GearSlot.STAFF -> "s" } + id
+    fun on(g: Gear): Gear = when (slot) {
+        GearSlot.HAT -> g.copy(hat = Hat.byId(id))
+        GearSlot.ROBE -> g.copy(robe = RobeStyle.byId(id))
+        GearSlot.STAFF -> g.copy(staff = Staff.byId(id))
+    }
+}
+
+private fun items(profile: Profile, slot: GearSlot): List<GearItem> = when (slot) {
+    GearSlot.HAT -> Hat.entries.map { GearItem(slot, it.id, it.hebrewName, it.unlock, profile.hatUnlocked(it)) }
+    GearSlot.ROBE -> RobeStyle.entries.map { GearItem(slot, it.id, it.hebrewName, it.unlock, profile.robeStyleUnlocked(it)) }
+    GearSlot.STAFF -> Staff.entries.map { GearItem(slot, it.id, it.hebrewName, it.unlock, profile.staffUnlocked(it)) }
+}
+
+private fun worn(g: Gear, slot: GearSlot) = when (slot) {
+    GearSlot.HAT -> g.hat.id
+    GearSlot.ROBE -> g.robe.id
+    GearSlot.STAFF -> g.staff.id
+}
+
+/**
+ * "ארון הבגדים": hats, robes and staffs. Tapping an item puts it on; a locked item is tried
+ * on in the preview and shows what unlocks it.
+ */
+@Composable
+fun WardrobeScreen(profile: Profile, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var tab by remember { mutableStateOf(GearSlot.HAT) }
+    var trying by remember { mutableStateOf<GearItem?>(null) }
+    // Items that are new on this visit keep their badge until the screen closes.
+    val fresh = remember { profile.newGear.toSet() }
+    LaunchedEffect(Unit) { if (fresh.isNotEmpty()) AppGraph.repo.markGearSeen(profile.newGearKeys) }
+    val gear = profile.gear
+    val preview = trying?.on(gear) ?: gear
+    FullScreenBox {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            ScreenHeader("ארון הבגדים", onBack)
+            // The preview.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(220.dp).clip(RoundedCornerShape(110.dp))
+                        .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(profile.glowColor).copy(alpha = 0.25f), Color(0x00000000)))),
+                )
+                WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(240.dp).testTag("wardrobePreview"), preview)
+            }
+            val t = trying
+            if (t != null && !t.unlocked) {
+                Text("🔒 ${t.name}", style = glowStyle(Palette.gold, 20), modifier = Modifier.fillMaxWidth())
+                Text(t.unlock.emoji + " " + t.unlock.hebrew, color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            } else {
+                Text("${gear.hat.hebrewName} · ${gear.robe.hebrewName} · ${gear.staff.hebrewName}", color = Palette.dim, fontSize = 14.sp,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                Text("כך היריבים יראו אותך בקרב", color = Palette.dim.copy(alpha = 0.7f), fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+            VerticalSpace(10.dp)
+            // Tabs.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (s in GearSlot.entries) {
+                    val sel = s == tab
+                    val list = items(profile, s)
+                    val newHere = list.any { it.key in fresh }
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                            .background(if (sel) Palette.violet.copy(alpha = 0.35f) else Color(0x55000000))
+                            .border(if (sel) 2.dp else 1.dp, if (sel) Palette.gold else Palette.violet, RoundedCornerShape(14.dp))
+                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); tab = s; trying = null }
+                            .padding(vertical = 8.dp)
+                            .testTag("tab_${s.name}"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("${s.emoji} ${s.hebrewName}" + (if (newHere) " •" else ""), color = if (sel) Palette.text else Palette.dim, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(ltr("${list.count { it.unlocked }}/${list.size}"), color = Palette.dim, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+            VerticalSpace(12.dp)
+            // The items, three in a row.
+            val list = items(profile, tab)
+            Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (row in list.chunked(3)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (it in row) {
+                            GearCard(profile, it, gear, selected = worn(gear, tab) == it.id, isNew = it.key in fresh, Modifier.weight(1f)) {
+                                if (it.unlocked) {
+                                    SoundEngine.play(Sfx.CLICK, 0.6f)
+                                    trying = null
+                                    scope.launch { AppGraph.repo.setGear(it.slot, it.id) }
+                                } else {
+                                    SoundEngine.play(Sfx.FIZZLE, 0.4f)
+                                    trying = it
+                                }
+                            }
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+            VerticalSpace(24.dp)
+        }
+    }
+}
+
+@Composable
+private fun GearCard(profile: Profile, item: GearItem, gear: Gear, selected: Boolean, isNew: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val border = when {
+        selected -> Palette.gold
+        item.unlocked -> Palette.violet
+        else -> Palette.dim.copy(alpha = 0.5f)
+    }
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp))
+            .background(if (selected) Palette.gold.copy(alpha = 0.15f) else Color(0x66000000))
+            .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(16.dp))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() }
+            .padding(6.dp)
+            .testTag("gear_${item.key}"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(92.dp).alpha(if (item.unlocked) 1f else 0.45f), item.on(gear))
+            if (!item.unlocked) Text("🔒", fontSize = 18.sp, modifier = Modifier.align(Alignment.BottomEnd))
+            if (isNew) {
+                Text(
+                    "חדש!", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(8.dp)).background(Palette.red).padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+            }
+        }
+        Text(item.name, color = if (item.unlocked) Palette.text else Palette.dim, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            when {
+                selected -> "✓ לבוש"
+                item.unlocked -> "לבש"
+                else -> item.unlock.hebrew
+            },
+            color = when { selected -> Palette.gold; item.unlocked -> Palette.cyan; else -> Palette.dim },
+            fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 13.sp, maxLines = 2,
+        )
+    }
+}

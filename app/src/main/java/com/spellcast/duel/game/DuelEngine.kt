@@ -82,7 +82,7 @@ enum class Fx {
 /** What an over-time tick came from (for its visuals). */
 enum class TickKind { FIRESTORM, BURN, PLASMA, POISON, SANCTUARY, DIVINE, DRAIN, BOSS, VENOM }
 
-class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int) {
+class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int, var gear: Gear = Gear.DEFAULT) {
     /** Bosses have more HP than the usual 100. */
     var maxHp = DuelEngine.MAX_HP
     var hp = DuelEngine.MAX_HP

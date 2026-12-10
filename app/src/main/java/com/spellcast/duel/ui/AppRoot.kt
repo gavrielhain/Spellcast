@@ -61,6 +61,7 @@ sealed class Screen {
     object Menu : Screen()
     data class Training(val spell: com.spellcast.duel.game.Spell? = null) : Screen()
     object Loadout : Screen()
+    object Wardrobe : Screen()
     object AiSelect : Screen()
     data class AiDuel(val difficulty: Difficulty) : Screen()
     object Lobby : Screen()
@@ -118,13 +119,14 @@ fun AppRoot() {
                     Screen.Menu -> MenuScreen(profile, nav)
                     is Screen.Training -> TrainingScreen(profile, screen.spell) { nav.back() }
                     Screen.Loadout -> LoadoutScreen(profile) { nav.back() }
+                    Screen.Wardrobe -> WardrobeScreen(profile) { nav.back() }
                     Screen.AiSelect -> AiSelectScreen(profile, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) }) { nav.push(Screen.AiDuel(it)) }
                     Screen.ArenaSelect -> ArenaSelectScreen(profile) { nav.back() }
                     is Screen.AiDuel -> AiDuelScreen(profile, screen.difficulty, onExit = { nav.home() })
                     Screen.Lobby -> LobbyScreen(profile, onBack = { nav.back() }, onStart = { nav.push(Screen.NetDuel) }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) })
                     Screen.NetDuel -> NetDuelScreen(profile, onExit = { nav.home() })
                     Screen.Spellbook -> SpellbookScreen(profile) { nav.back() }
-                    is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime) { nav.back() }
+                    is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime, onWardrobe = { nav.push(Screen.Wardrobe) }) { nav.back() }
                     Screen.Settings -> SettingsScreen(profile, onLoadout = { nav.push(Screen.Loadout) }) { nav.back() }
                     Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { short -> nav.push(Screen.BossRush(short)) }) { b, hard ->
                         nav.push(Screen.BossIntro(b, hard))

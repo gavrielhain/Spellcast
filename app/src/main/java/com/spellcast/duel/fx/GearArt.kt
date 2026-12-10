@@ -1,0 +1,695 @@
+package com.spellcast.duel.fx
+
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import com.spellcast.duel.game.Hat
+import com.spellcast.duel.game.RobeStyle
+import com.spellcast.duel.game.Staff
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * The wizard's gear, drawn on [WizardArt]'s figure. Coordinates follow the figure: the head is at
+ * (cx, cy - 26s), the robe runs from cy - 18s to about cy + 80s, the staff stands at cx + 52..56s.
+ */
+object GearArt {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val add = FxAssets.additive()
+    private val addStroke = FxAssets.additive().apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val path = Path()
+    private val rect = RectF()
+
+    private fun glow(c: Canvas, x: Float, y: Float, r: Float, color: Int, a: Float) = WizardArt.glowSprite(c, x, y, r, color, a)
+    private fun lighten(c: Int, t: Float) = WizardArt.lighten(c, t)
+    private fun darken(c: Int, t: Float) = WizardArt.darken(c, t)
+    private fun alpha(c: Int, a: Float) = ParticleSystem.withAlpha(c, a)
+
+    private const val GOLD = 0xFFFFC94A.toInt()
+    private const val BONE = 0xFFEDE3CC.toInt()
+    private const val WOOD = 0xFF4A2E1C.toInt()
+    private const val ICE = 0xFFBFF2FF.toInt()
+    private const val FIRE = 0xFFFF8A2A.toInt()
+
+    // ------------------------------------------------------------------
+    // Behind the body: capes.
+    // ------------------------------------------------------------------
+
+    fun back(c: Canvas, robe: RobeStyle, cx: Float, cy: Float, s: Float, color: Int, glowC: Int, time: Float) {
+        val cape = when (robe) {
+            RobeStyle.CAPE -> darken(color, 0.35f)
+            RobeStyle.ROYAL -> 0xFF8A1A2A.toInt()
+            else -> return
+        }
+        val wave = sin(time * 1.7f) * 5f * s
+        path.rewind()
+        path.moveTo(cx - 22f * s, cy - 16f * s)
+        path.quadTo(cx - 60f * s + wave, cy + 30f * s, cx - 58f * s + wave, cy + 82f * s)
+        path.quadTo(cx, cy + 92f * s, cx + 58f * s - wave, cy + 82f * s)
+        path.quadTo(cx + 60f * s - wave, cy + 30f * s, cx + 22f * s, cy - 16f * s)
+        path.close()
+        paint.shader = LinearGradient(cx, cy - 16f * s, cx, cy + 90f * s, lighten(cape, 0.1f), darken(cape, 0.5f), Shader.TileMode.CLAMP)
+        c.drawPath(path, paint)
+        paint.shader = null
+        stroke.strokeWidth = 2.5f * s
+        stroke.color = if (robe == RobeStyle.ROYAL) GOLD else alpha(glowC, 0.8f)
+        c.drawPath(path, stroke)
+    }
+
+    // ------------------------------------------------------------------
+    // The robe.
+    // ------------------------------------------------------------------
+
+    fun robe(c: Canvas, robe: RobeStyle, cx: Float, cy: Float, s: Float, color: Int, glowC: Int, time: Float) {
+        val bottom = if (robe == RobeStyle.SHORT) 52f else 74f
+        if (robe == RobeStyle.SHORT) {
+            // Legs and boots under a short tunic.
+            paint.color = darken(color, 0.7f)
+            c.drawRect(cx - 18f * s, cy + 40f * s, cx - 6f * s, cy + 74f * s, paint)
+            c.drawRect(cx + 6f * s, cy + 40f * s, cx + 18f * s, cy + 74f * s, paint)
+            paint.color = 0xFF2A1A10.toInt()
+            rect.set(cx - 24f * s, cy + 70f * s, cx - 4f * s, cy + 82f * s); c.drawRoundRect(rect, 4f * s, 4f * s, paint)
+            rect.set(cx + 4f * s, cy + 70f * s, cx + 24f * s, cy + 82f * s); c.drawRoundRect(rect, 4f * s, 4f * s, paint)
+        }
+        // The body.
+        path.rewind()
+        path.moveTo(cx - 20f * s, cy - 18f * s)
+        path.lineTo(cx + 20f * s, cy - 18f * s)
+        val hw = if (robe == RobeStyle.SHORT) 36f else 46f
+        path.quadTo(cx + 36f * s, cy + 30f * s, cx + hw * s, cy + bottom * s)
+        when (robe) {
+            RobeStyle.SHADOW -> {
+                // A torn, ragged hem.
+                val n = 7
+                for (i in 1..n) {
+                    val x = cx + hw * s - i * (2f * hw * s / n)
+                    val dip = if (i % 2 == 1) (12f + 4f * sin(time * 3f + i)) * s else 0f
+                    path.lineTo(x + hw * s / n, cy + (bottom + 6f) * s + dip)
+                    path.lineTo(x, cy + bottom * s)
+                }
+            }
+            RobeStyle.TIDE -> {
+                val n = 6
+                for (i in 0 until n) {
+                    val x0 = cx + hw * s - i * (2f * hw * s / n)
+                    val x1 = x0 - 2f * hw * s / n
+                    path.quadTo((x0 + x1) / 2f, cy + (bottom + 14f) * s + sin(time * 2.5f + i) * 3f * s, x1, cy + (bottom + 4f) * s)
+                }
+            }
+            else -> path.quadTo(cx, cy + (bottom + 10f) * s, cx - hw * s, cy + bottom * s)
+        }
+        path.quadTo(cx - 36f * s, cy + 30f * s, cx - 20f * s, cy - 18f * s)
+        path.close()
+        if (robe == RobeStyle.COSMIC) {
+            paint.shader = LinearGradient(cx, cy - 20f * s, cx, cy + 80f * s, 0xFF2A1A5A.toInt(), 0xFF07041A.toInt(), Shader.TileMode.CLAMP)
+        } else {
+            paint.shader = LinearGradient(cx, cy - 20f * s, cx, cy + 80f * s, lighten(color, 0.25f), darken(color, 0.55f), Shader.TileMode.CLAMP)
+        }
+        c.drawPath(path, paint)
+        paint.shader = null
+
+        // Belt.
+        val belt = when (robe) {
+            RobeStyle.ROYAL -> GOLD
+            RobeStyle.DESERT -> 0xFFC89A50.toInt()
+            RobeStyle.ARMORED -> 0xFF6A6470.toInt()
+            else -> darken(color, 0.6f)
+        }
+        paint.color = belt
+        c.drawRect(cx - 27f * s, cy + 16f * s, cx + 27f * s, cy + 23f * s, paint)
+        add.color = alpha(glowC, 0.9f)
+        c.drawCircle(cx, cy + 19.5f * s, 3.2f * s, add)
+
+        when (robe) {
+            RobeStyle.CLASSIC, RobeStyle.SHORT, RobeStyle.CAPE -> {}
+            RobeStyle.ARMORED -> {
+                // Pauldrons and a chest plate.
+                paint.shader = LinearGradient(cx, cy - 20f * s, cx, cy + 10f * s, 0xFFC8C4D0.toInt(), 0xFF5A5664.toInt(), Shader.TileMode.CLAMP)
+                rect.set(cx - 34f * s, cy - 22f * s, cx - 10f * s, cy - 4f * s); c.drawOval(rect, paint)
+                rect.set(cx + 10f * s, cy - 22f * s, cx + 34f * s, cy - 4f * s); c.drawOval(rect, paint)
+                path.rewind()
+                path.moveTo(cx - 14f * s, cy - 10f * s); path.lineTo(cx + 14f * s, cy - 10f * s)
+                path.lineTo(cx + 12f * s, cy + 14f * s); path.lineTo(cx, cy + 16f * s); path.lineTo(cx - 12f * s, cy + 14f * s); path.close()
+                c.drawPath(path, paint)
+                paint.shader = null
+                add.color = alpha(glowC, 0.7f)
+                c.drawCircle(cx, cy + 2f * s, 3f * s, add)
+            }
+            RobeStyle.STARS -> {
+                val pts = floatArrayOf(-16f, 6f, 10f, 0f, -24f, 40f, 4f, 34f, 24f, 50f, -8f, 60f, 16f, 66f, -30f, 64f, 30f, 30f)
+                for (i in 0 until pts.size / 2) {
+                    val tw = 0.5f + 0.5f * sin(time * 3f + i * 1.7f)
+                    star(c, cx + pts[i * 2] * s, cy + pts[i * 2 + 1] * s, (2.2f + tw) * s, 0xFFFFF4C0.toInt(), 0.6f + 0.4f * tw)
+                }
+            }
+            RobeStyle.RUNES -> {
+                addStroke.strokeWidth = 1.8f * s
+                addStroke.color = alpha(glowC, 0.55f + 0.3f * sin(time * 2.4f))
+                for (i in -2..2) {
+                    val x = cx + i * 15f * s
+                    val y = cy + 58f * s + abs(i) * 2f * s
+                    c.drawLine(x - 4f * s, y - 5f * s, x + 4f * s, y + 5f * s, addStroke)
+                    c.drawLine(x + 4f * s, y - 5f * s, x - 2f * s, y, addStroke)
+                }
+                c.drawLine(cx, cy - 14f * s, cx, cy + 14f * s, addStroke)
+            }
+            RobeStyle.FUR -> {
+                paint.color = 0xFFF2EEE6.toInt()
+                for (i in -3..3) c.drawCircle(cx + i * 6f * s, cy - 16f * s + abs(i) * 0.6f * s, 5f * s, paint)
+                for (i in -6..6) c.drawCircle(cx + i * 7.2f * s, cy + 78f * s - abs(i) * 0.35f * s, 5.5f * s, paint)
+                paint.color = 0xFFD8D0C4.toInt()
+                for (i in -5..5 step 2) c.drawCircle(cx + i * 7.2f * s, cy + 80f * s, 2.5f * s, paint)
+            }
+            RobeStyle.DESERT -> {
+                // A sash across the chest and banded hem.
+                paint.color = 0xFFC89A50.toInt()
+                path.rewind()
+                path.moveTo(cx - 20f * s, cy - 16f * s); path.lineTo(cx - 12f * s, cy - 18f * s)
+                path.lineTo(cx + 26f * s, cy + 16f * s); path.lineTo(cx + 18f * s, cy + 18f * s); path.close()
+                c.drawPath(path, paint)
+                stroke.strokeWidth = 3f * s
+                stroke.color = 0xFFE8C88A.toInt()
+                c.drawLine(cx - 40f * s, cy + 64f * s, cx + 40f * s, cy + 64f * s, stroke)
+                stroke.color = 0xFF8A5A2A.toInt()
+                c.drawLine(cx - 42f * s, cy + 70f * s, cx + 42f * s, cy + 70f * s, stroke)
+            }
+            RobeStyle.FLAME -> {
+                for (i in -4..4) {
+                    val x = cx + i * 10f * s
+                    val h = (12f + 7f * sin(time * 8f + i * 1.9f)) * s
+                    path.rewind()
+                    path.moveTo(x - 6f * s, cy + 80f * s)
+                    path.quadTo(x - 4f * s, cy + 80f * s - h * 0.6f, x + sin(time * 5f + i) * 2f * s, cy + 80f * s - h)
+                    path.quadTo(x + 4f * s, cy + 80f * s - h * 0.6f, x + 6f * s, cy + 80f * s)
+                    path.close()
+                    add.color = alpha(if (i % 2 == 0) FIRE else 0xFFFFD050.toInt(), 0.85f)
+                    c.drawPath(path, add)
+                }
+                glow(c, cx, cy + 76f * s, 46f * s, FIRE, 0.35f)
+            }
+            RobeStyle.ROYAL -> {
+                // Ermine collar.
+                paint.color = 0xFFF6F2EA.toInt()
+                rect.set(cx - 30f * s, cy - 22f * s, cx + 30f * s, cy - 6f * s)
+                c.drawRoundRect(rect, 8f * s, 8f * s, paint)
+                paint.color = 0xFF14101A.toInt()
+                for (i in -2..2) c.drawCircle(cx + i * 11f * s, cy - 14f * s, 1.6f * s, paint)
+                stroke.strokeWidth = 2f * s
+                stroke.color = GOLD
+                c.drawLine(cx, cy - 6f * s, cx, cy + 16f * s, stroke)
+            }
+            RobeStyle.SHADOW -> {
+                for (i in 0 until 4) {
+                    val tt = (time * 0.4f + i * 0.25f) % 1f
+                    glow(c, cx + (i - 1.5f) * 22f * s, cy + 84f * s - tt * 30f * s, 18f * s, 0xFF1A1428.toInt(), 0.6f * (1f - tt))
+                }
+                addStroke.strokeWidth = 1.5f * s
+                addStroke.color = alpha(glowC, 0.35f)
+                c.drawLine(cx - 10f * s, cy + 30f * s, cx - 16f * s, cy + 60f * s, addStroke)
+                c.drawLine(cx + 12f * s, cy + 26f * s, cx + 20f * s, cy + 58f * s, addStroke)
+            }
+            RobeStyle.TIDE -> {
+                addStroke.strokeWidth = 2.5f * s
+                addStroke.color = alpha(0xFFBFF6FF.toInt(), 0.75f)
+                path.rewind()
+                path.moveTo(cx - 44f * s, cy + 70f * s)
+                for (i in 0 until 6) {
+                    val x0 = cx - 44f * s + i * 14.7f * s
+                    path.quadTo(x0 + 7f * s, cy + 63f * s + sin(time * 3f + i) * 3f * s, x0 + 14.7f * s, cy + 70f * s)
+                }
+                c.drawPath(path, addStroke)
+                for (i in 0 until 3) {
+                    val tt = (time * 0.5f + i * 0.33f) % 1f
+                    glow(c, cx + (i - 1) * 16f * s, cy + 50f * s - tt * 50f * s, 4f * s, 0xFFBFF6FF.toInt(), 0.7f * (1f - tt))
+                }
+            }
+            RobeStyle.COSMIC -> {
+                glow(c, cx - 8f * s, cy + 36f * s, 30f * s, glowC, 0.45f)
+                glow(c, cx + 14f * s, cy + 56f * s, 24f * s, 0xFFFF6AD8.toInt(), 0.3f)
+                for (i in 0 until 12) {
+                    val px = cx + (((i * 37) % 60) - 30f) * s
+                    val py = cy + (((i * 53) % 84) - 6f) * s
+                    val tw = 0.5f + 0.5f * sin(time * 2.6f + i * 2.1f)
+                    glow(c, px, py, (2f + tw * 2f) * s, 0xFFFFFFFF.toInt(), 0.5f + 0.5f * tw)
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Hats.
+    // ------------------------------------------------------------------
+
+    /** Draws the face again on top of a hood or a headdress. */
+    private fun face(c: Canvas, cx: Float, cy: Float, s: Float, glowC: Int, r: Float = 13f) {
+        paint.color = 0xFF0A0610.toInt()
+        c.drawCircle(cx, cy - 26f * s, r * s, paint)
+        glow(c, cx - 5.5f * s, cy - 26f * s, 9f * s, glowC, 0.9f)
+        glow(c, cx + 5.5f * s, cy - 26f * s, 9f * s, glowC, 0.9f)
+        add.color = alpha(glowC, 0.95f)
+        c.drawCircle(cx - 5.5f * s, cy - 26f * s, 2f * s, add)
+        c.drawCircle(cx + 5.5f * s, cy - 26f * s, 2f * s, add)
+    }
+
+    fun hat(c: Canvas, hat: Hat, cx: Float, cy: Float, s: Float, color: Int, glowC: Int, time: Float) {
+        val sway = sin(time * 1.3f) * 5f * s
+        when (hat) {
+            Hat.CLASSIC -> {
+                path.rewind()
+                path.moveTo(cx - 24f * s, cy - 36f * s)
+                path.quadTo(cx - 6f * s, cy - 62f * s, cx + 14f * s + sway, cy - 96f * s)
+                path.quadTo(cx + 8f * s, cy - 62f * s, cx + 24f * s, cy - 36f * s)
+                path.close()
+                paint.shader = LinearGradient(cx, cy - 96f * s, cx, cy - 36f * s, lighten(color, 0.15f), darken(color, 0.35f), Shader.TileMode.CLAMP)
+                c.drawPath(path, paint)
+                paint.shader = null
+                brim(c, cx, cy, s, darken(color, 0.45f), 38f)
+                add.color = alpha(glowC, 0.8f)
+                c.drawCircle(cx + 2f * s, cy - 50f * s, 2.4f * s, add)
+            }
+            Hat.APPRENTICE -> {
+                // A short floppy cone whose tip droops to the side.
+                path.rewind()
+                path.moveTo(cx - 20f * s, cy - 36f * s)
+                path.quadTo(cx - 10f * s, cy - 66f * s, cx + 6f * s, cy - 70f * s)
+                path.quadTo(cx + 26f * s + sway * 0.6f, cy - 70f * s, cx + 30f * s + sway, cy - 54f * s)
+                path.quadTo(cx + 16f * s, cy - 58f * s, cx + 20f * s, cy - 36f * s)
+                path.close()
+                paint.shader = LinearGradient(cx, cy - 70f * s, cx, cy - 36f * s, lighten(color, 0.3f), darken(color, 0.25f), Shader.TileMode.CLAMP)
+                c.drawPath(path, paint)
+                paint.shader = null
+                paint.color = 0xFFF2EEE6.toInt()
+                c.drawCircle(cx + 30f * s + sway, cy - 53f * s, 4.5f * s, paint)
+                brim(c, cx, cy, s, darken(color, 0.4f), 28f)
+            }
+            Hat.HOOD -> {
+                path.rewind()
+                path.moveTo(cx - 28f * s, cy - 8f * s)
+                path.quadTo(cx - 32f * s, cy - 50f * s, cx + 2f * s, cy - 58f * s)
+                path.quadTo(cx + 18f * s + sway * 0.4f, cy - 62f * s, cx + 12f * s, cy - 70f * s + sway * 0.3f)
+                path.quadTo(cx + 34f * s, cy - 48f * s, cx + 28f * s, cy - 8f * s)
+                path.close()
+                paint.shader = LinearGradient(cx, cy - 66f * s, cx, cy - 8f * s, lighten(color, 0.1f), darken(color, 0.45f), Shader.TileMode.CLAMP)
+                c.drawPath(path, paint)
+                paint.shader = null
+                face(c, cx, cy, s, glowC, 13f)
+            }
+            Hat.WIDE -> {
+                brim(c, cx, cy, s, darken(color, 0.5f), 54f, 14f)
+                path.rewind()
+                path.moveTo(cx - 20f * s, cy - 40f * s)
+                path.quadTo(cx - 14f * s, cy - 70f * s, cx + 2f * s + sway * 0.5f, cy - 76f * s)
+                path.quadTo(cx + 16f * s, cy - 66f * s, cx + 20f * s, cy - 40f * s)
+                path.close()
+                paint.shader = LinearGradient(cx, cy - 76f * s, cx, cy - 40f * s, lighten(color, 0.1f), darken(color, 0.4f), Shader.TileMode.CLAMP)
+                c.drawPath(path, paint)
+                paint.shader = null
+                paint.color = darken(glowC, 0.3f)
+                c.drawRect(cx - 19f * s, cy - 48f * s, cx + 19f * s, cy - 42f * s, paint)
+            }
+            Hat.STARRY -> {
+                path.rewind()
+                path.moveTo(cx - 22f * s, cy - 36f * s)
+                path.lineTo(cx + 4f * s + sway * 0.4f, cy - 124f * s)
+                path.lineTo(cx + 22f * s, cy - 36f * s)
+                path.close()
+                paint.shader = LinearGradient(cx, cy - 124f * s, cx, cy - 36f * s, 0xFF3A2A8A.toInt(), 0xFF140A3A.toInt(), Shader.TileMode.CLAMP)
+                c.drawPath(path, paint)
+                paint.shader = null
+                brim(c, cx, cy, s, 0xFF100828.toInt(), 38f)
+                val pts = floatArrayOf(-8f, -50f, 8f, -62f, -2f, -78f, 4f, -96f, -4f, -66f)
+                for (i in 0 until pts.size / 2) star(c, cx + pts[i * 2] * s, cy + pts[i * 2 + 1] * s, 2.4f * s, 0xFFFFF0A0.toInt(), 0.6f + 0.4f * sin(time * 3f + i))
+                // A crescent moon at the tip.
+                glow(c, cx + 4f * s + sway * 0.4f, cy - 126f * s, 12f * s, 0xFFFFF0A0.toInt(), 0.8f)
+            }
+            Hat.DRAGON_CROWN -> crown(c, cx, cy - 42f * s, s, GOLD, 0xFFFF3A2A.toInt(), time)
+            Hat.HORNS -> {
+                for (side in listOf(-1f, 1f)) {
+                    path.rewind()
+                    path.moveTo(cx + side * 8f * s, cy - 36f * s)
+                    path.quadTo(cx + side * 34f * s, cy - 44f * s, cx + side * 30f * s, cy - 78f * s)
+                    path.quadTo(cx + side * 24f * s, cy - 52f * s, cx + side * 14f * s, cy - 30f * s)
+                    path.close()
+                    paint.shader = LinearGradient(cx, cy - 78f * s, cx, cy - 30f * s, 0xFF5A4A6A.toInt(), 0xFF140E1A.toInt(), Shader.TileMode.CLAMP)
+                    c.drawPath(path, paint)
+                    paint.shader = null
+                    glow(c, cx + side * 30f * s, cy - 78f * s, 6f * s, glowC, 0.8f)
+                }
+            }
+            Hat.ICE_CROWN -> {
+                val hs = floatArrayOf(18f, 30f, 42f, 30f, 18f)
+                for (i in 0 until 5) {
+                    val x = cx + (i - 2) * 9f * s
+                    path.rewind()
+                    path.moveTo(x - 5f * s, cy - 38f * s); path.lineTo(x, cy - (38f + hs[i]) * s); path.lineTo(x + 5f * s, cy - 38f * s); path.close()
+                    paint.color = alpha(ICE, 0.85f)
+                    c.drawPath(path, paint)
+                    addStroke.strokeWidth = 1.2f * s
+                    addStroke.color = alpha(0xFFFFFFFF.toInt(), 0.7f)
+                    c.drawLine(x, cy - 40f * s, x, cy - (36f + hs[i]) * s, addStroke)
+                }
+                paint.color = 0xFF8AD8F0.toInt()
+                c.drawRect(cx - 24f * s, cy - 42f * s, cx + 24f * s, cy - 36f * s, paint)
+                glow(c, cx, cy - 60f * s, 34f * s, ICE, 0.25f + 0.1f * sin(time * 2f))
+            }
+            Hat.NEMES -> {
+                // A striped pharaoh headdress falling to the shoulders.
+                path.rewind()
+                path.moveTo(cx - 20f * s, cy - 44f * s)
+                path.quadTo(cx, cy - 52f * s, cx + 20f * s, cy - 44f * s)
+                path.lineTo(cx + 30f * s, cy - 2f * s); path.lineTo(cx + 16f * s, cy - 6f * s)
+                path.lineTo(cx + 14f * s, cy - 24f * s); path.lineTo(cx - 14f * s, cy - 24f * s)
+                path.lineTo(cx - 16f * s, cy - 6f * s); path.lineTo(cx - 30f * s, cy - 2f * s)
+                path.close()
+                paint.color = GOLD
+                c.drawPath(path, paint)
+                c.save()
+                c.clipPath(path)
+                paint.color = 0xFF2A4AA8.toInt()
+                for (i in 0 until 8) c.drawRect(cx - 40f * s, cy - 44f * s + i * 6f * s, cx + 40f * s, cy - 41f * s + i * 6f * s, paint)
+                c.restore()
+                face(c, cx, cy, s, glowC, 12f)
+                // Cobra on the brow.
+                paint.color = GOLD
+                c.drawCircle(cx, cy - 46f * s, 3.5f * s, paint)
+                glow(c, cx, cy - 46f * s, 6f * s, 0xFFFF3A2A.toInt(), 0.8f)
+            }
+            Hat.FLAME -> {
+                paint.color = 0xFF3A2010.toInt()
+                c.drawRect(cx - 20f * s, cy - 42f * s, cx + 20f * s, cy - 36f * s, paint)
+                for (i in -2..2) {
+                    val x = cx + i * 8f * s
+                    val h = (16f + 10f * sin(time * 9f + i * 2.3f) + (2 - abs(i)) * 6f) * s
+                    path.rewind()
+                    path.moveTo(x - 6f * s, cy - 40f * s)
+                    path.quadTo(x - 5f * s, cy - 40f * s - h * 0.6f, x + sin(time * 6f + i) * 3f * s, cy - 40f * s - h)
+                    path.quadTo(x + 5f * s, cy - 40f * s - h * 0.6f, x + 6f * s, cy - 40f * s)
+                    path.close()
+                    add.color = alpha(if (i % 2 == 0) FIRE else 0xFFFFD050.toInt(), 0.9f)
+                    c.drawPath(path, add)
+                }
+                glow(c, cx, cy - 56f * s, 34f * s, FIRE, 0.45f)
+            }
+            Hat.LEAVES -> {
+                for (i in 0 until 11) {
+                    val a = 3.4f + i * 0.28f
+                    val lx = cx + cos(a) * 18f * s
+                    val ly = cy - 30f * s + sin(a) * 14f * s
+                    leaf(c, lx, ly, 7f * s, a * 57.3f + 90f + sin(time * 2f + i) * 6f, if (i % 2 == 0) 0xFF4FB848.toInt() else 0xFF8ADA5A.toInt())
+                }
+                paint.color = 0xFFFF9AD0.toInt()
+                c.drawCircle(cx - 12f * s, cy - 42f * s, 3.5f * s, paint)
+                paint.color = 0xFFFFF0A0.toInt()
+                c.drawCircle(cx + 10f * s, cy - 43f * s, 3f * s, paint)
+            }
+            Hat.HALO -> {
+                val y = cy - 52f * s + sin(time * 2f) * 2f * s
+                addStroke.strokeWidth = 4f * s
+                addStroke.color = alpha(0xFFFFF0B0.toInt(), 0.95f)
+                rect.set(cx - 22f * s, y - 6f * s, cx + 22f * s, y + 6f * s)
+                c.drawOval(rect, addStroke)
+                glow(c, cx, y, 40f * s, 0xFFFFF0B0.toInt(), 0.45f)
+            }
+            Hat.FEATHER -> {
+                // A rounded cavalier hat with a long feather.
+                rect.set(cx - 22f * s, cy - 64f * s, cx + 22f * s, cy - 30f * s)
+                paint.color = darken(color, 0.25f)
+                c.drawArc(rect, 180f, 180f, true, paint)
+                brim(c, cx, cy, s, darken(color, 0.5f), 42f, 10f)
+                paint.color = GOLD
+                c.drawRect(cx - 21f * s, cy - 50f * s, cx + 21f * s, cy - 45f * s, paint)
+                val fx = sin(time * 1.8f) * 4f * s
+                path.rewind()
+                path.moveTo(cx - 14f * s, cy - 48f * s)
+                path.quadTo(cx - 40f * s, cy - 70f * s, cx - 52f * s + fx, cy - 100f * s)
+                path.quadTo(cx - 30f * s, cy - 78f * s, cx - 8f * s, cy - 50f * s)
+                path.close()
+                paint.color = lighten(glowC, 0.3f)
+                c.drawPath(path, paint)
+                stroke.strokeWidth = 1.2f * s
+                stroke.color = darken(glowC, 0.3f)
+                c.drawLine(cx - 12f * s, cy - 49f * s, cx - 50f * s + fx, cy - 98f * s, stroke)
+            }
+            Hat.VOID_CROWN -> {
+                for (i in 0 until 7) {
+                    val a = -2.7f + i * 0.4f
+                    val bx = cx + cos(a) * 18f * s
+                    val by = cy - 30f * s + sin(a) * 14f * s
+                    val tx = cx + cos(a) * 34f * s
+                    val ty = cy - 30f * s + sin(a) * 34f * s
+                    path.rewind()
+                    path.moveTo(bx - 3f * s, by); path.lineTo(tx, ty); path.lineTo(bx + 3f * s, by); path.close()
+                    paint.color = 0xFF0A0614.toInt()
+                    c.drawPath(path, paint)
+                    glow(c, tx, ty, (4f + 2f * sin(time * 3f + i)) * s, 0xFFB08CFF.toInt(), 0.95f)
+                }
+                for (i in 0 until 3) {
+                    val a = time * 1.5f + i * 2.09f
+                    glow(c, cx + cos(a) * 30f * s, cy - 40f * s + sin(a) * 8f * s, 7f * s, 0xFF2A1450.toInt(), 0.9f)
+                }
+            }
+        }
+    }
+
+    private fun brim(c: Canvas, cx: Float, cy: Float, s: Float, color: Int, half: Float, h: Float = 11f) {
+        paint.color = color
+        rect.set(cx - half * s, cy - 42f * s, cx + half * s, cy - (42f - h) * s)
+        c.drawOval(rect, paint)
+    }
+
+    private fun crown(c: Canvas, x: Float, y: Float, s: Float, color: Int, gem: Int, time: Float) {
+        path.rewind()
+        path.moveTo(x - 22f * s, y + 6f * s)
+        path.lineTo(x - 22f * s, y - 12f * s); path.lineTo(x - 11f * s, y - 2f * s); path.lineTo(x, y - 18f * s)
+        path.lineTo(x + 11f * s, y - 2f * s); path.lineTo(x + 22f * s, y - 12f * s); path.lineTo(x + 22f * s, y + 6f * s)
+        path.close()
+        paint.shader = LinearGradient(x, y - 18f * s, x, y + 6f * s, lighten(color, 0.3f), darken(color, 0.3f), Shader.TileMode.CLAMP)
+        c.drawPath(path, paint)
+        paint.shader = null
+        paint.color = gem
+        c.drawCircle(x, y, 3.5f * s, paint)
+        glow(c, x, y, 9f * s, gem, 0.6f + 0.3f * sin(time * 3f))
+    }
+
+    // ------------------------------------------------------------------
+    // Staffs.
+    // ------------------------------------------------------------------
+
+    fun staff(c: Canvas, staff: Staff, cx: Float, cy: Float, s: Float, glowC: Int, time: Float, casting: Float) {
+        val pulse = 1f + 0.12f * sin(time * 5f) + casting * 0.6f
+        var ox = cx + 56f * s
+        var oy = cy - 60f * s
+        var orb = 1f
+        when (staff) {
+            Staff.CLASSIC -> shaft(c, cx, cy, s, WOOD)
+            Staff.WAND -> {
+                stroke.strokeWidth = 3.5f * s
+                stroke.color = 0xFF2A1A10.toInt()
+                c.drawLine(cx + 46f * s, cy + 16f * s, cx + 64f * s, cy - 26f * s, stroke)
+                stroke.color = BONE
+                stroke.strokeWidth = 3.8f * s
+                c.drawLine(cx + 61f * s, cy - 18f * s, cx + 64f * s, cy - 26f * s, stroke)
+                ox = cx + 65f * s; oy = cy - 29f * s; orb = 0.55f
+            }
+            Staff.CRYSTAL -> {
+                shaft(c, cx, cy, s, 0xFF6A5A7A.toInt())
+                path.rewind()
+                path.moveTo(ox, oy - 18f * s); path.lineTo(ox + 8f * s, oy); path.lineTo(ox, oy + 12f * s); path.lineTo(ox - 8f * s, oy); path.close()
+                paint.color = alpha(lighten(glowC, 0.4f), 0.9f)
+                c.drawPath(path, paint)
+                orb = 0.8f
+            }
+            Staff.TWISTED -> {
+                path.rewind()
+                path.moveTo(cx + 52f * s, cy + 82f * s)
+                for (i in 1..8) path.lineTo(cx + 52f * s + i * 0.5f * s + sin(i * 1.6f) * 4f * s, cy + 82f * s - i * 16.75f * s)
+                stroke.strokeWidth = 5f * s
+                stroke.color = 0xFF3A2414.toInt()
+                c.drawPath(path, stroke)
+                stroke.strokeWidth = 2.5f * s
+                // Curled top.
+                rect.set(ox - 10f * s, oy - 8f * s, ox + 10f * s, oy + 12f * s)
+                c.drawArc(rect, 90f, 270f, false, stroke)
+            }
+            Staff.SCEPTER -> {
+                stroke.strokeWidth = 5f * s
+                stroke.color = GOLD
+                c.drawLine(cx + 50f * s, cy + 34f * s, cx + 56f * s, cy - 40f * s, stroke)
+                crown(c, ox, cy - 50f * s, s * 0.5f, GOLD, 0xFFFF3A6A.toInt(), time)
+                oy = cy - 52f * s; orb = 0.7f
+            }
+            Staff.SKULL -> {
+                shaft(c, cx, cy, s, BONE)
+                paint.color = BONE
+                c.drawCircle(ox, oy, 10f * s, paint)
+                c.drawRect(ox - 6f * s, oy + 4f * s, ox + 6f * s, oy + 12f * s, paint)
+                paint.color = 0xFF14080A.toInt()
+                c.drawCircle(ox - 4f * s, oy - 1f * s, 2.8f * s, paint)
+                c.drawCircle(ox + 4f * s, oy - 1f * s, 2.8f * s, paint)
+                glow(c, ox - 4f * s, oy - 1f * s, 5f * s, glowC, 0.9f)
+                glow(c, ox + 4f * s, oy - 1f * s, 5f * s, glowC, 0.9f)
+                orb = 0.6f
+            }
+            Staff.ICE -> {
+                shaft(c, cx, cy, s, 0xFF8AB8D0.toInt())
+                for (i in -2..2) {
+                    val a = -1.571f + i * 0.45f
+                    path.rewind()
+                    path.moveTo(ox - 3f * s, oy + 4f * s)
+                    path.lineTo(ox + cos(a) * 20f * s, oy + sin(a) * 20f * s)
+                    path.lineTo(ox + 3f * s, oy + 4f * s); path.close()
+                    paint.color = alpha(ICE, 0.9f)
+                    c.drawPath(path, paint)
+                }
+                orb = 0.7f
+            }
+            Staff.SNAKE -> {
+                shaft(c, cx, cy, s, WOOD)
+                path.rewind()
+                for (i in 0..20) {
+                    val t = i / 20f
+                    val x = cx + 52f * s + t * 4f * s + sin(t * 18f + time * 2f) * 6f * s
+                    val y = cy + 60f * s - t * 112f * s
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                stroke.strokeWidth = 3.5f * s
+                stroke.color = 0xFF3A8A3A.toInt()
+                c.drawPath(path, stroke)
+                paint.color = 0xFF3A8A3A.toInt()
+                rect.set(ox - 7f * s, oy + 2f * s, ox + 7f * s, oy + 10f * s)
+                c.drawOval(rect, paint)
+                glow(c, ox - 2f * s, oy + 5f * s, 3f * s, 0xFFFFE040.toInt(), 1f)
+                oy -= 6f * s; orb = 0.6f
+            }
+            Staff.TRIDENT -> {
+                shaft(c, cx, cy, s, 0xFF9AB0B8.toInt())
+                stroke.strokeWidth = 3.5f * s
+                stroke.color = 0xFFC8DCE4.toInt()
+                c.drawLine(ox - 12f * s, oy + 8f * s, ox + 12f * s, oy + 8f * s, stroke)
+                for (i in -1..1) c.drawLine(ox + i * 12f * s, oy + 8f * s, ox + i * 12f * s, oy - (14f + (1 - abs(i)) * 6f) * s, stroke)
+                orb = 0.6f
+            }
+            Staff.BRANCH -> {
+                shaft(c, cx, cy, s, 0xFF5A4024.toInt())
+                for (i in 0 until 4) {
+                    val y = cy + 40f * s - i * 26f * s
+                    val side = if (i % 2 == 0) 1f else -1f
+                    leaf(c, cx + 54f * s + side * 8f * s, y, 6f * s, side * 50f + sin(time * 2f + i) * 8f, 0xFF5CCB4A.toInt())
+                }
+                paint.color = 0xFFFF9AD0.toInt()
+                for (i in 0 until 5) {
+                    val a = i * 1.257f + time * 0.5f
+                    c.drawCircle(ox + cos(a) * 5f * s, oy + sin(a) * 5f * s, 3.5f * s, paint)
+                }
+                orb = 0.7f
+            }
+            Staff.KEY -> {
+                stroke.strokeWidth = 5f * s
+                stroke.color = GOLD
+                c.drawLine(cx + 52f * s, cy + 82f * s, cx + 56f * s, cy - 46f * s, stroke)
+                c.drawLine(cx + 52f * s, cy + 70f * s, cx + 64f * s, cy + 70f * s, stroke)
+                c.drawLine(cx + 52f * s, cy + 60f * s, cx + 62f * s, cy + 60f * s, stroke)
+                stroke.strokeWidth = 4f * s
+                c.drawCircle(ox, oy, 11f * s, stroke)
+                orb = 0.75f
+            }
+            Staff.HOURGLASS -> {
+                shaft(c, cx, cy, s, 0xFF8A6A2A.toInt())
+                paint.color = 0xFF8A6A2A.toInt()
+                c.drawRect(ox - 10f * s, oy - 16f * s, ox + 10f * s, oy - 13f * s, paint)
+                c.drawRect(ox - 10f * s, oy + 13f * s, ox + 10f * s, oy + 16f * s, paint)
+                paint.color = 0xAAE8F0FF.toInt()
+                path.rewind()
+                path.moveTo(ox - 8f * s, oy - 13f * s); path.lineTo(ox + 8f * s, oy - 13f * s); path.lineTo(ox, oy)
+                path.lineTo(ox + 8f * s, oy + 13f * s); path.lineTo(ox - 8f * s, oy + 13f * s); path.lineTo(ox, oy); path.close()
+                c.drawPath(path, paint)
+                val sand = (time * 0.2f) % 1f
+                paint.color = 0xFFFFD27A.toInt()
+                c.drawRect(ox - 5f * s * (1f - sand), oy - 9f * s * (1f - sand), ox + 5f * s * (1f - sand), oy - 1f * s, paint)
+                c.drawRect(ox - 7f * s * sand, oy + 13f * s - 9f * s * sand, ox + 7f * s * sand, oy + 13f * s, paint)
+                orb = 0.5f
+            }
+            Staff.STORM -> {
+                shaft(c, cx, cy, s, 0xFF3A3E4A.toInt())
+                addStroke.strokeWidth = 2.2f * s
+                addStroke.color = alpha(0xFFD8F0FF.toInt(), 0.95f)
+                val seed = (time * 12f).toInt()
+                for (k in 0 until 2) {
+                    path.rewind()
+                    path.moveTo(ox, oy)
+                    var x = ox
+                    var y = oy
+                    for (i in 0 until 4) {
+                        x += (((seed * 7 + i * 13 + k * 31) % 11) - 5f) * 2f * s
+                        y -= (6f + i) * s
+                        path.lineTo(x, y)
+                    }
+                    c.drawPath(path, addStroke)
+                }
+                glow(c, ox, oy, 26f * s, 0xFFB8E0FF.toInt(), 0.6f)
+            }
+            Staff.STAR -> {
+                shaft(c, cx, cy, s, 0xFFD8C890.toInt())
+                star(c, ox, oy, 12f * s * pulse, 0xFFFFF0A0.toInt(), 1f)
+                orb = 0.6f
+            }
+            Staff.EMBER -> {
+                shaft(c, cx, cy, s, 0xFF2A1810.toInt())
+                for (i in 0 until 5) {
+                    val tt = (time * 0.9f + i * 0.2f) % 1f
+                    glow(c, ox + sin(tt * 7f + i) * 6f * s, oy - tt * 34f * s, (6f - tt * 4f) * s, if (i % 2 == 0) FIRE else 0xFFFFD050.toInt(), 0.9f * (1f - tt))
+                }
+                glow(c, ox, oy, 20f * s, FIRE, 0.7f)
+            }
+        }
+        // The orb (or the staff's own glow).
+        glow(c, ox, oy, 46f * s * pulse * orb, glowC, 0.6f)
+        glow(c, ox, oy, 18f * s * pulse * orb, glowC, 1f)
+        add.color = 0xFFFFFFFF.toInt()
+        c.drawCircle(ox, oy, 4.5f * s * pulse * orb, add)
+    }
+
+    private fun shaft(c: Canvas, cx: Float, cy: Float, s: Float, color: Int) {
+        stroke.strokeWidth = 5f * s
+        stroke.color = color
+        c.drawLine(cx + 52f * s, cy + 82f * s, cx + 56f * s, cy - 52f * s, stroke)
+    }
+
+    // ------------------------------------------------------------------
+    // Shapes.
+    // ------------------------------------------------------------------
+
+    private fun star(c: Canvas, x: Float, y: Float, r: Float, color: Int, a: Float) {
+        path.rewind()
+        for (i in 0 until 10) {
+            val rr = if (i % 2 == 0) r else r * 0.45f
+            val ang = -1.5708f + i * 0.6283f
+            if (i == 0) path.moveTo(x + cos(ang) * rr, y + sin(ang) * rr) else path.lineTo(x + cos(ang) * rr, y + sin(ang) * rr)
+        }
+        path.close()
+        add.color = alpha(color, a)
+        c.drawPath(path, add)
+        glow(c, x, y, r * 2.2f, color, a * 0.4f)
+    }
+
+    private fun leaf(c: Canvas, x: Float, y: Float, r: Float, rot: Float, color: Int) {
+        c.save()
+        c.rotate(rot, x, y)
+        path.rewind()
+        path.moveTo(x, y - r)
+        path.quadTo(x + r * 0.7f, y, x, y + r)
+        path.quadTo(x - r * 0.7f, y, x, y - r)
+        paint.color = color
+        c.drawPath(path, paint)
+        c.restore()
+    }
+
+    @Suppress("unused")
+    private fun radial(x: Float, y: Float, r: Float, a: Int, b: Int) = RadialGradient(x, y, r, a, b, Shader.TileMode.CLAMP)
+}

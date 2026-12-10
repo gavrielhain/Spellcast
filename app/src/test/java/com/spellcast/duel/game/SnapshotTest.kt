@@ -261,6 +261,26 @@ class SnapshotTest {
     }
 
     @Test
+    fun gearSheet() {
+        // Every hat, robe and staff on a wizard, one sheet per slot.
+        val cell = 260
+        fun sheet(name: String, n: Int, draw: (Canvas, Int, Float, Float) -> Unit) {
+            val cols = 5
+            val rows = (n + cols - 1) / cols
+            val bmp = Bitmap.createBitmap(cell * cols, cell * rows, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            canvas.drawColor(0xFF0A0614.toInt())
+            for (i in 0 until n) draw(canvas, i, (i % cols) * cell + cell / 2f - 12f, (i / cols) * cell + cell / 2f + 20f)
+            save(bmp, "gear_$name")
+        }
+        val robe = 0xFF5B2A9E.toInt()
+        val glow = 0xFF7FF3FF.toInt()
+        sheet("hats", Hat.entries.size) { c, i, x, y -> com.spellcast.duel.fx.WizardArt.draw(c, x, y, 1.1f, robe, glow, 1.3f, 0f, 0f, Gear(hat = Hat.entries[i])) }
+        sheet("robes", RobeStyle.entries.size) { c, i, x, y -> com.spellcast.duel.fx.WizardArt.draw(c, x, y, 1.1f, robe, glow, 1.3f, 0f, 0f, Gear(robe = RobeStyle.entries[i])) }
+        sheet("staffs", Staff.entries.size) { c, i, x, y -> com.spellcast.duel.fx.WizardArt.draw(c, x, y, 1.1f, robe, glow, 1.3f, 0f, 0f, Gear(staff = Staff.entries[i])) }
+    }
+
+    @Test
     fun bossMoments() {
         val dm = context.resources.displayMetrics
         val w = dm.widthPixels

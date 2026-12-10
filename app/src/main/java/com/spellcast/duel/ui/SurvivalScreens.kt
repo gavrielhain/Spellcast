@@ -154,7 +154,7 @@ fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
     var paused by remember { mutableStateOf(false) }
     val engine = remember(run) {
         DuelEngine(
-            Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level),
+            Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear),
             Wizard("הלגיון", 0xFF2A1A3A.toInt(), 0xFFB46CFF.toInt(), 10),
         )
     }

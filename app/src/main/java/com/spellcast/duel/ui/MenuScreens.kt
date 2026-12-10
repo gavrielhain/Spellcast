@@ -140,6 +140,13 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
             VerticalSpace(12.dp)
             MagicButton("ספר הלחשים שלי", sub = "בחר 7 לחשים לקרב · ${profile.loadoutName(profile.activeLoadout)}", color = Palette.violet) { nav.push(Screen.Loadout) }
             VerticalSpace(12.dp)
+            val newGear = profile.newGear.size
+            MagicButton(
+                "ארון הבגדים" + (if (newGear > 0) " 🎁" else ""),
+                sub = if (newGear > 0) "פריטים חדשים: " + ltr("$newGear") else "כובעים, גלימות ומטות",
+                color = Palette.gold,
+            ) { nav.push(Screen.Wardrobe) }
+            VerticalSpace(12.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MagicButton("לחשים ושילובים", Modifier.weight(1f), color = Palette.violet, height = 54.dp) { nav.push(Screen.Spellbook) }
                 MagicButton("הגדרות", Modifier.weight(1f), color = Palette.dim, height = 54.dp) { nav.push(Screen.Settings) }
@@ -158,7 +165,7 @@ fun ProfileChip(profile: Profile, onClick: () -> Unit) {
         border = Color(profile.glowColor),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(64.dp))
+            WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(64.dp), profile.gear)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(profile.name, color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -172,7 +179,7 @@ fun ProfileChip(profile: Profile, onClick: () -> Unit) {
 }
 
 @Composable
-fun WizardPortrait(robe: Int, glow: Int, modifier: Modifier) {
+fun WizardPortrait(robe: Int, glow: Int, modifier: Modifier, gear: com.spellcast.duel.game.Gear = com.spellcast.duel.game.Gear.DEFAULT) {
     val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "portrait").animateFloat(
         initialValue = 0f, targetValue = 600f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
@@ -183,7 +190,7 @@ fun WizardPortrait(robe: Int, glow: Int, modifier: Modifier) {
     androidx.compose.foundation.Canvas(modifier) {
         drawIntoCanvas { c ->
             val s = size.minDimension / 220f
-            WizardArt.draw(c.nativeCanvas, size.width / 2f - 10f * s, size.height / 2f + 10f * s, s, robe, glow, t, 0f, 0f)
+            WizardArt.draw(c.nativeCanvas, size.width / 2f - 10f * s, size.height / 2f + 10f * s, s, robe, glow, t, 0f, 0f, gear)
         }
     }
 }
@@ -204,7 +211,7 @@ fun AiSelectScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit = {
                         border = Color(d.glow),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            WizardPortrait(d.robe, d.glow, Modifier.size(90.dp))
+                            WizardPortrait(d.robe, d.glow, Modifier.size(90.dp), d.gear)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(d.wizardName, style = glowStyle(Color(d.glow), 22).copy(textAlign = TextAlign.Start))
@@ -301,7 +308,7 @@ private fun Stat(label: String, value: String) {
 }
 
 @Composable
-fun ProfileScreen(profile: Profile, firstTime: Boolean, onDone: () -> Unit) {
+fun ProfileScreen(profile: Profile, firstTime: Boolean, onWardrobe: (() -> Unit)? = null, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(if (profile.created) profile.name else "") }
     var robe by remember { mutableIntStateOf(profile.robe.takeIf { it in WizardColors.allRobes.indices && profile.robeUnlocked(it) } ?: 0) }
@@ -317,7 +324,13 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onDone: () -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(if (firstTime) "ברוך הבא, קוסם!" else "פרופיל קוסם", onBack = save)
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                WizardPortrait(WizardColors.allRobes[robe], WizardColors.allGlows[glow], Modifier.size(170.dp))
+                WizardPortrait(WizardColors.allRobes[robe], WizardColors.allGlows[glow], Modifier.size(170.dp), profile.gear)
+                if (!firstTime && onWardrobe != null) {
+                    MagicButton("🎩 ארון הבגדים", color = Palette.gold, height = 48.dp, sub = profile.gear.hat.hebrewName + " · " + profile.gear.staff.hebrewName) {
+                        scope.launch { AppGraph.repo.saveIdentity(name.ifBlank { profile.name }, robe, glow); onWardrobe() }
+                    }
+                    VerticalSpace(10.dp)
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(16) },

@@ -69,27 +69,17 @@ object WizardArt {
     private val rect = RectF()
 
     /** [s] = scale in px (roughly density). The figure is about 180*s tall around (cx, cy). */
-    fun draw(canvas: Canvas, cx: Float, cy0: Float, s: Float, robe: Int, glow: Int, time: Float, hitFlash: Float, casting: Float) {
+    fun draw(
+        canvas: Canvas, cx: Float, cy0: Float, s: Float, robe: Int, glow: Int, time: Float, hitFlash: Float, casting: Float,
+        gear: com.spellcast.duel.game.Gear = com.spellcast.duel.game.Gear.DEFAULT,
+    ) {
         val cy = cy0 + sin(time * 2.1f) * 4f * s
         // Aura.
         glowSprite(canvas, cx, cy, 110f * s, glow, 0.16f + 0.08f * sin(time * 3f) + casting * 0.2f)
 
-        // Robe body.
-        path.rewind()
-        path.moveTo(cx - 20f * s, cy - 18f * s)
-        path.lineTo(cx + 20f * s, cy - 18f * s)
-        path.quadTo(cx + 36f * s, cy + 30f * s, cx + 46f * s, cy + 74f * s)
-        path.quadTo(cx, cy + 84f * s, cx - 46f * s, cy + 74f * s)
-        path.quadTo(cx - 36f * s, cy + 30f * s, cx - 20f * s, cy - 18f * s)
-        path.close()
-        paint.shader = LinearGradient(cx, cy - 20f * s, cx, cy + 80f * s, lighten(robe, 0.25f), darken(robe, 0.55f), Shader.TileMode.CLAMP)
-        canvas.drawPath(path, paint)
-        paint.shader = null
-        // Belt with rune.
-        paint.color = darken(robe, 0.6f)
-        canvas.drawRect(cx - 27f * s, cy + 16f * s, cx + 27f * s, cy + 23f * s, paint)
-        add.color = ParticleSystem.withAlpha(glow, 0.9f)
-        canvas.drawCircle(cx, cy + 19.5f * s, 3.2f * s, add)
+        // Cape, robe body and belt.
+        GearArt.back(canvas, gear.robe, cx, cy, s, robe, glow, time)
+        GearArt.robe(canvas, gear.robe, cx, cy, s, robe, glow, time)
 
         // Sleeve reaching to the staff.
         path.rewind()
@@ -111,37 +101,8 @@ object WizardArt {
         canvas.drawCircle(cx - 5.5f * s, cy - 26f * s, 2f * s, add)
         canvas.drawCircle(cx + 5.5f * s, cy - 26f * s, 2f * s, add)
 
-        // Pointy hat with a bent tip and a brim.
-        val sway = sin(time * 1.3f) * 5f * s
-        path.rewind()
-        path.moveTo(cx - 24f * s, cy - 36f * s)
-        path.quadTo(cx - 6f * s, cy - 62f * s, cx + 14f * s + sway, cy - 96f * s)
-        path.quadTo(cx + 8f * s, cy - 62f * s, cx + 24f * s, cy - 36f * s)
-        path.close()
-        paint.shader = LinearGradient(cx, cy - 96f * s, cx, cy - 36f * s, lighten(robe, 0.15f), darken(robe, 0.35f), Shader.TileMode.CLAMP)
-        canvas.drawPath(path, paint)
-        paint.shader = null
-        paint.color = darken(robe, 0.45f)
-        rect.set(cx - 38f * s, cy - 42f * s, cx + 38f * s, cy - 31f * s)
-        canvas.drawOval(rect, paint)
-        // Hat band star.
-        add.color = ParticleSystem.withAlpha(glow, 0.8f)
-        canvas.drawCircle(cx + 2f * s, cy - 50f * s, 2.4f * s, add)
-
-        // Staff.
-        paint.color = 0xFF4A2E1C.toInt()
-        paint.strokeWidth = 5f * s
-        paint.strokeCap = Paint.Cap.ROUND
-        canvas.drawLine(cx + 52f * s, cy + 82f * s, cx + 56f * s, cy - 52f * s, paint)
-        paint.strokeWidth = 0f
-        // Orb.
-        val ox = cx + 56f * s
-        val oy = cy - 60f * s
-        val pulse = 1f + 0.12f * sin(time * 5f) + casting * 0.6f
-        glowSprite(canvas, ox, oy, 46f * s * pulse, glow, 0.6f)
-        glowSprite(canvas, ox, oy, 18f * s * pulse, glow, 1f)
-        add.color = 0xFFFFFFFF.toInt()
-        canvas.drawCircle(ox, oy, 4.5f * s * pulse, add)
+        GearArt.hat(canvas, gear.hat, cx, cy, s, robe, glow, time)
+        GearArt.staff(canvas, gear.staff, cx, cy, s, glow, time, casting)
 
         if (hitFlash > 0f) glowSprite(canvas, cx, cy + 10f * s, 140f * s, 0xFFFFFFFF.toInt(), hitFlash * 0.8f)
     }

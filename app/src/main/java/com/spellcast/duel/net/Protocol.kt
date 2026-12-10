@@ -7,7 +7,11 @@ import java.io.DataOutputStream
 
 /** Compact binary messages: one type byte followed by a few fields. */
 sealed class NetMsg {
-    data class Hello(val name: String, val robe: Int, val glow: Int, val level: Int, val version: Int) : NetMsg()
+    /** The gear ids trail the old fields, so older versions read the message and ignore them. */
+    data class Hello(
+        val name: String, val robe: Int, val glow: Int, val level: Int, val version: Int,
+        val hat: Int = 0, val robeStyle: Int = 0, val staff: Int = 0,
+    ) : NetMsg()
     /** Host -> guest: start (or restart) a duel; both run a countdown. */
     object Start : NetMsg()
     /** comboCode: 0 none, 1 generic, 2+ named combo (see Combo.code). partnerId: second spell of a dual cast or [NO_SPELL]. */
@@ -29,7 +33,10 @@ sealed class NetMsg {
         val bos = ByteArrayOutputStream(32)
         val o = DataOutputStream(bos)
         when (this) {
-            is Hello -> { o.writeByte(T_HELLO); o.writeUTF(name); o.writeByte(robe); o.writeByte(glow); o.writeByte(level); o.writeShort(version) }
+            is Hello -> {
+                o.writeByte(T_HELLO); o.writeUTF(name); o.writeByte(robe); o.writeByte(glow); o.writeByte(level); o.writeShort(version)
+                o.writeByte(hat); o.writeByte(robeStyle); o.writeByte(staff)
+            }
             is Start -> o.writeByte(T_START)
             is Cast -> { o.writeByte(T_CAST); o.writeInt(projId); o.writeByte(spellId); o.writeByte(partnerId); o.writeLong(castTime); o.writeShort(comboCode) }
             is Impact -> { o.writeByte(T_IMPACT); o.writeInt(projId); o.writeByte(outcome); o.writeFloat(damage); o.writeInt(newProjId) }
@@ -64,7 +71,11 @@ sealed class NetMsg {
         fun decode(bytes: ByteArray): NetMsg? = try {
             val i = DataInputStream(ByteArrayInputStream(bytes))
             when (i.readUnsignedByte()) {
-                T_HELLO -> Hello(i.readUTF(), i.readUnsignedByte(), i.readUnsignedByte(), i.readUnsignedByte(), i.readUnsignedShort())
+                T_HELLO -> {
+                    val h = Hello(i.readUTF(), i.readUnsignedByte(), i.readUnsignedByte(), i.readUnsignedByte(), i.readUnsignedShort())
+                    // Older versions send no gear.
+                    if (i.available() >= 3) h.copy(hat = i.readUnsignedByte(), robeStyle = i.readUnsignedByte(), staff = i.readUnsignedByte()) else h
+                }
                 T_START -> Start
                 T_CAST -> Cast(i.readInt(), i.readUnsignedByte(), i.readUnsignedByte(), i.readLong(), i.readUnsignedShort())
                 T_IMPACT -> Impact(i.readInt(), i.readUnsignedByte(), i.readFloat(), i.readInt())

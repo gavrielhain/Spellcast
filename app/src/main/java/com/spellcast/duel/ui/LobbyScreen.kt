@@ -62,7 +62,10 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
     val initialStarts = remember { starts }
     var startedDuel by remember { mutableStateOf(false) }
     val scene = remember { MenuScene(context) }
-    val hello = NetMsg.Hello(profile.name, profile.robe, profile.glow, profile.level, NearbyDuel.PROTOCOL_VERSION)
+    val hello = NetMsg.Hello(
+        profile.name, profile.robe, profile.glow, profile.level, NearbyDuel.PROTOCOL_VERSION,
+        profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id,
+    )
 
     LaunchedEffect(starts) {
         if (starts != initialStarts && state is LinkState.Connected) {

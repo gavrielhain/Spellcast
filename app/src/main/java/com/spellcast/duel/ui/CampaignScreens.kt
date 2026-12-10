@@ -428,6 +428,12 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                     Text("🎁 ניצחון פותח את הלחש: " + reward.joinToString(", ") { it.hebrewName },
                         color = Palette.gold, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
+                val gearReward = if (profile.bossDefeated(boss)) emptyList() else com.spellcast.duel.game.Gear.rewardsOf(boss)
+                if (gearReward.isNotEmpty()) {
+                    VerticalSpace(4.dp)
+                    Text("🎩 ניצחון מוסיף לארון הבגדים: " + gearReward.joinToString(", ") { it.second },
+                        color = Palette.gold, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                }
                 VerticalSpace(12.dp)
                 LoadoutQuickSwitch(profile, onLoadout)
                 Text("בקרבות בוסים 7 הלחשים הקלאסיים תמיד זמינים בנוסף לערכה.", color = Palette.dim, fontSize = 12.sp,
@@ -483,7 +489,7 @@ fun BossFightScreen(
     casting.mode = profile.inputMode
     val engine = remember {
         DuelEngine(
-            Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level),
+            Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear),
             Wizard(boss.hebrewName, boss.robe, boss.glow, 10),
         )
     }
@@ -590,6 +596,14 @@ private fun BossResults(
             if (won && !hard && r?.firstClear == true && boss.ordinal == Boss.entries.lastIndex) {
                 VerticalSpace(6.dp)
                 Text("השלמת את כל מסע הקוסם – " + ltr("${Boss.entries.size}") + " בוסים!", style = glowStyle(Palette.gold, 20, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+            }
+            if (won && !hard && r?.firstClear == true) {
+                val gearReward = com.spellcast.duel.game.Gear.rewardsOf(boss)
+                if (gearReward.isNotEmpty()) {
+                    VerticalSpace(6.dp)
+                    Text("🎩 חדש בארון הבגדים: " + gearReward.joinToString(", ") { it.second },
+                        style = glowStyle(Palette.gold, 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                }
             }
             if (won && (if (hard) r?.hardFirst == true else r?.firstClear == true)) {
                 val next = Boss.entries.getOrNull(boss.ordinal + 1)
