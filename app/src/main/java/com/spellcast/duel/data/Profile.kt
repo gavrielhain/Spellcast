@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.spellcast.duel.game.Boss
 import com.spellcast.duel.game.Combo
 import com.spellcast.duel.game.Spell
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +48,10 @@ data class Profile(
     val created: Boolean = false,
     /** Named combos the player has performed at least once (shown in the combo book). */
     val discoveredCombos: Set<Combo> = emptySet(),
+    /** Number of campaign bosses defeated in order (0..6). */
+    val campaignProgress: Int = 0,
+    /** Total boss victories (including repeats). */
+    val bossWins: Int = 0,
 ) {
     val level: Int get() = Progression.levelForXp(xp)
     val robeColor: Int get() = WizardColors.robes[robe.coerceIn(0, WizardColors.robes.lastIndex)]
@@ -54,6 +59,11 @@ data class Profile(
     val accuracy: Int get() = if (castsAttempted == 0) 0 else castsRecognized * 100 / castsAttempted
     val favoriteSpell: Spell? get() = spellCounts.maxByOrNull { it.value }?.key?.let { Spell.byId(it) }
     fun isUnlocked(spell: Spell) = level >= spell.unlockLevel
+    /** Earned by defeating the Ancient Dragon. */
+    val dragonSlayer: Boolean get() = campaignProgress >= Boss.entries.size
+    val title: String? get() = if (dragonSlayer) Boss.DRAGON_SLAYER_TITLE else null
+    fun bossUnlocked(b: Boss) = b.ordinal <= campaignProgress
+    fun bossDefeated(b: Boss) = b.ordinal < campaignProgress
 }
 
 object Progression {
@@ -104,6 +114,8 @@ class ProfileRepository(private val context: Context) {
         val DEBUG = booleanPreferencesKey("debug")
         val CREATED = booleanPreferencesKey("created")
         val COMBOS = stringPreferencesKey("discovered_combos")
+        val CAMPAIGN = intPreferencesKey("campaign_progress")
+        val BOSS_WINS = intPreferencesKey("boss_wins")
     }
 
     val profile: Flow<Profile> = context.dataStore.data.map { p ->
@@ -124,6 +136,8 @@ class ProfileRepository(private val context: Context) {
             debug = p[K.DEBUG] ?: false,
             created = p[K.CREATED] ?: false,
             discoveredCombos = decodeCombos(p[K.COMBOS]),
+            campaignProgress = (p[K.CAMPAIGN] ?: 0).coerceIn(0, Boss.entries.size),
+            bossWins = p[K.BOSS_WINS] ?: 0,
         )
     }
 
@@ -172,6 +186,23 @@ class ProfileRepository(private val context: Context) {
     suspend fun discoverCombo(c: Combo) = context.dataStore.edit {
         val set = decodeCombos(it[K.COMBOS]) + c
         it[K.COMBOS] = set.joinToString(",") { x -> x.name }
+    }
+
+    /**
+     * Records a boss victory. Returns true if it was the first time (which unlocks the next
+     * boss and gives the full XP bonus).
+     */
+    suspend fun recordBossWin(b: Boss): Boolean {
+        var first = false
+        context.dataStore.edit {
+            val progress = it[K.CAMPAIGN] ?: 0
+            if (b.ordinal >= progress) {
+                first = true
+                it[K.CAMPAIGN] = (b.ordinal + 1).coerceAtMost(Boss.entries.size)
+            }
+            it[K.BOSS_WINS] = (it[K.BOSS_WINS] ?: 0) + 1
+        }
+        return first
     }
 
     private fun decodeCombos(s: String?): Set<Combo> =

@@ -11,13 +11,24 @@ enum class Side {
     val other: Side get() = if (this == ME) FOE else ME
 }
 
-enum class Outcome { HIT, BLOCK, PIERCE, REFLECT }
+enum class Outcome { HIT, BLOCK, PIERCE, REFLECT, MISS }
+
+/** Special projectile kinds used by bosses (they change visuals and a few rules). */
+enum class ShotKind { NORMAL, BIG_STRIKE, SKULL, BREATH, DIVE }
+
+/** Boss-specific rules for the player's spells reaching the boss. */
+interface BossRules {
+    /** Return [Outcome.REFLECT] or [Outcome.MISS] to override normal resolution, or null. */
+    fun onPlayerHit(p: Projectile): Outcome?
+}
 
 enum class Phase { COUNTDOWN, FIGHT, KO, OVER }
 
 enum class CastFail { NO_MANA, COOLDOWN, LOCKED, NOT_NOW, DUAL_COOLDOWN, DUAL_METEOR }
 
 class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int) {
+    /** Bosses have more HP than the usual 100. */
+    var maxHp = DuelEngine.MAX_HP
     var hp = DuelEngine.MAX_HP
     var mana = DuelEngine.START_MANA
     /** Remaining seconds of an active shield / vortex / ice slow. */
@@ -52,7 +63,7 @@ class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int) {
     var dualCooldown = 0f
 
     fun reset() {
-        hp = DuelEngine.MAX_HP; ghostHp = hp; mana = DuelEngine.START_MANA
+        hp = maxHp; ghostHp = hp; mana = DuelEngine.START_MANA
         shield = 0f; vortex = 0f; slow = 0f
         cooldowns.fill(0f); lastSpell = null; lastCastAt = -100f
         hitFlash = 0f; drawing = null; drawProgress = 0f
@@ -80,6 +91,9 @@ class Projectile(
     val partner: Spell? = null,
     /** Created by a dual cast (bigger, stronger). */
     val dual: Boolean = false,
+    val kind: ShotKind = ShotKind.NORMAL,
+    /** For a player's spell aimed at a boss skull: the skull's projectile id. */
+    val targetId: Int = -1,
 ) {
     /** True if this projectile is, or carries, [s]. */
     fun has(s: Spell) = spell == s || partner == s
@@ -117,6 +131,8 @@ sealed class GameEvent {
     class Countdown(val n: Int) : GameEvent()
     object Fight : GameEvent()
     class Knockout(val loser: Side) : GameEvent()
+    /** The player's spell destroyed a boss skull in mid-air. */
+    class SkullSmashed(val skull: Projectile, val by: Projectile) : GameEvent()
 }
 
 /** Network hooks (null in single player). */
@@ -155,6 +171,9 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     private var hpSyncTimer = 0f
     private var nextId = if (net != null && !net.isHost) 1 else 0
 
+    /** Boss rules (campaign only). */
+    var rules: BossRules? = null
+
     /** True when this engine decides HP and the winner. */
     val authoritative: Boolean get() = net == null || net.isHost
 
@@ -177,15 +196,18 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     // Casting
     // ------------------------------------------------------------------
 
-    /** The local player casts. Returns null on success or the reason it failed. */
-    fun castLocal(spell: Spell, unlocked: Boolean): CastFail? {
+    /**
+     * The local player casts. Returns null on success or the reason it failed.
+     * [targetId] aims a projectile spell at a boss skull instead of the boss.
+     */
+    fun castLocal(spell: Spell, unlocked: Boolean, targetId: Int = -1): CastFail? {
         val fail = check(me, spell, unlocked)
         if (fail != null) {
             events.add(GameEvent.Rejected(spell, fail))
             return fail
         }
         val id = newId()
-        val code = performCast(Side.ME, spell, id, elapsed = 0f)
+        val code = performCast(Side.ME, spell, id, elapsed = 0f, targetId = targetId)
         net?.sendCast(id, spell, null, code)
         return null
     }
@@ -244,7 +266,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     }
 
     /** Applies a cast and returns its combo code ([Combo.NONE], [Combo.GENERIC] or a named code). */
-    private fun performCast(side: Side, spell: Spell, id: Int, elapsed: Float, forcedCode: Int? = null): Int {
+    private fun performCast(side: Side, spell: Spell, id: Int, elapsed: Float, forcedCode: Int? = null, targetId: Int = -1): Int {
         val w = wizard(side)
         if (side == Side.ME || net == null) {
             w.mana = if (spell == Spell.METEOR) 0f else w.mana - spell.manaCost
@@ -265,7 +287,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             Spell.HEAL -> {
                 val amount = Spell.HEAL_AMOUNT * power
                 // Our own heal, or (host only) the guest's heal; the guest predicts its own.
-                w.hp = min(MAX_HP, w.hp + amount)
+                w.hp = min(w.maxHp, w.hp + amount)
                 events.add(GameEvent.Healed(side, amount))
                 hpChanged()
             }
@@ -277,10 +299,12 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                         .maxOfOrNull { it.duration - it.t }
                     if (ice != null) duration = max(duration, ice + 0.15f)
                 }
+                val aimed = targetId >= 0 && projectiles.any { it.id == targetId }
                 val p = Projectile(
-                    id, spell, side, power, duration,
+                    id, spell, side, power, if (aimed) SKULL_SHOT_TIME else duration,
                     (Random.nextFloat() - 0.5f) * 1.2f, reflected = false,
                     combo = if (named == Combo.SHATTER) named else null,
+                    targetId = if (aimed) targetId else -1,
                 )
                 p.t = min(elapsed, duration * 0.5f)
                 projectiles.add(p)
@@ -310,7 +334,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             Spell.VORTEX -> w.vortex = Spell.VORTEX_DURATION * selfK
             Spell.HEAL -> {
                 val amount = Spell.HEAL_AMOUNT * selfK
-                w.hp = min(MAX_HP, w.hp + amount)
+                w.hp = min(w.maxHp, w.hp + amount)
                 events.add(GameEvent.Healed(side, amount))
                 hpChanged()
             }
@@ -336,6 +360,38 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if (named != null) applyCombo(side, named, DUAL_COMBO_K)
         events.add(GameEvent.Cast(side, a, false, projectile, named, DUAL_COMBO_K, partner = b))
         return named?.code ?: Combo.NONE
+    }
+
+    // ------------------------------------------------------------------
+    // Bosses
+    // ------------------------------------------------------------------
+
+    /** A boss attack: no mana or cooldown (the boss brain paces itself). */
+    fun bossCast(spell: Spell, damage: Float, travel: Float, kind: ShotKind = ShotKind.NORMAL, curve: Float = (Random.nextFloat() - 0.5f) * 1.2f): Projectile? {
+        if (_phase.value != Phase.FIGHT || paused) return null
+        foe.drawing = null
+        val p = Projectile(newId(), spell, Side.FOE, 1f, travel, curve, reflected = false, baseDamage = damage, kind = kind)
+        projectiles.add(p)
+        events.add(GameEvent.Cast(Side.FOE, spell, false, p))
+        return p
+    }
+
+    /** The boss uses a self spell (shield / vortex) without mana. */
+    fun bossDefend(spell: Spell) {
+        if (_phase.value != Phase.FIGHT || paused) return
+        foe.drawing = null
+        when (spell) {
+            Spell.SHIELD -> foe.shield = Spell.SHIELD_DURATION
+            Spell.VORTEX -> foe.vortex = Spell.VORTEX_DURATION
+            else -> return
+        }
+        events.add(GameEvent.Cast(Side.FOE, spell, false, null))
+    }
+
+    fun healFoe(amount: Float) {
+        if (_phase.value != Phase.FIGHT) return
+        foe.hp = min(foe.maxHp, foe.hp + amount)
+        events.add(GameEvent.Healed(Side.FOE, amount))
     }
 
     /** Starts the lasting effect of a named combo cast by [side] with strength [k]. */
@@ -446,7 +502,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             if (w.sanctuaryTick <= 0f) {
                 w.sanctuaryTick += Combo.SANCTUARY_TICK
                 val amount = w.sanctuaryHps * Combo.SANCTUARY_TICK
-                w.hp = min(MAX_HP, w.hp + amount)
+                w.hp = min(w.maxHp, w.hp + amount)
                 events.add(GameEvent.Tick(side, amount, heal = true))
                 hpChanged()
             }
@@ -470,6 +526,16 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     }
 
     private fun arrive(p: Projectile) {
+        if (p.targetId >= 0) {
+            // A spell aimed at a skull: smash it if it is still flying.
+            projectiles.remove(p)
+            val skull = projectiles.firstOrNull { it.id == p.targetId }
+            if (skull != null) {
+                projectiles.remove(skull)
+                events.add(GameEvent.SkullSmashed(skull, p))
+            }
+            return
+        }
         val target = p.target
         if (target == Side.FOE && net != null) {
             // The remote defender decides; wait for its impact message.
@@ -490,7 +556,19 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val outcome: Outcome
         var damage = 0f
         var shatter = false
-        if ((d.mirrorCharges > 0 && d.mirrorTime > 0f) || d.vortex > 0f) {
+        val forced = if (target == Side.FOE) rules?.onPlayerHit(p) else null
+        val physical = p.kind == ShotKind.BREATH || p.kind == ShotKind.DIVE
+        if (forced == Outcome.MISS) {
+            outcome = Outcome.MISS
+        } else if (forced == Outcome.REFLECT) {
+            outcome = Outcome.REFLECT
+            reflection = p.reflectedCopy(newId(), p.spell.travelTime * 0.85f)
+            projectiles.add(reflection)
+        } else if (physical && (d.shield > 0f || d.vortex > 0f || (d.mirrorCharges > 0 && d.mirrorTime > 0f))) {
+            // Fire breath and dives can't be reflected: any defense just blocks them.
+            if (d.shield > 0f) d.shield = 0f else if (d.vortex > 0f) d.vortex = 0f else d.mirrorCharges--
+            outcome = Outcome.BLOCK
+        } else if ((d.mirrorCharges > 0 && d.mirrorTime > 0f) || d.vortex > 0f) {
             if (d.mirrorCharges > 0 && d.mirrorTime > 0f) d.mirrorCharges-- else d.vortex = 0f
             outcome = Outcome.REFLECT
             reflection = p.reflectedCopy(newId(), p.spell.travelTime * 0.85f)
@@ -498,6 +576,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         } else if (d.shield > 0f) {
             d.shield = 0f
             when {
+                p.kind == ShotKind.BIG_STRIKE -> outcome = Outcome.BLOCK
                 p.has(Spell.LIGHTNING) -> { outcome = Outcome.PIERCE; damage = base * Spell.LIGHTNING_PIERCE }
                 p.has(Spell.METEOR) -> { outcome = Outcome.PIERCE; damage = base * Spell.METEOR_SHIELD_PIERCE }
                 else -> outcome = Outcome.BLOCK
@@ -605,5 +684,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         /** Named combos triggered by a dual cast are this much stronger. */
         const val DUAL_COMBO_K = 1.5f
         const val DUAL_COOLDOWN = 3f
+        /** Flight time of a spell aimed at a boss skull. */
+        const val SKULL_SHOT_TIME = 0.4f
     }
 }

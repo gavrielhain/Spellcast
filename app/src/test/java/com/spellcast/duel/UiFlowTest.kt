@@ -128,6 +128,43 @@ class UiFlowTest {
         click("יציאה לתפריט")
         waitText("דו־קרב מקומי")
 
+        // Campaign: map, a locked boss, the intro, a few seconds of the fight, pause, back to the map.
+        click("מסע הקוסם")
+        waitText("שוליית האש")
+        runFrames(1)
+        shot("campaign_map")
+        click("???")
+        click("שוליית האש")
+        waitText("הילחם!")
+        runFrames(1)
+        shot("boss_intro")
+        click("הילחם!")
+        runFrames(8)
+        shot("boss_fight")
+        click("II")
+        click("חזרה למפה")
+        waitText("מסע הקוסם")
+        // Progress is saved: beat a few bosses and the map opens up.
+        kotlinx.coroutines.runBlocking {
+            for (b in com.spellcast.duel.game.Boss.entries.take(5)) com.spellcast.duel.ui.AppGraph.repo.recordBossWin(b)
+        }
+        waitText("הדרקון הקדום")
+        runFrames(1)
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("הדרקון הקדום"))
+        shot("campaign_map_progress")
+        click("הדרקון הקדום")
+        waitText("הילחם!")
+        runFrames(1)
+        shot("boss_intro_dragon")
+        back()
+        kotlinx.coroutines.runBlocking { com.spellcast.duel.ui.AppGraph.repo.recordBossWin(com.spellcast.duel.game.Boss.DRAGON) }
+        waitText("🐉 קוטל הדרקון 🐉")
+        shot("campaign_done")
+        back()
+        waitText("דו־קרב מקומי")
+        waitText("🐉 קוטל הדרקון")
+        shot("menu_title")
+
         // Local duel: permission explanation first, then the lobby.
         click("דו־קרב מקומי")
         waitText("אשר הרשאות")

@@ -123,4 +123,62 @@ class SnapshotTest {
         repeat(120) { m.update(1f / 60f, w, h) }
         m.draw(canvas, w, h); save(bmp, "11_menu_bg")
     }
+
+    @Test
+    fun bossMoments() {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        for (boss in Boss.entries) {
+            val engine = DuelEngine(
+                Wizard("גבריאל", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 10),
+                Wizard(boss.hebrewName, boss.robe, boss.glow, 10),
+            )
+            val brain = BossBrain(engine, boss)
+            val scene = DuelScene(context, engine, brain, CastingSetup(null, InputMode.TOUCH), 10, false, {})
+            fun run(frames: Int) = repeat(frames) { engine.me.hp = 100f; engine.me.mana = 100f; scene.update(1f / 60f, w, h) }
+            fun until(max: Int, cond: () -> Boolean): Boolean { repeat(max) { run(1); if (cond()) return true }; return false }
+            fun shot(name: String) { canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR); scene.draw(canvas, w, h); save(bmp, "b${boss.number}_$name") }
+            run(200)
+            when (boss) {
+                Boss.FIRE_APPRENTICE -> {
+                    until(600) { engine.foe.drawing != null && engine.foe.drawProgress > 0.6f }; shot("telegraph")
+                    until(600) { engine.projectiles.any { it.from == Side.FOE && it.progress > 0.5f } }; shot("fireball")
+                }
+                Boss.ICE_WITCH -> {
+                    until(3600) { engine.projectiles.count { it.from == Side.FOE } >= 3 }; run(8); shot("burst")
+                }
+                Boss.LIGHTNING_LORD -> {
+                    until(1200) { brain.special == BossBrain.Special.BIG_STRIKE && brain.charge > 0.7f }; shot("big_strike_warning")
+                    until(300) { engine.projectiles.any { it.kind == ShotKind.BIG_STRIKE && it.progress > 0.5f } }; shot("big_strike")
+                }
+                Boss.MIRROR_SPIRIT -> {
+                    until(900) { brain.special == BossBrain.Special.MIRROR && brain.charge > 0.6f }; shot("mirror_warning")
+                    until(300) { brain.mirrored > 1f }; shot("mirrored")
+                }
+                Boss.NECROMANCER -> {
+                    until(900) { engine.projectiles.any { it.kind == ShotKind.SKULL && it.progress > 0.35f } }; shot("skulls")
+                    engine.foe.hp = 150f
+                    until(3600) { brain.special == BossBrain.Special.HEAL && brain.charge > 0.6f }; shot("ritual")
+                }
+                Boss.DRAGON -> {
+                    run(30); shot("idle")
+                    until(900) { brain.special == BossBrain.Special.BREATH && brain.charge > 0.75f }; shot("breath_charge")
+                    until(200) { engine.projectiles.any { it.kind == ShotKind.BREATH && it.progress > 0.5f } }; shot("breath")
+                    engine.foe.hp = engine.foe.maxHp * 0.6f
+                    until(600) { brain.flying && brain.altitude > 0.95f }; run(30)
+                    engine.me.cooldowns.fill(0f); engine.castLocal(Spell.FIREBALL, true)
+                    until(200) { engine.projectiles.isEmpty() || engine.projectiles.all { it.from == Side.FOE } }; run(4); shot("flying_miss")
+                    until(1200) { brain.special == BossBrain.Special.DIVE && brain.charge > 0.6f }; shot("dive")
+                    engine.foe.hp = engine.foe.maxHp * 0.25f
+                    run(150); shot("enraged")
+                    engine.foe.hp = 3f
+                    engine.me.cooldowns.fill(0f); engine.castLocal(Spell.LIGHTNING, true)
+                    until(600) { engine.phase.value == Phase.OVER }; run(60); shot("victory_fireworks")
+                }
+            }
+        }
+    }
 }

@@ -122,6 +122,8 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
             VerticalSpace(22.dp)
             MagicButton("אימון", sub = "תרגל כל לחש עם הדגמה ודיוק", color = Palette.green) { nav.push(Screen.Training) }
             VerticalSpace(12.dp)
+            MagicButton("מסע הקוסם", sub = "6 בוסים – מהשוליה ועד הדרקון הקדום", color = Palette.gold) { nav.push(Screen.Campaign) }
+            VerticalSpace(12.dp)
             MagicButton("קרב נגד מחשב", sub = "שלוש רמות קושי", color = Palette.ember) { nav.push(Screen.AiSelect) }
             VerticalSpace(12.dp)
             MagicButton("דו־קרב מקומי", sub = "שני טלפונים, בלי אינטרנט", color = Palette.cyan) { nav.push(Screen.Lobby) }
@@ -148,6 +150,7 @@ fun ProfileChip(profile: Profile, onClick: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(profile.name, color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                profile.title?.let { Text("🐉 $it", style = glowStyle(Palette.ember, 14, FontWeight.Bold).copy(textAlign = TextAlign.Start)) }
                 Text("רמה ${profile.level}  •  ${profile.wins} ניצחונות", color = Palette.dim, fontSize = 13.sp)
                 VerticalSpace(6.dp)
                 XpBar(Progression.levelProgress(profile.xp), Modifier.fillMaxWidth())
@@ -353,6 +356,8 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onDone: () -> Unit) {
                         StatLine("הפסדים", "${profile.losses}")
                         StatLine("דיוק הטלה", "${profile.accuracy}%  " + ltr("(${profile.castsRecognized}/${profile.castsAttempted})"))
                         StatLine("לחש אהוב", profile.favoriteSpell?.hebrewName ?: "—")
+                        StatLine("מסע הקוסם", ltr("${profile.campaignProgress} / ${com.spellcast.duel.game.Boss.entries.size}"))
+                        StatLine("תואר", profile.title ?: "—")
                     }
                 }
                 VerticalSpace(28.dp)

@@ -197,13 +197,13 @@ fun AiDuelScreen(profile: Profile, difficulty: Difficulty, onExit: () -> Unit) {
     }
 }
 
-private fun duelScene(
-    context: android.content.Context, engine: DuelEngine, ai: AiWizard?, casting: CastingSetup,
-    profile: Profile, nearby: NearbyDuel?,
+internal fun duelScene(
+    context: android.content.Context, engine: DuelEngine, ai: com.spellcast.duel.game.FoeBrain?, casting: CastingSetup,
+    profile: Profile, nearby: NearbyDuel?, spellLevel: Int = profile.level,
 ): DuelScene {
     val scope = kotlinx.coroutines.MainScope()
     return DuelScene(
-        context, engine, ai, casting, profile.level, profile.debug,
+        context, engine, ai, casting, spellLevel, profile.debug,
         onCastAttempt = { spell -> scope.launch { AppGraph.repo.recordCast(spell) } },
         latencyMs = { nearby?.rttMs?.value ?: -1 },
     ).apply {
@@ -214,7 +214,7 @@ private fun duelScene(
 
 /** Camera + arena + any overlays. */
 @Composable
-private fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSetup, overlays: @Composable () -> Unit) {
+internal fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSetup, overlays: @Composable () -> Unit) {
     KeepScreenOn()
     var view by remember { mutableStateOf<GameView?>(null) }
     LaunchedEffect(view) { view?.let { v -> scene.fpsProvider = { v.fps } } }
@@ -279,21 +279,21 @@ private fun DuelResults(
 }
 
 @Composable
-private fun PauseOverlay(onResume: () -> Unit, onExit: () -> Unit, title: String = "המשחק מושהה") {
+internal fun PauseOverlay(onResume: () -> Unit, onExit: () -> Unit, title: String = "המשחק מושהה", exitLabel: String = "יציאה לתפריט") {
     Box(Modifier.fillMaxSize().background(Color(0xC005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.cyan) {
             Text(title, style = glowStyle(Palette.cyan, 30), modifier = Modifier.fillMaxWidth())
             VerticalSpace(18.dp)
             MagicButton("המשך", color = Palette.cyan, onClick = onResume)
             VerticalSpace(10.dp)
-            MagicButton("יציאה לתפריט", color = Palette.violet, height = 52.dp, onClick = onExit)
+            MagicButton(exitLabel, color = Palette.violet, height = 52.dp, onClick = onExit)
         }
     }
 }
 
 /** Small pause button in the top corner of the arena. */
 @Composable
-private fun PauseButton(onClick: () -> Unit) {
+internal fun PauseButton(onClick: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(top = 30.dp, end = 12.dp), contentAlignment = Alignment.TopEnd) {
         Box(
             Modifier.size(40.dp).clip(CircleShape).background(Color(0x66000000))

@@ -69,33 +69,40 @@ object AiLines {
     fun pick(d: Difficulty, m: Moment): String = lines[d]?.get(m)?.random() ?: ""
 }
 
+/** Anything that controls the opponent in single player: the AI wizard or a boss. */
+interface FoeBrain {
+    var onLine: ((String) -> Unit)?
+    fun update(dt: Float)
+    fun say(m: AiLines.Moment, force: Boolean = false)
+}
+
 /**
  * The AI wizard. It "draws" each rune for a while before the spell fires (a visible tell),
  * reacts to incoming spells with a difficulty-scaled chance and delay, heals when hurt and
  * saves up for a meteor on hard.
  */
-class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) {
+class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : FoeBrain {
     private var think = 1.5f
     private var drawing: Spell? = null
     private var drawTime = 0f
     private var drawTotal = 1f
     private val seen = HashSet<Int>()
     private val pendingDefense = ArrayList<Pair<Float, Int>>() // (time to react, projectile id)
-    var onLine: ((String) -> Unit)? = null
+    override var onLine: ((String) -> Unit)? = null
     private var lineCooldown = 0f
     private var saidLowHp = false
 
     private val foe get() = engine.foe
     private val me get() = engine.me
 
-    fun say(m: AiLines.Moment, force: Boolean = false) {
+    override fun say(m: AiLines.Moment, force: Boolean) {
         if (!force && lineCooldown > 0f) return
         if (!force && Random.nextFloat() > 0.55f) return
         lineCooldown = 4f
         onLine?.invoke(AiLines.pick(difficulty, m))
     }
 
-    fun update(dt: Float) {
+    override fun update(dt: Float) {
         lineCooldown -= dt
         if (engine.phase.value != Phase.FIGHT) return
 

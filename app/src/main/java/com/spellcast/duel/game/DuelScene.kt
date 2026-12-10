@@ -11,6 +11,8 @@ import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
 import com.spellcast.duel.data.InputMode
 import com.spellcast.duel.fx.BarArt
+import com.spellcast.duel.fx.BossArt
+import com.spellcast.duel.fx.BossPose
 import com.spellcast.duel.fx.EffectLayer
 import com.spellcast.duel.fx.FxAssets
 import com.spellcast.duel.fx.MagicCircle
@@ -51,7 +53,7 @@ class CastingSetup(
 class DuelScene(
     context: Context,
     val engine: DuelEngine,
-    private val ai: AiWizard?,
+    private val ai: FoeBrain?,
     private val casting: CastingSetup,
     private val playerLevel: Int,
     var debug: Boolean,
@@ -98,8 +100,17 @@ class DuelScene(
     // Steam cloud puffs: (x, y) in 0..1, size factor and phase.
     private val steamPuffs = Array(22) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), 0.7f + Random.nextFloat() * 0.6f, Random.nextFloat() * 6.28f) }
 
+    /** Non-null in a campaign boss fight. */
+    private val boss: BossBrain? = ai as? BossBrain
+    private val pose = BossPose()
+    /** Seconds of victory fireworks left (after beating a boss). */
+    private var fireworks = 0f
+    private var fireworkTimer = 0f
+    private var lastWarning: String? = null
+
     init {
         ai?.onLine = { line -> speech = line; speechLife = 3f }
+        boss?.onSpecial = { sp, released -> onBossSpecial(sp, released) }
     }
 
     fun say(line: String) { speech = line; speechLife = 3f }
@@ -110,7 +121,8 @@ class DuelScene(
 
     private fun dp(v: Float) = v * density
     private val foeX get() = w / 2f
-    private val foeY get() = h * 0.21f
+    private val foeY get() = h * 0.21f - (boss?.altitude ?: 0f) * h * 0.05f
+    private val foeGroundY get() = h * 0.21f + dp(78f)
     private val meX get() = w / 2f
     private val meY get() = h * 0.83f
     private val topPad get() = dp(30f)
@@ -165,8 +177,29 @@ class DuelScene(
             fizzle(last.x, last.y)
         } else {
             onCastAttempt(r.spell)
+            if (r.spell.travelTime > 0f && aimAtSkull(points, r.spell)) return
         }
         perform(dualCaster.stroke(r.spell, slot, input.isDrawing(1 - slot)))
+    }
+
+    /** Necromancer fights: an attack spell drawn on top of a skull smashes that skull. */
+    private fun aimAtSkull(points: List<Pt>, spell: Spell): Boolean {
+        if (boss == null) return false
+        var cx = 0f; var cy = 0f
+        for (p in points) { cx += p.x; cy += p.y }
+        cx /= points.size; cy /= points.size
+        var best: Projectile? = null
+        var bestD = dp(SKULL_AIM_DP) * dp(SKULL_AIM_DP)
+        for (p in engine.projectiles) {
+            if (p.kind != ShotKind.SKULL) continue
+            projectilePos(p, pos)
+            val d = (pos[0] - cx) * (pos[0] - cx) + (pos[1] - cy) * (pos[1] - cy)
+            if (d < bestD) { bestD = d; best = p }
+        }
+        val skull = best ?: return false
+        val fail = engine.castLocal(spell, playerLevel >= spell.unlockLevel, skull.id)
+        if (fail == null) { runeSpell = spell; runeSpell2 = null; runeLife = 1.4f }
+        return true
     }
 
     private fun perform(actions: List<DualCaster.Action>) {
@@ -241,6 +274,7 @@ class DuelScene(
             engine.update(sdt)
             ai?.update(sdt)
         }
+        updateBoss(sdt)
         handleEvents()
         emitProjectileTrails(sdt)
         emitAmbient(sdt)
@@ -275,6 +309,67 @@ class DuelScene(
                 ai?.say(AiLines.Moment.START, force = true)
             }
             is GameEvent.Knockout -> onKnockout(e)
+            is GameEvent.SkullSmashed -> onSkullSmashed(e)
+        }
+    }
+
+    private fun onSkullSmashed(e: GameEvent.SkullSmashed) {
+        projectilePos(e.skull, pos)
+        val x = pos[0]; val y = pos[1]
+        val ps = fx.particles
+        ps.sparks(x, y, 70, dp(900f), 0xFFE4E0D0.toInt(), dp(3f), 0.7f, dp(900f))
+        ps.burst(x, y, 80, dp(420f), 0xFF5CFF7A.toInt(), dp(12f), 0.7f)
+        ps.smoke(x, y, 10, dp(26f), 0xFF1A2A1A.toInt(), 1.0f)
+        hitBurst(e.by.spell, x, y, 0.5f)
+        fx.addRing(x, y, dp(10f), dp(130f), 0xFF6CFF8A.toInt(), 0.45f, dp(5f))
+        fx.addText(x, y - dp(50f), "נופץ!", 0xFFB8FFC8.toInt(), dp(30f), 1.0f)
+        screen.shake(dp(6f))
+        Haptics.hitDealt()
+    }
+
+    /** Big telegraphs and releases of boss specials. */
+    private fun onBossSpecial(sp: BossBrain.Special, released: Boolean) {
+        val b = boss ?: return
+        when (sp) {
+            BossBrain.Special.BIG_STRIKE -> if (released) {
+                // A huge bolt from the storm cloud.
+                fx.addBolt(foeX, foeY - dp(110f), meX, meY, 0xFFE6F6FF.toInt(), 0.5f, dp(7f), dp(90f))
+                fx.addBolt(foeX, foeY - dp(110f), meX + rnd(dp(80f)), meY, Spell.LIGHTNING.color, 0.4f, dp(3f), dp(70f))
+                screen.flash(0xFFE6F6FF.toInt(), 0.7f)
+                screen.shake(dp(14f))
+                SoundEngine.play(Sfx.LIGHTNING)
+                SoundEngine.play(Sfx.BIG_BOOM, 0.6f)
+            } else {
+                SoundEngine.play(Sfx.WHOOSH, 0.7f, 1.6f)
+                Haptics.tick()
+            }
+            BossBrain.Special.MIRROR -> if (released) {
+                fx.addRing(foeX, foeY, dp(20f), dp(220f), b.boss.theme, 0.6f, dp(6f))
+                fx.particles.sparks(foeX, foeY, 80, dp(900f), 0xFFFFFFFF.toInt(), dp(2.5f), 0.6f, 0f)
+                fx.addText(foeX, foeY + dp(165f), "מצב מראה – אל תטיל!", 0xFFE6E0FF.toInt(), dp(24f), 1.6f, vy = -10f)
+                SoundEngine.play(Sfx.COMBO_MIRROR, 0.8f)
+            } else SoundEngine.play(Sfx.SHIELD_HUM, 0.6f, 1.5f)
+            BossBrain.Special.HEAL -> if (released) {
+                fx.addText(foeX, foeY + dp(110f), "הנקרומנסר מתרפא", 0xFF6CFF8A.toInt(), dp(20f), 1.4f, pop = false)
+            } else SoundEngine.play(Sfx.COMBO_SANCTUARY, 0.5f, 0.6f)
+            BossBrain.Special.BREATH -> if (released) {
+                SoundEngine.play(Sfx.COMBO_FIRESTORM)
+                screen.shake(dp(10f))
+            } else {
+                SoundEngine.play(Sfx.WHOOSH, 0.8f, 0.5f)
+                if (b.enraged) {
+                    screen.flash(0xFFFF2010.toInt(), 0.6f)
+                    screen.shake(dp(20f))
+                    Haptics.knockout()
+                    fx.addText(w / 2f, h * 0.45f, "זעם הדרקון!", 0xFFFF3D1F.toInt(), dp(54f), 1.8f, vy = -20f)
+                }
+            }
+            BossBrain.Special.DIVE -> if (!released) SoundEngine.play(Sfx.WHOOSH, 1f, 0.7f)
+            BossBrain.Special.TAKEOFF -> if (!released) {
+                fx.particles.smoke(foeX, foeGroundY, 30, dp(60f), 0xFF3A2A2A.toInt(), 1.6f)
+                SoundEngine.play(Sfx.WHOOSH, 1f, 0.5f)
+                screen.shake(dp(10f))
+            }
         }
     }
 
@@ -486,6 +581,11 @@ class DuelScene(
         val spell = e.p.spell
         val onMe = e.target == Side.ME
         when (e.outcome) {
+            Outcome.MISS -> {
+                fx.particles.burst(x, y - dp(80f), 30, dp(300f), spell.color, dp(9f), 0.5f)
+                fx.addText(x, y + dp(150f), "פספוס! רק ברק פוגע באוויר", 0xFFFFC26A.toInt(), dp(22f), 1.4f, vy = -20f, pop = false)
+                SoundEngine.play(Sfx.FIZZLE, 0.8f)
+            }
             Outcome.REFLECT -> {
                 swirl(x, y, Spell.VORTEX.color, 120)
                 fx.addRing(x, y, dp(20f), dp(140f), Spell.VORTEX.color, 0.5f, dp(6f))
@@ -512,6 +612,12 @@ class DuelScene(
                 }
             }
             Outcome.HIT -> {
+                if (e.p.kind == ShotKind.BREATH || e.p.kind == ShotKind.DIVE) {
+                    hitBurst(Spell.METEOR, x, y, 0.5f)
+                } else if (e.p.kind == ShotKind.BIG_STRIKE) {
+                    hitBurst(Spell.LIGHTNING, x, y, 2f)
+                    screen.shake(dp(24f))
+                }
                 if (e.shatter) shatterBurst(x, y)
                 hitBurst(spell, x, y, if (e.p.dual) 1.6f else if (e.p.power > 1f) 1.3f else 1f)
                 e.p.partner?.let { if (it != spell) hitBurst(it, x, y, 1.2f) }
@@ -625,9 +731,57 @@ class DuelScene(
         if (e.loser == Side.FOE) {
             ai?.say(AiLines.Moment.LOSE, force = true)
             SoundEngine.play(Sfx.VICTORY)
+            if (boss != null) fireworks = if (boss.boss.isFinal) 600f else 3.5f
         } else {
             ai?.say(AiLines.Moment.WIN, force = true)
             SoundEngine.play(Sfx.DEFEAT)
+        }
+    }
+
+    private fun updateBoss(dt: Float) {
+        val b = boss ?: return
+        pose.charge = b.charge
+        pose.charging = b.special != null
+        pose.mirrored = b.mirrored > 0f
+        pose.ritual = b.special == BossBrain.Special.HEAL
+        pose.breath = b.special == BossBrain.Special.BREATH
+        pose.enraged = b.enraged
+        pose.altitude = b.altitude
+        val warning = b.warning
+        if (warning != null && warning != lastWarning) {
+            SoundEngine.play(Sfx.TICK)
+            Haptics.tick()
+        }
+        lastWarning = warning
+        if (b.enraged && engine.phase.value == Phase.FIGHT) {
+            // The arena trembles and embers fly.
+            screen.shake(dp(2.5f))
+            if (Random.nextFloat() < dt * 30f) {
+                fx.particles.spawn(PK.FIRE, Random.nextFloat() * w, h + dp(10f), rnd(dp(40f)), -dp(200f + Random.nextFloat() * 200f),
+                    2f, dp(8f), dp(2f), 0xFFFFB040.toInt(), 0xFFFF2010.toInt(), 0f, 0f)
+            }
+        }
+        if (b.flying && Random.nextFloat() < dt * 6f) {
+            fx.particles.smoke(foeX + rnd(dp(120f)), foeY + dp(60f), 1, dp(20f), 0xFF2A1A1A.toInt(), 0.8f)
+        }
+        if (fireworks > 0f) {
+            fireworks -= dt
+            fireworkTimer -= dt
+            if (fireworkTimer <= 0f) {
+                fireworkTimer = 0.18f + Random.nextFloat() * 0.25f
+                val fx0 = w * (0.12f + Random.nextFloat() * 0.76f)
+                val fy0 = h * (0.12f + Random.nextFloat() * 0.45f)
+                val cols = intArrayOf(0xFFFFD54A.toInt(), 0xFFFF5A1F.toInt(), 0xFF8FD8FF.toInt(), 0xFF5CFF9A.toInt(), 0xFFE2C6FF.toInt(), 0xFFFF6AD5.toInt())
+                val c = cols[Random.nextInt(cols.size)]
+                repeat(80) {
+                    val a = it / 80f * 6.283f
+                    val sp = dp(380f + Random.nextFloat() * 120f)
+                    fx.particles.spawn(PK.SPARK, fx0, fy0, cos(a) * sp, sin(a) * sp, 1.1f, dp(3f), dp(1f), 0xFFFFFFFF.toInt(), c, 2.2f, dp(260f))
+                }
+                fx.particles.burst(fx0, fy0, 40, dp(160f), c, dp(12f), 0.8f)
+                fx.addRing(fx0, fy0, dp(6f), dp(110f), c, 0.5f, dp(3f))
+                SoundEngine.play(Sfx.BOOM, 0.35f, 1.3f + Random.nextFloat() * 0.4f)
+            }
         }
     }
 
@@ -638,6 +792,15 @@ class DuelScene(
             val x = pos[0]; val y = pos[1]
             val n = max(1, (dt * 240f).toInt())
             val k = if (p.dual) 1.5f else 1f
+            when (p.kind) {
+                ShotKind.SKULL -> {
+                    if (Random.nextFloat() < 0.6f) ps.spawn(PK.GLOW, x + rnd(dp(10f)), y + rnd(dp(10f)), rnd(dp(30f)), -dp(40f), 0.6f, dp(12f), dp(2f),
+                        0xFF5CFF7A.toInt(), 0xFF1A6A2A.toInt(), 1f, 0f)
+                    continue
+                }
+                ShotKind.BREATH, ShotKind.DIVE -> { emitTrail(Spell.METEOR, x, y, n, 1f); continue }
+                else -> Unit
+            }
             emitTrail(p.spell, x, y, n, k)
             p.partner?.let { if (it != p.spell) emitTrail(it, x, y, n, k) }
             if (p.reflected && Random.nextFloat() < 0.5f) {
@@ -736,7 +899,7 @@ class DuelScene(
         screen.apply(canvas)
 
         // Floor circles.
-        MagicCircle.draw(canvas, foeX, foeY + dp(78f), dp(90f), dp(22f), engine.foe.glow, time, 0.8f)
+        MagicCircle.draw(canvas, foeX, foeGroundY, dp(90f), dp(22f), engine.foe.glow, time, 0.8f)
         MagicCircle.draw(canvas, meX, meY + dp(10f), w * 0.42f, dp(46f), engine.me.glow, -time, 0.7f)
 
         fx.drawUnder(canvas)
@@ -744,7 +907,13 @@ class DuelScene(
         // Opponent.
         val foe = engine.foe
         val s = density * 0.85f
-        WizardArt.draw(canvas, foeX, foeY, s, foe.robe, foe.glow, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f)
+        val b = boss
+        if (b != null) {
+            BossArt.draw(canvas, b.boss, foeX, foeY, s, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f, pose, fx)
+            drawBossCharge(canvas, b)
+        } else {
+            WizardArt.draw(canvas, foeX, foeY, s, foe.robe, foe.glow, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f)
+        }
         drawDefenses(canvas, Side.FOE)
         // AI tell: the rune it is drawing.
         foe.drawing?.let { sp ->
@@ -771,6 +940,24 @@ class DuelScene(
 
         drawHud(canvas)
         screen.drawFlash(canvas, flashPaint)
+    }
+
+    /** A ring that fills while the boss charges a special attack. */
+    private fun drawBossCharge(canvas: Canvas, b: BossBrain) {
+        val sp = b.special ?: return
+        if (sp == BossBrain.Special.MIRROR || sp == BossBrain.Special.HEAL) return // drawn by the portrait
+        val c = when (sp) {
+            BossBrain.Special.BIG_STRIKE -> Spell.LIGHTNING.color
+            else -> 0xFFFF5A1F.toInt()
+        }
+        val r = dp(118f)
+        rect.set(foeX - r, foeY - r, foeX + r, foeY + r)
+        addStroke.strokeWidth = dp(6f)
+        addStroke.color = ParticleSystem.withAlpha(c, 0.25f)
+        canvas.drawCircle(foeX, foeY, r, addStroke)
+        addStroke.color = ParticleSystem.withAlpha(c, 0.9f)
+        canvas.drawArc(rect, -90f, 360f * b.charge, false, addStroke)
+        if (b.charge > 0.6f) WizardArt.glowSprite(canvas, foeX, foeY, r * 1.4f, c, (b.charge - 0.6f) * (0.6f + 0.4f * sin(time * 30f)))
     }
 
     private fun drawDefenses(canvas: Canvas, side: Side) {
@@ -839,6 +1026,21 @@ class DuelScene(
                     canvas.drawArc(rect, start, 220f, false, addStroke)
                 }
             }
+            when (p.kind) {
+                ShotKind.SKULL -> { BossArt.skull(canvas, x, y, dp(17f), time, if (p.progress > 0.55f) 0.5f + 0.5f * sin(time * 16f) else 0f); continue }
+                ShotKind.BREATH -> { drawBreath(canvas, p, x, y); continue }
+                ShotKind.DIVE -> {
+                    WizardArt.glowSprite(canvas, x, y, dp(150f), 0xFFFF3D1F.toInt(), 0.5f)
+                    WizardArt.glowSprite(canvas, x, y, dp(50f), 0xFFFFD060.toInt(), 0.9f)
+                    continue
+                }
+                ShotKind.BIG_STRIKE -> {
+                    WizardArt.glowSprite(canvas, x, y, dp(120f), Spell.LIGHTNING.color, 0.6f)
+                    drawShot(canvas, p, p.spell, x, y, hover, 2.2f)
+                    continue
+                }
+                else -> Unit
+            }
             drawShot(canvas, p, p.spell, x, y, hover, k)
             p.partner?.let { if (it != p.spell) drawShot(canvas, p, it, x, y, hover, k * 0.8f) }
             if (p.reflected) {
@@ -875,6 +1077,24 @@ class DuelScene(
                 WizardArt.glowSprite(canvas, x - dp(6f), y - dp(6f), dp(20f) * grow, 0xFFFFD27A.toInt(), 0.8f)
             }
             else -> WizardArt.glowSprite(canvas, x, y, dp(30f) * k, spell.color, 1f)
+        }
+    }
+
+    /** The dragon's fire breath: a widening cone of flame from its mouth to the front of the shot. */
+    private fun drawBreath(canvas: Canvas, p: Projectile, x: Float, y: Float) {
+        val sx = foeX
+        val sy = foeY - dp(20f)
+        val steps = 8
+        for (i in 0..steps) {
+            val t = i / steps.toFloat()
+            val px = sx + (x - sx) * t
+            val py = sy + (y - sy) * t
+            val r = dp(30f + 110f * t)
+            WizardArt.glowSprite(canvas, px, py, r, if (i % 2 == 0) 0xFFFF5A1F.toInt() else 0xFFFFA040.toInt(), 0.45f)
+        }
+        WizardArt.glowSprite(canvas, x, y, dp(90f), 0xFFFFE070.toInt(), 0.7f)
+        if (Random.nextFloat() < 0.8f) {
+            fx.particles.burst(x, y, 6, dp(200f), 0xFFFFE070.toInt(), dp(16f), 0.4f, PK.FIRE, 0xFFFF2A10.toInt())
         }
     }
 
@@ -984,19 +1204,24 @@ class DuelScene(
         // Opponent bars (top).
         val bw = w * 0.72f
         val bx = (w - bw) / 2f
-        text.textSize = dp(16f)
-        text.color = 0xFFFFFFFF.toInt()
-        text.setShadowLayer(dp(6f), 0f, 0f, foe.glow)
-        canvas.drawText(foe.name, w / 2f, topPad + dp(14f), text)
-        text.clearShadowLayer()
-        BarArt.draw(canvas, bx, topPad + dp(22f), bw, dp(14f), foe.hp / DuelEngine.MAX_HP, foe.ghostHp / DuelEngine.MAX_HP,
-            0xFFFF3D5A.toInt(), 0xFFFF9A6A.toInt(), time)
-        BarArt.draw(canvas, bx + bw * 0.2f, topPad + dp(40f), bw * 0.6f, dp(6f), foe.mana / DuelEngine.MAX_MANA, 0f,
-            0xFF3A6BFF.toInt(), 0xFF7FD8FF.toInt(), time)
+        val b = boss
+        if (b != null) {
+            drawBossBar(canvas, b, bx, bw)
+        } else {
+            text.textSize = dp(16f)
+            text.color = 0xFFFFFFFF.toInt()
+            text.setShadowLayer(dp(6f), 0f, 0f, foe.glow)
+            canvas.drawText(foe.name, w / 2f, topPad + dp(14f), text)
+            text.clearShadowLayer()
+            BarArt.draw(canvas, bx, topPad + dp(22f), bw, dp(14f), foe.hp / foe.maxHp, foe.ghostHp / foe.maxHp,
+                0xFFFF3D5A.toInt(), 0xFFFF9A6A.toInt(), time)
+            BarArt.draw(canvas, bx + bw * 0.2f, topPad + dp(40f), bw * 0.6f, dp(6f), foe.mana / DuelEngine.MAX_MANA, 0f,
+                0xFF3A6BFF.toInt(), 0xFF7FD8FF.toInt(), time)
+        }
 
         // My bars (bottom).
         val by = h - dp(58f)
-        BarArt.draw(canvas, bx, by, bw, dp(16f), me.hp / DuelEngine.MAX_HP, me.ghostHp / DuelEngine.MAX_HP,
+        BarArt.draw(canvas, bx, by, bw, dp(16f), me.hp / me.maxHp, me.ghostHp / me.maxHp,
             0xFF2BD96B.toInt(), 0xFFB6FF7A.toInt(), time)
         val manaFull = me.mana >= DuelEngine.MAX_MANA - 0.5f
         BarArt.draw(canvas, bx, by + dp(24f), bw, dp(10f), me.mana / DuelEngine.MAX_MANA, 0f,
@@ -1044,6 +1269,15 @@ class DuelScene(
             canvas.drawText(sp, w / 2f, cy - dp(1f), text)
         }
 
+        if (b != null) drawBossWarning(canvas, b)
+        if (b != null && b.enraged) {
+            // Red glow around the screen edges.
+            val a = 0.35f + 0.15f * sin(time * 6f)
+            WizardArt.glowSprite(canvas, 0f, h / 2f, h * 0.45f, 0xFFFF1A10.toInt(), a)
+            WizardArt.glowSprite(canvas, w.toFloat(), h / 2f, h * 0.45f, 0xFFFF1A10.toInt(), a)
+            WizardArt.glowSprite(canvas, w / 2f, h.toFloat(), w * 0.7f, 0xFFFF1A10.toInt(), a * 0.7f)
+        }
+
         if (me.steam > 0f) {
             text.textSize = dp(15f)
             text.color = 0xCCFFFFFF.toInt()
@@ -1058,6 +1292,61 @@ class DuelScene(
         }
 
         if (debug) drawDebug(canvas)
+    }
+
+    /** Boss HP bar: name, title, HP numbers and phase markers. */
+    private fun drawBossBar(canvas: Canvas, b: BossBrain, bx: Float, bw: Float) {
+        val foe = engine.foe
+        val theme = b.boss.theme
+        text.textSize = dp(18f)
+        text.color = 0xFFFFFFFF.toInt()
+        text.setShadowLayer(dp(8f), 0f, 0f, theme)
+        canvas.drawText(b.boss.hebrewName, w / 2f, topPad + dp(12f), text)
+        text.clearShadowLayer()
+        val y = topPad + dp(20f)
+        val bh = dp(18f)
+        BarArt.draw(canvas, bx, y, bw, bh, foe.hp / foe.maxHp, foe.ghostHp / foe.maxHp,
+            WizardArt.darken(theme, 0.2f), WizardArt.lighten(theme, 0.35f), time)
+        // Phase markers (the bar empties from left to right).
+        for (m in b.phaseMarkers) {
+            val mx = bx + bw * (1f - m)
+            val passed = foe.hp / foe.maxHp < m
+            paint.color = if (passed) 0x88FFFFFF.toInt() else 0xFFFFFFFF.toInt()
+            canvas.drawRect(mx - dp(1.5f), y - dp(4f), mx + dp(1.5f), y + bh + dp(4f), paint)
+            WizardArt.glowSprite(canvas, mx, y + bh / 2f, dp(14f), if (passed) 0xFF808080.toInt() else theme, 0.8f)
+        }
+        text.textSize = dp(11f)
+        text.color = 0xEEFFFFFF.toInt()
+        canvas.drawText("${foe.hp.toInt()} / ${foe.maxHp.toInt()}", w / 2f, y + bh - dp(4f), text)
+        if (b.boss.isFinal) {
+            text.textSize = dp(11f)
+            text.color = ParticleSystem.withAlpha(theme, 0.9f)
+            canvas.drawText("שלב ${b.dragonPhase} מתוך 3", w / 2f, y + bh + dp(14f), text)
+        }
+    }
+
+    /** The big warning line for the boss's mechanic. */
+    private fun drawBossWarning(canvas: Canvas, b: BossBrain) {
+        val msg = b.warning ?: return
+        val a = min(1f, b.warningLife / 0.3f)
+        val pulse = 1f + 0.06f * sin(time * 14f)
+        text.textSize = dp(21f) * pulse
+        var tw = text.measureText(msg)
+        val maxW = w * 0.92f
+        if (tw > maxW) { text.textSize *= maxW / tw; tw = maxW }
+        val cy = h * 0.47f
+        rect.set(w / 2f - tw / 2f - dp(16f), cy - dp(26f), w / 2f + tw / 2f + dp(16f), cy + dp(12f))
+        paint.color = ParticleSystem.withAlpha(0xD0200810.toInt(), a)
+        canvas.drawRoundRect(rect, dp(12f), dp(12f), paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dp(2f)
+        paint.color = ParticleSystem.withAlpha(b.boss.theme, a)
+        canvas.drawRoundRect(rect, dp(12f), dp(12f), paint)
+        paint.style = Paint.Style.FILL
+        text.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), a)
+        text.setShadowLayer(dp(8f), 0f, 0f, b.boss.theme)
+        canvas.drawText(msg, w / 2f, cy - dp(1f), text)
+        text.clearShadowLayer()
     }
 
     private fun drawSpellChips(canvas: Canvas, y: Float) {
@@ -1110,5 +1399,10 @@ class DuelScene(
         text.textAlign = Paint.Align.LEFT
         for ((i, l) in lines.withIndex()) canvas.drawText(l, dp(8f), h * 0.42f + i * dp(14f), text)
         text.textAlign = Paint.Align.CENTER
+    }
+
+    companion object {
+        /** How close (dp) to a skull a stroke's center must be to aim at it. */
+        const val SKULL_AIM_DP = 110f
     }
 }
