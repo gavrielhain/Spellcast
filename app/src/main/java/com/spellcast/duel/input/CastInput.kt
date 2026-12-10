@@ -75,6 +75,13 @@ class CastInput(private val onStroke: (points: List<Pt>, source: InputSource, sl
     val anyDrawing: Boolean get() = pens.any { it.drawing }
     val anyHandVisible: Boolean get() = pens.any { it.cursor.visible }
 
+    /** Where the player is pointing now: the tip of a stroke being drawn, else a hand cursor (null if neither). */
+    fun pointerX(): Float? {
+        for (p in pens) if (p.drawing && p.n > 0) return p.xs[p.n - 1]
+        for (p in pens) if (p.cursor.visible) return p.cursor.x
+        return null
+    }
+
     fun begin(slot: Int, x: Float, y: Float, src: InputSource) {
         if (!enabled) return
         val p = pens[slot]

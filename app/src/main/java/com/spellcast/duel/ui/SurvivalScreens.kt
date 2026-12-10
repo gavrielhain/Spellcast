@@ -1,0 +1,273 @@
+package com.spellcast.duel.ui
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.spellcast.duel.audio.Sfx
+import com.spellcast.duel.audio.SoundEngine
+import com.spellcast.duel.data.Profile
+import com.spellcast.duel.data.SurvivalScore
+import com.spellcast.duel.game.CastingSetup
+import com.spellcast.duel.game.DuelEngine
+import com.spellcast.duel.game.EnemyKind
+import com.spellcast.duel.game.Phase
+import com.spellcast.duel.game.SurvivalDirector
+import com.spellcast.duel.game.Upgrade
+import com.spellcast.duel.game.Wizard
+import com.spellcast.duel.input.HandTracker
+import java.time.LocalDate
+
+// ----------------------------------------------------------------------
+// Survival lobby: rules, enemies and the top-10 table
+// ----------------------------------------------------------------------
+
+@Composable
+fun SurvivalLobbyScreen(profile: Profile, onBack: () -> Unit, onStart: () -> Unit) {
+    FullScreenBox {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            ScreenHeader("הישרדות", onBack)
+            Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("כמה גלים תשרוד?", style = glowStyle(Palette.red, 26))
+                VerticalSpace(10.dp)
+                Panel(Modifier.fillMaxWidth()) {
+                    Text(
+                        "גלים אינסופיים של אויבים תוקפים מכמה כיוונים. הלחש עף אל האויב שאתה מצביע עליו – " +
+                            "במגע: איפה שהציור נגמר, באוויר: איפה שהאצבע כשמשחררים. בין גל לגל בוחרים שדרוג.",
+                        color = Palette.text, fontSize = 15.sp, lineHeight = 22.sp,
+                    )
+                    VerticalSpace(8.dp)
+                    Text("נקודות על כל הריגה, בונוס גל, בונוס קומבו – והכפלה שעולה כל עוד לא נפגעים.", color = Palette.dim, fontSize = 13.sp)
+                }
+                VerticalSpace(12.dp)
+                Panel(Modifier.fillMaxWidth()) {
+                    Text("האויבים", style = glowStyle(Palette.gold, 18).copy(textAlign = TextAlign.Start))
+                    for (k in EnemyKind.entries) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(k.hebrewName, color = Color(k.glow), fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.width(110.dp))
+                            Text(
+                                k.intro + (if (k.firstWave > 1) " (מגל " + ltr("${k.firstWave}") + ")" else ""),
+                                color = Palette.dim, fontSize = 13.sp, modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+                VerticalSpace(12.dp)
+                HighScoreTable(profile.survivalScores, highlight = null)
+                VerticalSpace(18.dp)
+                MagicButton("התחל!", color = Palette.red, onClick = onStart)
+                VerticalSpace(28.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HighScoreTable(scores: List<SurvivalScore>, highlight: Int?) {
+    Panel(Modifier.fillMaxWidth(), border = Palette.gold.copy(alpha = 0.6f)) {
+        Text("🏆 טבלת השיאים", style = glowStyle(Palette.gold, 18).copy(textAlign = TextAlign.Start))
+        VerticalSpace(6.dp)
+        if (scores.isEmpty()) {
+            Text("עוד אין שיאים – היה הראשון!", color = Palette.dim, fontSize = 14.sp)
+            return@Panel
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Text("#", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.width(28.dp))
+            Text("קוסם", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text("ניקוד", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.width(72.dp))
+            Text("גל", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.width(34.dp))
+            Text("תאריך", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.width(64.dp))
+        }
+        for ((i, s) in scores.withIndex()) {
+            val me = highlight == i + 1
+            val c = if (me) Palette.gold else if (i == 0) Palette.text else Palette.text.copy(alpha = 0.85f)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                    .background(if (me) Palette.gold.copy(alpha = 0.15f) else Color.Transparent).padding(vertical = 3.dp),
+            ) {
+                Text(ltr("${i + 1}"), color = c, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(28.dp))
+                Text(s.name, color = c, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(ltr("%,d".format(s.score)), color = c, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(72.dp))
+                Text(ltr("${s.wave}"), color = c, fontSize = 14.sp, modifier = Modifier.width(34.dp))
+                Text(shortDate(s.day), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.width(64.dp))
+            }
+        }
+    }
+}
+
+private fun shortDate(day: Long): String {
+    val d = LocalDate.ofEpochDay(day)
+    return ltr("${d.dayOfMonth}.${d.monthValue}.${d.year % 100}")
+}
+
+// ----------------------------------------------------------------------
+// The run
+// ----------------------------------------------------------------------
+
+@Composable
+fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
+    val context = LocalContext.current
+    val casting = remember { CastingSetup(HandTracker(context), profile.inputMode) }
+    casting.mode = profile.inputMode
+    var run by remember { mutableIntStateOf(0) }
+    var paused by remember { mutableStateOf(false) }
+    val engine = remember(run) {
+        DuelEngine(
+            Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level),
+            Wizard("הלגיון", 0xFF2A1A3A.toInt(), 0xFFB46CFF.toInt(), 10),
+        )
+    }
+    val director = remember(run) { SurvivalDirector(engine) }
+    val scene = remember(run) { duelScene(context, engine, director, casting, profile, null) }
+    scene.debug = profile.debug
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (engine.phase.value != Phase.OVER) { paused = true; engine.paused = true }
+    }
+    DuelFrame(engine, scene, casting) {
+        val choice by director.choice.collectAsState()
+        val phase by engine.phase.collectAsState()
+        choice?.let { UpgradeChoice(director, it) }
+        SurvivalGameOver(engine, director, profile, onAgain = { paused = false; run++ }, onExit = onExit)
+        if (!paused && phase != Phase.OVER && choice == null) PauseButton { paused = true; engine.paused = true }
+        if (paused) {
+            PauseOverlay(
+                onResume = { paused = false; engine.paused = director.choice.value != null },
+                onExit = onExit, title = "ההישרדות מושהית", exitLabel = "סיום הריצה",
+            )
+        }
+    }
+}
+
+/** Between waves: pick one of three upgrades. */
+@Composable
+private fun UpgradeChoice(d: SurvivalDirector, offers: List<Upgrade>) {
+    LaunchedEffect(offers) { SoundEngine.play(Sfx.LEVEL_UP, 0.6f) }
+    Box(Modifier.fillMaxSize().background(Color(0xB005020C)), contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(20.dp).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("גל ${d.wave} הושלם!", style = glowStyle(Palette.green, 32))
+            Text("בחר שדרוג אחד", color = Palette.dim, fontSize = 15.sp)
+            VerticalSpace(14.dp)
+            for (u in offers) {
+                val lvl = d.stack(u)
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(18.dp))
+                        .background(Palette.panel).border(2.dp, Palette.gold.copy(alpha = 0.7f), RoundedCornerShape(18.dp))
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                            SoundEngine.play(Sfx.CLICK)
+                            d.pick(u)
+                        }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(u.icon, fontSize = 34.sp, modifier = Modifier.width(54.dp), textAlign = TextAlign.Center)
+                    Column(Modifier.weight(1f)) {
+                        Text(u.hebrewName, color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(u.description, color = Palette.dim, fontSize = 14.sp)
+                    }
+                    Text(
+                        if (lvl == 0) "חדש" else "רמה " + ltr("${lvl + 1}/${u.maxStacks}"),
+                        color = if (lvl == 0) Palette.green else Palette.gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The run is over: stats, the table and a celebration for a new record. */
+@Composable
+private fun SurvivalGameOver(engine: DuelEngine, d: SurvivalDirector, profile: Profile, onAgain: () -> Unit, onExit: () -> Unit) {
+    val phase by engine.phase.collectAsState()
+    var recorded by remember(d) { mutableStateOf(false) }
+    var rank by remember(d) { mutableIntStateOf(0) }
+    var xp by remember(d) { mutableIntStateOf(0) }
+    var levelUp by remember(d) { mutableStateOf<Int?>(null) }
+    val previousBest = remember(d) { profile.survivalBest?.score ?: 0 }
+    LaunchedEffect(phase) {
+        if (phase == Phase.OVER && !recorded) {
+            recorded = true
+            rank = AppGraph.repo.recordSurvival(profile.name, d.score, d.wave)
+            xp = 20 + d.wavesSurvived * 25 + d.kills * 2
+            val (before, after) = AppGraph.repo.addXp(xp)
+            if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }
+            if (rank == 1) SoundEngine.play(Sfx.VICTORY) else SoundEngine.play(Sfx.DEFEAT, 0.6f)
+        }
+    }
+    if (phase != Phase.OVER) return
+    val record = recorded && rank == 1 && d.score > previousBest
+    val pulse by rememberInfiniteTransition(label = "rec").animateFloat(
+        0.92f, 1.08f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "s",
+    )
+    Box(Modifier.fillMaxSize().background(Color(0xC005020C)), contentAlignment = Alignment.Center) {
+        Panel(Modifier.padding(20.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (record) Palette.gold else Palette.red) {
+            if (record) {
+                Text("🏆 שיא חדש! 🏆", style = glowStyle(Palette.gold, 40), modifier = Modifier.fillMaxWidth().scale(pulse))
+            } else {
+                Text("נפלת בקרב", style = glowStyle(Palette.red, 38), modifier = Modifier.fillMaxWidth())
+            }
+            Text(ltr("%,d".format(d.score)) + " נקודות", style = glowStyle(Palette.gold, 28), modifier = Modifier.fillMaxWidth())
+            if (recorded && rank > 1) {
+                Text("נכנסת לטבלת השיאים במקום " + ltr("$rank") + "!", color = Palette.cyan, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+            VerticalSpace(10.dp)
+            Stat("גלים ששרדת", ltr("${d.wavesSurvived}"))
+            Stat("אויבים שהובסו", ltr("${d.kills}"))
+            Stat("רצף הריגות הכי ארוך", ltr("${d.bestStreak}"))
+            Stat("הקומבו הכי חזק", d.bestCombo?.hebrewName ?: "—")
+            Stat("לחשים שהוטלו", ltr("${d.spellsCast}"))
+            VerticalSpace(8.dp)
+            if (recorded) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 24), modifier = Modifier.fillMaxWidth())
+            levelUp?.let { Text("עלית לרמה $it!", style = glowStyle(Palette.gold, 20), modifier = Modifier.fillMaxWidth()) }
+            VerticalSpace(16.dp)
+            MagicButton("שחק שוב", color = Palette.red, onClick = onAgain)
+            VerticalSpace(10.dp)
+            MagicButton("לטבלת השיאים", color = Palette.violet, height = 52.dp, onClick = onExit)
+        }
+    }
+}
+
+@Composable
+private fun Stat(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = Palette.dim, fontSize = 15.sp)
+        Text(value, color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}

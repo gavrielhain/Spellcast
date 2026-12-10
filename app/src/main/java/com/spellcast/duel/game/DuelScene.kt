@@ -116,6 +116,9 @@ class DuelScene(
     /** Visuals of later bosses' mechanics (copies, darkness, bats...). */
     private val bossLayer: BossLayer? = boss?.let { BossLayer(this, it) }
     private val pose = BossPose()
+    /** Non-null in Survival mode (waves of enemies). */
+    internal val survival: SurvivalDirector? = ai as? SurvivalDirector
+    private val survivalLayer: SurvivalLayer? = survival?.let { SurvivalLayer(this, it) }
     /** Seconds of victory fireworks left (after beating a boss). */
     private var fireworks = 0f
     private var fireworkTimer = 0f
@@ -196,6 +199,8 @@ class DuelScene(
             onCastAttempt(r.spell)
             if (r.spell.travelTime > 0f && aimAtSkull(points, r.spell)) return
             if (r.spell.travelTime > 0f) bossLayer?.let { aimLane = it.aimLane(points) }
+            // Survival: the spell goes to the enemy under the fingertip when the stroke ends.
+            if (r.spell.travelTime > 0f) survivalLayer?.let { aimLane = it.aimLane(last.x) }
         }
         perform(dualCaster.stroke(r.spell, slot, input.isDrawing(1 - slot)))
     }
@@ -297,6 +302,7 @@ class DuelScene(
         }
         updateBoss(sdt)
         bossLayer?.update(sdt)
+        survivalLayer?.update(sdt)
         handleEvents()
         emitProjectileTrails(sdt)
         emitAmbient(sdt)
@@ -844,6 +850,7 @@ class DuelScene(
                 fx.particles.burst(x, y - dp(80f), 30, dp(300f), spell.color, dp(9f), 0.5f)
                 val b = boss
                 val msg = when {
+                    survival != null -> null // the Survival layer says why
                     b == null || b.boss == Boss.DRAGON -> "פספוס! רק ברק פוגע באוויר"
                     b.visuals.vanish > 0.4f -> "עבר דרך העשן!"
                     e.p.lane != 0f || b.figures.isNotEmpty() -> null // the copy's own shatter shows it
@@ -1120,7 +1127,10 @@ class DuelScene(
                 }
                 ShotKind.BREATH, ShotKind.DIVE -> { emitTrail(Spell.METEOR, x, y, n, 1f); continue }
                 ShotKind.DAGGER, ShotKind.BAT, ShotKind.SHADOW, ShotKind.BOULDER, ShotKind.AVALANCHE, ShotKind.FANG, ShotKind.FROST_ORB,
-                ShotKind.TENTACLE, ShotKind.SAND, ShotKind.STINGER, ShotKind.SUNBEAM -> { bossLayer?.emitTrail(p, x, y, n); continue }
+                ShotKind.TENTACLE, ShotKind.SAND, ShotKind.STINGER, ShotKind.SUNBEAM -> {
+                    if (bossLayer != null) bossLayer.emitTrail(p, x, y, n) else survivalLayer?.emitTrail(p, x, y, n)
+                    continue
+                }
                 ShotKind.TORNADO -> {
                     repeat(n) {
                         val a = time * 9f + Random.nextFloat() * 6.283f
@@ -1304,7 +1314,7 @@ class DuelScene(
         screen.apply(canvas)
 
         // Floor circles.
-        MagicCircle.draw(canvas, foeX, foeGroundY, dp(90f), dp(22f), engine.foe.glow, time, 0.8f)
+        if (survival == null) MagicCircle.draw(canvas, foeX, foeGroundY, dp(90f), dp(22f), engine.foe.glow, time, 0.8f)
         MagicCircle.draw(canvas, meX, meY + dp(10f), w * 0.42f, dp(46f), engine.me.glow, -time, 0.7f)
 
         fx.drawUnder(canvas)
@@ -1313,7 +1323,9 @@ class DuelScene(
         val foe = engine.foe
         val s = density * 0.85f
         val b = boss
-        if (b != null) {
+        if (survivalLayer != null) {
+            survivalLayer.drawEnemies(canvas, s)
+        } else if (b != null) {
             val layer = bossLayer
             if (layer != null && layer.drawsBoss) layer.drawBoss(canvas, s, pose)
             else BossArt.draw(canvas, b.boss, foeX, foeY, s, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f, pose, fx)
@@ -1501,7 +1513,10 @@ class DuelScene(
                 ShotKind.SKULL -> { BossArt.skull(canvas, x, y, dp(17f), time, if (p.progress > 0.55f) 0.5f + 0.5f * sin(time * 16f) else 0f); return }
                 ShotKind.DAGGER, ShotKind.BAT, ShotKind.SHADOW, ShotKind.BOULDER, ShotKind.AVALANCHE, ShotKind.FANG, ShotKind.FROST_ORB,
                 ShotKind.TENTACLE, ShotKind.SAND, ShotKind.STINGER, ShotKind.SUNBEAM,
-                ShotKind.LAVA, ShotKind.TWIN, ShotKind.EYE, ShotKind.SCYTHE, ShotKind.CHAOS -> { bossLayer?.drawShot(canvas, p, x, y); return }
+                ShotKind.LAVA, ShotKind.TWIN, ShotKind.EYE, ShotKind.SCYTHE, ShotKind.CHAOS -> {
+                    if (bossLayer != null) bossLayer.drawShot(canvas, p, x, y) else survivalLayer?.drawShot(canvas, p, x, y)
+                    return
+                }
                 ShotKind.BREATH -> { drawBreath(canvas, p, x, y); return }
                 ShotKind.DIVE -> {
                     WizardArt.glowSprite(canvas, x, y, dp(150f), 0xFFFF3D1F.toInt(), 0.5f)
@@ -1861,7 +1876,9 @@ class DuelScene(
         val bw = w * 0.72f
         val bx = (w - bw) / 2f
         val b = boss
-        if (b != null) {
+        if (survivalLayer != null) {
+            survivalLayer.drawHud(canvas, topPad)
+        } else if (b != null) {
             drawBossBar(canvas, b, bx, bw)
         } else {
             text.textSize = dp(16f)

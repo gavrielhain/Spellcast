@@ -27,6 +27,38 @@ class SnapshotTest {
     }
 
     @Test
+    fun survivalMoments() {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val engine = DuelEngine(Wizard("גבריאל", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 10), Wizard("הלגיון", 0, 0xFFB46CFF.toInt(), 10))
+        val d = SurvivalDirector(engine, kotlin.random.Random(5))
+        val scene = DuelScene(context, engine, d, CastingSetup(null, InputMode.TOUCH), 10, false, {})
+        fun run(frames: Int) = repeat(frames) { engine.me.hp = 100f; engine.me.mana = 100f; engine.me.cooldowns.fill(0f); scene.update(1f / 60f, w, h) }
+        fun shot(name: String) { canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR); scene.draw(canvas, w, h); save(bmp, "survival_$name") }
+        run(200); shot("1_wave1")
+        run(160)
+        // A full wave of four different enemies.
+        d.enemies.clear()
+        val kinds = listOf(EnemyKind.GOLEM, EnemyKind.HEALER, EnemyKind.IMP, EnemyKind.WARLOCK)
+        for ((i, k) in kinds.withIndex()) d.enemies.add(Enemy(50 + i, k, SurvivalDirector.LANES[3][i], k.hp, if (i % 2 == 1) -0.5f else 0f).also { it.appear = 1f; it.timer = 0.3f + i * 0.6f })
+        engine.foe.hp = d.enemies.sumOf { it.hp.toDouble() }.toFloat()
+        d.enemies[2].hp = 6f
+        engine.foe.hp -= 12f
+        run(50); shot("2_four_enemies")
+        engine.castLocal(Spell.FIREBALL, true, lane = SurvivalDirector.LANES[3][2])
+        run(30); shot("3_spell_to_imp")
+        run(60); shot("4_imp_down")
+        engine.castLocal(Spell.FIREBALL, true, lane = SurvivalDirector.LANES[3][0])
+        run(80); shot("5_golem_immune")
+        for (e in d.enemies) e.hp = 0f
+        engine.foe.hp = 0f
+        run(40); shot("6_wave_cleared")
+    }
+
+    @Test
     fun duelMoments() {
         val dm = context.resources.displayMetrics
         val w = dm.widthPixels

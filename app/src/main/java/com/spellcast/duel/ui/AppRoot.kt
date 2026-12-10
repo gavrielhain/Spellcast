@@ -54,6 +54,8 @@ sealed class Screen {
     object Campaign : Screen()
     data class BossIntro(val boss: Boss, val hard: Boolean = false) : Screen()
     object BossRush : Screen()
+    object SurvivalLobby : Screen()
+    object Survival : Screen()
     data class BossFight(val boss: Boss, val difficulty: BossDifficulty = BossDifficulty.NORMAL) : Screen()
 }
 
@@ -107,6 +109,8 @@ fun AppRoot() {
                     }
                     is Screen.BossIntro -> BossIntroScreen(profile, screen.boss, screen.hard, onBack = { nav.back() }) { d -> nav.replace(Screen.BossFight(screen.boss, d)) }
                     Screen.BossRush -> BossRushScreen(profile, onExit = { nav.back() })
+                    Screen.SurvivalLobby -> SurvivalLobbyScreen(profile, onBack = { nav.back() }, onStart = { nav.push(Screen.Survival) })
+                    Screen.Survival -> SurvivalScreen(profile, onExit = { nav.back() })
                     is Screen.BossFight -> BossFightScreen(
                         profile, screen.boss, screen.difficulty,
                         onExit = { nav.back() },

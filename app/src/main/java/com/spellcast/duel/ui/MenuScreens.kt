@@ -123,7 +123,14 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
             VerticalSpace(22.dp)
             MagicButton("אימון", sub = "תרגל כל לחש עם הדגמה ודיוק", color = Palette.green) { nav.push(Screen.Training) }
             VerticalSpace(12.dp)
-            MagicButton("מסע הקוסם", sub = "6 בוסים – מהשוליה ועד הדרקון הקדום", color = Palette.gold) { nav.push(Screen.Campaign) }
+            MagicButton("מסע הקוסם", sub = "30 בוסים ב־5 פרקים – מהשוליה ועד אל הכאוס", color = Palette.gold) { nav.push(Screen.Campaign) }
+            VerticalSpace(12.dp)
+            MagicButton(
+                "הישרדות",
+                sub = profile.survivalBest?.let { "גלים אינסופיים · שיא: " + ltr("%,d".format(it.score)) + " (גל " + ltr("${it.wave}") + ")" }
+                    ?: "גלים אינסופיים של אויבים",
+                color = Palette.red,
+            ) { nav.push(Screen.SurvivalLobby) }
             VerticalSpace(12.dp)
             MagicButton("קרב נגד מחשב", sub = "שלוש רמות קושי", color = Palette.ember) { nav.push(Screen.AiSelect) }
             VerticalSpace(12.dp)

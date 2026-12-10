@@ -65,7 +65,10 @@ data class Profile(
     val rushBest: Int = 0,
     /** Boss Rush: fastest full run in seconds (0 = never finished). */
     val rushBestSeconds: Int = 0,
+    /** Survival: the 10 best runs, best first. */
+    val survivalScores: List<SurvivalScore> = emptyList(),
 ) {
+    val survivalBest: SurvivalScore? get() = survivalScores.firstOrNull()
     val level: Int get() = Progression.levelForXp(xp)
     val robeColor: Int get() = WizardColors.robes[robe.coerceIn(0, WizardColors.robes.lastIndex)]
     val glowColor: Int get() = WizardColors.glows[glow.coerceIn(0, WizardColors.glows.lastIndex)]
@@ -110,6 +113,34 @@ data class Profile(
 }
 
 const val HARD_TITLE = "אגדת הכאוס"
+
+/** One line of the Survival high-score table. [day] is the local date as epoch days. */
+data class SurvivalScore(val name: String, val score: Int, val wave: Int, val day: Long) {
+    companion object {
+        const val TABLE_SIZE = 10
+
+        fun encode(list: List<SurvivalScore>): String =
+            list.joinToString("\n") { "${it.name.replace('\t', ' ').replace('\n', ' ')}\t${it.score}\t${it.wave}\t${it.day}" }
+
+        fun decode(s: String?): List<SurvivalScore> {
+            if (s.isNullOrEmpty()) return emptyList()
+            return s.split('\n').mapNotNull { line ->
+                val f = line.split('\t')
+                if (f.size < 4) null
+                else runCatching { SurvivalScore(f[0], f[1].toInt(), f[2].toInt(), f[3].toLong()) }.getOrNull()
+            }.sortedByDescending { it.score }.take(TABLE_SIZE)
+        }
+
+        /** Adds [e] to the table; returns the new table and its place (1..10, or 0 if it didn't make it). */
+        fun insert(list: List<SurvivalScore>, e: SurvivalScore): Pair<List<SurvivalScore>, Int> {
+            if (e.score <= 0) return list to 0
+            val all = (list + e).sortedByDescending { it.score }
+            val top = all.take(TABLE_SIZE)
+            val rank = top.indexOfFirst { it === e }
+            return top to rank + 1
+        }
+    }
+}
 const val RUSH_TITLE = "שורד הקרבות"
 
 object Progression {
@@ -168,6 +199,7 @@ class ProfileRepository(private val context: Context) {
         val HARD = intPreferencesKey("hard_progress")
         val RUSH_BEST = intPreferencesKey("rush_best")
         val RUSH_TIME = intPreferencesKey("rush_best_seconds")
+        val SURVIVAL = stringPreferencesKey("survival_scores")
     }
 
     val profile: Flow<Profile> = context.dataStore.data.map { p ->
@@ -196,6 +228,7 @@ class ProfileRepository(private val context: Context) {
             hardProgress = (p[K.HARD] ?: 0).coerceIn(0, Boss.entries.size),
             rushBest = (p[K.RUSH_BEST] ?: 0).coerceIn(0, Boss.entries.size),
             rushBestSeconds = p[K.RUSH_TIME] ?: 0,
+            survivalScores = SurvivalScore.decode(p[K.SURVIVAL]),
         )
     }
 
@@ -211,6 +244,21 @@ class ProfileRepository(private val context: Context) {
     suspend fun setMusic(on: Boolean) = context.dataStore.edit { it[K.MUSIC] = on }
     suspend fun setHaptics(on: Boolean) = context.dataStore.edit { it[K.HAPTICS] = on }
     suspend fun setDebug(on: Boolean) = context.dataStore.edit { it[K.DEBUG] = on }
+
+    /**
+     * Records a finished Survival run in the top-10 table. Returns its place (1..10), or 0 when
+     * it didn't make the table.
+     */
+    suspend fun recordSurvival(name: String, score: Int, wave: Int): Int {
+        var rank = 0
+        context.dataStore.edit {
+            val e = SurvivalScore(name, score, wave, java.time.LocalDate.now().toEpochDay())
+            val (table, r) = SurvivalScore.insert(SurvivalScore.decode(it[K.SURVIVAL]), e)
+            rank = r
+            if (r > 0) it[K.SURVIVAL] = SurvivalScore.encode(table)
+        }
+        return rank
+    }
 
     /** Adds XP and returns (oldLevel, newLevel). */
     suspend fun addXp(amount: Int): Pair<Int, Int> {

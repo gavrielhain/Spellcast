@@ -166,6 +166,20 @@ class UiFlowTest {
         waitText("🐉 קוטל הדרקון")
         shot("menu_title")
 
+        // Survival: the lobby, a few seconds of the first wave, pause and leave.
+        click("הישרדות")
+        waitText("התחל!")
+        shot("survival_lobby")
+        click("התחל!")
+        runFrames(8)
+        shot("survival")
+        click("II")
+        waitText("ההישרדות מושהית")
+        click("סיום הריצה")
+        waitText("התחל!")
+        back()
+        waitText("דו־קרב מקומי")
+
         // All 30 bosses beaten: Hard Mode and the Boss Rush open on the map.
         kotlinx.coroutines.runBlocking {
             for (b in com.spellcast.duel.game.Boss.entries) com.spellcast.duel.ui.AppGraph.repo.recordBossWin(b)

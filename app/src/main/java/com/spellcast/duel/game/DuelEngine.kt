@@ -594,6 +594,12 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         events.add(GameEvent.Cast(Side.FOE, spell, false, null))
     }
 
+    /** Heals the local player outside a spell (Survival upgrades). */
+    fun healPlayer(amount: Float) {
+        if (_phase.value != Phase.FIGHT) return
+        heal(Side.ME, amount, combo = false)
+    }
+
     fun healFoe(amount: Float) {
         if (_phase.value != Phase.FIGHT) return
         foe.hp = min(foe.maxHp, foe.hp + amount)
