@@ -36,13 +36,35 @@ object Haptics {
         Spell.METEOR -> wave(longArrayOf(0, 120, 60, 320), intArrayOf(0, 200, 0, 255))
     }
 
-    /** Named combos get longer, stronger patterns than single spells. */
+    /** Named combos get longer, stronger patterns than single spells; each has its own rhythm. */
     fun combo(c: Combo) = when (c) {
         Combo.STEAM -> wave(longArrayOf(0, 200, 60, 160, 60, 120), intArrayOf(0, 90, 0, 150, 0, 220))
         Combo.SHATTER -> wave(longArrayOf(0, 25, 20, 25, 20, 25, 30, 180), intArrayOf(0, 255, 0, 255, 0, 255, 0, 255))
         Combo.FIRESTORM -> wave(longArrayOf(0, 60, 30, 60, 30, 60, 30, 260), intArrayOf(0, 200, 0, 230, 0, 255, 0, 255))
         Combo.MIRROR -> wave(longArrayOf(0, 40, 40, 40, 40, 40, 40, 200), intArrayOf(0, 120, 0, 180, 0, 230, 0, 255))
         Combo.SANCTUARY -> wave(longArrayOf(0, 150, 80, 150, 80, 250), intArrayOf(0, 80, 0, 140, 0, 200))
+        Combo.FLAME_SHIELD -> wave(longArrayOf(0, 120, 30, 40, 30, 40, 30, 40), intArrayOf(0, 120, 0, 220, 0, 200, 0, 180))
+        Combo.FIRE_TORNADO -> wave(longArrayOf(0, 50, 30, 70, 30, 90, 30, 110, 30, 130), intArrayOf(0, 120, 0, 160, 0, 200, 0, 230, 0, 255))
+        Combo.PHOENIX -> wave(longArrayOf(0, 40, 30, 60, 30, 90, 60, 220), intArrayOf(0, 100, 0, 170, 0, 230, 0, 140))
+        Combo.STATIC_BARRIER -> wave(longArrayOf(0, 100, 20, 12, 20, 12, 20, 12, 20, 12), intArrayOf(0, 100, 0, 255, 0, 255, 0, 255, 0, 255))
+        Combo.STORM_EYE -> wave(longArrayOf(0, 15, 20, 15, 120, 15, 20, 15, 30, 120), intArrayOf(0, 255, 0, 220, 0, 255, 0, 220, 0, 200))
+        Combo.ADRENALINE -> wave(longArrayOf(0, 60, 80, 60, 200, 60, 60, 60, 140, 60, 40, 60), intArrayOf(0, 255, 0, 160, 0, 255, 0, 160, 0, 255, 0, 160))
+        Combo.FROST_ARMOR -> wave(longArrayOf(0, 18, 30, 18, 30, 18, 40, 160), intArrayOf(0, 220, 0, 220, 0, 220, 0, 90))
+        Combo.BLIZZARD -> wave(longArrayOf(0, 200, 40, 200, 40, 200), intArrayOf(0, 60, 0, 90, 0, 60))
+        Combo.FROZEN_HEART -> wave(longArrayOf(0, 18, 40, 18, 120, 80, 80, 120), intArrayOf(0, 200, 0, 200, 0, 90, 0, 130))
+        Combo.METEOR_SHOWER -> wave(longArrayOf(0, 90, 510, 90, 510, 90, 510, 90, 510, 120), intArrayOf(0, 220, 0, 220, 0, 220, 0, 220, 0, 255))
+        Combo.THUNDER_STAR -> wave(longArrayOf(0, 15, 20, 15, 20, 15, 60, 400), intArrayOf(0, 255, 0, 255, 0, 255, 0, 255))
+        Combo.FORTRESS -> wave(longArrayOf(0, 300, 60, 400), intArrayOf(0, 255, 0, 180))
+        Combo.COMET -> wave(longArrayOf(0, 30, 30, 30, 30, 300, 40, 20, 20, 20), intArrayOf(0, 120, 0, 160, 0, 255, 0, 200, 0, 200))
+        Combo.LIFE_DRAIN -> wave(longArrayOf(0, 120, 120, 120, 120, 120, 120, 120), intArrayOf(0, 160, 0, 140, 0, 120, 0, 100))
+        Combo.BLACK_HOLE -> wave(longArrayOf(0, 60, 60, 60, 60, 60, 60, 60, 200, 350), intArrayOf(0, 255, 0, 200, 0, 140, 0, 80, 0, 255))
+        Combo.STARFALL -> wave(longArrayOf(0, 20, 40, 20, 40, 20, 40, 20, 100, 200), intArrayOf(0, 150, 0, 170, 0, 190, 0, 210, 0, 160))
+        Combo.ELEMENTAL_STORM -> wave(longArrayOf(0, 80, 30, 25, 20, 25, 30, 150, 60, 400), intArrayOf(0, 255, 0, 255, 0, 255, 0, 220, 0, 255))
+        Combo.DIVINE_PROTECTION -> wave(longArrayOf(0, 250, 100, 250, 100, 500), intArrayOf(0, 120, 0, 180, 0, 255))
+        Combo.APOCALYPSE -> wave(longArrayOf(0, 100, 50, 100, 50, 150, 50, 700), intArrayOf(0, 255, 0, 255, 0, 255, 0, 255))
+        Combo.REBIRTH -> wave(longArrayOf(0, 60, 200, 60, 150, 60, 100, 500), intArrayOf(0, 120, 0, 160, 0, 200, 0, 255))
+        Combo.ICE_AGE -> wave(longArrayOf(0, 20, 30, 20, 30, 20, 30, 600), intArrayOf(0, 255, 0, 255, 0, 255, 0, 120))
+        Combo.PLASMA_STORM -> wave(longArrayOf(0, 12, 15, 12, 15, 12, 15, 12, 15, 300, 40, 300), intArrayOf(0, 255, 0, 255, 0, 255, 0, 255, 0, 200, 0, 255))
     }
 
     /** Two quick pulses (one per hand) and a heavy merge. */

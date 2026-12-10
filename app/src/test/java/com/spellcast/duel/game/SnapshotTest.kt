@@ -104,6 +104,38 @@ class SnapshotTest {
         run(16); shot("27_dual_projectile")
     }
 
+    /** Every new combo and triple: the cast moment and its lasting effect. */
+    @Test
+    fun allComboMoments() {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        for (c in Combo.entries.drop(5)) {
+            val engine = DuelEngine(
+                Wizard("גבריאל", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 30),
+                Wizard("אלדרה", Difficulty.MEDIUM.robe, Difficulty.MEDIUM.glow, 30),
+            )
+            val scene = DuelScene(context, engine, null, CastingSetup(null, InputMode.TOUCH), 30, false, {})
+            fun run(frames: Int) = repeat(frames) { engine.me.mana = 100f; engine.me.maxMana = 160f; scene.update(1f / 60f, w, h) }
+            fun shot(name: String) { canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR); scene.draw(canvas, w, h); save(bmp, name) }
+            run(280)
+            engine.me.mana = 160f
+            engine.me.hp = 22f
+            // Something flying at me, for shields, blizzard, black hole and ice age.
+            engine.foe.mana = 100f; engine.castFoe(Spell.FIREBALL)
+            for ((i, sp) in c.spells.withIndex()) {
+                if (i > 0) run(40)
+                engine.me.mana = 160f
+                engine.castLocal(sp, true)
+            }
+            val n = "c%02d_%s".format(c.ordinal, c.name.lowercase())
+            run(10); shot("${n}_a")
+            run(if (c.has(Spell.METEOR)) 80 else 45); shot("${n}_b")
+        }
+    }
+
     @Test
     fun trainingAndMenu() {
         val dm = context.resources.displayMetrics
@@ -119,6 +151,10 @@ class SnapshotTest {
         repeat(50) { t.update(1f / 60f, w, h) }
         canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
         t.draw(canvas, w, h); save(bmp, "12_dual_lesson")
+        t.comboLesson = true
+        repeat(50) { t.update(1f / 60f, w, h) }
+        canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+        t.draw(canvas, w, h); save(bmp, "13_combo_lesson")
         val m = MenuScene(context)
         repeat(120) { m.update(1f / 60f, w, h) }
         m.draw(canvas, w, h); save(bmp, "11_menu_bg")

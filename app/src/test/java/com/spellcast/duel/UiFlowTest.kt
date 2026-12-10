@@ -93,9 +93,9 @@ class UiFlowTest {
         click("ספר לחשים")
         waitText("כדור אש")
         shot("spellbook")
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("COMBO!", substring = true))
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("ספר הצירופים"))
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("צירוף שעוד לא גילית"))
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("ספר השילובים", substring = true))
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("גילית 0 מתוך 27"))
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("שילוב סודי"))
         shot("combo_book")
         back()
 

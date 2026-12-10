@@ -66,8 +66,16 @@ class TrainingScene(
             if (field != v) { lessonStep = 0; demoT = 0f; dualCaster.reset() }
             field = v
         }
+    /** Step-by-step combo lesson. */
+    var comboLesson = false
+        set(v) {
+            if (field != v) { lessonStep = 0; demoT = 0f; history.clear() }
+            field = v
+        }
     var lessonStep = 0
         private set
+    /** Recent recognized spells in the combo lesson: (spell, time). */
+    private val history = ArrayList<Pair<Spell, Float>>()
     private val air get() = casting.airActive && casting.mode != InputMode.TOUCH
     private var demoT = 0f
     private var crystalFlash = 0f
@@ -84,6 +92,7 @@ class TrainingScene(
 
     private fun onStroke(points: List<Pt>, src: InputSource, slot: Int) {
         if (dualLesson) { lessonStroke(points, src, slot); return }
+        if (comboLesson) { comboStroke(points, src); return }
         val r = SpellRecognizer.recognize(points, dp(if (src == InputSource.AIR) 50f else 40f))
         val acc = SpellRecognizer.accuracyPercent(r.score)
         val last = points.lastOrNull() ?: return
@@ -164,6 +173,80 @@ class TrainingScene(
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Combo lesson
+    // ------------------------------------------------------------------
+
+    private fun comboStroke(points: List<Pt>, src: InputSource) {
+        val r = SpellRecognizer.recognize(points, dp(if (src == InputSource.AIR) 50f else 40f))
+        val last = points.lastOrNull() ?: return
+        val got = r.spell
+        if (got == null) {
+            fx.particles.smoke(last.x, last.y, 10, dp(22f), 0xFF4A4458.toInt())
+            fx.addText(w / 2f, h * 0.62f, "פוף... נסה שוב", 0xFFB8A8D0.toInt(), dp(22f), 1.0f)
+            SoundEngine.play(Sfx.FIZZLE, 0.7f)
+            return
+        }
+        celebrateAt(got, demoX)
+        val prev = history.lastOrNull()
+        history.add(got to time)
+        while (history.size > 3) history.removeAt(0)
+        when (lessonStep) {
+            0 -> if (got == Spell.FIREBALL) {
+                fx.addText(w / 2f, h * 0.6f, "עכשיו מהר – חוד קרח!", 0xFF9CFFB0.toInt(), dp(26f), 1.4f)
+                completeStep()
+            } else {
+                fx.addText(w / 2f, h * 0.6f, "זה ${got.hebrewName} – התחל בכדור אש (משולש)", 0xFFFFC26A.toInt(), dp(20f), 1.5f, pop = false)
+            }
+            1 -> when {
+                got == Spell.ICE && prev != null && prev.first == Spell.FIREBALL && time - prev.second <= Spell.COMBO_WINDOW -> {
+                    comboFlash(Combo.STEAM)
+                    completeStep()
+                }
+                got == Spell.FIREBALL -> fx.addText(w / 2f, h * 0.6f, "השעון התחיל מחדש – עכשיו קרח!", 0xFFFFC26A.toInt(), dp(20f), 1.2f, pop = false)
+                got == Spell.ICE -> {
+                    fx.addText(w / 2f, h * 0.6f, "מאוחר מדי! יש רק 1.5 שניות. שוב: כדור אש ואז קרח", 0xFFFFC26A.toInt(), dp(19f), 1.8f, pop = false)
+                    lessonStep = 0
+                }
+                else -> {
+                    fx.addText(w / 2f, h * 0.6f, "זה ${got.hebrewName} – נסה שוב: כדור אש ואז קרח", 0xFFFFC26A.toInt(), dp(19f), 1.6f, pop = false)
+                    lessonStep = 0
+                }
+            }
+            else -> {
+                // Free play: announce any pair or legendary triple.
+                val recent = history.filter { time - it.second <= Combo.TRIPLE_WINDOW }.map { it.first }
+                val triple = if (recent.size == 3) Combo.triple(recent[0], recent[1], recent[2]) else null
+                val pair = if (prev != null && time - prev.second <= Spell.COMBO_WINDOW) Combo.of(prev.first, got) else null
+                val c = triple ?: pair
+                if (c != null) {
+                    comboFlash(c)
+                    if (c.isTriple) { history.clear(); onLessonStep(3) }
+                }
+            }
+        }
+    }
+
+    private fun comboFlash(c: Combo) {
+        val cx = w / 2f; val cy = demoY
+        fx.addText(cx, cy, c.hebrewName + "!", c.color, dp(if (c.isTriple) 54f else 46f), 2f, vy = -30f)
+        fx.addText(cx, cy + dp(40f), (if (c.isTriple) "שילוב אגדי • " else "שילוב • ") + "\u2066+${c.extraMana().toInt()}%\u2069 מאנה", 0xFFFFE08A.toInt(), dp(18f), 2f, vy = -30f)
+        fx.addRing(cx, cy, dp(20f), w * 0.6f, c.color, 0.8f, dp(8f))
+        fx.addRing(cx, cy, dp(10f), w * 0.4f, c.glow, 0.6f, dp(5f))
+        for (sp in c.spells) fx.particles.burst(cx, cy, 80, dp(600f), sp.color, dp(14f), 0.9f)
+        screen.shake(dp(if (c.isTriple) 20f else 10f))
+        if (c.isTriple) screen.slowMo(1f, 0.35f, 1.1f, cx, cy)
+        screen.flash(c.color, 0.4f)
+        SoundEngine.playCombo(c)
+        Haptics.combo(c)
+    }
+
+    private fun comboLessonText(): Pair<String, String> = when (lessonStep) {
+        0 -> "שלב 1 מתוך 2: כדור אש" to "צייר משולש. מיד אחריו יהיו לך 1.5 שניות ללחש השני"
+        1 -> "שלב 2 מתוך 2: חוד קרח – מהר!" to "צייר V לפני שהשעון נגמר כדי ליצור ענן קיטור"
+        else -> "מעולה! עכשיו נסה בעצמך" to "כל שני לחשים שונים ברצף מהיר = שילוב. שלושה לחשים תוך 2.5 שניות יכולים ליצור שילוב אגדי סודי!"
     }
 
     private fun completeStep() {
@@ -288,7 +371,11 @@ class TrainingScene(
     }
 
     /** The rune(s) to demonstrate: (spell, center x, size). Colors follow the hand that draws them. */
-    private fun demoRunes(): List<Triple<Spell, Float, Float>> = if (!dualLesson) listOf(Triple(target, demoX, demoSize)) else when (lessonStep) {
+    private fun demoRunes(): List<Triple<Spell, Float, Float>> = if (comboLesson) when (lessonStep) {
+        0 -> listOf(Triple(Spell.FIREBALL, demoX, demoSize))
+        1 -> listOf(Triple(Spell.ICE, demoX, demoSize))
+        else -> emptyList()
+    } else if (!dualLesson) listOf(Triple(target, demoX, demoSize)) else when (lessonStep) {
         0 -> listOf(Triple(lessonLeft, leftX, pairSize))
         1 -> listOf(Triple(lessonRight, rightX, pairSize))
         else -> listOf(Triple(lessonLeft, leftX, pairSize), Triple(lessonRight, rightX, pairSize))
@@ -299,13 +386,14 @@ class TrainingScene(
         sky.draw(canvas, w, h, time, casting.airActive, density)
         canvas.save()
         screen.apply(canvas)
-        val mainColor = if (dualLesson) 0xFFFFD54A.toInt() else target.color
+        val mainColor = if (dualLesson || comboLesson) 0xFFFFD54A.toInt() else target.color
         MagicCircle.draw(canvas, demoX, demoY + demoSize * 0.62f, demoSize * 0.6f, demoSize * 0.14f, mainColor, time, 0.7f)
         fx.drawUnder(canvas)
 
         // Practice crystal behind the demo.
         val bob = sin(time * 1.6f) * dp(6f)
-        if (!dualLesson) WizardArt.glowSprite(canvas, demoX, demoY + bob, demoSize * 0.75f, target.color, 0.15f + crystalFlash * 0.5f)
+        if (!dualLesson && !comboLesson) WizardArt.glowSprite(canvas, demoX, demoY + bob, demoSize * 0.75f, target.color, 0.15f + crystalFlash * 0.5f)
+        if (comboLesson) drawComboWindow(canvas)
 
         // Animated demo: the rune(s) trace themselves, then linger.
         val cycle = DEMO_DRAW + DEMO_PAUSE
@@ -334,7 +422,7 @@ class TrainingScene(
         input.drawHandCursors(canvas, density, add)
         canvas.restore()
 
-        if (dualLesson) {
+        if (dualLesson || comboLesson) {
             drawLessonText(canvas)
             screen.drawFlash(canvas, flashPaint)
             return
@@ -353,8 +441,22 @@ class TrainingScene(
         screen.drawFlash(canvas, flashPaint)
     }
 
+    /** A ring that empties while the combo window is open. */
+    private fun drawComboWindow(canvas: Canvas) {
+        val (sp, at) = history.lastOrNull() ?: return
+        val left = 1f - (time - at) / Spell.COMBO_WINDOW
+        if (left <= 0f) return
+        val r = demoSize * 0.68f
+        val ring = android.graphics.RectF(demoX - r, demoY - r, demoX + r, demoY + r)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp(6f); strokeCap = Paint.Cap.ROUND }
+        p.color = ParticleSystem.withAlpha(sp.color, 0.25f)
+        canvas.drawCircle(demoX, demoY, r, p)
+        p.color = ParticleSystem.withAlpha(0xFFFFD54A.toInt(), 0.9f)
+        canvas.drawArc(ring, -90f, 360f * left, false, p)
+    }
+
     private fun drawLessonText(canvas: Canvas) {
-        val (title, line) = lessonText()
+        val (title, line) = if (comboLesson) comboLessonText() else lessonText()
         val y0 = demoY + demoSize * 0.62f + dp(56f)
         text.textSize = dp(24f)
         text.color = 0xFFFFE08A.toInt()
@@ -366,6 +468,11 @@ class TrainingScene(
         drawWrapped(canvas, line, y0 + dp(30f), w * 0.9f)
         text.textSize = dp(13f)
         text.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), 0.65f)
+        if (comboLesson) {
+            canvas.drawText("שילוב רגיל: \u2066+10%\u2069 מאנה • חזק: \u2066+20%\u2069 • אגדי: \u2066+35%\u2069", w / 2f, y0 + dp(84f), text)
+            canvas.drawText("כל השילובים מחכים לך בספר השילובים", w / 2f, y0 + dp(104f), text)
+            return
+        }
         val tip = if (air) "יד שמאל = שובל כחול, יד ימין = שובל כתום" else "כל אצבע מציירת בצבע משלה"
         canvas.drawText(tip, w / 2f, y0 + dp(84f), text)
         canvas.drawText("לחש שמחכה ליד השנייה ממתין עד 0.8 שנ׳", w / 2f, y0 + dp(104f), text)

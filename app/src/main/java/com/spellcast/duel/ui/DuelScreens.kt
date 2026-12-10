@@ -70,6 +70,7 @@ fun TrainingScreen(profile: Profile, onBack: () -> Unit) {
     casting.mode = profile.inputMode
     var target by remember { mutableStateOf(Spell.FIREBALL) }
     var dualLesson by remember { mutableStateOf(false) }
+    var comboLesson by remember { mutableStateOf(false) }
     var successes by remember { mutableIntStateOf(0) }
     var levelUp by remember { mutableStateOf<Int?>(null) }
     val award = { xp: Int ->
@@ -91,6 +92,7 @@ fun TrainingScreen(profile: Profile, onBack: () -> Unit) {
             },
         )
     }
+    scene.comboLesson = comboLesson
     scene.target = target
     scene.dualLesson = dualLesson
     KeepScreenOn()
@@ -107,7 +109,7 @@ fun TrainingScreen(profile: Profile, onBack: () -> Unit) {
                     Modifier.clip(RoundedCornerShape(14.dp))
                         .background(if (dualLesson) Palette.gold.copy(alpha = 0.3f) else Color(0x55000000))
                         .border(1.dp, if (dualLesson) Palette.gold else Color(0x33FFFFFF), RoundedCornerShape(14.dp))
-                        .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); dualLesson = true }
+                        .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); comboLesson = false; dualLesson = true }
                         .padding(6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -117,13 +119,27 @@ fun TrainingScreen(profile: Profile, onBack: () -> Unit) {
                     Text("כישוף כפול", color = Palette.gold, fontSize = 11.sp)
                     Text("שיעור", color = Palette.dim, fontSize = 9.sp)
                 }
+                Column(
+                    Modifier.clip(RoundedCornerShape(14.dp))
+                        .background(if (comboLesson) Color(0xFFFF6AD5).copy(alpha = 0.3f) else Color(0x55000000))
+                        .border(1.dp, if (comboLesson) Color(0xFFFF6AD5) else Color(0x33FFFFFF), RoundedCornerShape(14.dp))
+                        .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); dualLesson = false; comboLesson = true }
+                        .padding(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        Text("✦✦", fontSize = 17.sp, color = Color(0xFFFF6AD5), maxLines = 1, softWrap = false)
+                    }
+                    Text("שילובים", color = Color(0xFFFF6AD5), fontSize = 11.sp)
+                    Text("שיעור", color = Palette.dim, fontSize = 9.sp)
+                }
                 for (s in Spell.entries) {
-                    val sel = s == target && !dualLesson
+                    val sel = s == target && !dualLesson && !comboLesson
                     Column(
                         Modifier.clip(RoundedCornerShape(14.dp))
                             .background(if (sel) Color(s.color).copy(alpha = 0.3f) else Color(0x55000000))
                             .border(1.dp, if (sel) Color(s.glow) else Color(0x33FFFFFF), RoundedCornerShape(14.dp))
-                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); target = s; dualLesson = false }
+                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); target = s; dualLesson = false; comboLesson = false }
                             .padding(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -135,7 +151,8 @@ fun TrainingScreen(profile: Profile, onBack: () -> Unit) {
             }
         }
         Text(
-            if (dualLesson) "הצלחות: $successes  •  ${ltr("+$XP_DUAL_LESSON XP")} על הכישוף הכפול הראשון"
+            if (comboLesson) "הצלחות: $successes  •  ${ltr("+$XP_TRAINING XP")} לכל שלב בשיעור"
+            else if (dualLesson) "הצלחות: $successes  •  ${ltr("+$XP_DUAL_LESSON XP")} על הכישוף הכפול הראשון"
             else "הצלחות: $successes  •  ${ltr("+$XP_TRAINING XP")} לכל הצלחה",
             color = Palette.dim, fontSize = 13.sp,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
@@ -208,7 +225,7 @@ internal fun duelScene(
         latencyMs = { nearby?.rttMs?.value ?: -1 },
     ).apply {
         knownCombos = profile.discoveredCombos.toMutableSet()
-        onComboDiscovered = { c -> scope.launch { AppGraph.repo.discoverCombo(c) } }
+        onComboPerformed = { c -> scope.launch { AppGraph.repo.recordCombo(c) } }
     }
 }
 

@@ -48,6 +48,8 @@ data class Profile(
     val created: Boolean = false,
     /** Named combos the player has performed at least once (shown in the combo book). */
     val discoveredCombos: Set<Combo> = emptySet(),
+    /** How many times the player performed each named combo. */
+    val comboCounts: Map<Combo, Int> = emptyMap(),
     /** Number of campaign bosses defeated in order (0..6). */
     val campaignProgress: Int = 0,
     /** Total boss victories (including repeats). */
@@ -114,6 +116,7 @@ class ProfileRepository(private val context: Context) {
         val DEBUG = booleanPreferencesKey("debug")
         val CREATED = booleanPreferencesKey("created")
         val COMBOS = stringPreferencesKey("discovered_combos")
+        val COMBO_COUNTS = stringPreferencesKey("combo_counts")
         val CAMPAIGN = intPreferencesKey("campaign_progress")
         val BOSS_WINS = intPreferencesKey("boss_wins")
     }
@@ -136,6 +139,7 @@ class ProfileRepository(private val context: Context) {
             debug = p[K.DEBUG] ?: false,
             created = p[K.CREATED] ?: false,
             discoveredCombos = decodeCombos(p[K.COMBOS]),
+            comboCounts = comboCountsOf(decodeCombos(p[K.COMBOS]), p[K.COMBO_COUNTS]),
             campaignProgress = (p[K.CAMPAIGN] ?: 0).coerceIn(0, Boss.entries.size),
             bossWins = p[K.BOSS_WINS] ?: 0,
         )
@@ -203,6 +207,31 @@ class ProfileRepository(private val context: Context) {
             it[K.BOSS_WINS] = (it[K.BOSS_WINS] ?: 0) + 1
         }
         return first
+    }
+
+    /** One more performance of [c]; also marks it discovered. */
+    suspend fun recordCombo(c: Combo) = context.dataStore.edit {
+        val set = decodeCombos(it[K.COMBOS]) + c
+        it[K.COMBOS] = set.joinToString(",") { x -> x.name }
+        val counts = comboCountsOf(set, it[K.COMBO_COUNTS]).toMutableMap()
+        counts[c] = (counts[c] ?: 0) + 1
+        it[K.COMBO_COUNTS] = counts.entries.joinToString(",") { e -> "${e.key.name}:${e.value}" }
+    }
+
+    /**
+     * Combo counts by name. Combos discovered before counts existed (older saves) count as
+     * performed once.
+     */
+    private fun comboCountsOf(discovered: Set<Combo>, s: String?): Map<Combo, Int> {
+        val out = HashMap<Combo, Int>()
+        if (!s.isNullOrBlank()) for (part in s.split(",")) {
+            val kv = part.split(":")
+            if (kv.size != 2) continue
+            val c = runCatching { Combo.valueOf(kv[0]) }.getOrNull() ?: continue
+            out[c] = kv[1].toIntOrNull() ?: continue
+        }
+        for (c in discovered) if ((out[c] ?: 0) <= 0) out[c] = 1
+        return out
     }
 
     private fun decodeCombos(s: String?): Set<Combo> =

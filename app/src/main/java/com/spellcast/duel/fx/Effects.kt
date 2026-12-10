@@ -93,6 +93,16 @@ class EffectLayer {
         rings.add(Ring(x, y, r0, r1, life, life, color, width))
     }
 
+    /** Removes floating texts (a legendary combo takes the whole screen). */
+    fun clearTexts() { texts.clear() }
+
+    /** The largest text size up to [size] at which [text] fits in [maxWidth] (with the pop scale). */
+    fun fitSize(text: String, size: Float, maxWidth: Float): Float {
+        textPaint.textSize = size * 1.2f
+        val w = textPaint.measureText(text)
+        return if (w <= maxWidth) size else size * maxWidth / w
+    }
+
     fun addText(x: Float, y: Float, text: String, color: Int, size: Float, life: Float = 1.1f, vy: Float = -90f, pop: Boolean = true) {
         texts.add(FloatText(x, y, text, color, size, life, life, vy, pop))
     }

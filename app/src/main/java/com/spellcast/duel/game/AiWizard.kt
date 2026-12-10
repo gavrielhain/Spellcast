@@ -27,9 +27,13 @@ enum class Difficulty(
     val spells: List<Spell>
         get() = Spell.entries.filter { it.unlockLevel <= level }
 
-    /** Chance to follow a spell with its partner for a named combo (medium and hard only). */
+    /** Chance to follow a spell with a partner on purpose for a named combo. */
     val namedComboChance: Float
-        get() = when (this) { EASY -> 0f; MEDIUM -> 0.25f; HARD -> 0.4f }
+        get() = when (this) { EASY -> 0.1f; MEDIUM -> 0.3f; HARD -> 0.5f }
+
+    /** Chance to finish a pair combo with a third spell for a legendary triple. */
+    val tripleChance: Float
+        get() = when (this) { EASY -> 0f; MEDIUM -> 0.12f; HARD -> 0.35f }
 }
 
 /** Personality lines in Hebrew, per difficulty. */
@@ -91,6 +95,8 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
     override var onLine: ((String) -> Unit)? = null
     private var lineCooldown = 0f
     private var saidLowHp = false
+    /** Spells cast in the current combo chain. */
+    private var chain = 0
 
     private val foe get() = engine.foe
     private val me get() = engine.me
@@ -135,14 +141,17 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
                 val s = drawing!!
                 drawing = null
                 foe.drawing = null
-                if (!engine.castFoe(s)) think = 0.4f
+                if (!engine.castFoe(s)) { think = 0.4f; chain = 0 }
                 else {
-                    val partner = comboPartner(s)
+                    chain++
+                    val partner = if (chain >= 3) null else if (chain == 2) tripleFinisher() else comboPartner(s)
                     if (partner != null) startDrawing(partner)
+                    else if (chain >= 2) chain = 0
                     else if (s.isProjectile && Random.nextFloat() < difficulty.comboChance) {
                         // Chain a different attack inside the combo window.
                         chooseAttack(exclude = s)?.let { startDrawing(it) }
-                    }
+                        chain = 0
+                    } else chain = 0
                 }
             }
             return
@@ -151,6 +160,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
         think -= dt
         if (think > 0f) return
         think = difficulty.thinkMin + Random.nextFloat() * (difficulty.thinkMax - difficulty.thinkMin)
+        chain = 0
         chooseAttack()?.let { startDrawing(it) }
     }
 
@@ -179,28 +189,71 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
         foe.drawProgress = 0f
     }
 
-    /** Picks the second half of a named combo after [first], or null. */
+    /** Mana the foe needs for [s] plus combo [c]. */
+    private fun canAfford(s: Spell, c: Combo?): Boolean {
+        val extra = if (c == null) 0f else c.extraMana() * foe.maxMana / DuelEngine.MAX_MANA
+        return foe.mana >= s.manaCost + extra
+    }
+
+    private fun comboReady(c: Combo): Boolean =
+        foe.comboCooldowns[c.ordinal] <= 0f && !(c.noRepeat && foe.lastNamed?.noRepeat == true) && !(c.isTriple && c in foe.usedTriples)
+
+    /**
+     * Picks a partner for [first] that makes a named combo (same mana rules as the player:
+     * the spell plus the combo's extra cost), or null. Healing combos are preferred when hurt,
+     * shield combos when spells are coming.
+     */
     private fun comboPartner(first: Spell): Spell? {
         if (Random.nextFloat() >= difficulty.namedComboChance) return null
-        val options = when (first) {
-            Spell.FIREBALL -> listOf(Spell.ICE, Spell.LIGHTNING)
-            Spell.ICE -> listOf(Spell.LIGHTNING)
-            Spell.LIGHTNING -> listOf(Spell.FIREBALL, Spell.ICE)
-            Spell.SHIELD -> listOf(Spell.VORTEX)
-            Spell.HEAL -> listOf(Spell.SHIELD)
-            else -> emptyList()
-        }.filter { usable(it) }
-        return options.randomOrNull()
+        val threatened = engine.incoming(Side.FOE).isNotEmpty()
+        val options = ArrayList<Pair<Spell, Float>>()
+        for (s in difficulty.spells) {
+            if (s == first || !usable(s)) continue
+            val c = Combo.of(first, s) ?: continue
+            if (!comboReady(c) || !canAfford(s, c)) continue
+            var weight = 1f
+            if (c.heals) weight = if (foe.hp < foe.maxHp * 0.5f) 2.5f else 0.3f
+            if (c == Combo.FLAME_SHIELD || c == Combo.STATIC_BARRIER || c == Combo.FROST_ARMOR || c == Combo.FORTRESS || c == Combo.MIRROR) {
+                weight = if (threatened) 2f else 0.4f
+            }
+            if (c.tier == Combo.Tier.STRONG) weight *= 1.3f
+            options.add(s to weight)
+        }
+        return weighted(options)
+    }
+
+    /** After a pair, a third spell that completes an unused legendary triple, or null. */
+    private fun tripleFinisher(): Spell? {
+        if (Random.nextFloat() >= difficulty.tripleChance) return null
+        val a = foe.prevSpell ?: return null
+        val b = foe.lastSpell ?: return null
+        for (c in Combo.triples) {
+            if (!c.has(a) || !c.has(b) || a == b || !comboReady(c)) continue
+            val third = c.spells.first { it != a && it != b }
+            if (usable(third) && canAfford(third, c)) return third
+        }
+        return null
+    }
+
+    private fun weighted(options: List<Pair<Spell, Float>>): Spell? {
+        if (options.isEmpty()) return null
+        val total = options.sumOf { it.second.toDouble() }.toFloat()
+        var r = Random.nextFloat() * total
+        for ((s, w) in options) {
+            r -= w
+            if (r <= 0f) return s
+        }
+        return options.last().first
     }
 
     private fun usable(s: Spell): Boolean {
         if (s !in difficulty.spells) return false
         if (foe.cooldowns[s.id] > 0f) return false
-        return if (s == Spell.METEOR) foe.mana >= DuelEngine.MAX_MANA - 0.5f else foe.mana >= s.manaCost
+        return foe.mana >= s.manaCost
     }
 
     private fun chooseAttack(exclude: Spell? = null): Spell? {
-        if (usable(Spell.METEOR) && Random.nextFloat() < 0.7f) return Spell.METEOR
+        if (usable(Spell.METEOR) && Random.nextFloat() < 0.35f) return Spell.METEOR
         if (foe.hp < 40f && usable(Spell.HEAL) && Random.nextFloat() < 0.5f) return Spell.HEAL
         // On hard, save mana for a meteor sometimes.
         if (difficulty == Difficulty.HARD && exclude == null && foe.mana > 75f && Random.nextFloat() < 0.15f) return null

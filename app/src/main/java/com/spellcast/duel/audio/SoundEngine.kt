@@ -12,6 +12,7 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.tanh
 import kotlin.random.Random
+import com.spellcast.duel.game.Combo
 
 /** Every sound in the game. All of them are synthesized in code, no audio files. */
 enum class Sfx {
@@ -31,6 +32,7 @@ object SoundEngine {
     private class Voice(val data: FloatArray, var pos: Float, val rate: Float, val gain: Float, val loop: Boolean, val tag: Int)
 
     private val buffers = HashMap<Sfx, FloatArray>()
+    private val comboBuffers = java.util.concurrent.ConcurrentHashMap<Combo, FloatArray>()
     private val voices = ArrayList<Voice>()
     private val lock = Any()
 
@@ -70,6 +72,16 @@ object SoundEngine {
         }
     }
 
+    /** The combo's own synthesized sound. */
+    fun playCombo(c: Combo, gain: Float = 1f) {
+        if (!ready || !soundOn) return
+        val data = comboBuffers[c] ?: buffers[Sfx.COMBO] ?: return
+        synchronized(lock) {
+            if (voices.size > 24) voices.removeAt(0)
+            voices.add(Voice(data, 0f, 1f, gain, false, 1000 + c.ordinal))
+        }
+    }
+
     fun setAmbient(on: Boolean) { droneTarget = if (on) 0.55f else 0f }
     fun setPen(on: Boolean) { penTarget = if (on) 0.22f else 0f }
     fun pause() { paused = true }
@@ -81,6 +93,7 @@ object SoundEngine {
         } catch (_: Throwable) {
         }
         ready = true
+        Thread({ synthesizeCombos() }, "spellcast-combo-synth").apply { priority = Thread.NORM_PRIORITY; start() }
         val minBuf = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
         val track = try {
             AudioTrack.Builder()
@@ -193,8 +206,168 @@ object SoundEngine {
         buffers[Sfx.COMBO_SANCTUARY] = sanctuaryChoir()
         buffers[Sfx.DUAL_CAST] = dualCast()
         drone = ambientDrone()
-        pen = penLoop()
     }
+
+    /** Combo sounds are made after the basic ones so the game can play sounds sooner. */
+    private fun synthesizeCombos() {
+        for (c in Combo.entries) {
+            try {
+                comboBuffers[c] = comboSound(c)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // All 27 combo sounds, built from the generators below.
+    // ------------------------------------------------------------------
+
+    private fun comboSound(c: Combo): FloatArray = when (c) {
+        Combo.STEAM -> buffers[Sfx.COMBO_STEAM]!!
+        Combo.SHATTER -> buffers[Sfx.COMBO_SHATTER]!!
+        Combo.FIRESTORM -> buffers[Sfx.COMBO_FIRESTORM]!!
+        Combo.MIRROR -> buffers[Sfx.COMBO_MIRROR]!!
+        Combo.SANCTUARY -> buffers[Sfx.COMBO_SANCTUARY]!!
+        Combo.FLAME_SHIELD -> reverb(layer(1.5f, shieldHum() to 0f, crackle(1.4f, 70f, 0.55f) to 0f, whoosh(0.5f, 300f, 1400f) to 0f), 0.3f)
+        Combo.FIRE_TORNADO -> reverb(layer(2f, spin(vortex(), 7f) to 0f, spin(crackle(1.8f, 80f, 0.5f), 5f) to 0.1f, sweep(1.6f, 120f, 70f, 0.25f, 0f) to 0f), 0.3f)
+        Combo.PHOENIX -> reverb(layer(1.6f, sweep(0.9f, 700f, 2600f, 0.22f, 9f) to 0f, sweep(0.6f, 1400f, 900f, 0.14f, 12f) to 0.55f, crackle(1.2f, 50f, 0.4f) to 0.1f, chimes(floatArrayOf(1568f, 2093f), 0.08f, 0.8f) to 0.6f), 0.45f)
+        Combo.STATIC_BARRIER -> reverb(layer(1.4f, shieldHum() to 0f, buzz(1.2f, 120f, 0.35f) to 0f, lightning() to 0.05f), 0.2f)
+        Combo.STORM_EYE -> reverb(layer(1.8f, vortex() to 0f, lightning() to 0.3f, lightning() to 0.65f, buzz(0.8f, 90f, 0.2f) to 0.3f), 0.35f)
+        Combo.ADRENALINE -> reverb(layer(1.8f, heartbeat(floatArrayOf(0f, 0.45f, 0.8f, 1.08f, 1.3f)) to 0f, sweep(1.5f, 220f, 880f, 0.12f, 0f) to 0.1f, chimes(floatArrayOf(1318f, 1760f), 0.05f, 0.6f) to 1.3f), 0.2f)
+        Combo.FROST_ARMOR -> reverb(layer(1.6f, ice() to 0f, shieldHum() to 0.05f, chimes(floatArrayOf(2093f, 2637f, 3136f), 0.06f, 1.2f) to 0.15f), 0.45f)
+        Combo.BLIZZARD -> reverb(layer(2.2f, wind(2.1f, 0.9f) to 0f, chimes(floatArrayOf(2637f, 3136f, 2349f, 3520f), 0.25f, 1.6f, soft = true) to 0.2f), 0.5f)
+        Combo.FROZEN_HEART -> reverb(layer(1.8f, chimes(floatArrayOf(2093f, 1568f, 1318f, 1046f), 0.1f, 1.4f) to 0f, chimes(floatArrayOf(523f, 659f, 784f), 0.09f, 1.2f, soft = true) to 0.35f, ice() to 0f), 0.5f)
+        Combo.METEOR_SHOWER -> reverb(layer(3.4f, *Array(5) { i -> fallBoom(0.55f, 0.6f + 0.1f * i) to i * 0.6f }), 0.3f)
+        Combo.THUNDER_STAR -> reverb(layer(2.4f, lightning() to 0f, lightning() to 0.25f, boom(2f, 65f, 1f) to 0.4f, buzz(1f, 80f, 0.25f) to 0.4f), 0.4f)
+        Combo.FORTRESS -> reverb(layer(2.4f, rumble(1.6f, 0.9f) to 0f, gong() to 0.35f, clang() to 0.35f), 0.45f)
+        Combo.COMET -> reverb(layer(2.2f, sweep(1.0f, 3200f, 900f, 0.12f, 0f) to 0f, boom(1.4f, 80f, 0.7f) to 0.9f, glassShatter() to 0.95f), 0.35f)
+        Combo.LIFE_DRAIN -> reverb(layer(2.2f, spin(sweep(2f, 330f, 110f, 0.3f, 3f), 2.5f) to 0f, chimes(floatArrayOf(392f, 523f), 0.2f, 1.4f, soft = true) to 0.5f), 0.45f)
+        Combo.BLACK_HOLE -> reverb(layer(2.8f, sweep(1.6f, 420f, 28f, 0.45f, 0f) to 0f, rumble(1.6f, 0.7f) to 0.2f, boom(1.4f, 55f, 1f) to 1.5f), 0.5f)
+        Combo.STARFALL -> reverb(layer(2.4f, chimes(floatArrayOf(3136f, 2637f, 2349f, 2093f, 1760f, 1568f, 1318f), 0.07f, 1.6f) to 0f, boom(1.0f, 90f, 0.5f) to 0.65f, chimes(floatArrayOf(523f, 659f, 784f, 1046f), 0.08f, 1.2f, soft = true) to 0.7f), 0.55f)
+        Combo.ELEMENTAL_STORM -> reverb(layer(3f, gong() to 0f, firestormRoar() to 0.2f, glassShatter() to 0.5f, lightning() to 0.8f, boom(2f, 60f, 1f) to 1f), 0.5f)
+        Combo.DIVINE_PROTECTION -> reverb(layer(3f, gong() to 0f, choirChord(floatArrayOf(392f, 493.9f, 587.3f, 784f, 987.8f), 2.6f) to 0.1f, mirrorShimmer() to 0.4f), 0.6f)
+        Combo.APOCALYPSE -> reverb(layer(3.4f, sweep(1.4f, 900f, 40f, 0.35f, 0f) to 0f, lightning() to 0.9f, boom(2.4f, 45f, 1f) to 1.2f, boom(2f, 70f, 1f) to 1.5f, rumble(1.8f, 0.8f) to 1.3f), 0.5f)
+        Combo.REBIRTH -> reverb(layer(3f, sweep(1.2f, 400f, 2400f, 0.2f, 8f) to 0f, crackle(1.4f, 60f, 0.45f) to 0f, choirChord(floatArrayOf(261.6f, 329.6f, 392f, 523.3f), 2.2f) to 0.8f), 0.55f)
+        Combo.ICE_AGE -> reverb(layer(3f, wind(2.6f, 1f) to 0f, glassShatter() to 0.3f, rumble(1.2f, 0.6f) to 0.3f, chimes(floatArrayOf(3520f, 2637f, 2093f), 0.15f, 1.6f) to 0.9f), 0.6f)
+        Combo.PLASMA_STORM -> reverb(layer(3f, buzz(2.4f, 70f, 0.4f) to 0f, firestormRoar() to 0.1f, lightning() to 0.3f, lightning() to 0.9f, spin(sweep(1.6f, 600f, 300f, 0.15f, 0f), 6f) to 0.6f), 0.4f)
+    }
+
+    /** Mixes sources, each starting at its own time (seconds), into a buffer [sec] long (or longer). */
+    private fun layer(sec: Float, vararg parts: Pair<FloatArray, Float>): FloatArray {
+        var len = n(sec)
+        for ((src, at) in parts) len = max(len, n(at) + src.size)
+        val out = FloatArray(len)
+        for ((src, at) in parts) {
+            val start = n(at)
+            for (i in src.indices) out[start + i] += src[i]
+        }
+        var peak = 0f
+        for (v in out) peak = max(peak, abs(v))
+        if (peak > 1f) for (i in out.indices) out[i] /= peak
+        return out
+    }
+
+    /** A gliding tone from [f0] to [f1] with optional vibrato (Hz). */
+    private fun sweep(sec: Float, f0: Float, f1: Float, amp: Float, vibrato: Float): FloatArray {
+        val len = n(sec)
+        val out = FloatArray(len)
+        var ph = 0.0
+        for (i in 0 until len) {
+            val t = i.toFloat() / len
+            val f = f0 * (f1 / f0).pow(t) * (1f + if (vibrato > 0f) 0.03f * sin(2 * PI * vibrato * i / RATE).toFloat() else 0f)
+            ph += 2 * PI * f / RATE
+            out[i] = (sin(ph).toFloat() + 0.3f * sin(2 * ph).toFloat()) * amp * env(i, len, 0.15f, 1.5f)
+        }
+        return out
+    }
+
+    /** Amplitude-wobbles a sound, as if spinning around the listener. */
+    private fun spin(x: FloatArray, hz: Float): FloatArray {
+        for (i in x.indices) x[i] *= 0.6f + 0.4f * sin(2 * PI * hz * i / RATE).toFloat()
+        return x
+    }
+
+    /** An electric buzz: a clipped low tone with random crackles. */
+    private fun buzz(sec: Float, f: Float, amp: Float): FloatArray {
+        val len = n(sec)
+        val out = FloatArray(len)
+        for (i in 0 until len) {
+            val sq = tanh(6f * sin(2 * PI * f * i / RATE).toFloat())
+            val crack = if (Random.nextFloat() < 0.004f) noise() * 3f else 0f
+            out[i] = (sq * 0.5f + noise() * 0.15f + crack) * amp * env(i, len, 0.05f, 1.2f)
+        }
+        return out
+    }
+
+    /** Howling wind: band-passed noise whose center drifts. */
+    private fun wind(sec: Float, amp: Float): FloatArray {
+        val len = n(sec)
+        val out = FloatArray(len)
+        var low = 0f; var band = 0f
+        for (i in 0 until len) {
+            val t = i.toFloat() / RATE
+            val fcHz = 500f + 350f * sin(2 * PI * 0.7 * t).toFloat() + 150f * sin(2 * PI * 1.9 * t).toFloat()
+            val fc = 2f * sin(PI * fcHz / RATE).toFloat()
+            val high = noise() - low - 0.25f * band
+            band += fc * high; low += fc * band
+            out[i] = band * amp * env(i, len, 0.2f, 1.2f)
+        }
+        return out
+    }
+
+    /** A deep stone rumble. */
+    private fun rumble(sec: Float, amp: Float): FloatArray {
+        val len = n(sec)
+        val out = FloatArray(len)
+        var low = 0f
+        for (i in 0 until len) {
+            low += (noise() - low) * 0.008f
+            out[i] = (low * 8f + 0.3f * sin(2 * PI * 42 * i / RATE).toFloat()) * amp * env(i, len, 0.1f, 1.4f)
+        }
+        return out
+    }
+
+    /** Heart thumps at the given times. */
+    private fun heartbeat(times: FloatArray): FloatArray {
+        val len = n(times.last() + 0.5f)
+        val out = FloatArray(len)
+        for (at in times) {
+            val start = n(at)
+            for (k in 0 until n(0.22f)) {
+                if (start + k >= len) break
+                val t = k.toFloat() / RATE
+                out[start + k] += sin(2 * PI * (70 - 60 * t) * t).toFloat() * exp(-t * 18f) * 0.9f
+            }
+        }
+        return out
+    }
+
+    /** A small meteor: a falling whistle and a thud. */
+    private fun fallBoom(sec: Float, pitch: Float): FloatArray {
+        val wh = sweep(sec, 2000f * pitch, 500f * pitch, 0.1f, 0f)
+        val b = boom(0.8f, 90f * pitch, 0.7f)
+        val out = FloatArray(wh.size + b.size)
+        for (i in wh.indices) out[i] += wh[i]
+        for (i in b.indices) out[wh.size + i - min(wh.size, n(0.05f))] += b[i] * 0.7f
+        return out
+    }
+
+    private fun choirChord(freqs: FloatArray, sec: Float): FloatArray {
+        val len = n(sec)
+        val out = FloatArray(len)
+        for (i in 0 until len) {
+            val t = i.toFloat() / RATE
+            val vib = 1f + 0.004f * sin(2 * PI * 5.2 * t).toFloat()
+            var s = 0f
+            for ((k, f) in freqs.withIndex()) {
+                val ph = 2 * PI * f * vib * t
+                s += (sin(ph).toFloat() + 0.35f * sin(2 * ph).toFloat() + 0.15f * sin(3 * ph).toFloat()) / (k + 2f)
+            }
+            out[i] = s * env(i, len, 0.25f, 1.3f) * 0.5f
+        }
+        return out
+    }
+
 
     private fun n(sec: Float) = (sec * RATE).toInt()
     private fun noise() = Random.nextFloat() * 2f - 1f
