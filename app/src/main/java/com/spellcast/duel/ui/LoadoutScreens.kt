@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
 import com.spellcast.duel.data.Loadouts
+import com.spellcast.duel.recognition.SpellRecognizer
 import com.spellcast.duel.data.Profile
 import com.spellcast.duel.game.Spell
 import kotlinx.coroutines.launch
@@ -146,6 +147,7 @@ fun LoadoutScreen(profile: Profile, onBack: () -> Unit) {
                     color = if (picked.size == Spell.LOADOUT_SIZE) Palette.dim else Palette.gold, fontSize = 13.sp,
                     modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                 )
+                SimilarShapesWarning(picked.toList())
                 VerticalSpace(6.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MagicButton(
@@ -238,7 +240,25 @@ fun LoadoutQuickSwitch(profile: Profile, onEdit: (() -> Unit)? = null) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (s in profile.equipped) RuneIcon(s, Modifier.size(34.dp))
         }
+        SimilarShapesWarning(profile.equipped, short = true)
     }
+}
+
+/**
+ * Warns when two spells in [loadout] have shapes that sloppy drawings mix up. Unclear drawings
+ * of either then fizzle (instead of casting the wrong one), so swapping one of them helps.
+ */
+@Composable
+fun SimilarShapesWarning(loadout: List<Spell>, short: Boolean = false) {
+    val pairs = SpellRecognizer.similarPairs(loadout)
+    if (pairs.isEmpty()) return
+    val names = pairs.joinToString(" · ") { (a, b) -> "${a.hebrewName} (${a.shapeName}) ו${b.hebrewName} (${b.shapeName})" }
+    Text(
+        if (short) "⚠ צורות דומות בערכה: $names"
+        else "⚠ צורות דומות: $names. ציור לא ברור של אחת מהן ייכשל במקום להפוך ללחש הלא נכון. כדאי להחליף אחת מהן, או ללמד את המשחק את הצורות שלך באימון.",
+        color = Palette.ember, fontSize = if (short) 12.sp else 13.sp, fontWeight = FontWeight.Bold,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("similarWarning"), textAlign = TextAlign.Center,
+    )
 }
 
 // ----------------------------------------------------------------------

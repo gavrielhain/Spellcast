@@ -1,6 +1,7 @@
 package com.spellcast.duel.ui
 
 import android.content.Context
+import com.spellcast.duel.recognition.SpellRecognizer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
@@ -114,6 +115,9 @@ fun AppRoot() {
     val profile by AppGraph.repo.profile.collectAsState(initial = Profile(created = true))
 
     // Keep audio / haptics in sync with settings.
+    // Recognition settings: precision and the player's own drawings ("למד את הצורות שלי").
+    SpellRecognizer.precision = profile.precision
+    SpellRecognizer.setPersonal(profile.customShapes)
     LaunchedEffect(profile.sound, profile.music, profile.haptics) {
         SoundEngine.soundOn = profile.sound
         SoundEngine.musicOn = profile.music
@@ -157,7 +161,7 @@ fun AppRoot() {
                     is Screen.BossRush -> BossRushScreen(profile, screen.short, onExit = { nav.back() })
                     Screen.SurvivalLobby -> SurvivalLobbyScreen(profile, onBack = { nav.back() }, onLoadout = { nav.push(Screen.Loadout) }, onStart = { nav.push(Screen.Survival) })
                     Screen.Survival -> SurvivalScreen(profile, onExit = { nav.back() })
-                    Screen.Daily -> DailyScreen(profile, onBack = { nav.back() }) { goal ->
+                    Screen.Daily -> DailyScreen(profile, onBack = { nav.back() }, onLoadout = { nav.push(Screen.Loadout) }) { goal ->
                         nav.push(
                             when (goal) {
                                 com.spellcast.duel.game.ChallengeGoal.SURVIVAL -> Screen.SurvivalLobby

@@ -26,6 +26,8 @@ import com.spellcast.duel.game.GearUnlock
 import com.spellcast.duel.game.Hat
 import com.spellcast.duel.game.RobeStyle
 import com.spellcast.duel.game.Staff
+import com.spellcast.duel.recognition.Precision
+import com.spellcast.duel.recognition.Pt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -133,6 +135,10 @@ data class Profile(
     val seenGear: Set<String> = emptySet(),
     /** Custom spell colors as saved (see [spellPalette] for what is usable). */
     val spellLooks: SpellPalette = SpellPalette.DEFAULT,
+    /** Recognition strictness ("רמת דיוק"): [Precision] ordinal, easy by default. */
+    val precisionId: Int = 0,
+    /** "למד את הצורות שלי": the player's own drawings of each spell (normalized). */
+    val customShapes: Map<Spell, List<List<Pt>>> = emptyMap(),
 ) : GearProgress {
     val survivalBest: SurvivalScore? get() = survivalScores.firstOrNull()
 
@@ -164,6 +170,9 @@ data class Profile(
         ColorEffect.SHADOW -> bossDefeated(Boss.SHADOW_LORD)
         ColorEffect.GOLDEN -> bossDefeated(Boss.THE_VOID)
     }
+    /** Recognition strictness. */
+    val precision: Precision get() = Precision.byId(precisionId)
+
     /** The spell colors to play with: a locked effect falls back to the spell's color choice. */
     val spellPalette: SpellPalette get() = SpellPalette(
         spellLooks.looks.mapValues { (_, l) -> if (effectUnlocked(l.effect)) l else l.copy(effect = ColorEffect.NONE) }
@@ -264,6 +273,47 @@ data class Profile(
 const val HARD_TITLE = "אגדת הכאוס"
 /** All 54 bosses in Hard Mode. */
 const val HARD_FULL_TITLE = "אגדת הנצח"
+
+/** The player's own drawings of spells, stored as text ("id:x,y x,y;x,y ...", one spell a line). */
+object PersonalShapes {
+    /** Drawings kept per spell (the newest ones). */
+    const val MAX_PER_SPELL = 5
+    /** A spell needs at least this many drawings before the screen says it learned it. */
+    const val MIN_PER_SPELL = 3
+    private const val POINTS = 40
+
+    /** Fits a stroke into the unit square (keeping its proportions) with [POINTS] points. */
+    fun normalize(stroke: List<Pt>): List<Pt> {
+        val pts = com.spellcast.duel.recognition.DollarRecognizer.resample(stroke, POINTS)
+        val b = com.spellcast.duel.recognition.DollarRecognizer.bounds(pts)
+        val size = maxOf(b[2] - b[0], b[3] - b[1], 1e-3f)
+        return pts.map { Pt(((it.x - b[0]) / size).coerceIn(0f, 1f), ((it.y - b[1]) / size).coerceIn(0f, 1f)) }
+    }
+
+    fun encode(all: Map<Spell, List<List<Pt>>>): String = all.entries.filter { it.value.isNotEmpty() }.joinToString("\n") { (s, list) ->
+        "${s.id}:" + list.joinToString(";") { st -> st.joinToString(" ") { "${(it.x * 1000).toInt()},${(it.y * 1000).toInt()}" } }
+    }
+
+    fun decode(text: String?): Map<Spell, List<List<Pt>>> {
+        if (text.isNullOrBlank()) return emptyMap()
+        val out = LinkedHashMap<Spell, List<List<Pt>>>()
+        for (line in text.split('\n')) {
+            val colon = line.indexOf(':')
+            if (colon <= 0) continue
+            val spell = line.substring(0, colon).toIntOrNull()?.let { Spell.byId(it) } ?: continue
+            val strokes = line.substring(colon + 1).split(';').mapNotNull { st ->
+                st.trim().split(' ').mapNotNull { p ->
+                    val xy = p.split(',')
+                    val x = xy.getOrNull(0)?.toIntOrNull()
+                    val y = xy.getOrNull(1)?.toIntOrNull()
+                    if (x == null || y == null) null else Pt(x / 1000f, y / 1000f)
+                }.takeIf { it.size >= 4 }
+            }.takeLast(MAX_PER_SPELL)
+            if (strokes.isNotEmpty()) out[spell] = strokes
+        }
+        return out
+    }
+}
 
 /** The player's spell loadouts ("ספר הלחשים שלי"). */
 object Loadouts {
@@ -396,6 +446,8 @@ class ProfileRepository(private val context: Context) {
         val GEAR_STAFF = intPreferencesKey("gear_staff")
         val GEAR_SEEN = stringPreferencesKey("gear_seen")
         val SPELL_COLORS = stringPreferencesKey("spell_colors")
+        val PRECISION = intPreferencesKey("precision")
+        val MY_SHAPES = stringPreferencesKey("my_shapes")
     }
 
     val profile: Flow<Profile> = context.dataStore.data.map { p ->
@@ -448,6 +500,8 @@ class ProfileRepository(private val context: Context) {
             staffId = p[K.GEAR_STAFF] ?: 0,
             seenGear = p[K.GEAR_SEEN]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             spellLooks = SpellPalette.decode(p[K.SPELL_COLORS]),
+            precisionId = (p[K.PRECISION] ?: 0).coerceIn(0, Precision.entries.size - 1),
+            customShapes = PersonalShapes.decode(p[K.MY_SHAPES]),
         )
     }
 
@@ -471,6 +525,22 @@ class ProfileRepository(private val context: Context) {
     }
 
     suspend fun setActiveLoadout(i: Int) = context.dataStore.edit { it[K.LOADOUT_ACTIVE] = i.coerceIn(0, Loadouts.COUNT - 1) }
+
+    suspend fun setPrecision(p: Precision) = context.dataStore.edit { it[K.PRECISION] = p.ordinal }
+
+    /** Adds one of the player's own drawings of [spell] (keeping the newest [PersonalShapes.MAX_PER_SPELL]). */
+    suspend fun addCustomShape(spell: Spell, stroke: List<Pt>) = context.dataStore.edit {
+        val all = PersonalShapes.decode(it[K.MY_SHAPES]).toMutableMap()
+        all[spell] = (all[spell].orEmpty() + listOf(PersonalShapes.normalize(stroke))).takeLast(PersonalShapes.MAX_PER_SPELL)
+        it[K.MY_SHAPES] = PersonalShapes.encode(all)
+    }
+
+    /** Forgets the player's own drawings of [spell] (back to the built-in shapes only). */
+    suspend fun clearCustomShapes(spell: Spell) = context.dataStore.edit {
+        val all = PersonalShapes.decode(it[K.MY_SHAPES]).toMutableMap()
+        all.remove(spell)
+        it[K.MY_SHAPES] = PersonalShapes.encode(all)
+    }
 
     /** The "new spell" screen was shown for [spells]. */
     suspend fun markSpellsSeen(spells: Collection<Spell>) = context.dataStore.edit {

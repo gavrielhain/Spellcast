@@ -60,7 +60,16 @@ enum class ChallengeKind(val minLevel: Int, val cumulative: Boolean, val xp: Int
     DUAL_CASTS(1, true, 200, ChallengeGoal.ANY, intArrayOf(3, 5)),
     SURVIVAL_KILLS(1, true, 220, ChallengeGoal.SURVIVAL, intArrayOf(15, 25)),
     FAST_WIN(1, false, 260, ChallengeGoal.AI, intArrayOf(1)),
-    SURVIVAL_SCORE(1, false, 260, ChallengeGoal.SURVIVAL, intArrayOf(2000, 3000)),
+    SURVIVAL_SCORE(1, false, 260, ChallengeGoal.SURVIVAL, intArrayOf(2000, 3000));
+
+    /** The spell this challenge can't be done without (it must be in the loadout). */
+    val needs: Spell? get() = when (this) {
+        ONLY_LIGHTNING -> Spell.LIGHTNING
+        ONLY_FIRE -> Spell.FIREBALL
+        ONLY_ICE -> Spell.ICE
+        METEOR_HITS -> Spell.METEOR
+        else -> null
+    }
 }
 
 /** Today's challenge: what to do ([goal] times), its reward and whether it also unlocks a cosmetic. */

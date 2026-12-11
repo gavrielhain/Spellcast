@@ -123,6 +123,12 @@ class UiFlowTest {
         click("ברק")
         runFrames(1)
         shot("training")
+        // "למד את הצורות שלי": drawings of the selected spell are kept as personal shapes.
+        rule.onNodeWithTag("teachToggle").performClick()
+        waitText("✍ מלמד: ברק")
+        runFrames(1)
+        shot("training_teach")
+        rule.onNodeWithTag("teachToggle").performClick()
         back()
 
         // My spells: three loadouts of seven.
@@ -154,6 +160,12 @@ class UiFlowTest {
         click("מגע")
         click("מצב דיבאג (FPS, השהיה)")
         click("בינונית")
+        // Precision: easy by default, saved when changed.
+        waitText("רמת דיוק")
+        rule.onNodeWithTag("precision_PRECISE").performScrollTo().performClick()
+        waitText("רק ציורים מדויקים עובדים – כמעט אין טעויות בזיהוי.")
+        rule.onNodeWithTag("precision_EASY").performScrollTo().performClick()
+        waitText("סלחני: ציור בערך נכון מספיק. מומלץ לציור באוויר.")
         shot("settings")
         back()
 
@@ -291,6 +303,13 @@ class UiFlowTest {
         click("שמור והפעל")
         runFrames(1)
         shot("loadout_custom")
+        // Two look-alike shapes (triangle and upside-down triangle) get a warning.
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("מערבולת"))
+        click("מערבולת")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("באר כבידה"))
+        click("באר כבידה")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("similarWarning").fetchSemanticsNodes().isNotEmpty() }
+        shot("loadout_similar")
         back()
 
         // The wardrobe: every boss is beaten, so the new gear waits there.

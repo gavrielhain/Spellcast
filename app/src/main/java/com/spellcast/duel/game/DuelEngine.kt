@@ -343,6 +343,9 @@ interface DuelNet {
  * hpSync and game over.
  */
 class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
+    /** The player's equipped spells: bosses that demand a spell only demand one of these. */
+    @Volatile var playerSpells: List<Spell> = Spell.classic
+
     val projectiles = ArrayList<Projectile>()
     val events = ArrayList<GameEvent>()
     var time = 0f

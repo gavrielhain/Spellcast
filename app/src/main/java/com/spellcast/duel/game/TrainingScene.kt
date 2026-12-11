@@ -23,6 +23,7 @@ import com.spellcast.duel.input.InputSource
 import com.spellcast.duel.input.TwoHandPen
 import com.spellcast.duel.recognition.Pt
 import com.spellcast.duel.recognition.SpellRecognizer
+import com.spellcast.duel.recognition.StrokeCleaner
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -39,6 +40,8 @@ class TrainingScene(
     private val onResult: (target: Spell, got: Spell?, accuracy: Int) -> Unit,
     /** Dual cast lesson: called with the index of each completed step. */
     private val onLessonStep: (Int) -> Unit = {},
+    /** "למד את הצורות שלי": a good drawing of the target to keep as a personal template. */
+    private val onTeach: (Spell, List<Pt>) -> Unit = { _, _ -> },
 ) : Scene {
     private val density = context.resources.displayMetrics.density
     private val fx = EffectLayer()
@@ -59,6 +62,15 @@ class TrainingScene(
 
     var target: Spell = Spell.FIREBALL
         set(v) { field = v; demoT = 0f }
+
+    /** Teaching mode: drawings of [target] are saved as the player's own shapes instead of cast. */
+    var teach = false
+
+    /** Spells the player may practice (the unlocked ones); the target is always added. */
+    var practiceSpells: Collection<Spell> = Spell.entries
+
+    private fun recognize(points: List<Pt>, src: InputSource) =
+        SpellRecognizer.recognize(points, dp(if (src == InputSource.AIR) 50f else 40f), practiceSpells + target, air = src == InputSource.AIR)
 
     /** Step-by-step dual casting lesson instead of single-spell practice. */
     var dualLesson = false
@@ -93,7 +105,8 @@ class TrainingScene(
     private fun onStroke(points: List<Pt>, src: InputSource, slot: Int) {
         if (dualLesson) { lessonStroke(points, src, slot); return }
         if (comboLesson) { comboStroke(points, src); return }
-        val r = SpellRecognizer.recognize(points, dp(if (src == InputSource.AIR) 50f else 40f))
+        if (teach) { teachStroke(points, src); return }
+        val r = recognize(points, src)
         val acc = SpellRecognizer.accuracyPercent(r.score)
         val last = points.lastOrNull() ?: return
         val got = r.spell
@@ -101,7 +114,8 @@ class TrainingScene(
         when {
             got == null -> {
                 fx.particles.smoke(last.x, last.y, 10, dp(22f), 0xFF4A4458.toInt())
-                fx.addText(w / 2f, h * 0.62f, "פוף... נסה שוב", 0xFFB8A8D0.toInt(), dp(26f), 1.2f)
+                val hint = SpellRecognizer.fizzleHint(r, practiceSpells + target)
+                fx.addText(w / 2f, h * 0.62f, hint ?: "פוף... נסה שוב", 0xFFB8A8D0.toInt(), dp(if (hint != null) 22f else 26f), 1.5f)
                 SoundEngine.play(Sfx.FIZZLE)
                 Haptics.fizzle()
             }
@@ -123,6 +137,25 @@ class TrainingScene(
     }
 
     // ------------------------------------------------------------------
+    // Teaching the player's own shapes
+    // ------------------------------------------------------------------
+
+    private fun teachStroke(points: List<Pt>, src: InputSource) {
+        val last = points.lastOrNull() ?: return
+        val air = src == InputSource.AIR
+        val verdict = SpellRecognizer.checkTeaching(points, dp(if (air) 50f else 40f), target, practiceSpells + target, air)
+        if (verdict.ok) {
+            onTeach(target, StrokeCleaner.clean(points, air))
+            fx.addText(w / 2f, h * 0.6f, "נשמר! עוד ציור בסגנון שלך", 0xFF9CFFB0.toInt(), dp(24f), 1.4f)
+            celebrate(target)
+        } else {
+            fx.particles.smoke(last.x, last.y, 10, dp(22f), 0xFF4A4458.toInt())
+            fx.addText(w / 2f, h * 0.6f, verdict.message, 0xFFFFC26A.toInt(), dp(20f), 1.8f, pop = false)
+            SoundEngine.play(Sfx.FIZZLE, 0.6f)
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Dual cast lesson
     // ------------------------------------------------------------------
 
@@ -133,7 +166,7 @@ class TrainingScene(
     private val pairSize get() = min(w * 0.34f, dp(150f))
 
     private fun lessonStroke(points: List<Pt>, src: InputSource, slot: Int) {
-        val r = SpellRecognizer.recognize(points, dp(if (src == InputSource.AIR) 50f else 40f))
+        val r = recognize(points, src)
         val last = points.lastOrNull() ?: return
         if (r.spell == null) {
             fx.particles.smoke(last.x, last.y, 10, dp(22f), 0xFF4A4458.toInt())
@@ -180,7 +213,7 @@ class TrainingScene(
     // ------------------------------------------------------------------
 
     private fun comboStroke(points: List<Pt>, src: InputSource) {
-        val r = SpellRecognizer.recognize(points, dp(if (src == InputSource.AIR) 50f else 40f))
+        val r = recognize(points, src)
         val last = points.lastOrNull() ?: return
         val got = r.spell
         if (got == null) {

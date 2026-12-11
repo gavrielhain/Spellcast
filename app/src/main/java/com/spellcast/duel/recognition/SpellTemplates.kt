@@ -10,8 +10,8 @@ import kotlin.math.sin
  * Canonical shapes for every spell (unit square, y down) plus several variations each:
  * different start points, drawing directions and proportions.
  *
- * The 28 shapes were designed together with a confusion-matrix test (SpellConfusionTest): each
- * one is recognized from noisy, rotated, stretched drawings at 98-100% against all the others.
+ * The shapes are checked by SpellConfusionTest (all 28 at once) and RecognitionBenchmarkTest
+ * (thousands of sloppy drawings in random 7-spell loadouts).
  */
 object SpellTemplates {
 
@@ -47,94 +47,89 @@ object SpellTemplates {
         Spell.NOVA -> poly(0.5f to 0.02f, 0.98f to 0.5f, 0.5f to 0.98f, 0.02f to 0.5f, 0.5f to 0.02f)
     }
 
+    /**
+     * Shapes that sloppy drawings mix up (measured by RecognitionBenchmarkTest): the loadout
+     * screen warns when both spells of a pair are equipped. With such a pair equipped, unclear
+     * drawings of either fizzle instead of casting the wrong spell.
+     */
+    val similar: List<Pair<Spell, Spell>> = listOf(
+        Spell.SANDSTORM to Spell.DECOY,
+        Spell.FIREBALL to Spell.GRAVITY_WELL,
+        Spell.GRAVITY_WELL to Spell.BLOOD_PACT,
+        Spell.SHADOW_BOLT to Spell.CURSE,
+        Spell.SHIELD to Spell.NOVA,
+    )
+
     /** Spells recognized by the line check instead of templates (upward and sideways lines). */
     val lineSpells = setOf(Spell.HEAL, Spell.WIND_BLADE)
 
-    /** $1 templates of each spell (lines have none). */
-    val bySpell: Map<Spell, List<Template>> by lazy { build().groupBy { Spell.valueOf(it.name) } }
+    /** Built-in templates of each spell (lines have none). */
+    val bySpell: Map<Spell, List<ShapeTemplate>> by lazy {
+        build().groupBy({ it.first }, { ShapeTemplate(it.first.name, it.second) })
+    }
 
-    /** All $1 templates. */
-    val all: List<Template> get() = bySpell.values.flatten()
+    /**
+     * The variations of every shape. Start points and drawing directions need no templates of
+     * their own ([ShapeMatcher] tries them all), so these cover proportions and styles.
+     */
+    private fun build(): List<Pair<Spell, List<Pt>>> {
+        val out = ArrayList<Pair<Spell, List<Pt>>>()
+        fun add(spell: Spell, pts: List<Pt>) { out.add(spell to pts) }
 
-    /** The templates of [spells] only. */
-    fun forSpells(spells: Collection<Spell>): List<Template> = spells.flatMap { bySpell[it].orEmpty() }
+        // Triangle: three proportions.
+        add(Spell.FIREBALL, poly(0.5f to 0f, 1f to 0.9f, 0f to 0.9f, 0.5f to 0f))
+        add(Spell.FIREBALL, poly(0.5f to 0f, 1f to 1f, 0f to 1f, 0.5f to 0f))
+        add(Spell.FIREBALL, poly(0.5f to 0f, 0.8f to 1f, 0.2f to 1f, 0.5f to 0f))
 
-    private fun build(): List<Template> {
-        val out = ArrayList<Template>()
-        fun add(spell: Spell, pts: List<Pt>) { out.add(Template(spell.name, pts)) }
-        fun addBoth(spell: Spell, pts: List<Pt>) { add(spell, pts); add(spell, pts.reversed()) }
-
-        // Triangle: 3 start vertices x 2 directions, plus a tall and a wide variant.
-        for (shape in listOf(
-            listOf(0.5f to 0f, 1f to 0.9f, 0f to 0.9f),
-            listOf(0.5f to 0f, 1f to 1f, 0f to 1f),
-            listOf(0.5f to 0f, 0.8f to 1f, 0.2f to 1f),
-        )) {
-            for (start in 0..2) for (cw in listOf(true, false)) {
-                val order = if (cw) listOf(0, 1, 2) else listOf(0, 2, 1)
-                val seq = (0..3).map { shape[order[(start + it) % 3]] }
-                add(Spell.FIREBALL, poly(*seq.toTypedArray()))
-            }
-        }
-
-        // Zigzag: horizontal sawtooth with 3, 4 and 5 strokes, both directions, and a vertical bolt.
+        // Zigzag: 3, 4 and 5 strokes starting high or low, and a vertical bolt.
         for (segments in 3..5) {
             val ltr = (0..segments).map { i -> (i.toFloat() / segments) to (if (i % 2 == 0) 0.15f else 0.85f) }
             add(Spell.LIGHTNING, poly(*ltr.toTypedArray()))
-            add(Spell.LIGHTNING, poly(*ltr.map { (1f - it.first) to it.second }.toTypedArray()))
             add(Spell.LIGHTNING, poly(*ltr.map { it.first to (1f - it.second) }.toTypedArray()))
-            add(Spell.LIGHTNING, poly(*ltr.map { (1f - it.first) to (1f - it.second) }.toTypedArray()))
         }
         add(Spell.LIGHTNING, poly(0.7f to 0f, 0.25f to 0.45f, 0.75f to 0.55f, 0.3f to 1f))
         add(Spell.LIGHTNING, poly(0.3f to 0f, 0.75f to 0.45f, 0.25f to 0.55f, 0.7f to 1f))
-        add(Spell.LIGHTNING, poly(0.75f to 0f, 0.2f to 0.4f, 0.8f to 0.6f, 0.25f to 1f))
 
-        // Circle: both directions, eight start angles (the match is rotation sensitive), ellipses.
-        for (dir in listOf(1.0, -1.0)) for (k in 0 until 8) {
-            add(Spell.SHIELD, arc(0.5f, 0.5f, 0.5f, 0.5f, k * PI / 4, dir * 2 * PI * 1.05, 48))
-        }
+        // Circle and ellipses.
+        add(Spell.SHIELD, arc(0.5f, 0.5f, 0.5f, 0.5f, -PI / 2, 2 * PI, 48))
         add(Spell.SHIELD, arc(0.5f, 0.5f, 0.5f, 0.38f, -PI / 2, 2 * PI, 48))
-        add(Spell.SHIELD, arc(0.5f, 0.5f, 0.38f, 0.5f, -PI / 2, -2 * PI, 48))
+        add(Spell.SHIELD, arc(0.5f, 0.5f, 0.38f, 0.5f, -PI / 2, 2 * PI, 48))
 
-        // V: both directions and several opening widths.
-        for (w in listOf(0.5f, 0.35f, 0.25f)) {
-            add(Spell.ICE, poly((0.5f - w) to 0f, 0.5f to 1f, (0.5f + w) to 0f))
-            add(Spell.ICE, poly((0.5f + w) to 0f, 0.5f to 1f, (0.5f - w) to 0f))
-        }
+        // V: several opening widths, and a lopsided one.
+        for (w in listOf(0.5f, 0.35f, 0.25f)) add(Spell.ICE, poly((0.5f - w) to 0f, 0.5f to 1f, (0.5f + w) to 0f))
         add(Spell.ICE, poly(0.05f to 0f, 0.4f to 1f, 0.95f to 0.05f))
-        add(Spell.ICE, poly(0.95f to 0f, 0.6f to 1f, 0.05f to 0.05f))
+        add(Spell.ICE, poly(0.05f to 0.05f, 0.6f to 1f, 0.95f to 0f))
 
-        // Spiral: inward and outward, both directions, 1.6 to 3.2 turns, eight start angles.
-        for (cw in listOf(true, false)) for (outward in listOf(true, false)) {
-            for (turns in listOf(1.6, 2.0, 2.4, 2.8, 3.2)) for (k in 0 until 8) {
-                add(Spell.VORTEX, spiral(0.5f, 0.5f, 0.5f, turns, cw, outward, -PI / 2 + k * PI / 4))
-            }
+        // Spiral: both turning directions, 1.7 to 3.1 turns, eight start angles.
+        for (cw in listOf(true, false)) for (turns in listOf(1.7, 2.4, 3.1)) for (k in 0 until 8) {
+            add(Spell.VORTEX, spiral(0.5f, 0.5f, 0.5f, turns, cw, outward = true, start = -PI / 2 + k * PI / 4))
         }
 
-        // Star: every start vertex, both directions.
-        for (start in 0..4) for (cw in listOf(true, false)) add(Spell.METEOR, star(start, cw))
+        // Star.
+        add(Spell.METEOR, star(0, clockwise = true))
 
         // ---- expansion shapes ----
-        addBoth(Spell.STONE_WALL, battlement())
-        addBoth(Spell.EARTHQUAKE, poly(0f to 0f, 1f to 0f, 0f to 1f, 1f to 1f))
-        addBoth(Spell.POISON_CLOUD, sShape())
-        addBoth(Spell.WATER_WAVE, arc(0.5f, 0.5f, 0.5f, 0.5f, -PI / 4, -PI * 1.5, 40))
-        addBoth(Spell.MANA_MAGNET, uShape())
-        for (d in listOf(1f, -1f)) addBoth(Spell.DECOY, eight(d))
-        for (d in listOf(1f, -1f)) addBoth(Spell.TIME_STOP, infinity(d))
+        add(Spell.STONE_WALL, battlement())
+        add(Spell.STONE_WALL, poly(0f to 1f, 0f to 0f, 0.3f to 0f, 0.3f to 0.5f, 0.7f to 0.5f, 0.7f to 0f, 1f to 0f, 1f to 1f))
+        add(Spell.EARTHQUAKE, poly(0f to 0f, 1f to 0f, 0f to 1f, 1f to 1f))
+        add(Spell.POISON_CLOUD, sShape())
+        add(Spell.WATER_WAVE, arc(0.5f, 0.5f, 0.5f, 0.5f, -PI / 4, -PI * 1.5, 40))
+        add(Spell.MANA_MAGNET, uShape())
+        for (d in listOf(1f, -1f)) add(Spell.DECOY, eight(d))
+        for (d in listOf(1f, -1f)) add(Spell.TIME_STOP, infinity(d))
         add(Spell.SHADOW_BOLT, poly(0f to 0f, 1f to 0f, 0.35f to 1f))
         add(Spell.LIGHT_BEAM, poly(0f to 0f, 0f to 1f, 1f to 1f))
-        coil().let { add(Spell.THORNS, it); add(Spell.THORNS, flipX(it)) }
-        addBoth(Spell.CAGE, flipY(uShape()))
+        for (c in listOf(coil(), coil(2, 0.16), coil(4, 0.09), coil(3, 0.17, 0.4))) { add(Spell.THORNS, c); add(Spell.THORNS, flipX(c)) }
+        add(Spell.CAGE, flipY(uShape()))
         heart().let { add(Spell.BLOOD_PACT, it); add(Spell.BLOOD_PACT, flipX(it)) }
         alpha().let { add(Spell.FAMILIAR, it); add(Spell.FAMILIAR, flipY(it)) }
-        closedStarts(listOf(0f to 0f, 1f to 0f, 0.5f to 1f)).forEach { add(Spell.GRAVITY_WELL, it) }
-        addBoth(Spell.LAVA_BURST, poly(0f to 1f, 0.5f to 0f, 1f to 1f))
+        add(Spell.GRAVITY_WELL, poly(0f to 0f, 1f to 0f, 0.5f to 1f, 0f to 0f))
+        add(Spell.LAVA_BURST, poly(0f to 1f, 0.5f to 0f, 1f to 1f))
         add(Spell.BLINK, poly(0f to 1f, 0f to 0f, 1f to 0f))
-        addBoth(Spell.BUBBLE, omega())
+        add(Spell.BUBBLE, omega())
         poly(0f to 0f, 1f to 0f, 0f to 1f, 1f to 1f, 0f to 0f).let { add(Spell.SANDSTORM, it); add(Spell.SANDSTORM, flipX(it)) }
         add(Spell.CURSE, question())
-        closedStarts(listOf(0.5f to 0f, 1f to 0.5f, 0.5f to 1f, 0f to 0.5f)).take(4).forEach { add(Spell.NOVA, it) }
+        add(Spell.NOVA, poly(0.5f to 0f, 1f to 0.5f, 0.5f to 1f, 0f to 0.5f, 0.5f to 0f))
 
         return out
     }
@@ -173,17 +168,6 @@ object SpellTemplates {
     fun flipX(p: List<Pt>) = p.map { Pt(1f - it.x, it.y) }
     fun flipY(p: List<Pt>) = p.map { Pt(it.x, 1f - it.y) }
 
-    /** A closed polygon started at every vertex, in both directions. */
-    private fun closedStarts(v: List<Pair<Float, Float>>): List<List<Pt>> {
-        val out = ArrayList<List<Pt>>()
-        for (s in v.indices) {
-            val seq = (0..v.size).map { k -> v[(s + k) % v.size] }.map { Pt(it.first, it.second) }
-            out.add(seq)
-            out.add(seq.reversed())
-        }
-        return out
-    }
-
     /** Scales a shape into the unit square. */
     private fun fit(p: List<Pt>): List<Pt> {
         val b = DollarRecognizer.bounds(p)
@@ -216,13 +200,12 @@ object SpellTemplates {
     }
 
     /** Three loops drawn left to right, like a curling vine. */
-    fun coil(): List<Pt> {
-        val loops = 3
+    fun coil(loops: Int = 3, width: Double = 0.12, height: Double = 0.35): List<Pt> {
         val n = 40 * loops
         return (0..n).map { i ->
             val t = i.toDouble() / n
             val a = 2 * PI * loops * t
-            Pt((0.1 + 0.7 * t - 0.12 * sin(a)).toFloat(), (0.9 - 0.35 * (1 - cos(a))).toFloat())
+            Pt((0.1 + 0.7 * t - width * sin(a)).toFloat(), (0.9 - height * (1 - cos(a))).toFloat())
         }
     }
 

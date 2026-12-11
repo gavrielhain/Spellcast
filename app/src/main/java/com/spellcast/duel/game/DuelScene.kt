@@ -133,6 +133,7 @@ class DuelScene(
     private val comboFx = ComboVisuals(this)
     /** The equipped loadout: the only spells the recognizer listens for. */
     var activeSpells: List<Spell> = Spell.classic
+        set(v) { field = v; engine.playerSpells = v }
     /** The spell hint bar: expanded shows bigger shapes with names. */
     @Volatile var hintsExpanded = false
     /** Spells the player really owns (by level or boss); null = judge by level only. */
@@ -221,12 +222,15 @@ class DuelScene(
         if (engine.phase.value != Phase.FIGHT) return
         val minSize = dp(if (src == InputSource.AIR) 50f else 40f)
         if (points.size < 3) return
-        val r = SpellRecognizer.recognize(points, minSize, activeSpells)
+        val r = SpellRecognizer.recognize(points, minSize, activeSpells, air = src == InputSource.AIR)
         val last = points.last()
         if (r.spell == null) {
             onCastAttempt(null)
             stats.onAttempt(null)
             fizzle(last.x, last.y)
+            SpellRecognizer.fizzleHint(r, activeSpells)?.let { hint ->
+                fx.addText(w / 2f, h * 0.6f, hint, 0xFFFFD98A.toInt(), dp(19f), 1.7f, vy = -18f, pop = false)
+            }
         } else {
             onCastAttempt(r.spell)
             stats.onAttempt(r.spell)

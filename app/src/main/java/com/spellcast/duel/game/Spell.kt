@@ -81,7 +81,7 @@ enum class Spell(
         Element.AIR, Role.DEFENSE, Element.ARCANE,
     ),
     HEAL(
-        5, "ריפוי", "קו למעלה", 25f, 0f, 4f, 0f, 1,
+        5, "ריפוי", "קו אנכי", 25f, 0f, 4f, 0f, 1,
         0xFF5CFF9A.toInt(), 0xFFC8FFD8.toInt(),
         "משקם 16 נקודות חיים.",
         "שימושי אחרי מטח. לא חוסם כלום.",

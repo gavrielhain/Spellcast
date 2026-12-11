@@ -101,7 +101,7 @@ fun DailyMenuButton(profile: Profile, onClick: () -> Unit) {
 // ----------------------------------------------------------------------
 
 @Composable
-fun DailyScreen(profile: Profile, onBack: () -> Unit, onPlay: (ChallengeGoal) -> Unit) {
+fun DailyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> Unit)? = null, onPlay: (ChallengeGoal) -> Unit) {
     val day = today()
     LaunchedEffect(day) { AppGraph.repo.ensureDaily(day) }
     val c = profile.daily(day)
@@ -145,6 +145,16 @@ fun DailyScreen(profile: Profile, onBack: () -> Unit, onPlay: (ChallengeGoal) ->
                 }
                 VerticalSpace(16.dp)
                 if (!done && c != null) {
+                    val need = c.kind.needs
+                    if (need != null && need !in profile.equipped) {
+                        Text(
+                            "⚠ האתגר דורש את ${need.hebrewName} (${need.shapeName}) – הוא לא בערכה שלך. בחר ערכה שיש בה אותו:",
+                            color = Palette.ember, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                        )
+                        VerticalSpace(6.dp)
+                        LoadoutQuickSwitch(profile, onLoadout)
+                        VerticalSpace(10.dp)
+                    }
                     MagicButton(
                         "שחק עכשיו", color = Palette.ember,
                         sub = when (c.kind.goal) {

@@ -40,7 +40,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
+import com.spellcast.duel.data.PersonalShapes
 import com.spellcast.duel.data.Profile
+import com.spellcast.duel.recognition.SpellTemplates
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import com.spellcast.duel.fx.GameView
 import com.spellcast.duel.game.AiWizard
 import com.spellcast.duel.game.CastingSetup
@@ -73,6 +77,7 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
     var target by remember { mutableStateOf(initial ?: Spell.FIREBALL) }
     var dualLesson by remember { mutableStateOf(false) }
     var comboLesson by remember { mutableStateOf(false) }
+    var teach by remember { mutableStateOf(false) }
     var successes by remember { mutableIntStateOf(0) }
     var levelUp by remember { mutableStateOf<Int?>(null) }
     val award = { xp: Int ->
@@ -92,11 +97,16 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
                 successes++
                 award(if (step == 2) XP_DUAL_LESSON else XP_TRAINING)
             },
+            onTeach = { sp, pts -> scope.launch { AppGraph.repo.addCustomShape(sp, pts) } },
         )
     }
     scene.comboLesson = comboLesson
     scene.target = target
     scene.dualLesson = dualLesson
+    // Training can practice any unlocked spell (plus the selected one), not just the loadout.
+    scene.practiceSpells = profile.unlockedSpells.toSet()
+    val canTeach = !dualLesson && !comboLesson && target !in SpellTemplates.lineSpells
+    scene.teach = teach && canTeach
     KeepScreenOn()
     Box(Modifier.fillMaxSize().background(Palette.night)) {
         CastingCamera(casting)
@@ -152,8 +162,42 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
                 }
             }
         }
+        if (canTeach) {
+            val mine = profile.customShapes[target].orEmpty().size
+            Column(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 52.dp, start = 16.dp, end = 16.dp)
+                    .clip(RoundedCornerShape(14.dp)).background(Color(0x88000000)).padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (teach) "✍ מלמד: ${target.hebrewName}" else "✍ למד את הצורות שלי",
+                        color = if (teach) Palette.gold else Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                            .background(if (teach) Palette.gold.copy(alpha = 0.25f) else Color(0x33FFFFFF))
+                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); teach = !teach }
+                            .padding(horizontal = 10.dp, vertical = 6.dp).testTag("teachToggle"),
+                    )
+                    if (mine > 0) Text(
+                        "🗑 מחק", color = Palette.dim, fontSize = 13.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x33FFFFFF))
+                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); scope.launch { AppGraph.repo.clearCustomShapes(target) } }
+                            .padding(horizontal = 10.dp, vertical = 6.dp).testTag("teachClear"),
+                    )
+                }
+                if (teach || mine > 0) Text(
+                    when {
+                        mine >= PersonalShapes.MIN_PER_SPELL -> "✓ המשחק מכיר את הסגנון שלך (" + ltr("$mine/${PersonalShapes.MAX_PER_SPELL}") + ")" +
+                            if (teach) " · אפשר להוסיף עוד" else ""
+                        else -> "צייר את ${target.hebrewName} " + ltr("3–5") + " פעמים בסגנון שלך · נשמרו " + ltr("$mine/${PersonalShapes.MAX_PER_SPELL}")
+                    },
+                    color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center,
+                )
+            }
+        }
         Text(
-            if (comboLesson) "הצלחות: $successes  •  ${ltr("+$XP_TRAINING XP")} לכל שלב בשיעור"
+            if (teach && canTeach) "הציורים נשמרים ומשמשים לזיהוי בקרבות"
+            else if (comboLesson) "הצלחות: $successes  •  ${ltr("+$XP_TRAINING XP")} לכל שלב בשיעור"
             else if (dualLesson) "הצלחות: $successes  •  ${ltr("+$XP_DUAL_LESSON XP")} על הכישוף הכפול הראשון"
             else "הצלחות: $successes  •  ${ltr("+$XP_TRAINING XP")} לכל הצלחה",
             color = Palette.dim, fontSize = 13.sp,
@@ -222,8 +266,6 @@ internal fun duelScene(
     context: android.content.Context, engine: DuelEngine, ai: com.spellcast.duel.game.FoeBrain?, casting: CastingSetup,
     profile: Profile, nearby: NearbyDuel?, spellLevel: Int = profile.level,
     arena: com.spellcast.duel.game.Arena = profile.arena,
-    /** Boss fights: the classic spells are always on top of the loadout (bosses are built around them). */
-    bossFight: Boolean = false,
 ): DuelScene {
     val scope = kotlinx.coroutines.MainScope()
     return DuelScene(
@@ -234,7 +276,9 @@ internal fun duelScene(
         knownCombos = profile.discoveredCombos.toMutableSet()
         graphics = profile.graphics
         this.arena = arena
-        activeSpells = if (bossFight) (profile.equipped + Spell.classic).distinct() else profile.equipped
+        // Every mode fights with exactly the equipped loadout: the hint bar shows these seven and
+        // the recognizer only matches their shapes.
+        activeSpells = profile.equipped
         ownedSpells = profile.unlockedSpells.toSet()
         onComboPerformed = { c -> scope.launch { AppGraph.repo.recordCombo(c) } }
     }

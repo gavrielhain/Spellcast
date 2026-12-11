@@ -91,7 +91,11 @@ class OracleMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun startSpecial(): Boolean {
         if (stunned > 0f) { brain.nextSpecialIn(1f); return false }
-        val next = CHOICES.filter { it != prophecy }.random(GameRandom)
+        // Only prophesy spells the player has equipped (or an equipped spell of that element).
+        val have = engine.playerSpells
+        val pool = CHOICES.filter { c -> c in have || (c in ExpansionMech.BASIC && have.any { ExpansionMech.basicOf(it) == c }) }
+            .ifEmpty { have.filter { !it.isUltimate } }.ifEmpty { CHOICES }
+        val next = pool.filter { it != prophecy }.ifEmpty { pool }.random(GameRandom)
         prophecy = next
         brain.beginSpecial(BossBrain.Special.PROPHECY, 0.8f, null)
         brain.bark(listOf("אני רואה... ${next.hebrewName}.", "העתיד כתוב. הקשב.").random(GameRandom))

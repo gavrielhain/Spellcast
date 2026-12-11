@@ -1,5 +1,6 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.recognition.Precision
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -450,6 +451,7 @@ fun SettingsScreen(profile: Profile, onLoadout: () -> Unit = {}, onBack: () -> U
                     )
                     if (!modelOk) Text("מודל זיהוי היד חסר בגרסה הזו – ההטלה תהיה במגע בלבד.", color = Palette.red, fontSize = 13.sp)
                 }
+                PrecisionPanel(profile)
                 MagicButton("ספר הלחשים שלי", sub = "בחר את 7 הלחשים לקרב (עד 3 ערכות)", color = Palette.violet, height = 60.dp, onClick = onLoadout)
                 GraphicsQualityPanel(profile)
                 Panel(Modifier.fillMaxWidth()) {
@@ -462,6 +464,39 @@ fun SettingsScreen(profile: Profile, onLoadout: () -> Unit = {}, onBack: () -> U
                 VerticalSpace(20.dp)
             }
         }
+    }
+}
+
+/** "רמת דיוק": how strict spell recognition is. */
+@Composable
+internal fun PrecisionPanel(profile: Profile) {
+    val scope = rememberCoroutineScope()
+    Panel(Modifier.fillMaxWidth()) {
+        Text("רמת דיוק", color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        VerticalSpace(8.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (p in Precision.entries) {
+                val sel = profile.precision == p
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        .background(if (sel) Palette.violet.copy(alpha = 0.5f) else Color(0x33000000))
+                        .border(1.dp, if (sel) Palette.cyan else Palette.panelBorder, RoundedCornerShape(12.dp))
+                        .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); scope.launch { AppGraph.repo.setPrecision(p) } }
+                        .padding(vertical = 12.dp).testTag("precision_${p.name}"),
+                    contentAlignment = Alignment.Center,
+                ) { Text(p.hebrew, color = Palette.text, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal) }
+            }
+        }
+        VerticalSpace(8.dp)
+        Text(
+            when (profile.precision) {
+                Precision.EASY -> "סלחני: ציור בערך נכון מספיק. מומלץ לציור באוויר."
+                Precision.NORMAL -> "צריך לצייר את הצורה די ברור."
+                Precision.PRECISE -> "רק ציורים מדויקים עובדים – כמעט אין טעויות בזיהוי."
+            },
+            color = Palette.dim, fontSize = 13.sp,
+        )
+        Text("טיפ: באימון, בכפתור ✍ למד את הצורות שלי, אפשר ללמד את המשחק את הסגנון שלך.", color = Palette.dim, fontSize = 12.sp)
     }
 }
 

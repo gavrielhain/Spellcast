@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -400,7 +401,7 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                     Text("איך מנצחים", style = glowStyle(Palette.gold, 18).copy(textAlign = TextAlign.Start))
                     VerticalSpace(6.dp)
                     Text(boss.howTo, color = Palette.text, fontSize = 15.sp, lineHeight = 22.sp)
-                    val temp = Spell.classic.filter { it.unlockLevel in (profile.level + 1)..boss.spellLevel }
+                    val temp = profile.equipped.filter { it.isClassic && it.unlockLevel in (profile.level + 1)..boss.spellLevel }
                     if (temp.isNotEmpty()) {
                         VerticalSpace(8.dp)
                         Text(
@@ -436,7 +437,16 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                 }
                 VerticalSpace(12.dp)
                 LoadoutQuickSwitch(profile, onLoadout)
-                Text("בקרבות בוסים 7 הלחשים הקלאסיים תמיד זמינים בנוסף לערכה.", color = Palette.dim, fontSize = 12.sp,
+                val missing = boss.keySpells.filter { it !in profile.equipped }
+                if (missing.isNotEmpty()) {
+                    Text(
+                        "⚠ נגד הבוס הזה עוזר מאוד: " + missing.joinToString(", ") { "${it.hebrewName} (${it.shapeName})" } +
+                            (if (missing.size == 1) " – הוא לא בערכה שלך." else " – הם לא בערכה שלך."),
+                        color = Palette.ember, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("bossMissingSpells"),
+                    )
+                }
+                Text("בקרב משתמשים רק ב־7 הלחשים שבערכה.", color = Palette.dim, fontSize = 12.sp,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 VerticalSpace(18.dp)
                 if (hard) {
@@ -494,7 +504,7 @@ fun BossFightScreen(
         )
     }
     val brain = remember { BossBrain(engine, boss, difficulty) }
-    val scene = remember { duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, boss.spellLevel), arena = com.spellcast.duel.game.Arena.forBoss(boss), bossFight = true) }
+    val scene = remember { duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, boss.spellLevel), arena = com.spellcast.duel.game.Arena.forBoss(boss)) }
     scene.debug = profile.debug
     var paused by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {

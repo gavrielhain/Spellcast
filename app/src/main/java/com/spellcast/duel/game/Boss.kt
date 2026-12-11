@@ -438,6 +438,26 @@ enum class Boss(
     val parSeconds: Float get() = maxHp * PAR_SECONDS_PER_HP
 
     /** Shown when the player is struggling against this boss. */
+    /**
+     * Spells that help a lot against this boss (its "how to win" asks for them). Fights use only
+     * the equipped loadout, so the boss intro warns when they aren't equipped.
+     */
+    val keySpells: List<Spell> get() = when (this) {
+        FIRE_APPRENTICE, SHADOW_THIEF, PUPPETEER, SHADOW_LORD, SNOW_GIANT, ICE_QUEEN, FROZEN_KRAKEN, SAND_GUARDIAN,
+        MUMMY, LAVA_DEMON, FOREST_SPIRIT, ELECTRIC_JELLYFISH, CRAB_KING, LEVIATHAN, GRIFFIN, SKY_KING -> listOf(Spell.SHIELD)
+        ICE_WITCH, GIANT_SCORPION, GHOST_HUNTER, GHOST_PIRATE -> listOf(Spell.SHIELD, Spell.HEAL)
+        LIGHTNING_LORD -> listOf(Spell.SHIELD, Spell.VORTEX)
+        DRAGON, CHAOS_GOD, COSMIC_DEVOURER -> listOf(Spell.LIGHTNING, Spell.SHIELD)
+        VAMPIRE, ICE_GOLEM, ANCIENT_TREANT -> listOf(Spell.FIREBALL)
+        BAT_KING, SIREN -> listOf(Spell.LIGHTNING)
+        FROST_WOLF, NEWBORN_STAR -> listOf(Spell.SHIELD, Spell.ICE)
+        TIME_WIZARD, MAELSTROM, CHRONOMANCER -> listOf(Spell.ICE)
+        PHARAOH -> listOf(Spell.SHIELD, Spell.HEAL, Spell.ICE)
+        SPIDER_QUEEN -> listOf(Spell.FIREBALL, Spell.LIGHTNING)
+        ALCHEMIST -> listOf(Spell.HEAL)
+        else -> emptyList()
+    }
+
     val hint: String get() = when (this) {
         FIRE_APPRENTICE -> "רמז: צייר עיגול כשכדור האש קרוב אליך – ותקוף מיד אחרי שהוא נחסם."
         ICE_WITCH -> "רמז: אחרי מטח של שלושה חודים – רפא את עצמך ותקוף בזמן שהיא טוענת."

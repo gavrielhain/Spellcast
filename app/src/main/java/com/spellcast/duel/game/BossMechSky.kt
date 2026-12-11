@@ -53,7 +53,9 @@ class EngineerMech(b: BossBrain) : ExpansionMech(b) {
 
 /** 44. Three runes on his chest: hit him with each lit rune's spell in order to break his core. */
 class RuneGolemMech(b: BossBrain) : ExpansionMech(b) {
-    /** The rune sequence (basic attacks). */
+    /** No equipped spell has a basic element: any attack lights the rune. */
+    private var anyRune = false
+    /** The rune sequence (basic attacks the player has equipped). */
     var runes: List<Spell> = newRunes()
         private set
     /** How many runes are lit (solved) so far. */
@@ -71,10 +73,14 @@ class RuneGolemMech(b: BossBrain) : ExpansionMech(b) {
     override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 10f, 1.4f, ShotKind.RUNE) }
 
     private fun newRunes(): List<Spell> {
+        val have = engine.playerSpells
+        val pool = ExpansionMech.BASIC.filter { e -> have.any { ExpansionMech.basicOf(it) == e } }
+        anyRune = pool.isEmpty()
+        val choices = pool.ifEmpty { ExpansionMech.BASIC }
         val out = ArrayList<Spell>()
         while (out.size < 3) {
-            val s = ExpansionMech.BASIC.random(GameRandom)
-            if (out.lastOrNull() != s) out.add(s)
+            val s = choices.random(GameRandom)
+            if (choices.size == 1 || out.lastOrNull() != s) out.add(s)
         }
         return out
     }
@@ -98,7 +104,7 @@ class RuneGolemMech(b: BossBrain) : ExpansionMech(b) {
             brain.cue(BossBrain.Cue.WEAK_HIT, p.lane, damage * (STAGGER_K - 1f))
             return damage * STAGGER_K
         }
-        val e = ExpansionMech.basicOf(p)
+        val e = ExpansionMech.basicOf(p) ?: (if (anyRune) runes[step] else null)
         if (e == null) return damage * OTHER_K
         if (e != runes[step]) {
             if (step > 0) {

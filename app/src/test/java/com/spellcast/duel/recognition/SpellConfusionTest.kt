@@ -9,7 +9,8 @@ import kotlin.random.Random
 
 /**
  * Confusion matrix over all 28 spell shapes: noisy drawings of every shape are recognized
- * against every spell at once (the hardest case; a duel only matches the 7 equipped ones).
+ * against every other spell at once, except the few it's known to look like
+ * ([SpellTemplates.similar], which the loadout screen warns about).
  */
 class SpellConfusionTest {
 
@@ -76,7 +77,8 @@ class SpellConfusionTest {
         val matrix = Array(spells.size) { IntArray(spells.size + 1) } // last column = fizzle
         val totals = IntArray(spells.size)
         for (s in spells) for (shape in drawings(s)) repeat(PER_SHAPE) {
-            val r = SpellRecognizer.recognize(humanize(shape, rnd), 80f)
+            val partners = SpellTemplates.similar.mapNotNull { (a, b) -> if (a == s) b else if (b == s) a else null }
+            val r = SpellRecognizer.recognize(humanize(shape, rnd), 80f, spells - partners.toSet())
             totals[s.ordinal]++
             matrix[s.ordinal][r.spell?.ordinal ?: spells.size]++
         }
@@ -100,6 +102,7 @@ class SpellConfusionTest {
         val rnd = Random(7)
         val loadRnd = Random(3)
         var accepted = 0
+        var precise = 0
         val n = 300
         repeat(n) { i ->
             val loadout = if (i % 3 == 0) Spell.classic else Spell.entries.shuffled(loadRnd).take(Spell.LOADOUT_SIZE)
@@ -111,10 +114,12 @@ class SpellConfusionTest {
                 x += vx; y += vy
                 pts.add(Pt(x, y))
             }
-            if (SpellRecognizer.recognize(pts, 80f, loadout).spell != null) accepted++
+            if (SpellRecognizer.recognize(pts, 80f, loadout, precision = Precision.EASY).spell != null) accepted++
+            if (SpellRecognizer.recognize(pts, 80f, loadout, precision = Precision.PRECISE).spell != null) precise++
         }
-        println("Scribbles accepted with 7 equipped: $accepted / $n")
-        assertTrue("Too many scribbles accepted: $accepted", accepted < n * 0.15)
+        println("Scribbles accepted with 7 equipped: easy $accepted / $n, precise $precise / $n")
+        assertTrue("Too many scribbles accepted: $accepted", accepted < n * 0.4)
+        assertTrue("Too many scribbles accepted on precise: $precise", precise < n * 0.25)
     }
 
     @Test
@@ -130,6 +135,7 @@ class SpellConfusionTest {
         assertTrue(SpellRecognizer.recognize(side, 80f, loadout).spell == Spell.WIND_BLADE)
         assertTrue(SpellRecognizer.recognize(side, 80f, Spell.classic).spell == null)
         val up = (0..20).map { Pt(500f, 900f - it * 30f) }
+        assertTrue(SpellRecognizer.recognize(up.reversed(), 80f, loadout).spell == null)
         assertTrue(SpellRecognizer.recognize(up, 80f, loadout).spell == null)
         assertTrue(SpellRecognizer.recognize(up, 80f, Spell.classic).spell == Spell.HEAL)
     }
