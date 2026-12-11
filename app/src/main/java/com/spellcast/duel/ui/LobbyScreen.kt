@@ -64,7 +64,7 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
     val scene = remember { MenuScene(context) }
     val hello = NetMsg.Hello(
         profile.name, profile.robe, profile.glow, profile.level, NearbyDuel.PROTOCOL_VERSION,
-        profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id,
+        profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id, profile.spellPalette.encode(),
     )
 
     LaunchedEffect(starts) {

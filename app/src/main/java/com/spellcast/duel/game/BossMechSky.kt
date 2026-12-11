@@ -19,13 +19,13 @@ class EngineerMech(b: BossBrain) : ExpansionMech(b) {
     override fun startSpecial(): Boolean {
         if (aliveTargets >= 2) { brain.nextSpecialIn(4f); return false }
         brain.beginSpecial(BossBrain.Special.BUILD, 1.4f, "המהנדס בונה צריח – הרוס אותו לפני שהוא יורה!")
-        brain.bark(listOf("קצת ברגים, קצת קסם...", "המכונה שלי תעשה את העבודה.").random())
+        brain.bark(listOf("קצת ברגים, קצת קסם...", "המכונה שלי תעשה את העבודה.").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         spawnTarget(MechTarget.Kind.TURRET, TURRET_HP)?.age = -1f
-        brain.nextSpecialIn(10f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(10f + GameRandom.nextFloat() * 2f)
     }
 
     override fun update(dt: Float) {
@@ -41,7 +41,7 @@ class EngineerMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun onTargetDown(t: MechTarget) {
         pop("הצריח קרס!", 0xFFFFD070.toInt())
-        brain.bark(listOf("היי! זה לקח לי שעה!", "חלקי חילוף... אני צריך חלקי חילוף.").random())
+        brain.bark(listOf("היי! זה לקח לי שעה!", "חלקי חילוף... אני צריך חלקי חילוף.").random(GameRandom))
     }
 
     companion object {
@@ -73,7 +73,7 @@ class RuneGolemMech(b: BossBrain) : ExpansionMech(b) {
     private fun newRunes(): List<Spell> {
         val out = ArrayList<Spell>()
         while (out.size < 3) {
-            val s = ExpansionMech.BASIC.random()
+            val s = ExpansionMech.BASIC.random(GameRandom)
             if (out.lastOrNull() != s) out.add(s)
         }
         return out
@@ -82,13 +82,13 @@ class RuneGolemMech(b: BossBrain) : ExpansionMech(b) {
     override fun startSpecial(): Boolean {
         if (stagger > 0f) { brain.nextSpecialIn(2f); return false }
         brain.beginSpecial(BossBrain.Special.RUNE_SLAM, 1.5f, "הגולם מרים את אגרופי הרונות – הרם מגן!")
-        brain.bark(listOf("הרונות זועמות!", "ריסוק!").random())
+        brain.bark(listOf("הרונות זועמות!", "ריסוק!").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.cast(Spell.FIREBALL, SLAM_DAMAGE, 0.8f, ShotKind.RUNE, curve = 0f, mana = 22f)
-        brain.nextSpecialIn(12f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(12f + GameRandom.nextFloat() * 2f)
     }
 
     override fun update(dt: Float) { stagger = max(0f, stagger - dt) }
@@ -120,7 +120,7 @@ class RuneGolemMech(b: BossBrain) : ExpansionMech(b) {
         brain.cancelSpecial()
         brain.cue(BossBrain.Cue.DAZED)
         pop("הליבה נשברה!", 0xFF9AF0FF.toInt())
-        brain.bark(listOf("הליבה... סדוקה...", "אי-אפשר! הסדר הנכון!").random())
+        brain.bark(listOf("הליבה... סדוקה...", "אי-אפשר! הסדר הנכון!").random(GameRandom))
         return damage * RIGHT_K + CORE_DAMAGE
     }
 
@@ -149,7 +149,7 @@ class GriffinMech(b: BossBrain) : ExpansionMech(b) {
     override fun drawTime() = 0.5f
     override fun firstSpecial() = 8f
     override fun chooseAttack(): Spell? = if (hunting > 0f) null else Spell.FIREBALL
-    override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 8.5f, 1.05f, ShotKind.FEATHER, curve = (Random.nextFloat() - 0.5f) * 1.4f) }
+    override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 8.5f, 1.05f, ShotKind.FEATHER, curve = (GameRandom.nextFloat() - 0.5f) * 1.4f) }
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.SCREECH, 1.0f, "הגריפון צד – הלחש הבא שלך ייחטף! הטל פיתיון זול")
@@ -159,7 +159,7 @@ class GriffinMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         when (sp) {
-            BossBrain.Special.SCREECH -> { hunting = HUNT_TIME; brain.nextSpecialIn(HUNT_TIME + 7f + Random.nextFloat() * 2f) }
+            BossBrain.Special.SCREECH -> { hunting = HUNT_TIME; brain.nextSpecialIn(HUNT_TIME + 7f + GameRandom.nextFloat() * 2f) }
             BossBrain.Special.DIVE -> brain.cast(Spell.FIREBALL, DIVE_DAMAGE, 0.7f, ShotKind.FEATHER, curve = 0f, mana = 15f)
             else -> Unit
         }
@@ -182,7 +182,7 @@ class GriffinMech(b: BossBrain) : ExpansionMech(b) {
         engine.healFoe(heal)
         brain.cue(BossBrain.Cue.SNATCHED, p.lane, heal)
         pop("נחטף!", 0xFFFFE0A0.toInt())
-        brain.bark(listOf("טעים!", "קררא! עוד!").random())
+        brain.bark(listOf("טעים!", "קררא! עוד!").random(GameRandom))
         brain.later(0.6f) { dive() }
         return Outcome.MISS
     }
@@ -207,14 +207,14 @@ class AlchemistMech(b: BossBrain) : ExpansionMech(b) {
     override fun firstSpecial() = 10f
     override fun chooseAttack() = Spell.FIREBALL
     override fun fire(s: Spell) {
-        val p = brain.cast(Spell.FIREBALL, 11f, 1.5f, ShotKind.POTION, curve = (Random.nextFloat() - 0.5f) * 1.6f) ?: return
-        p.tag = Random.nextInt(3)
+        val p = brain.cast(Spell.FIREBALL, 11f, 1.5f, ShotKind.POTION, curve = (GameRandom.nextFloat() - 0.5f) * 1.6f) ?: return
+        p.tag = GameRandom.nextInt(3)
     }
 
     override fun startSpecial(): Boolean {
         drinkDamage = 0f
         brain.beginSpecial(BossBrain.Special.ELIXIR, DRINK_TIME, "האלכימאי שותה שיקוי ריפוי – פגע בו כדי לנפץ את הבקבוק!")
-        brain.bark(listOf("לחיים!", "רק לגימה קטנה...").random())
+        brain.bark(listOf("לחיים!", "רק לגימה קטנה...").random(GameRandom))
         return true
     }
 
@@ -222,7 +222,7 @@ class AlchemistMech(b: BossBrain) : ExpansionMech(b) {
         engine.healFoe(ELIXIR_HEAL)
         brain.cue(BossBrain.Cue.LIFESTEAL, 0f, ELIXIR_HEAL)
         brain.bark("אהה... הרבה יותר טוב.")
-        brain.nextSpecialIn(12f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(12f + GameRandom.nextFloat() * 2f)
     }
 
     override fun damageToBoss(p: Projectile, damage: Float): Float {
@@ -230,10 +230,10 @@ class AlchemistMech(b: BossBrain) : ExpansionMech(b) {
         drinkDamage += damage
         if (drinkDamage < SHATTER_AT) return damage
         brain.cancelSpecial()
-        brain.nextSpecialIn(12f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(12f + GameRandom.nextFloat() * 2f)
         brain.cue(BossBrain.Cue.SUCCESS, p.lane)
         pop("הבקבוק התנפץ!", 0xFF9AFF6A.toInt())
-        brain.bark(listOf("השיקוי שלי! אוי, זה צורב!", "לא! ניסיתי את זה שנה!").random())
+        brain.bark(listOf("השיקוי שלי! אוי, זה צורב!", "לא! ניסיתי את זה שנה!").random(GameRandom))
         return damage + SHATTER_DAMAGE
     }
 
@@ -266,7 +266,7 @@ class AlchemistMech(b: BossBrain) : ExpansionMech(b) {
 /** 47. Stands between two gates; only the open one lets spells through. The gates swap. */
 class GatekeeperMech(b: BossBrain) : ExpansionMech(b) {
     /** -1 = the left gate is open, 1 = the right one. */
-    var openSide = if (Random.nextBoolean()) 1f else -1f
+    var openSide = if (GameRandom.nextBoolean()) 1f else -1f
         private set
     override val freeAim get() = true
     override val defenseChance get() = 0.12f
@@ -277,14 +277,14 @@ class GatekeeperMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.GATE, 1.0f, "השערים מתחלפים! עבור לצד ה" + (if (openSide > 0f) "שמאלי" else "ימני"))
-        brain.bark(listOf("קליק. קלאק.", "הדלת הזאת? או אולי זאת?").random())
+        brain.bark(listOf("קליק. קלאק.", "הדלת הזאת? או אולי זאת?").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         openSide = -openSide
         brain.cue(BossBrain.Cue.PHASE, openSide, 0f)
-        brain.nextSpecialIn(6f + Random.nextFloat() * 2.5f)
+        brain.nextSpecialIn(6f + GameRandom.nextFloat() * 2.5f)
     }
 
     override fun onPlayerHit(p: Projectile): Outcome? {
@@ -296,7 +296,7 @@ class GatekeeperMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun bestLane(): Float = openSide
 
-    override fun reset() { super.reset(); openSide = if (Random.nextBoolean()) 1f else -1f }
+    override fun reset() { super.reset(); openSide = if (GameRandom.nextBoolean()) 1f else -1f }
 }
 
 /**
@@ -316,7 +316,7 @@ class SkyKingMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3)) {
         else -> 2.3f to 2.8f
     }
     override fun firstSpecial() = 999f
-    override fun chooseAttack(): Spell = if (stage == 3 && Random.nextFloat() < 0.35f) Spell.LIGHTNING else Spell.FIREBALL
+    override fun chooseAttack(): Spell = if (stage == 3 && GameRandom.nextFloat() < 0.35f) Spell.LIGHTNING else Spell.FIREBALL
     override fun fire(s: Spell) {
         if (s == Spell.LIGHTNING) brain.cast(Spell.LIGHTNING, 6.5f, 0.7f)
         else brain.cast(Spell.FIREBALL, 10.5f, 1.4f, ShotKind.KEY)
@@ -354,12 +354,12 @@ class SkyKingMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3)) {
         when (sp) {
             BossBrain.Special.DEBRIS -> {
                 brain.cast(Spell.FIREBALL, DEBRIS_DAMAGE, 0.9f, ShotKind.DEBRIS, curve = 0f, mana = 22f)
-                brain.nextSpecialIn(9f + Random.nextFloat() * 2f)
+                brain.nextSpecialIn(9f + GameRandom.nextFloat() * 2f)
             }
             BossBrain.Special.DECREE -> {
                 decreed?.let { engine.sealSpell(Side.ME, it, DECREE_TIME); brain.cue(BossBrain.Cue.SEALED) }
                 recent.clear()
-                brain.nextSpecialIn(DECREE_TIME + 5f + Random.nextFloat() * 2f)
+                brain.nextSpecialIn(DECREE_TIME + 5f + GameRandom.nextFloat() * 2f)
             }
             else -> Unit
         }

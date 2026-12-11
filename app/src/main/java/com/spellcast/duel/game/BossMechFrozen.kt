@@ -21,19 +21,19 @@ class SnowGiantMech(b: BossBrain) : BossMech(b) {
     override fun firstSpecial() = 10f
     override fun chooseAttack(): Spell? = if (v.stagger > 0f) null else Spell.FIREBALL
     override fun fire(s: Spell) {
-        brain.cast(Spell.FIREBALL, BOULDER_DAMAGE, BOULDER_TRAVEL, ShotKind.BOULDER, curve = (Random.nextFloat() - 0.5f) * 0.6f, mana = 20f)
+        brain.cast(Spell.FIREBALL, BOULDER_DAMAGE, BOULDER_TRAVEL, ShotKind.BOULDER, curve = (GameRandom.nextFloat() - 0.5f) * 0.6f, mana = 20f)
     }
 
     override fun startSpecial(): Boolean {
         if (v.stagger > 0f) { brain.specialWithin(v.stagger + 1f); return false }
         brain.beginSpecial(BossBrain.Special.AVALANCHE, AVALANCHE_CHARGE, "הענק מרים גוש שלג ענק! הרם מגן ברגע האחרון")
-        brain.bark(listOf("אני אקבור אותך בשלג!", "מפולת!", "הוֹ... הוֹ... הוֹוֹ!").random())
+        brain.bark(listOf("אני אקבור אותך בשלג!", "מפולת!", "הוֹ... הוֹ... הוֹוֹ!").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.cast(Spell.FIREBALL, AVALANCHE_DAMAGE, AVALANCHE_TRAVEL, ShotKind.AVALANCHE, curve = 0f, mana = 30f)
-        brain.nextSpecialIn(13f + Random.nextFloat() * 3f)
+        brain.nextSpecialIn(13f + GameRandom.nextFloat() * 3f)
     }
 
     override fun update(dt: Float) { v.stagger = max(0f, v.stagger - dt) }
@@ -49,7 +49,7 @@ class SnowGiantMech(b: BossBrain) : BossMech(b) {
             v.stagger = STAGGER_TIME
             brain.delayAttack(STAGGER_TIME + 0.6f)
             brain.cue(BossBrain.Cue.STAGGER)
-            brain.bark(listOf("אוּף! הראש שלי...", "איך... עשית את זה?").random())
+            brain.bark(listOf("אוּף! הראש שלי...", "איך... עשית את זה?").random(GameRandom))
         } else if (p.kind == ShotKind.AVALANCHE) {
             // Too early: the shield cracks and half of the snow gets through.
             val through = AVALANCHE_DAMAGE * brain.difficulty.damageK * EARLY_PIERCE
@@ -88,25 +88,25 @@ class StormSpiritMech(b: BossBrain) : BossMech(b) {
     override fun cadence() = if (gustLeft > 0f) 2.4f to 3.0f else 2.8f to 3.4f
     override fun drawTime() = 0.5f
     override fun firstSpecial() = 5f
-    override fun chooseAttack(): Spell = if (Random.nextFloat() < 0.4f) Spell.LIGHTNING else Spell.ICE
+    override fun chooseAttack(): Spell = if (GameRandom.nextFloat() < 0.4f) Spell.LIGHTNING else Spell.ICE
     override fun fire(s: Spell) {
         if (s == Spell.LIGHTNING) brain.cast(Spell.LIGHTNING, 6.5f, 0.65f)
         else brain.cast(Spell.ICE, 10f, 1.4f)
     }
 
     override fun startSpecial(): Boolean {
-        dir = if (Random.nextBoolean()) 1f else -1f
+        dir = if (GameRandom.nextBoolean()) 1f else -1f
         v.windComing = dir
         val text = if (dir < 0f) "הרוח נושבת שמאלה! צייר בצד ימין – או השתמש בברק המהיר"
         else "הרוח נושבת ימינה! צייר בצד שמאל – או השתמש בברק המהיר"
         brain.beginSpecial(BossBrain.Special.GUST, GUST_WARN, text)
-        brain.bark(listOf("הרוח שלי, לא שלך!", "עוף עם הרוח!", "שששש... שומע אותה?").random())
+        brain.bark(listOf("הרוח שלי, לא שלך!", "עוף עם הרוח!", "שששש... שומע אותה?").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
-        gustLeft = GUST_TIME + Random.nextFloat()
-        brain.nextSpecialIn(gustLeft + CALM_TIME + Random.nextFloat() * 1.5f)
+        gustLeft = GUST_TIME + GameRandom.nextFloat()
+        brain.nextSpecialIn(gustLeft + CALM_TIME + GameRandom.nextFloat() * 1.5f)
     }
 
     override fun update(dt: Float) {
@@ -163,7 +163,7 @@ class FrostWolfMech(b: BossBrain) : BossMech(b) {
     override fun releaseSpecial(sp: BossBrain.Special) {
         v.frenzy = FRENZY_TIME
         brain.bark("אווווווּ!")
-        brain.nextSpecialIn(14f + Random.nextFloat() * 3f)
+        brain.nextSpecialIn(14f + GameRandom.nextFloat() * 3f)
     }
 
     override fun update(dt: Float) {
@@ -198,7 +198,7 @@ class IceQueenMech(b: BossBrain) : BossMech(b) {
     override fun firstSpecial() = 8f
     override fun chooseAttack() = Spell.ICE
     override fun fire(s: Spell) {
-        if (Random.nextFloat() < 0.3f) {
+        if (GameRandom.nextFloat() < 0.3f) {
             for (i in 0 until 2) brain.later(i * 0.3f) { brain.cast(Spell.ICE, 4f, 1.4f, curve = (i - 0.5f) * 0.8f, mana = 8f) }
         } else brain.cast(Spell.ICE, 7f, 1.4f)
     }
@@ -213,13 +213,13 @@ class IceQueenMech(b: BossBrain) : BossMech(b) {
     override fun startSpecial(): Boolean {
         aiming = pickTarget()
         brain.beginSpecial(BossBrain.Special.SEAL, SEAL_CHARGE, "מלכת הקרח מכוונת אל ה${aiming.hebrewName} שלך! הרם מגן")
-        brain.bark(listOf("את זה – אתה לא צריך יותר.", "הכישוף הזה שלי עכשיו.", "קפא!").random())
+        brain.bark(listOf("את זה – אתה לא צריך יותר.", "הכישוף הזה שלי עכשיו.", "קפא!").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.cast(Spell.ICE, ORB_DAMAGE, ORB_TRAVEL, ShotKind.FROST_ORB, curve = 0f, mana = 25f)?.let { orbTargets[it.id] = aiming }
-        brain.nextSpecialIn(11f + Random.nextFloat() * 3f)
+        brain.nextSpecialIn(11f + GameRandom.nextFloat() * 3f)
     }
 
     /** The spell the orb being charged now is aimed at (shown on screen). */
@@ -258,13 +258,13 @@ class IceGolemMech(b: BossBrain) : BossMech(b) {
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.THAW, REGROW_CHARGE, "הגולם מקפיא את עצמו מחדש – פגע בו באש כדי לעצור!")
-        brain.bark(listOf("הקרח... מתחדש.", "אני... בלתי שביר.").random())
+        brain.bark(listOf("הקרח... מתחדש.", "אני... בלתי שביר.").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         engine.healFoe(REGROW_HEAL)
-        brain.nextSpecialIn(13f + Random.nextFloat() * 3f)
+        brain.nextSpecialIn(13f + GameRandom.nextFloat() * 3f)
     }
 
     override fun damageToBoss(p: Projectile, damage: Float): Float {
@@ -275,7 +275,7 @@ class IceGolemMech(b: BossBrain) : BossMech(b) {
         }
         if (brain.special == BossBrain.Special.THAW) {
             brain.cancelSpecial()
-            brain.nextSpecialIn(12f + Random.nextFloat() * 3f)
+            brain.nextSpecialIn(12f + GameRandom.nextFloat() * 3f)
             brain.cue(BossBrain.Cue.ARMOR_BROKEN, p.lane)
             brain.bark("לא! האש... ממיסה אותי!")
         }
@@ -371,13 +371,13 @@ class KrakenMech(b: BossBrain) : BossMech(b) {
     override fun startSpecial(): Boolean {
         if (stage == 1) return false
         brain.beginSpecial(BossBrain.Special.SLAM, 2f, "הקרקן מרים גל קפוא – הרם מגן!")
-        brain.bark(listOf("טבע בקרח!", "הים הקפוא בא אליך!").random())
+        brain.bark(listOf("טבע בקרח!", "הים הקפוא בא אליך!").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.cast(Spell.FIREBALL, WAVE_DAMAGE, 0.9f, ShotKind.AVALANCHE, curve = 0f, mana = 30f)
-        brain.nextSpecialIn(if (stage == 3) 10f else 12f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(if (stage == 3) 10f else 12f + GameRandom.nextFloat() * 2f)
     }
 
     override fun onPlayerHit(p: Projectile): Outcome? {
@@ -397,7 +397,7 @@ class KrakenMech(b: BossBrain) : BossMech(b) {
         if (!t.alive) {
             t.hp = 0f
             brain.cue(BossBrain.Cue.TENTACLE_DOWN, t.lane)
-            brain.bark(listOf("זרוע אחת פחות... יש לי עוד!", "ארררר!").random())
+            brain.bark(listOf("זרוע אחת פחות... יש לי עוד!", "ארררר!").random(GameRandom))
         } else brain.cue(BossBrain.Cue.TENTACLE_HIT, t.lane, dealt)
         return dealt
     }

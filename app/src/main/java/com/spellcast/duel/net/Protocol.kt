@@ -11,6 +11,8 @@ sealed class NetMsg {
     data class Hello(
         val name: String, val robe: Int, val glow: Int, val level: Int, val version: Int,
         val hat: Int = 0, val robeStyle: Int = 0, val staff: Int = 0,
+        /** The sender's spell colors ([com.spellcast.duel.game.SpellPalette.encode]). */
+        val colors: String = "",
     ) : NetMsg()
     /** Host -> guest: start (or restart) a duel; both run a countdown. */
     object Start : NetMsg()
@@ -36,6 +38,7 @@ sealed class NetMsg {
             is Hello -> {
                 o.writeByte(T_HELLO); o.writeUTF(name); o.writeByte(robe); o.writeByte(glow); o.writeByte(level); o.writeShort(version)
                 o.writeByte(hat); o.writeByte(robeStyle); o.writeByte(staff)
+                o.writeUTF(colors)
             }
             is Start -> o.writeByte(T_START)
             is Cast -> { o.writeByte(T_CAST); o.writeInt(projId); o.writeByte(spellId); o.writeByte(partnerId); o.writeLong(castTime); o.writeShort(comboCode) }
@@ -74,7 +77,8 @@ sealed class NetMsg {
                 T_HELLO -> {
                     val h = Hello(i.readUTF(), i.readUnsignedByte(), i.readUnsignedByte(), i.readUnsignedByte(), i.readUnsignedShort())
                     // Older versions send no gear.
-                    if (i.available() >= 3) h.copy(hat = i.readUnsignedByte(), robeStyle = i.readUnsignedByte(), staff = i.readUnsignedByte()) else h
+                    val g = if (i.available() >= 3) h.copy(hat = i.readUnsignedByte(), robeStyle = i.readUnsignedByte(), staff = i.readUnsignedByte()) else h
+                    if (i.available() >= 2) g.copy(colors = i.readUTF()) else g
                 }
                 T_START -> Start
                 T_CAST -> Cast(i.readInt(), i.readUnsignedByte(), i.readUnsignedByte(), i.readLong(), i.readUnsignedShort())

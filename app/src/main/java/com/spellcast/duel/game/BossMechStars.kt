@@ -29,7 +29,7 @@ class DevourerMech(b: BossBrain) : ExpansionMech(b) {
         hunger = min(1f, hunger + taken / MANA_PER_HUNGER + HUNGER_RISE * dt)
         if (hunger >= 1f && brain.special == null) {
             brain.beginSpecial(BossBrain.Special.STAR_BEAM, 1.8f, "בולע העולמות פולט קרן כוכבים – הרם מגן!")
-            brain.bark(listOf("הרעב... חייב לצאת!", "אכלתי מספיק. עכשיו – אתה!").random())
+            brain.bark(listOf("הרעב... חייב לצאת!", "אכלתי מספיק. עכשיו – אתה!").random(GameRandom))
         }
     }
 
@@ -91,10 +91,10 @@ class OracleMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun startSpecial(): Boolean {
         if (stunned > 0f) { brain.nextSpecialIn(1f); return false }
-        val next = CHOICES.filter { it != prophecy }.random()
+        val next = CHOICES.filter { it != prophecy }.random(GameRandom)
         prophecy = next
         brain.beginSpecial(BossBrain.Special.PROPHECY, 0.8f, null)
-        brain.bark(listOf("אני רואה... ${next.hebrewName}.", "העתיד כתוב. הקשב.").random())
+        brain.bark(listOf("אני רואה... ${next.hebrewName}.", "העתיד כתוב. הקשב.").random(GameRandom))
         return true
     }
 
@@ -109,7 +109,7 @@ class OracleMech(b: BossBrain) : ExpansionMech(b) {
             }
             BossBrain.Special.DOOM -> {
                 brain.cast(Spell.FIREBALL, DOOM_DAMAGE, 0.9f, ShotKind.DOOM, curve = 0f, mana = 0f)
-                brain.nextSpecialIn(9f + Random.nextFloat() * 2f)
+                brain.nextSpecialIn(9f + GameRandom.nextFloat() * 2f)
             }
             else -> Unit
         }
@@ -123,7 +123,7 @@ class OracleMech(b: BossBrain) : ExpansionMech(b) {
             window = 0f
             prophecy = null
             brain.cue(BossBrain.Cue.FAILED)
-            brain.bark(listOf("הנבואה לא התגשמה. האבדון כן.", "חבל. ראיתי שזה יקרה.").random())
+            brain.bark(listOf("הנבואה לא התגשמה. האבדון כן.", "חבל. ראיתי שזה יקרה.").random(GameRandom))
             brain.beginSpecial(BossBrain.Special.DOOM, 1.3f, "קללת האבדון – הרם מגן!")
         }
     }
@@ -139,8 +139,8 @@ class OracleMech(b: BossBrain) : ExpansionMech(b) {
         engine.damageBoss(PROPHECY_DAMAGE)
         brain.cue(BossBrain.Cue.SUCCESS, 0f, PROPHECY_DAMAGE)
         pop("הנבואה התגשמה – נגדה!", 0xFFC8D0FF.toInt())
-        brain.bark(listOf("לא... זה לא היה אמור לקרות כך!", "ראיתי... אבל לא הבנתי.").random())
-        brain.nextSpecialIn(10f + Random.nextFloat() * 2f)
+        brain.bark(listOf("לא... זה לא היה אמור לקרות כך!", "ראיתי... אבל לא הבנתי.").random(GameRandom))
+        brain.nextSpecialIn(10f + GameRandom.nextFloat() * 2f)
     }
 
     override fun counterSpell(): Spell? = if (window > 0f) prophecy else null
@@ -172,7 +172,7 @@ class DoppelgangerMech(b: BossBrain) : ExpansionMech(b) {
     override fun startSpecial(): Boolean {
         hits = 0
         brain.beginSpecial(BossBrain.Special.SWAP, SWAP_TIME, "הכפיל מנסה להחליף איתך גורל – פגע בו פעמיים מהר!")
-        brain.bark(listOf("החיים שלך... יתאימו לי.", "בוא נתחלף.").random())
+        brain.bark(listOf("החיים שלך... יתאימו לי.", "בוא נתחלף.").random(GameRandom))
         return true
     }
 
@@ -182,7 +182,7 @@ class DoppelgangerMech(b: BossBrain) : ExpansionMech(b) {
         engine.healFoe(stolen)
         brain.cue(BossBrain.Cue.DRAIN, 0f, stolen)
         pop("הכפיל גנב לך חיים!", 0xFFB0B0FF.toInt(), onMe = true)
-        brain.nextSpecialIn(11f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(11f + GameRandom.nextFloat() * 2f)
     }
 
     override fun damageToBoss(p: Projectile, damage: Float): Float {
@@ -190,10 +190,10 @@ class DoppelgangerMech(b: BossBrain) : ExpansionMech(b) {
             hits++
             if (hits >= 2) {
                 brain.cancelSpecial()
-                brain.nextSpecialIn(11f + Random.nextFloat() * 2f)
+                brain.nextSpecialIn(11f + GameRandom.nextFloat() * 2f)
                 brain.cue(BossBrain.Cue.SUCCESS, p.lane)
                 pop("הכפיל נעצר!", 0xFFE0E0FF.toInt())
-                brain.bark(listOf("לא! אני הוא אתה!", "הגורל שלך... נשאר שלך. לבינתיים.").random())
+                brain.bark(listOf("לא! אני הוא אתה!", "הגורל שלך... נשאר שלך. לבינתיים.").random(GameRandom))
             }
         }
         return damage
@@ -241,8 +241,8 @@ class ChronomancerMech(b: BossBrain) : ExpansionMech(b) {
         me.maxMana = baseMax * AGED_K
         me.mana = min(me.mana, me.maxMana)
         brain.warn("מאגר המאנה שלך התכווץ! חוד קרח יקפיא את השעון", 2.5f)
-        brain.bark(listOf("תק. תק. תק. הזמן שלך אוזל.", "כמה שנים עברו? אולי מאה?").random())
-        brain.nextSpecialIn(12f + Random.nextFloat() * 2f)
+        brain.bark(listOf("תק. תק. תק. הזמן שלך אוזל.", "כמה שנים עברו? אולי מאה?").random(GameRandom))
+        brain.nextSpecialIn(12f + GameRandom.nextFloat() * 2f)
     }
 
     private fun restore() {
@@ -293,7 +293,7 @@ class NewbornStarMech(b: BossBrain) : ExpansionMech(b) {
         heat = min(1f, heat + HEAT_RISE * dt)
         if (heat >= 1f && brain.special == null) {
             brain.beginSpecial(BossBrain.Special.SUPERNOVA, 1.6f, "הכוכב עומד להתפוצץ – הרם מגן!")
-            brain.bark(listOf("אני... זוהר... מדי!", "ראה את אור הבריאה!").random())
+            brain.bark(listOf("אני... זוהר... מדי!", "ראה את אור הבריאה!").random(GameRandom))
         }
     }
 
@@ -350,12 +350,12 @@ class VoidMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3, P4, P5)) {
     override fun drawTime() = if (stage == 5) 0.45f else 0.6f
     override fun firstSpecial() = 999f
     override fun chooseAttack(): Spell = when {
-        stage >= 4 && Random.nextFloat() < 0.3f -> Spell.LIGHTNING
+        stage >= 4 && GameRandom.nextFloat() < 0.3f -> Spell.LIGHTNING
         else -> Spell.FIREBALL
     }
     override fun fire(s: Spell) {
-        if (s == Spell.LIGHTNING) brain.cast(Spell.LIGHTNING, 6.5f, 0.7f, lane = brain.randomLane())
-        else brain.cast(Spell.FIREBALL, if (stage == 5) 9f else 11f, 1.4f, ShotKind.VOID, lane = brain.randomLane())
+        if (s == Spell.LIGHTNING) brain.cast(Spell.LIGHTNING, 7f, 0.7f, lane = brain.randomLane())
+        else brain.cast(Spell.FIREBALL, if (stage == 5) 9.5f else 12f, 1.4f, ShotKind.VOID, lane = brain.randomLane())
     }
 
     override fun onPhase(n: Int) {
@@ -397,7 +397,7 @@ class VoidMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3, P4, P5)) {
         }
         4 -> {
             brain.beginSpecial(BossBrain.Special.VOID_PULL, PULL_CHARGE, "הריק מושך את הלחשים בחזרה – עצור את ההתקפות!")
-            brain.bark(listOf("בוא אליי...", "שום דבר לא בורח מהריק.").random())
+            brain.bark(listOf("בוא אליי...", "שום דבר לא בורח מהריק.").random(GameRandom))
             true
         }
         else -> false
@@ -418,7 +418,7 @@ class VoidMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3, P4, P5)) {
                 var n = 0
                 for (p in mine) if (engine.stealProjectile(p, 1.0f) != null) n++
                 if (n > 0) brain.cue(BossBrain.Cue.SPELLS_GRABBED, 0f, n.toFloat())
-                brain.nextSpecialIn(7f + Random.nextFloat() * 2f)
+                brain.nextSpecialIn(7f + GameRandom.nextFloat() * 2f)
             }
             else -> Unit
         }

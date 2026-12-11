@@ -82,7 +82,11 @@ enum class Fx {
 /** What an over-time tick came from (for its visuals). */
 enum class TickKind { FIRESTORM, BURN, PLASMA, POISON, SANCTUARY, DIVINE, DRAIN, BOSS, VENOM }
 
-class Wizard(var name: String, var robe: Int, var glow: Int, var level: Int, var gear: Gear = Gear.DEFAULT) {
+class Wizard(
+    var name: String, var robe: Int, var glow: Int, var level: Int, var gear: Gear = Gear.DEFAULT,
+    /** Custom spell colors (drawn for this wizard's spells). */
+    var palette: SpellPalette = SpellPalette.DEFAULT,
+) {
     /** Bosses have more HP than the usual 100. */
     var maxHp = DuelEngine.MAX_HP
     var hp = DuelEngine.MAX_HP
@@ -580,7 +584,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 val aimed = targetId >= 0 && projectiles.any { it.id == targetId }
                 val p = Projectile(
                     id, spell, side, 1f, if (aimed) SKULL_SHOT_TIME else duration,
-                    (Random.nextFloat() - 0.5f) * 1.2f, reflected = false,
+                    (GameRandom.nextFloat() - 0.5f) * 1.2f, reflected = false,
                     combo = if (named == Combo.SHATTER) named else null,
                     targetId = if (aimed) targetId else -1,
                 )
@@ -631,7 +635,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             val duration = shots.map { it.travelTime }.average().toFloat()
             val p = Projectile(
                 id, shots[0], side, DUAL_MULTIPLIER, duration,
-                (Random.nextFloat() - 0.5f) * 0.6f, reflected = false,
+                (GameRandom.nextFloat() - 0.5f) * 0.6f, reflected = false,
                 baseDamage = shots.sumOf { it.damage.toDouble() }.toFloat(),
                 combo = if (named == Combo.SHATTER) named else null,
                 comboK = Combo.DUAL_K,
@@ -701,7 +705,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 for (i in 0 until shots) schedule(0.6f + i * Spell.FAMILIAR_GAP) {
                     if (_phase.value == Phase.FIGHT && w.hp > 0f) {
                         val p = Projectile(spawnId(castId, (slot + i) % 8), Spell.FAMILIAR, side, 1f, Spell.FAMILIAR_TRAVEL,
-                            (Random.nextFloat() - 0.5f) * 1.4f, reflected = false, baseDamage = Spell.FAMILIAR.damage * k, kind = ShotKind.FAMILIAR)
+                            (GameRandom.nextFloat() - 0.5f) * 1.4f, reflected = false, baseDamage = Spell.FAMILIAR.damage * k, kind = ShotKind.FAMILIAR)
                         p.hidden = w.sandstorm > 0f
                         projectiles.add(p)
                     }
@@ -740,7 +744,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
      */
     fun bossCast(
         spell: Spell, damage: Float, travel: Float, kind: ShotKind = ShotKind.NORMAL,
-        curve: Float = (Random.nextFloat() - 0.5f) * 1.2f, lane: Float = 0f, mana: Float = spell.manaCost,
+        curve: Float = (GameRandom.nextFloat() - 0.5f) * 1.2f, lane: Float = 0f, mana: Float = spell.manaCost,
     ): Projectile? {
         if (_phase.value != Phase.FIGHT || paused || !foe.canCast) return null
         if (foe.mana < mana) return null
@@ -951,7 +955,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         }
         val other = side.other
         val target = wizard(other)
-        fun shoot(n: Int, spell: Spell, kind: ShotKind, damage: Float, travel: Float, curve: Float = (Random.nextFloat() - 0.5f) * 0.8f, partner: Spell? = null): Projectile {
+        fun shoot(n: Int, spell: Spell, kind: ShotKind, damage: Float, travel: Float, curve: Float = (GameRandom.nextFloat() - 0.5f) * 0.8f, partner: Spell? = null): Projectile {
             val p = Projectile(spawnId(castId, n), spell, side, 1f, travel, curve, reflected = false,
                 baseDamage = damage, combo = combo, comboK = k, kind = kind, partner = partner)
             projectiles.add(p)
@@ -984,7 +988,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 newestOwnMeteor(side)?.let { projectiles.remove(it) }
                 for (i in 0 until Combo.SHOWER_COUNT) {
                     schedule(i * Combo.SHOWER_GAP) {
-                        shoot(i, Spell.METEOR, ShotKind.SHOWER, Combo.SHOWER_DAMAGE * k, Combo.SHOWER_TRAVEL, curve = (Random.nextFloat() - 0.5f) * 1.6f)
+                        shoot(i, Spell.METEOR, ShotKind.SHOWER, Combo.SHOWER_DAMAGE * k, Combo.SHOWER_TRAVEL, curve = (GameRandom.nextFloat() - 0.5f) * 1.6f)
                     }
                 }
             }
@@ -1051,7 +1055,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val w = wizard(side)
         val other = side.other
         val target = wizard(other)
-        fun shoot(n: Int, spell: Spell, kind: ShotKind, damage: Float, travel: Float, curve: Float = (Random.nextFloat() - 0.5f) * 0.8f,
+        fun shoot(n: Int, spell: Spell, kind: ShotKind, damage: Float, travel: Float, curve: Float = (GameRandom.nextFloat() - 0.5f) * 0.8f,
                   partner: Spell? = null, hidden: Boolean = false): Projectile {
             val p = Projectile(spawnId(castId, 8 + n), spell, side, 1f, travel, curve, reflected = false,
                 baseDamage = damage, combo = combo, comboK = k, kind = kind, partner = partner)
@@ -1091,14 +1095,14 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         }
         fun cleanse() { if (w.cleanse()) events.add(GameEvent.Effect(Fx.CLEANSE, side)) }
         /** A shot "echoing" the combo's attack (generated combos). */
-        fun echo(fraction: Float, kind: ShotKind = ShotKind.ECHO, curve: Float = (Random.nextFloat() - 0.5f) * 0.8f): Projectile? {
+        fun echo(fraction: Float, kind: ShotKind = ShotKind.ECHO, curve: Float = (GameRandom.nextFloat() - 0.5f) * 0.8f): Projectile? {
             val atk = combo.attack ?: return null
             return shoot(0, atk, kind, Combo.echoDamage(atk, fraction) * k, echoTravel(atk), curve)
         }
         when (combo.recipe) {
             Combo.Recipe.AMBUSH -> {
                 // Blink carries the attack round to the side the foe isn't guarding.
-                val p = echo(Combo.AMBUSH_K, ShotKind.AMBUSH, curve = if (Random.nextBoolean()) 2.4f else -2.4f)
+                val p = echo(Combo.AMBUSH_K, ShotKind.AMBUSH, curve = if (GameRandom.nextBoolean()) 2.4f else -2.4f)
                 p?.lane = if (p != null && p.curve > 0f) 0.8f else -0.8f
             }
             Combo.Recipe.FUSION -> {

@@ -69,7 +69,7 @@ fun BossRushScreen(profile: Profile, short: Boolean, onExit: () -> Unit) {
     val boss = bosses[index]
     val engine = remember(run, index) {
         DuelEngine(
-            Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear),
+            Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear, profile.spellPalette),
             Wizard(boss.hebrewName, boss.robe, boss.glow, 10),
         ).also { it.me.hp = carriedHp; it.me.ghostHp = carriedHp }
     }

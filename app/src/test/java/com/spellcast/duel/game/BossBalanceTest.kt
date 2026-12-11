@@ -13,9 +13,12 @@ import kotlin.random.Random
  * dragon, aims at skulls) and heals when low.
  */
 class BossBalanceTest {
+    @org.junit.After fun resetRandom() { GameRandom.source = Random.Default }
+
     data class Result(val won: Boolean, val seconds: Float)
 
     private fun fight(boss: Boss, seed: Int, skill: Float = 1f, difficulty: BossDifficulty = BossDifficulty.NORMAL): Result {
+        GameRandom.source = Random(seed * 7919 + 1)
         val level = maxOf(4, boss.spellLevel)
         val engine = DuelEngine(Wizard("me", 0, 0, level), Wizard(boss.hebrewName, boss.robe, boss.glow, 10))
         val brain = BossBrain(engine, boss, difficulty)

@@ -76,7 +76,7 @@ enum class Upgrade(val hebrewName: String, val description: String, val icon: St
  * the sum of the living enemies), and this class decides who attacks, who gets hit, the waves,
  * the score and the upgrades.
  */
-class SurvivalDirector(val engine: DuelEngine, private val rnd: Random = Random.Default) : FoeBrain, BossRules {
+class SurvivalDirector(val engine: DuelEngine, private val rnd: Random = GameRandom) : FoeBrain, BossRules {
     enum class State { INTRO, FIGHT, CLEARED, CHOOSING }
 
     /** Moments the scene shows. */

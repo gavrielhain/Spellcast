@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onFirst
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.first
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -307,6 +308,23 @@ class UiFlowTest {
         waitText("30 ימים ברצף באתגר היומי", 3_000)
         runFrames(2)
         shot("wardrobe_locked")
+        // Spell colors: a preset, an earned effect and a locked one.
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("🎨 צבעי הלחשים"))
+        click("🎨 צבעי הלחשים")
+        waitText("צבעי הלחשים")
+        rule.onNodeWithTag("spellColor_FIREBALL").performClick()
+        waitText("צבעים מוכנים")
+        rule.onNodeWithTag("preset_כחול").performClick()
+        rule.onNodeWithTag("effect_GOLDEN").performClick() // The Void is beaten: open
+        rule.onNodeWithTag("effect_RAINBOW").performClick() // needs a 7-day streak
+        waitText("🔒 🌈 קשת: 7 ימים ברצף באתגר היומי")
+        runFrames(2)
+        shot("spell_colors")
+        kotlinx.coroutines.runBlocking {
+            val p = com.spellcast.duel.ui.AppGraph.repo.profile.first()
+            org.junit.Assert.assertEquals(com.spellcast.duel.game.ColorEffect.GOLDEN, p.spellPalette.effect(com.spellcast.duel.game.Spell.FIREBALL))
+        }
+        back()
         back()
         waitText("ארון הבגדים")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("דו־קרב מקומי"))

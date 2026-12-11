@@ -73,7 +73,7 @@ private fun worn(g: Gear, slot: GearSlot) = when (slot) {
  * on in the preview and shows what unlocks it.
  */
 @Composable
-fun WardrobeScreen(profile: Profile, onBack: () -> Unit) {
+fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(GearSlot.HAT) }
     var trying by remember { mutableStateOf<GearItem?>(null) }
@@ -85,6 +85,15 @@ fun WardrobeScreen(profile: Profile, onBack: () -> Unit) {
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader("ארון הבגדים", onBack)
+            if (onColors != null) {
+                MagicButton(
+                    "🎨 צבעי הלחשים", color = Palette.cyan, height = 52.dp,
+                    sub = if (profile.spellLooks.looks.isEmpty()) "צבע משלך לכל לחש" else "לחשים בצבע משלך: " + ltr("${profile.spellLooks.looks.size}"),
+                    modifier = Modifier.padding(horizontal = 16.dp).testTag("colorsButton"),
+                    onClick = onColors,
+                )
+                VerticalSpace(6.dp)
+            }
             // The preview.
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(

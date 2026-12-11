@@ -27,13 +27,13 @@ class SandGuardianMech(b: BossBrain) : BossMech(b) {
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.SANDSTORM, 1.5f, "סופת חול מתקרבת! הלחשים שלו ייראו רק כשהם קרובים")
-        brain.bark(listOf("החול רואה הכול. אתה – כלום.", "הסופה היא הבית שלי.").random())
+        brain.bark(listOf("החול רואה הכול. אתה – כלום.", "הסופה היא הבית שלי.").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         stormLeft = STORM_TIME
-        brain.nextSpecialIn(STORM_TIME + 5f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(STORM_TIME + 5f + GameRandom.nextFloat() * 2f)
     }
 
     override fun update(dt: Float) {
@@ -63,7 +63,7 @@ class MirrorDemonMech(b: BossBrain) : BossMech(b) {
     private var memory = 1
     private var lastId = -1
     override fun cadence() = 2.6f to 3.2f
-    override fun chooseAttack(): Spell = listOf(Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING).random()
+    override fun chooseAttack(): Spell = listOf(Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING).random(GameRandom)
     override fun fire(s: Spell) = when (s) {
         Spell.LIGHTNING -> { brain.cast(s, 5.5f, 0.65f); Unit }
         Spell.ICE -> { brain.cast(s, 7.5f, 1.4f); Unit }
@@ -109,7 +109,7 @@ class TimeWizardMech(b: BossBrain) : BossMech(b) {
     override val defenseChance get() = 0.15f
     override fun cadence() = 2.2f to 2.8f
     override fun firstSpecial() = 9f
-    override fun chooseAttack(): Spell = if (Random.nextFloat() < 0.4f) Spell.LIGHTNING else Spell.FIREBALL
+    override fun chooseAttack(): Spell = if (GameRandom.nextFloat() < 0.4f) Spell.LIGHTNING else Spell.FIREBALL
     override fun fire(s: Spell) {
         if (s == Spell.LIGHTNING) brain.cast(Spell.LIGHTNING, 7f, 0.65f) else brain.cast(Spell.FIREBALL, 11f, 1.3f)
     }
@@ -130,12 +130,12 @@ class TimeWizardMech(b: BossBrain) : BossMech(b) {
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.REWIND, REWIND_CHARGE, "מכשף הזמן מסובב את השעון לאחור! פגע בו בחוד קרח כדי לעצור")
-        brain.bark(listOf("טיק... טק... לאחור!", "מה שקרה – לא קרה.", "הזמן הוא הצעצוע שלי.").random())
+        brain.bark(listOf("טיק... טק... לאחור!", "מה שקרה – לא קרה.", "הזמן הוא הצעצוע שלי.").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
-        brain.nextSpecialIn(10f + Random.nextFloat() * 3f)
+        brain.nextSpecialIn(10f + GameRandom.nextFloat() * 3f)
         if (v.chill > 0f) { brain.cue(BossBrain.Cue.REWIND_BROKEN); return }
         val back = hpAgo(REWIND_SECONDS) - foe.hp
         if (back > 0.5f) {
@@ -149,7 +149,7 @@ class TimeWizardMech(b: BossBrain) : BossMech(b) {
         v.chill = CHILL_TIME
         if (brain.special == BossBrain.Special.REWIND) {
             brain.cancelSpecial()
-            brain.nextSpecialIn(11f + Random.nextFloat() * 3f)
+            brain.nextSpecialIn(11f + GameRandom.nextFloat() * 3f)
             brain.cue(BossBrain.Cue.REWIND_BROKEN, p.lane)
             brain.bark("השעון... קפא?!")
         }
@@ -187,7 +187,7 @@ class MummyMech(b: BossBrain) : BossMech(b) {
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.cast(Spell.FIREBALL, 5f, 1.1f, ShotKind.SAND, curve = 0f, mana = 15f)?.let { wraps.add(it.id) }
-        brain.nextSpecialIn(12f + Random.nextFloat() * 3f)
+        brain.nextSpecialIn(12f + GameRandom.nextFloat() * 3f)
     }
 
     override fun onPlayerDamaged(p: Projectile, damage: Float, outcome: Outcome) {
@@ -232,7 +232,7 @@ class ScorpionMech(b: BossBrain) : BossMech(b) {
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.cast(Spell.FIREBALL, STING_DAMAGE, 0.9f, ShotKind.STINGER, curve = 0f, mana = 20f)
-        brain.nextSpecialIn(9f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(9f + GameRandom.nextFloat() * 2f)
     }
 
     override fun onPlayerDamaged(p: Projectile, damage: Float, outcome: Outcome) {
@@ -316,11 +316,11 @@ class PharaohMech(b: BossBrain) : BossMech(b) {
             stage == 2 -> brain.beginSpecial(BossBrain.Special.STING, 1.2f, "עקרב זהב מזנק – הרם מגן!")
             stage == 3 && nextIsSlow -> {
                 brain.beginSpecial(BossBrain.Special.TIME_SLOW, 1.6f, "פרעה עוצר את הזמן שלך! חוד קרח ישבור את הכישוף")
-                brain.bark(listOf("הזמן שלך... שלי.", "לאט... לאט יותר...").random())
+                brain.bark(listOf("הזמן שלך... שלי.", "לאט... לאט יותר...").random(GameRandom))
             }
             else -> {
                 brain.beginSpecial(BossBrain.Special.SUNBEAM, 2f, "פרעה מזמן את קרן השמש – הרם מגן!")
-                brain.bark(listOf("רא, תן לי את אורך!", "השמש עונה לי!").random())
+                brain.bark(listOf("רא, תן לי את אורך!", "השמש עונה לי!").random(GameRandom))
             }
         }
         return true
@@ -330,7 +330,7 @@ class PharaohMech(b: BossBrain) : BossMech(b) {
         when (sp) {
             BossBrain.Special.STING -> {
                 brain.cast(Spell.FIREBALL, ScorpionMech.STING_DAMAGE, 0.9f, ShotKind.STINGER, curve = 0f, mana = 20f)
-                brain.nextSpecialIn(9f + Random.nextFloat() * 2f)
+                brain.nextSpecialIn(9f + GameRandom.nextFloat() * 2f)
             }
             BossBrain.Special.TIME_SLOW -> {
                 slowLeft = SLOW_TIME
@@ -341,7 +341,7 @@ class PharaohMech(b: BossBrain) : BossMech(b) {
             else -> {
                 brain.cast(Spell.FIREBALL, SUNBEAM_DAMAGE, 0.5f, ShotKind.SUNBEAM, curve = 0f, mana = 30f)
                 nextIsSlow = true
-                brain.nextSpecialIn(if (stage == 3) 6f else 11f + Random.nextFloat() * 2f)
+                brain.nextSpecialIn(if (stage == 3) 6f else 11f + GameRandom.nextFloat() * 2f)
             }
         }
     }

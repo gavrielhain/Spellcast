@@ -20,13 +20,13 @@ class DryadMech(b: BossBrain) : ExpansionMech(b) {
     override fun startSpecial(): Boolean {
         if (aliveTargets >= 2) { brain.nextSpecialIn(4f); return false }
         brain.beginSpecial(BossBrain.Special.BLOOM, 1.1f, "הדריאדה מצמיחה פרח מרפא – צייר לחש מעל הפרח!")
-        brain.bark(listOf("פרחו, יקיריי!", "היער מרפא את שלו.").random())
+        brain.bark(listOf("פרחו, יקיריי!", "היער מרפא את שלו.").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         spawnTarget(MechTarget.Kind.FLOWER, FLOWER_HP)
-        brain.nextSpecialIn(13f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(13f + GameRandom.nextFloat() * 2f)
     }
 
     override fun update(dt: Float) {
@@ -47,7 +47,7 @@ class DryadMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun onTargetDown(t: MechTarget) {
         pop("הפרח נקטף!", 0xFFB8FF9A.toInt())
-        brain.bark(listOf("לא! הפרח שלי!", "עוד יצמחו אחרים.").random())
+        brain.bark(listOf("לא! הפרח שלי!", "עוד יצמחו אחרים.").random(GameRandom))
     }
 
     override fun counterSpell(): Spell? = null
@@ -70,17 +70,17 @@ class GhostHunterMech(b: BossBrain) : ExpansionMech(b) {
     override fun drawTime() = 0.5f
     override fun firstSpecial() = 11f
     override fun chooseAttack() = Spell.FIREBALL
-    override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 10.5f, 1.1f, ShotKind.ARROW, curve = (Random.nextFloat() - 0.5f) * 0.6f) }
+    override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 10.5f, 1.1f, ShotKind.ARROW, curve = (GameRandom.nextFloat() - 0.5f) * 0.6f) }
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.HUNT, 1.6f, "הצייד מכוון את חץ הציד – הרם מגן!")
-        brain.bark(listOf(if (marks > 0) "סימנתי אותך. עכשיו – הציד." else "חץ אחד. מטרה אחת.", "אל תזוז...").random())
+        brain.bark(listOf(if (marks > 0) "סימנתי אותך. עכשיו – הציד." else "חץ אחד. מטרה אחת.", "אל תזוז...").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.cast(Spell.FIREBALL, HUNT_BASE + HUNT_PER_MARK * marks, 0.75f, ShotKind.ARROW, curve = 0f, mana = 20f)
-        brain.nextSpecialIn(12f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(12f + GameRandom.nextFloat() * 2f)
     }
 
     override fun onPlayerDamaged(p: Projectile, damage: Float, outcome: Outcome) {
@@ -131,13 +131,13 @@ class SpiderQueenMech(b: BossBrain) : ExpansionMech(b) {
     override fun startSpecial(): Boolean {
         if (aliveTargets >= 2) { brain.nextSpecialIn(4f); return false }
         brain.beginSpecial(BossBrain.Special.BROOD, 1.0f, "המלכה מטילה ביצה – נפץ אותה לפני שהיא בוקעת!")
-        brain.bark(listOf("ילדיי, הגיע הזמן לאכול.", "עוד מעט יהיו לך חברים...").random())
+        brain.bark(listOf("ילדיי, הגיע הזמן לאכול.", "עוד מעט יהיו לך חברים...").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         spawnTarget(MechTarget.Kind.EGG, EGG_HP)
-        brain.nextSpecialIn(15f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(15f + GameRandom.nextFloat() * 2f)
     }
 
     override fun update(dt: Float) {
@@ -222,7 +222,7 @@ class ShamanMech(b: BossBrain) : ExpansionMech(b) {
     }
 
     override fun startSpecial(): Boolean {
-        val next = (ExpansionMech.BASIC - mask).random()
+        val next = (ExpansionMech.BASIC - mask).random(GameRandom)
         brain.beginSpecial(BossBrain.Special.MASK, 0.9f, "השמאן מחליף מסכה – ${maskName(next)}! " + ExpansionMech.spellCall(weakness(next)) + " שובר אותה")
         pending = next
         return true
@@ -232,8 +232,8 @@ class ShamanMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         mask = pending
-        brain.bark(listOf("האבות בחרו!", "פנים חדשות, כוח חדש.").random())
-        brain.nextSpecialIn(9f + Random.nextFloat() * 2f)
+        brain.bark(listOf("האבות בחרו!", "פנים חדשות, כוח חדש.").random(GameRandom))
+        brain.nextSpecialIn(9f + GameRandom.nextFloat() * 2f)
     }
 
     override fun damageToBoss(p: Projectile, damage: Float): Float {
@@ -354,7 +354,7 @@ class ForestSpiritMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3)) {
     }
     override fun drawTime() = if (stage == 3) 0.5f else 0.6f
     override fun firstSpecial() = 0.5f
-    override fun chooseAttack(): Spell = if (stage == 3 && Random.nextFloat() < 0.3f) Spell.LIGHTNING else Spell.FIREBALL
+    override fun chooseAttack(): Spell = if (stage == 3 && GameRandom.nextFloat() < 0.3f) Spell.LIGHTNING else Spell.FIREBALL
     override fun fire(s: Spell) {
         if (s == Spell.LIGHTNING) brain.cast(Spell.LIGHTNING, 6f, 0.7f)
         else brain.cast(Spell.FIREBALL, 10.5f, 1.4f, ShotKind.SPIRIT, lane = brain.randomLane())
@@ -384,7 +384,7 @@ class ForestSpiritMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3)) {
         }
         else -> {
             brain.beginSpecial(BossBrain.Special.SOUL_STORM, 1.6f, "סערת נשמות – הרם מגן!")
-            brain.bark(listOf("הרוחות צועקות!", "שמע את קולות היער!").random())
+            brain.bark(listOf("הרוחות צועקות!", "שמע את קולות היער!").random(GameRandom))
             true
         }
     }
@@ -392,10 +392,10 @@ class ForestSpiritMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3)) {
     override fun releaseSpecial(sp: BossBrain.Special) {
         when (sp) {
             BossBrain.Special.SPLIT -> { brain.split(3); brain.nextSpecialIn(13f) }
-            BossBrain.Special.BLOOM -> { spawnTarget(MechTarget.Kind.WISP, WISP_HP); brain.nextSpecialIn(9f + Random.nextFloat() * 2f) }
+            BossBrain.Special.BLOOM -> { spawnTarget(MechTarget.Kind.WISP, WISP_HP); brain.nextSpecialIn(9f + GameRandom.nextFloat() * 2f) }
             BossBrain.Special.SOUL_STORM -> {
                 brain.cast(Spell.FIREBALL, STORM_DAMAGE, 0.9f, ShotKind.SPIRIT, curve = 0f, mana = 25f)
-                brain.nextSpecialIn(9f + Random.nextFloat() * 2f)
+                brain.nextSpecialIn(9f + GameRandom.nextFloat() * 2f)
             }
             else -> Unit
         }

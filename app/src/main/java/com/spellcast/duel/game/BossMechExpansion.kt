@@ -56,7 +56,7 @@ abstract class ExpansionMech(b: BossBrain) : BossMech(b) {
     protected fun spawnTarget(kind: MechTarget.Kind, hp: Float, lanes: List<Float> = SIDE_LANES): MechTarget? {
         val free = lanes.filter { l -> targets.none { it.alive && abs(it.lane - l) < 0.1f } }
         if (free.isEmpty()) return null
-        val t = MechTarget(free[Random.nextInt(free.size)], hp * brain.difficulty.hpK.coerceAtMost(1.15f), kind)
+        val t = MechTarget(free[GameRandom.nextInt(free.size)], hp * brain.difficulty.hpK.coerceAtMost(1.15f), kind)
         targets.add(t)
         brain.cue(BossBrain.Cue.TARGET_SPAWN, t.lane)
         return t

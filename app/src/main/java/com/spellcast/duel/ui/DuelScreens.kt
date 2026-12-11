@@ -192,7 +192,7 @@ fun AiDuelScreen(profile: Profile, difficulty: Difficulty, onExit: () -> Unit) {
     casting.mode = profile.inputMode
     val engine = remember {
         DuelEngine(
-            Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear),
+            Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear, profile.spellPalette),
             Wizard(difficulty.wizardName, difficulty.robe, difficulty.glow, difficulty.level, difficulty.gear),
         )
     }
@@ -382,7 +382,8 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
             Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level),
             Wizard(p?.name ?: "יריב", com.spellcast.duel.data.WizardColors.allRobes.getOrElse(p?.robe ?: 2) { 0xFF9E1F3A.toInt() },
                 com.spellcast.duel.data.WizardColors.allGlows.getOrElse(p?.glow ?: 4) { 0xFFFF5C8A.toInt() }, p?.level ?: 1,
-                if (p != null) com.spellcast.duel.game.Gear.of(p.hat, p.robeStyle, p.staff) else com.spellcast.duel.game.Gear.DEFAULT),
+                if (p != null) com.spellcast.duel.game.Gear.of(p.hat, p.robeStyle, p.staff) else com.spellcast.duel.game.Gear.DEFAULT,
+                com.spellcast.duel.game.SpellPalette.decode(p?.colors)),
             NearbyBridge(nearby),
         )
     }

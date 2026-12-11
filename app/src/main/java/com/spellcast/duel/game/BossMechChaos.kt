@@ -24,14 +24,14 @@ class LavaDemonMech(b: BossBrain) : BossMech(b) {
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.ERUPTION, 1.6f, "הר הגעש מתפרץ – הרם מגן!")
-        brain.bark(listOf("ההר עונה לי!", "שחה בלבה, קוסם!", "בוער... הכול בוער!").random())
+        brain.bark(listOf("ההר עונה לי!", "שחה בלבה, קוסם!", "בוער... הכול בוער!").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.cast(Spell.FIREBALL, ERUPTION_DAMAGE, 0.8f, ShotKind.LAVA, curve = 0f, mana = 30f)
         v.heat = min(1f, v.heat + 0.2f)
-        brain.nextSpecialIn(12f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(12f + GameRandom.nextFloat() * 2f)
     }
 
     override fun update(dt: Float) {
@@ -117,13 +117,13 @@ class TwinsMech(b: BossBrain) : BossMech(b) {
     override fun startSpecial(): Boolean {
         if (!both) { brain.nextSpecialIn(3f); return false }
         brain.beginSpecial(BossBrain.Special.TWIN_STRIKE, 1.4f, "התאומים משלבים אש וקרח – הרם מגן!")
-        brain.bark(listOf("יחד!", "אש וקרח – כאחד!", "אחי, עכשיו!").random())
+        brain.bark(listOf("יחד!", "אש וקרח – כאחד!", "אחי, עכשיו!").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         if (both) brain.cast(Spell.FIREBALL, STRIKE_DAMAGE, 1.0f, ShotKind.TWIN, curve = 0f, mana = 30f)
-        brain.nextSpecialIn(13f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(13f + GameRandom.nextFloat() * 2f)
     }
 
     override fun update(dt: Float) {
@@ -175,7 +175,7 @@ class TwinsMech(b: BossBrain) : BossMech(b) {
         brain.figures.removeAll { it.lane == LANES[i] }
         brain.figures.add(BossFigure(LANES[i], true))
         brain.cue(BossBrain.Cue.TWIN_REVIVE, LANES[i], hp[i])
-        brain.bark(listOf("לא נפרדים כל כך מהר!", "קום, אחי!", "שנינו – או אף אחד!").random())
+        brain.bark(listOf("לא נפרדים כל כך מהר!", "קום, אחי!", "שנינו – או אף אחד!").random(GameRandom))
         brain.warn("${NAMES[i]} קם לתחייה! הבס את שניהם בהפרש של פחות מ־⁦10⁩ שניות", 2.8f)
     }
 
@@ -242,7 +242,7 @@ class MimicMech(b: BossBrain) : BossMech(b) {
         val k = if (echo) ECHO_K else 1f
         if (echo) {
             echo = false
-            brain.bark(listOf("גם אני יודע קומבו!", "תודה על השיעור!").random())
+            brain.bark(listOf("גם אני יודע קומבו!", "תודה על השיעור!").random(GameRandom))
         }
         copy(s, k)
         brain.cue(BossBrain.Cue.MIMIC_COPY, 0f, s.ordinal.toFloat())
@@ -306,20 +306,20 @@ class ProphetMech(b: BossBrain) : BossMech(b) {
     override val defenseChance get() = 0.12f
     override fun cadence() = if (hpFrac < 0.5f) 2.7f to 3.2f else 3.0f to 3.6f
     override fun firstSpecial() = 10f
-    override fun chooseAttack(): Spell = if (Random.nextFloat() < 0.35f) Spell.LIGHTNING else Spell.FIREBALL
+    override fun chooseAttack(): Spell = if (GameRandom.nextFloat() < 0.35f) Spell.LIGHTNING else Spell.FIREBALL
     override fun fire(s: Spell) {
         if (s == Spell.LIGHTNING) brain.cast(Spell.LIGHTNING, 6.5f, 0.65f) else brain.cast(Spell.FIREBALL, 10.5f, 1.35f)
     }
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.VISION, 1.8f, "העין השלישית נפקחת – הרם מגן!")
-        brain.bark(listOf("ראיתי את הרגע הזה לפני אלף שנה.", "העתיד שלך... קצר.").random())
+        brain.bark(listOf("ראיתי את הרגע הזה לפני אלף שנה.", "העתיד שלך... קצר.").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.cast(Spell.FIREBALL, VISION_DAMAGE, 0.6f, ShotKind.EYE, curve = 0f, mana = 30f)
-        brain.nextSpecialIn(12f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(12f + GameRandom.nextFloat() * 2f)
     }
 
     override fun onPlayerCast(spell: Spell, p: Projectile?, combo: Combo?) {
@@ -345,7 +345,7 @@ class ProphetMech(b: BossBrain) : BossMech(b) {
     override fun onPlayerHit(p: Projectile): Outcome? {
         if (!doomed.remove(p.id)) return null
         brain.cue(BossBrain.Cue.FORESEEN, p.lane, p.spell.ordinal.toFloat())
-        if (Random.nextFloat() < 0.4f) brain.bark(listOf("ידעתי.", "צפוי.", "ראיתי את זה בא.").random())
+        if (GameRandom.nextFloat() < 0.4f) brain.bark(listOf("ידעתי.", "צפוי.", "ראיתי את זה בא.").random(GameRandom))
         return Outcome.MISS
     }
 
@@ -368,13 +368,13 @@ class DeathKnightMech(b: BossBrain) : BossMech(b) {
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.DEATH_STRIKE, 1.6f, "אביר המוות מניף את החרמש – הרם מגן!")
-        brain.bark(listOf("המוות לא ממהר. אבל הוא תמיד מגיע.", "כרע ברך!").random())
+        brain.bark(listOf("המוות לא ממהר. אבל הוא תמיד מגיע.", "כרע ברך!").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.cast(Spell.FIREBALL, STRIKE_DAMAGE, 0.75f, ShotKind.SCYTHE, curve = 0f, mana = 30f)
-        brain.nextSpecialIn(11f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(11f + GameRandom.nextFloat() * 2f)
     }
 
     override fun update(dt: Float) { v.crack = max(0f, v.crack - dt) }
@@ -549,7 +549,7 @@ class ChaosGodMech(b: BossBrain) : BossMech(b) {
             1 -> when (move) {
                 Move.BREATH -> {
                     brain.beginSpecial(BossBrain.Special.BREATH, 1.5f, "אל הכאוס שואף אש – הרם מגן!")
-                    brain.bark(listOf("אש הדרקון – שלי עכשיו!", "בער!").random())
+                    brain.bark(listOf("אש הדרקון – שלי עכשיו!", "בער!").random(GameRandom))
                 }
                 Move.TAKEOFF -> {
                     brain.beginSpecial(BossBrain.Special.TAKEOFF, 1.3f, "הוא ממריא! באוויר רק ברק פוגע בו")
@@ -560,14 +560,14 @@ class ChaosGodMech(b: BossBrain) : BossMech(b) {
             2 -> brain.beginSpecial(BossBrain.Special.SPLIT, 0.9f, "הצללים מתפצלים שוב!")
             3 -> {
                 brain.beginSpecial(BossBrain.Special.SLAM, 2f, "גל של כאוס – הרם מגן!")
-                brain.bark(listOf("טבע!", "המצולות קוראות לך!").random())
+                brain.bark(listOf("טבע!", "המצולות קוראות לך!").random(GameRandom))
             }
             else -> if (nextIsSlow) {
                 brain.beginSpecial(BossBrain.Special.TIME_SLOW, 1.6f, "אל הכאוס עוצר את הזמן שלך! חוד קרח ישבור את הכישוף")
-                brain.bark(listOf("עצור.", "הזמן שלך נגמר.").random())
+                brain.bark(listOf("עצור.", "הזמן שלך נגמר.").random(GameRandom))
             } else {
                 brain.beginSpecial(BossBrain.Special.SUNBEAM, 1.8f, "קרן של אור וכאוס – הרם מגן!")
-                brain.bark(listOf("השמש, הירח והכוכבים – כולם שלי!", "היעלם באור!").random())
+                brain.bark(listOf("השמש, הירח והכוכבים – כולם שלי!", "היעלם באור!").random(GameRandom))
             }
         }
         return true
@@ -578,24 +578,24 @@ class ChaosGodMech(b: BossBrain) : BossMech(b) {
             BossBrain.Special.BREATH -> {
                 brain.cast(Spell.FIREBALL, BREATH_DAMAGE, 0.6f, ShotKind.BREATH, curve = 0f, mana = 30f)
                 move = Move.TAKEOFF
-                brain.nextSpecialIn(4f + Random.nextFloat())
+                brain.nextSpecialIn(4f + GameRandom.nextFloat())
             }
             BossBrain.Special.TAKEOFF -> {
                 air = true
                 move = Move.DIVE
-                brain.nextSpecialIn(6f + Random.nextFloat() * 1.5f)
+                brain.nextSpecialIn(6f + GameRandom.nextFloat() * 1.5f)
             }
             BossBrain.Special.DIVE -> {
                 brain.cast(Spell.FIREBALL, DIVE_DAMAGE, 0.8f, ShotKind.DIVE, curve = 0f, mana = 25f)
                 air = false
                 move = Move.BREATH
                 brain.later(0.8f) { if (stage == 1) brain.warn("הוא על הקרקע – תקוף עכשיו!", 2f) }
-                brain.nextSpecialIn(5f + Random.nextFloat())
+                brain.nextSpecialIn(5f + GameRandom.nextFloat())
             }
             BossBrain.Special.SPLIT -> { brain.split(3); brain.nextSpecialIn(14f) }
             BossBrain.Special.SLAM -> {
                 brain.cast(Spell.FIREBALL, WAVE_DAMAGE, 0.9f, ShotKind.AVALANCHE, curve = 0f, mana = 30f)
-                brain.nextSpecialIn(11f + Random.nextFloat() * 2f)
+                brain.nextSpecialIn(11f + GameRandom.nextFloat() * 2f)
             }
             BossBrain.Special.TIME_SLOW -> {
                 slowLeft = SLOW_TIME

@@ -123,6 +123,36 @@ class SnapshotTest {
     }
 
     @Test
+    fun customColorMoments() {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val me = SpellPalette.DEFAULT.with(Spell.FIREBALL, SpellLook(0xFF2EE070.toInt())).with(Spell.ICE, SpellLook(null, ColorEffect.RAINBOW))
+        val foe = SpellPalette.DEFAULT.with(Spell.LIGHTNING, SpellLook(null, ColorEffect.GOLDEN)).with(Spell.FIREBALL, SpellLook(null, ColorEffect.SHADOW))
+        val engine = DuelEngine(
+            Wizard("גבריאל", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 30, palette = me),
+            Wizard("מורבק", Difficulty.HARD.robe, Difficulty.HARD.glow, 30, Difficulty.HARD.gear, foe),
+        )
+        val scene = DuelScene(context, engine, null, CastingSetup(null, InputMode.TOUCH), 30, false, {})
+        fun run(frames: Int) = repeat(frames) { scene.update(1f / 60f, w, h) }
+        fun shot(name: String) { canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR); scene.draw(canvas, w, h); save(bmp, name) }
+        run(220)
+        fun refill() { engine.me.mana = 100f; engine.foe.mana = 100f; engine.me.cooldowns.fill(0f); engine.foe.cooldowns.fill(0f) }
+        refill()
+        engine.castLocal(Spell.FIREBALL, true)
+        engine.castFoe(Spell.LIGHTNING)
+        run(16); shot("colors_1_green_fire_gold_lightning")
+        run(40); shot("colors_2_impacts")
+        refill()
+        engine.castLocal(Spell.ICE, true)
+        engine.castFoe(Spell.FIREBALL)
+        run(24); shot("colors_3_rainbow_ice_shadow_fire")
+        run(40); shot("colors_4_impacts")
+    }
+
+    @Test
     fun duelMoments() {
         val dm = context.resources.displayMetrics
         val w = dm.widthPixels

@@ -35,8 +35,9 @@ enum class Spell(
     val cooldown: Float,
     val travelTime: Float,
     val unlockLevel: Int,
-    val color: Int,
-    val glow: Int,
+    /** The spell's own colors; [color] and [glow] give the colors to draw with (custom ones too). */
+    val baseColor: Int,
+    val baseGlow: Int,
     val description: String,
     val counters: String,
     val element: Element,
@@ -246,6 +247,10 @@ enum class Spell(
 
     val isProjectile: Boolean get() = travelTime > 0f
     /** Ultimates need a lot of mana and can't go into a dual cast. */
+    /** The color to draw with: the palette of whoever is being drawn ([SpellColors.current]), or the spell's own. */
+    val color: Int get() = SpellColors.current?.color(this) ?: baseColor
+    val glow: Int get() = SpellColors.current?.glow(this) ?: baseGlow
+
     val isUltimate: Boolean get() = this == METEOR || this == NOVA
     /** One of the seven spells of the original game. */
     val isClassic: Boolean get() = id < CLASSIC_COUNT

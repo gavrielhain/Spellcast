@@ -83,7 +83,7 @@ object AiLines {
         ),
     )
 
-    fun pick(d: Difficulty, m: Moment): String = lines[d]?.get(m)?.random() ?: ""
+    fun pick(d: Difficulty, m: Moment): String = lines[d]?.get(m)?.random(GameRandom) ?: ""
 }
 
 /** Anything that controls the opponent in single player: the AI wizard or a boss. */
@@ -116,7 +116,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
 
     override fun say(m: AiLines.Moment, force: Boolean) {
         if (!force && lineCooldown > 0f) return
-        if (!force && Random.nextFloat() > 0.55f) return
+        if (!force && GameRandom.nextFloat() > 0.55f) return
         lineCooldown = 4f
         onLine?.invoke(AiLines.pick(difficulty, m))
     }
@@ -135,8 +135,8 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
             if (p.concealed) continue
             if (seen.add(p.id)) {
                 val chance = difficulty.defendChance * (if (p.spell == Spell.METEOR) 1.2f else 1f) * (if (blinded) 0.5f else 1f)
-                if (Random.nextFloat() < chance) {
-                    val react = (difficulty.reactMin + Random.nextFloat() * (difficulty.reactMax - difficulty.reactMin)) * (if (blinded) 2.2f else 1f)
+                if (GameRandom.nextFloat() < chance) {
+                    val react = (difficulty.reactMin + GameRandom.nextFloat() * (difficulty.reactMax - difficulty.reactMin)) * (if (blinded) 2.2f else 1f)
                     pendingDefense.add(react to p.id)
                 }
             }
@@ -162,7 +162,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
                     val partner = if (chain >= 3) null else if (chain == 2) tripleFinisher() else comboPartner(s)
                     if (partner != null) startDrawing(partner)
                     else if (chain >= 2) chain = 0
-                    else if (s.isProjectile && Random.nextFloat() < difficulty.comboChance) {
+                    else if (s.isProjectile && GameRandom.nextFloat() < difficulty.comboChance) {
                         // Chain a different attack inside the combo window.
                         chooseAttack(exclude = s)?.let { startDrawing(it) }
                         chain = 0
@@ -174,15 +174,15 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
 
         think -= dt
         if (think > 0f) return
-        think = difficulty.thinkMin + Random.nextFloat() * (difficulty.thinkMax - difficulty.thinkMin)
+        think = difficulty.thinkMin + GameRandom.nextFloat() * (difficulty.thinkMax - difficulty.thinkMin)
         chain = 0
         chooseAttack()?.let { startDrawing(it) }
     }
 
     private fun startDefense() {
         val canVortex = Spell.VORTEX in difficulty.spells && foe.mana >= Spell.VORTEX.manaCost &&
-            foe.cooldowns[Spell.VORTEX.id] <= 0f && Random.nextFloat() < 0.4f
-        val canWall = !canVortex && usable(Spell.STONE_WALL) && engine.incoming(Side.FOE).size >= 2 && Random.nextFloat() < 0.6f
+            foe.cooldowns[Spell.VORTEX.id] <= 0f && GameRandom.nextFloat() < 0.4f
+        val canWall = !canVortex && usable(Spell.STONE_WALL) && engine.incoming(Side.FOE).size >= 2 && GameRandom.nextFloat() < 0.6f
         val spell = when {
             canVortex -> Spell.VORTEX
             canWall -> Spell.STONE_WALL
@@ -227,7 +227,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
      * shield combos when spells are coming.
      */
     private fun comboPartner(first: Spell): Spell? {
-        if (Random.nextFloat() >= difficulty.namedComboChance) return null
+        if (GameRandom.nextFloat() >= difficulty.namedComboChance) return null
         val threatened = engine.incoming(Side.FOE).isNotEmpty()
         val options = ArrayList<Pair<Spell, Float>>()
         for (s in difficulty.spells) {
@@ -247,7 +247,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
 
     /** After a pair, a third spell that completes an unused legendary triple, or null. */
     private fun tripleFinisher(): Spell? {
-        if (Random.nextFloat() >= difficulty.tripleChance) return null
+        if (GameRandom.nextFloat() >= difficulty.tripleChance) return null
         val a = foe.prevSpell ?: return null
         val b = foe.lastSpell ?: return null
         for (c in Combo.triples) {
@@ -261,7 +261,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
     private fun weighted(options: List<Pair<Spell, Float>>): Spell? {
         if (options.isEmpty()) return null
         val total = options.sumOf { it.second.toDouble() }.toFloat()
-        var r = Random.nextFloat() * total
+        var r = GameRandom.nextFloat() * total
         for ((s, w) in options) {
             r -= w
             if (r <= 0f) return s
@@ -276,10 +276,10 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
     }
 
     private fun chooseAttack(exclude: Spell? = null): Spell? {
-        if (usable(Spell.METEOR) && Random.nextFloat() < 0.35f) return Spell.METEOR
-        if (foe.hp < 40f && usable(Spell.HEAL) && Random.nextFloat() < 0.5f) return Spell.HEAL
+        if (usable(Spell.METEOR) && GameRandom.nextFloat() < 0.35f) return Spell.METEOR
+        if (foe.hp < 40f && usable(Spell.HEAL) && GameRandom.nextFloat() < 0.5f) return Spell.HEAL
         // On hard, save mana for a meteor sometimes.
-        if (difficulty == Difficulty.HARD && exclude == null && foe.mana > 75f && Random.nextFloat() < 0.15f) return null
+        if (difficulty == Difficulty.HARD && exclude == null && foe.mana > 75f && GameRandom.nextFloat() < 0.15f) return null
         val options = ArrayList<Pair<Spell, Float>>()
         if (usable(Spell.FIREBALL) && exclude != Spell.FIREBALL) options.add(Spell.FIREBALL to 3f)
         if (usable(Spell.ICE) && exclude != Spell.ICE) options.add(Spell.ICE to (if (me.mana > 70f) 3f else 1.5f))
@@ -291,7 +291,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
         if (foe.hp < 60f && usable(Spell.BUBBLE) && foe.guard <= 0f) options.add(Spell.BUBBLE to 0.8f)
         if (options.isEmpty()) return null
         val total = options.sumOf { it.second.toDouble() }.toFloat()
-        var r = Random.nextFloat() * total
+        var r = GameRandom.nextFloat() * total
         for ((s, w) in options) {
             r -= w
             if (r <= 0f) return s

@@ -239,7 +239,7 @@ class BossBrain(
     /** A boss attack with this fight's damage multiplier. */
     fun cast(
         spell: Spell, damage: Float, travel: Float, kind: ShotKind = ShotKind.NORMAL,
-        curve: Float = (Random.nextFloat() - 0.5f) * 1.2f, lane: Float = 0f, mana: Float = spell.manaCost,
+        curve: Float = (GameRandom.nextFloat() - 0.5f) * 1.2f, lane: Float = 0f, mana: Float = spell.manaCost,
     ): Projectile? = engine.bossCast(spell, damage * difficulty.damageK, travel, kind, curve, lane, mana)
 
     /** Runs [action] after [delay] seconds (cleared on reset). */
@@ -285,7 +285,7 @@ class BossBrain(
             3 -> listOf(-1f, 0f, 1f)
             else -> listOf(0f)
         }
-        val real = Random.nextInt(lanes.size)
+        val real = GameRandom.nextInt(lanes.size)
         for ((i, l) in lanes.withIndex()) figures.add(BossFigure(l, i == real))
         cue(Cue.SPLIT)
     }
@@ -306,7 +306,7 @@ class BossBrain(
 
     override fun say(m: AiLines.Moment, force: Boolean) {
         if (!force && lineCooldown > 0f) return
-        if (!force && Random.nextFloat() > 0.5f) return
+        if (!force && GameRandom.nextFloat() > 0.5f) return
         lineCooldown = 4f
         onLine?.invoke(BossLines.pick(boss, m))
     }
@@ -402,7 +402,7 @@ class BossBrain(
         attackTimer -= dt
         if (attackTimer <= 0f) {
             val (lo, hi) = m?.cadence() ?: cadence()
-            attackTimer = (lo + Random.nextFloat() * (hi - lo)) * difficulty.cadenceK
+            attackTimer = (lo + GameRandom.nextFloat() * (hi - lo)) * difficulty.cadenceK
             val s = m?.chooseAttack() ?: chooseAttack()
             if (s != null) {
                 if (foe.mana >= s.manaCost) startDrawing(s)
@@ -440,8 +440,8 @@ class BossBrain(
     private fun chooseAttack(): Spell? = when (boss) {
         Boss.FIRE_APPRENTICE -> Spell.FIREBALL
         Boss.ICE_WITCH -> Spell.ICE
-        Boss.LIGHTNING_LORD -> if (Random.nextFloat() < 0.8f) Spell.LIGHTNING else Spell.FIREBALL
-        Boss.MIRROR_SPIRIT -> if (mirrored > 0f) null else if (Random.nextBoolean()) Spell.ICE else Spell.FIREBALL
+        Boss.LIGHTNING_LORD -> if (GameRandom.nextFloat() < 0.8f) Spell.LIGHTNING else Spell.FIREBALL
+        Boss.MIRROR_SPIRIT -> if (mirrored > 0f) null else if (GameRandom.nextBoolean()) Spell.ICE else Spell.FIREBALL
         else -> Spell.FIREBALL
     }
 
@@ -463,9 +463,9 @@ class BossBrain(
         when (boss) {
             Boss.FIRE_APPRENTICE -> cast(Spell.FIREBALL, 7f, 1.8f)
             Boss.ICE_WITCH -> {
-                if (Random.nextFloat() < 0.4f) {
+                if (GameRandom.nextFloat() < 0.4f) {
                     // A burst of three ice spikes.
-                    bark(listOf("שלושה חודים, שלושה חורפים!", "רקדו, רסיסים!").random())
+                    bark(listOf("שלושה חודים, שלושה חורפים!", "רקדו, רסיסים!").random(GameRandom))
                     for (i in 0 until 3) {
                         val curve = (i - 1) * 0.5f
                         queued.add(i * 0.3f to { cast(Spell.ICE, 3.5f, 1.5f, curve = curve, mana = 8f) })
@@ -489,7 +489,7 @@ class BossBrain(
         val sp: Special = when (boss) {
             Boss.LIGHTNING_LORD -> Special.BIG_STRIKE
             Boss.MIRROR_SPIRIT -> Special.MIRROR
-            Boss.NECROMANCER -> if (Random.nextFloat() < 0.55f || foe.hp > foe.maxHp * 0.85f) Special.MIRROR /* skulls */ else Special.HEAL
+            Boss.NECROMANCER -> if (GameRandom.nextFloat() < 0.55f || foe.hp > foe.maxHp * 0.85f) Special.MIRROR /* skulls */ else Special.HEAL
             Boss.DRAGON -> when {
                 dragonPhase == 2 && flying -> Special.DIVE
                 dragonPhase == 2 -> Special.TAKEOFF
@@ -500,7 +500,7 @@ class BossBrain(
         // The Necromancer reuses MIRROR as "summon skulls" (no charge needed).
         if (boss == Boss.NECROMANCER && sp == Special.MIRROR) {
             summonSkulls()
-            specialTimer = 5.5f + Random.nextFloat() * 2f
+            specialTimer = 5.5f + GameRandom.nextFloat() * 2f
             return false
         }
         val total = when (sp) {
@@ -514,9 +514,9 @@ class BossBrain(
         }
         if (sp == Special.HEAL) ritualHp = foe.hp
         when (sp) {
-            Special.BIG_STRIKE -> bark(listOf("השמיים, תנו לי כוח!", "הרגש את הסערה!").random())
+            Special.BIG_STRIKE -> bark(listOf("השמיים, תנו לי כוח!", "הרגש את הסערה!").random(GameRandom))
             Special.HEAL -> bark("נשמות, החזירו לי את כוחי...")
-            Special.BREATH -> bark(listOf("בער!", "האש העתיקה תאכל אותך!").random())
+            Special.BREATH -> bark(listOf("בער!", "האש העתיקה תאכל אותך!").random(GameRandom))
             Special.TAKEOFF -> bark("השמיים שייכים לי!")
             else -> Unit
         }
@@ -550,16 +550,16 @@ class BossBrain(
             }
             Special.MIRROR -> {
                 mirrored = MIRROR_TIME
-                bark(listOf("עכשיו – הכול חוזר.", "הבט בעצמך.").random())
-                specialTimer = MIRROR_TIME + 3.5f + Random.nextFloat() * 1.5f
+                bark(listOf("עכשיו – הכול חוזר.", "הבט בעצמך.").random(GameRandom))
+                specialTimer = MIRROR_TIME + 3.5f + GameRandom.nextFloat() * 1.5f
             }
             Special.HEAL -> {
                 engine.healFoe(NECRO_HEAL)
-                specialTimer = 3f + Random.nextFloat() * 2f
+                specialTimer = 3f + GameRandom.nextFloat() * 2f
             }
             Special.BREATH -> {
                 cast(Spell.FIREBALL, BREATH_DAMAGE, 0.6f, ShotKind.BREATH, curve = 0f, mana = 30f)
-                specialTimer = if (enraged) 6f + Random.nextFloat() * 1.5f else 9f + Random.nextFloat() * 2f
+                specialTimer = if (enraged) 6f + GameRandom.nextFloat() * 1.5f else 9f + GameRandom.nextFloat() * 2f
             }
             Special.DIVE -> {
                 cast(Spell.FIREBALL, DIVE_DAMAGE, 0.8f, ShotKind.DIVE, curve = 0f, mana = 25f)
@@ -569,7 +569,7 @@ class BossBrain(
             }
             Special.TAKEOFF -> {
                 flyTimer = 0f
-                specialTimer = 7f + Random.nextFloat() * 2f
+                specialTimer = 7f + GameRandom.nextFloat() * 2f
             }
             else -> Unit
         }
@@ -578,10 +578,10 @@ class BossBrain(
 
     private fun summonSkulls() {
         val n = if (foe.hp < foe.maxHp * 0.5f) 3 else 2
-        bark(listOf("קומו, גולגולות!", "העצמות רעבות.", "לכו אליו, ילדיי.").random())
+        bark(listOf("קומו, גולגולות!", "העצמות רעבות.", "לכו אליו, ילדיי.").random(GameRandom))
         warn("גולגולות! צייר לחש תוקף על גולגולת כדי לנפץ אותה", 2.2f)
         for (i in 0 until n) {
-            val curve = (i - (n - 1) / 2f) * 0.9f + (Random.nextFloat() - 0.5f) * 0.2f
+            val curve = (i - (n - 1) / 2f) * 0.9f + (GameRandom.nextFloat() - 0.5f) * 0.2f
             queued.add(i * 0.6f to { cast(Spell.FIREBALL, SKULL_DAMAGE, SKULL_TRAVEL, ShotKind.SKULL, curve, mana = 8f) })
         }
     }
@@ -641,7 +641,7 @@ class BossBrain(
         }) * (if (foe.steam > 0f) 0.5f else 1f)
         for (p in engine.incoming(Side.FOE)) {
             if (p.targetId >= 0 || !seen.add(p.id)) continue
-            if (Random.nextFloat() < chance) pendingDefense.add((0.35f + Random.nextFloat() * 0.35f) * (if (foe.steam > 0f) 2f else 1f) to p.id)
+            if (GameRandom.nextFloat() < chance) pendingDefense.add((0.35f + GameRandom.nextFloat() * 0.35f) * (if (foe.steam > 0f) 2f else 1f) to p.id)
         }
         val ready = pendingDefense.filter { it.first <= 0f }
         pendingDefense.replaceAll { (it.first - dt) to it.second }
@@ -649,7 +649,7 @@ class BossBrain(
             pendingDefense.remove(r)
             if (special != null) continue
             if (engine.incoming(Side.FOE).any { it.id == r.second } && foe.shield <= 0f && foe.vortex <= 0f) {
-                engine.bossDefend(if (boss == Boss.LIGHTNING_LORD && Random.nextFloat() < 0.3f) Spell.VORTEX else Spell.SHIELD)
+                engine.bossDefend(if (boss == Boss.LIGHTNING_LORD && GameRandom.nextFloat() < 0.3f) Spell.VORTEX else Spell.SHIELD)
             }
         }
     }

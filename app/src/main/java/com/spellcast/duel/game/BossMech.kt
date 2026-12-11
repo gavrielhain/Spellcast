@@ -149,7 +149,7 @@ class ShadowThiefMech(b: BossBrain) : BossMech(b) {
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.VANISH, 1.2f, "הגנב נעלם בעשן – מטח פגיונות בדרך!")
-        brain.bark(listOf("תפוס אותי אם תוכל!", "פוף!").random())
+        brain.bark(listOf("תפוס אותי אם תוכל!", "פוף!").random(GameRandom))
         brain.cue(BossBrain.Cue.VANISHED)
         return true
     }
@@ -158,7 +158,7 @@ class ShadowThiefMech(b: BossBrain) : BossMech(b) {
         for (i in 0 until 3) brain.later(i * 0.18f) {
             brain.cast(Spell.FIREBALL, DAGGER_DAMAGE * 0.8f, 1.0f, ShotKind.DAGGER, curve = (i - 1) * 0.7f, mana = 6f)
         }
-        brain.nextSpecialIn(11f + Random.nextFloat() * 3f)
+        brain.nextSpecialIn(11f + GameRandom.nextFloat() * 3f)
     }
 
     override fun update(dt: Float) {
@@ -188,19 +188,19 @@ class ShadowThiefMech(b: BossBrain) : BossMech(b) {
 class PuppeteerMech(b: BossBrain) : BossMech(b) {
     override fun cadence() = 2.3f to 2.9f
     override fun firstSpecial() = 7f
-    override fun chooseAttack(): Spell = if (Random.nextBoolean()) Spell.FIREBALL else Spell.ICE
+    override fun chooseAttack(): Spell = if (GameRandom.nextBoolean()) Spell.FIREBALL else Spell.ICE
     override fun fire(s: Spell) { brain.cast(s, if (s == Spell.ICE) 8f else 10.5f, 1.4f) }
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.PUPPET, 1.3f, "חוטי בובנאי! מה שתצייר – הוא יעתיק")
-        brain.bark(listOf("בוא נראה איך אתה רוקד.", "החוטים מוכנים...").random())
+        brain.bark(listOf("בוא נראה איך אתה רוקד.", "החוטים מוכנים...").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         v.strings = STRINGS_TIME
         brain.warn("החוטים מחוברים – אל תתקוף!", STRINGS_TIME)
-        brain.nextSpecialIn(STRINGS_TIME + 8f + Random.nextFloat() * 3f)
+        brain.nextSpecialIn(STRINGS_TIME + 8f + GameRandom.nextFloat() * 3f)
     }
 
     override fun update(dt: Float) { v.strings = max(0f, v.strings - dt) }
@@ -210,7 +210,7 @@ class PuppeteerMech(b: BossBrain) : BossMech(b) {
         val dmg = p.baseDamage * p.power * COPY_K
         brain.later(0.35f) { brain.cast(spell, dmg, spell.travelTime.coerceAtLeast(0.7f), mana = 0f) }
         brain.cue(BossBrain.Cue.SPELL_COPIED)
-        if (Random.nextFloat() < 0.5f) brain.bark(listOf("תודה על הרעיון!", "אותו דבר – בחזרה אליך.", "בובה טובה.").random())
+        if (GameRandom.nextFloat() < 0.5f) brain.bark(listOf("תודה על הרעיון!", "אותו דבר – בחזרה אליך.", "בובה טובה.").random(GameRandom))
     }
 
     override fun reset() { v.strings = 0f }
@@ -226,7 +226,7 @@ class IllusionistMech(b: BossBrain) : BossMech(b) {
     override val defenseChance get() = 0.12f
     override fun cadence() = 2.5f to 3.1f
     override fun firstSpecial() = 0.5f
-    override fun chooseAttack(): Spell = if (Random.nextFloat() < 0.6f) Spell.FIREBALL else Spell.ICE
+    override fun chooseAttack(): Spell = if (GameRandom.nextFloat() < 0.6f) Spell.FIREBALL else Spell.ICE
     override fun fire(s: Spell) { brain.cast(s, 10f, 1.4f, lane = brain.randomLane()) }
 
     override fun startSpecial(): Boolean {
@@ -236,7 +236,7 @@ class IllusionistMech(b: BossBrain) : BossMech(b) {
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.split(3)
-        brain.bark(listOf("מי מאיתנו?", "נסה לנחש!", "שלוש פעמים אני.").random())
+        brain.bark(listOf("מי מאיתנו?", "נסה לנחש!", "שלוש פעמים אני.").random(GameRandom))
         brain.nextSpecialIn(RESPLIT)
     }
 
@@ -263,13 +263,13 @@ class VampireMech(b: BossBrain) : BossMech(b) {
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.BITE, 1.4f, "הערפד מתכונן לנשיכה – הרם מגן!")
-        brain.bark(listOf("הגיע זמן לנשוך!", "רק טיפה אחת...").random())
+        brain.bark(listOf("הגיע זמן לנשוך!", "רק טיפה אחת...").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.cast(Spell.FIREBALL, BITE_DAMAGE, 0.7f, ShotKind.SHADOW, curve = 0f, mana = 25f)
-        brain.nextSpecialIn(12f + Random.nextFloat() * 3f)
+        brain.nextSpecialIn(12f + GameRandom.nextFloat() * 3f)
     }
 
     override fun damageToBoss(p: Projectile, damage: Float): Float {
@@ -302,17 +302,17 @@ class BatKingMech(b: BossBrain) : BossMech(b) {
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.SWARM, 1.2f, "להקת עטלפים! ברק או מערבולת יגרשו אותם")
-        brain.bark(listOf("ילדיי – לארוחה!", "עופו, יקיריי!").random())
+        brain.bark(listOf("ילדיי – לארוחה!", "עופו, יקיריי!").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         val n = if (hpFrac < 0.5f) 5 else 4
         for (i in 0 until n) brain.later(i * 0.25f) {
-            brain.cast(Spell.FIREBALL, BAT_DAMAGE, 2.2f + Random.nextFloat() * 0.6f, ShotKind.BAT,
-                curve = (Random.nextFloat() - 0.5f) * 2f, mana = 5f)
+            brain.cast(Spell.FIREBALL, BAT_DAMAGE, 2.2f + GameRandom.nextFloat() * 0.6f, ShotKind.BAT,
+                curve = (GameRandom.nextFloat() - 0.5f) * 2f, mana = 5f)
         }
-        brain.nextSpecialIn(12f + Random.nextFloat() * 3f)
+        brain.nextSpecialIn(12f + GameRandom.nextFloat() * 3f)
     }
 
     override fun update(dt: Float) {
@@ -365,7 +365,7 @@ class ShadowLordMech(b: BossBrain) : BossMech(b) {
     }
     override fun drawTime() = if (stage == 1) 0.7f else 0.5f
     override fun firstSpecial() = 999f
-    override fun chooseAttack(): Spell = if (stage == 3 && Random.nextFloat() < 0.3f) Spell.LIGHTNING else Spell.FIREBALL
+    override fun chooseAttack(): Spell = if (stage == 3 && GameRandom.nextFloat() < 0.3f) Spell.LIGHTNING else Spell.FIREBALL
     override fun fire(s: Spell) {
         if (s == Spell.LIGHTNING) brain.cast(Spell.LIGHTNING, 6f, 0.7f, lane = brain.randomLane())
         else brain.cast(Spell.FIREBALL, 11.5f, 1.4f, ShotKind.SHADOW, lane = brain.randomLane())
@@ -402,7 +402,7 @@ class ShadowLordMech(b: BossBrain) : BossMech(b) {
         2 -> { brain.beginSpecial(BossBrain.Special.SPLIT, 0.9f, "הצללים מתפצלים שוב!"); true }
         3 -> {
             brain.beginSpecial(BossBrain.Special.GRAB, GRAB_CHARGE, "ידי הצל מתכוננות לחטוף! עצור את ההתקפות")
-            brain.bark(listOf("שלח לי עוד אור... אני אחזיר אותו.", "הידיים שלי רעבות.").random())
+            brain.bark(listOf("שלח לי עוד אור... אני אחזיר אותו.", "הידיים שלי רעבות.").random(GameRandom))
             true
         }
         else -> false
@@ -417,7 +417,7 @@ class ShadowLordMech(b: BossBrain) : BossMech(b) {
                 for (p in mine) if (engine.stealProjectile(p, 1.0f) != null) n++
                 if (n > 0) brain.cue(BossBrain.Cue.SPELLS_GRABBED, 0f, n.toFloat())
                 // The hands linger for a moment: spells cast right after are grabbed too.
-                brain.nextSpecialIn(7f + Random.nextFloat() * 2f)
+                brain.nextSpecialIn(7f + GameRandom.nextFloat() * 2f)
             }
             else -> Unit
         }

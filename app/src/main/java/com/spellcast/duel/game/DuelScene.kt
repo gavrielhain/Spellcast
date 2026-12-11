@@ -339,6 +339,7 @@ class DuelScene(
         updateArena(sdt)
         handleEvents()
         emitProjectileTrails(sdt)
+        SpellColors.current = null
         emitAmbient(sdt)
         input.update(sdt, fx)
         fx.update(sdt)
@@ -355,7 +356,23 @@ class DuelScene(
         val list = ArrayList(engine.events)
         engine.events.clear()
         for (e in list) stats.onEvent(e)
-        for (e in list) when (e) {
+        // Each event is drawn in the colors of the wizard whose spell it is.
+        for (e in list) SpellColors.using(eventPalette(e)) { dispatch(e) }
+    }
+
+    /** The spell colors of whoever an event belongs to. */
+    private fun eventPalette(e: GameEvent): SpellPalette? = when (e) {
+        is GameEvent.Cast -> pal(e.side)
+        is GameEvent.Impact -> pal(e.p.from)
+        is GameEvent.Effect -> e.p?.let { pal(it.from) }
+        is GameEvent.SkullSmashed -> pal(e.by.from)
+        else -> null
+    }
+
+    private fun pal(side: Side): SpellPalette = if (side == Side.ME) engine.me.palette else engine.foe.palette
+
+    private fun dispatch(e: GameEvent) {
+        when (e) {
             is GameEvent.Cast -> onCast(e)
             is GameEvent.Impact -> onImpact(e)
             is GameEvent.Healed -> onHealed(e)
@@ -1034,6 +1051,7 @@ class DuelScene(
     /** Big explosion, specific to each spell. [k] scales the amount. */
     private fun hitBurst(spell: Spell, x: Float, y: Float, k: Float) {
         val ps = fx.particles
+        SpellColors.current?.looks?.get(spell)?.let { customBurst(spell, it, x, y, k); return }
         when (spell) {
             Spell.FIREBALL -> {
                 ps.burst(x, y, (160 * k).toInt(), dp(520f), 0xFFFFE070.toInt(), dp(16f), 0.9f, PK.FIRE, 0xFFFF2A10.toInt(), -dp(80f))
@@ -1168,6 +1186,7 @@ class DuelScene(
         for (p in engine.projectiles) {
             if ((bossLayer?.shotAlpha(p) ?: 1f) < 0.5f) continue
             if (p.from == Side.FOE && p.concealed) continue
+            SpellColors.current = pal(p.from)
             projectilePos(p, pos)
             val x = pos[0]; val y = pos[1]
             val n = max(1, (dt * 240f).toInt())
@@ -1250,8 +1269,85 @@ class DuelScene(
         }
     }
 
+    private val tintPaint = Paint()
+    private val tintMatrix = android.graphics.ColorMatrix()
+    private var tintColor = 0
+    private var tintCached: android.graphics.ColorMatrixColorFilter? = null
+
+    /** Maps brightness onto [c], keeping the white-hot highlights. */
+    private fun tintFilter(c: Int): android.graphics.ColorMatrixColorFilter {
+        val cached = tintCached
+        if (cached != null && c == tintColor) return cached
+        val r = ((c shr 16) and 0xFF) / 255f * 1.35f + 0.12f
+        val g = ((c shr 8) and 0xFF) / 255f * 1.35f + 0.12f
+        val b = (c and 0xFF) / 255f * 1.35f + 0.12f
+        tintMatrix.set(floatArrayOf(
+            0.299f * r, 0.587f * r, 0.114f * r, 0f, 0f,
+            0.299f * g, 0.587f * g, 0.114f * g, 0f, 0f,
+            0.299f * b, 0.587f * b, 0.114f * b, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f,
+        ))
+        return android.graphics.ColorMatrixColorFilter(tintMatrix).also { tintCached = it; tintColor = c }
+    }
+
+    /** The extra shine of a special look around a flying shot. */
+    private fun lookAura(canvas: Canvas, p: Projectile, look: SpellLook) {
+        projectilePos(p, pos)
+        val x = pos[0]; val y = pos[1]
+        when (look.effect) {
+            ColorEffect.NONE -> WizardArt.glowSprite(canvas, x, y, dp(44f), p.spell.glow, 0.35f)
+            ColorEffect.RAINBOW -> for (i in 0 until 6) {
+                val a = time * 6f + i * 1.047f
+                WizardArt.glowSprite(canvas, x + cos(a) * dp(22f), y + sin(a) * dp(22f), dp(14f), SpellColors.hsv(i * 60f + time * 200f, 0.85f, 1f), 0.8f)
+            }
+            ColorEffect.SHADOW -> {
+                WizardArt.glowSprite(canvas, x, y, dp(60f), 0xFF0A0014.toInt(), 0.9f)
+                WizardArt.glowSprite(canvas, x, y, dp(30f), 0xFFB070FF.toInt(), 0.45f + 0.2f * sin(time * 9f))
+            }
+            ColorEffect.GOLDEN -> {
+                WizardArt.glowSprite(canvas, x, y, dp(54f), 0xFFFFC23A.toInt(), 0.5f)
+                for (i in 0 until 4) {
+                    val a = time * 4f + i * 1.571f
+                    WizardArt.glowSprite(canvas, x + cos(a) * dp(26f), y + sin(a) * dp(26f), dp(7f), 0xFFFFF4C8.toInt(), 0.9f)
+                }
+            }
+        }
+    }
+
+    private fun customTrail(spell: Spell, look: SpellLook, x: Float, y: Float, n: Int, k: Float) {
+        val ps = fx.particles
+        val c = spell.color
+        val g = spell.glow
+        repeat(n) {
+            val c1 = if (look.effect == ColorEffect.RAINBOW) SpellColors.hsv(Random.nextFloat() * 360f, 0.85f, 1f) else g
+            ps.spawn(PK.GLOW, x + rnd(dp(10f) * k), y + rnd(dp(10f) * k), rnd(dp(50f)), rnd(dp(50f)), 0.5f, dp(12f) * k, dp(2f), c1, c, 1.2f, 0f)
+        }
+        when (look.effect) {
+            ColorEffect.SHADOW -> if (Random.nextFloat() < 0.5f) ps.smoke(x, y, 1, dp(18f) * k, 0xFF14081E.toInt(), 0.9f)
+            ColorEffect.GOLDEN -> if (Random.nextFloat() < 0.6f) ps.sparks(x, y, 2, dp(260f), 0xFFFFF0A0.toInt(), dp(2f), 0.45f, dp(200f))
+            ColorEffect.RAINBOW -> if (Random.nextFloat() < 0.4f) ps.sparks(x, y, 2, dp(300f), SpellColors.hsv(Random.nextFloat() * 360f, 0.7f, 1f), dp(2f), 0.4f, 0f)
+            ColorEffect.NONE -> if (Random.nextFloat() < 0.25f) ps.sparks(x, y, 1, dp(300f), g, dp(2f), 0.3f, 0f)
+        }
+    }
+
+    private fun customBurst(spell: Spell, look: SpellLook, x: Float, y: Float, k: Float) {
+        val ps = fx.particles
+        val c = spell.color
+        val g = spell.glow
+        ps.burst(x, y, (120 * k).toInt(), dp(520f), c, dp(14f), 0.8f)
+        ps.sparks(x, y, (40 * k).toInt(), dp(1000f), g, dp(3f), 0.6f)
+        fx.addRing(x, y, dp(10f), dp(120f) * k, g, 0.45f, dp(5f))
+        when (look.effect) {
+            ColorEffect.RAINBOW -> for (i in 0 until 6) ps.burst(x, y, (16 * k).toInt(), dp(600f), SpellColors.hsv(i * 60f, 0.85f, 1f), dp(10f), 0.8f)
+            ColorEffect.SHADOW -> ps.smoke(x, y, (12 * k).toInt(), dp(34f), 0xFF14081E.toInt(), 1.2f)
+            ColorEffect.GOLDEN -> ps.sparks(x, y, (60 * k).toInt(), dp(1300f), 0xFFFFF0A0.toInt(), dp(3f), 0.9f, dp(400f))
+            ColorEffect.NONE -> {}
+        }
+    }
+
     private fun emitTrail(spell: Spell, x: Float, y: Float, n: Int, k: Float) {
         val ps = fx.particles
+        SpellColors.current?.looks?.get(spell)?.let { customTrail(spell, it, x, y, n, k); return }
         when (spell) {
             Spell.FIREBALL -> repeat(n) {
                 ps.spawn(PK.FIRE, x + rnd(dp(8f) * k), y + rnd(dp(8f) * k), rnd(dp(60f)), rnd(dp(60f)) - dp(30f),
@@ -1405,13 +1501,15 @@ class DuelScene(
         } else {
             WizardArt.draw(canvas, foeX, foeY, s, foe.robe, foe.glow, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f, foe.gear)
         }
-        drawDefenses(canvas, Side.FOE)
-        spellFx.drawStates(canvas, Side.FOE)
+        SpellColors.using(pal(Side.FOE)) {
+            drawDefenses(canvas, Side.FOE)
+            spellFx.drawStates(canvas, Side.FOE)
+        }
         // AI tell: the rune it is drawing.
         foe.drawing?.let { sp ->
             val tx = foeX - dp(120f)
             val ty = foeY - dp(10f)
-            RuneArt.draw(canvas, sp, tx, ty, dp(64f), sp.color, dp(3f), foe.drawProgress)
+            RuneArt.draw(canvas, sp, tx, ty, dp(64f), foe.palette.color(sp), dp(3f), foe.drawProgress)
             val (px, py) = RuneArt.tip(sp, tx, ty, dp(64f), foe.drawProgress)
             WizardArt.glowSprite(canvas, px, py, dp(16f), sp.glow, 0.9f)
         }
@@ -1421,8 +1519,10 @@ class DuelScene(
         val pulse = 1f + 0.1f * sin(time * 4f)
         WizardArt.glowSprite(canvas, meX, meY - dp(20f), dp(50f) * pulse, me.glow, 0.35f)
         WizardArt.glowSprite(canvas, meX, meY - dp(20f), dp(16f) * pulse, me.glow, 0.9f)
-        drawDefenses(canvas, Side.ME)
-        spellFx.drawStates(canvas, Side.ME)
+        SpellColors.using(pal(Side.ME)) {
+            drawDefenses(canvas, Side.ME)
+            spellFx.drawStates(canvas, Side.ME)
+        }
 
         bossLayer?.drawUnder(canvas)
         drawProjectiles(canvas)
@@ -1566,9 +1666,21 @@ class DuelScene(
                 spellFx.drawConcealed(canvas, pos[0], pos[1])
                 continue
             }
-            val save = if (vis < 0.99f) canvas.saveLayerAlpha(0f, 0f, w.toFloat(), h.toFloat(), (vis * 255).toInt()) else -1
-            drawProjectile(canvas, p)
-            if (save >= 0) canvas.restoreToCount(save)
+            val palette = pal(p.from)
+            val look = if (p.combo?.isClassic != false) palette.looks[p.spell] else null
+            SpellColors.using(palette) {
+                val save = if (look != null) {
+                    // A custom color recolors the whole shot (its hand-drawn colors too).
+                    projectilePos(p, pos)
+                    val r = dp(170f)
+                    tintPaint.colorFilter = tintFilter(palette.color(p.spell))
+                    tintPaint.alpha = (vis * 255).toInt()
+                    canvas.saveLayer(pos[0] - r, pos[1] - r, pos[0] + r, pos[1] + r, tintPaint)
+                } else if (vis < 0.99f) canvas.saveLayerAlpha(0f, 0f, w.toFloat(), h.toFloat(), (vis * 255).toInt()) else -1
+                drawProjectile(canvas, p)
+                if (save >= 0) canvas.restoreToCount(save)
+                if (look != null) lookAura(canvas, p, look)
+            }
         }
     }
 
@@ -1995,7 +2107,7 @@ class DuelScene(
         text.color = 0xDDFFFFFF.toInt()
         canvas.drawText("${me.hp.toInt()} ❤   ${me.mana.toInt()} ✦", w / 2f, by - dp(6f), text)
 
-        drawSpellChips(canvas, by - dp(if (hintsExpanded) 62f else 42f))
+        SpellColors.using(pal(Side.ME)) { drawSpellChips(canvas, by - dp(if (hintsExpanded) 62f else 42f)) }
 
         // Recognized rune in the corner.
         val rs = runeSpell

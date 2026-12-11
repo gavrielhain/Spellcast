@@ -17,6 +17,9 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import com.spellcast.duel.game.Combo
 import com.spellcast.duel.game.Spell
 import com.spellcast.duel.game.Gear
+import com.spellcast.duel.game.ColorEffect
+import com.spellcast.duel.game.SpellLook
+import com.spellcast.duel.game.SpellPalette
 import com.spellcast.duel.game.GearProgress
 import com.spellcast.duel.game.GearSlot
 import com.spellcast.duel.game.GearUnlock
@@ -128,6 +131,8 @@ data class Profile(
     val robeStyleId: Int = 0,
     val staffId: Int = 0,
     val seenGear: Set<String> = emptySet(),
+    /** Custom spell colors as saved (see [spellPalette] for what is usable). */
+    val spellLooks: SpellPalette = SpellPalette.DEFAULT,
 ) : GearProgress {
     val survivalBest: SurvivalScore? get() = survivalScores.firstOrNull()
 
@@ -151,6 +156,19 @@ data class Profile(
             RobeStyle.entries.filter { it.unlock != GearUnlock.Free && robeStyleUnlocked(it) }.map { "r${it.id}" } +
             Staff.entries.filter { it.unlock != GearUnlock.Free && staffUnlocked(it) }.map { "s${it.id}" }
     val newGear: List<String> get() = newGearKeys.filter { it !in seenGear }
+
+    /** Rainbow, shadow and gold are earned; plain colors are always free. */
+    fun effectUnlocked(e: ColorEffect): Boolean = when (e) {
+        ColorEffect.NONE -> true
+        ColorEffect.RAINBOW -> dailyBestStreak >= 7
+        ColorEffect.SHADOW -> bossDefeated(Boss.SHADOW_LORD)
+        ColorEffect.GOLDEN -> bossDefeated(Boss.THE_VOID)
+    }
+    /** The spell colors to play with: a locked effect falls back to the spell's color choice. */
+    val spellPalette: SpellPalette get() = SpellPalette(
+        spellLooks.looks.mapValues { (_, l) -> if (effectUnlocked(l.effect)) l else l.copy(effect = ColorEffect.NONE) }
+            .filterValues { !it.isDefault },
+    )
     val level: Int get() = Progression.levelForXp(xp)
     /** The arena for AI and local duels: the saved choice, if it's still unlocked. */
     val arena: com.spellcast.duel.game.Arena get() = com.spellcast.duel.game.Arena.usable(arenaId, level)
@@ -377,6 +395,7 @@ class ProfileRepository(private val context: Context) {
         val GEAR_ROBE = intPreferencesKey("gear_robe")
         val GEAR_STAFF = intPreferencesKey("gear_staff")
         val GEAR_SEEN = stringPreferencesKey("gear_seen")
+        val SPELL_COLORS = stringPreferencesKey("spell_colors")
     }
 
     val profile: Flow<Profile> = context.dataStore.data.map { p ->
@@ -428,6 +447,7 @@ class ProfileRepository(private val context: Context) {
             robeStyleId = p[K.GEAR_ROBE] ?: 0,
             staffId = p[K.GEAR_STAFF] ?: 0,
             seenGear = p[K.GEAR_SEEN]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            spellLooks = SpellPalette.decode(p[K.SPELL_COLORS]),
         )
     }
 
@@ -471,6 +491,14 @@ class ProfileRepository(private val context: Context) {
             GearSlot.STAFF -> it[K.GEAR_STAFF] = id
         }
     }
+
+    /** Sets the look of [spell] ([SpellLook] with no color and no effect = the spell's own). */
+    suspend fun setSpellLook(spell: Spell, look: SpellLook) = context.dataStore.edit {
+        it[K.SPELL_COLORS] = SpellPalette.decode(it[K.SPELL_COLORS]).with(spell, look).encode()
+    }
+
+    /** Every spell back to its own colors. */
+    suspend fun resetSpellColors() = context.dataStore.edit { it.remove(K.SPELL_COLORS) }
 
     /** The wardrobe was opened: its new items are no longer new. */
     suspend fun markGearSeen(keys: Collection<String>) = context.dataStore.edit {

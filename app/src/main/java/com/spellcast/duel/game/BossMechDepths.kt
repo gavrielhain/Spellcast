@@ -17,7 +17,7 @@ class SirenMech(b: BossBrain) : ExpansionMech(b) {
     override fun cadence() = 2.7f to 3.3f
     override fun firstSpecial() = 7f
     override fun chooseAttack() = Spell.FIREBALL
-    override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 10.4f, 1.5f, ShotKind.NOTE, curve = (Random.nextFloat() - 0.5f) * 2f) }
+    override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 10.4f, 1.5f, ShotKind.NOTE, curve = (GameRandom.nextFloat() - 0.5f) * 2f) }
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.SONG, 1.0f, "הסירנה מתחילה לשיר – ברק יקטע את השיר!")
@@ -26,9 +26,9 @@ class SirenMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         song = SONG_TIME
-        brain.bark(listOf("לה-לה-לההה...", "הקשב... רק הקשב...").random())
+        brain.bark(listOf("לה-לה-לההה...", "הקשב... רק הקשב...").random(GameRandom))
         brain.warn("השיר מרדים את המאנה שלך!", 2f)
-        brain.nextSpecialIn(SONG_TIME + 8f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(SONG_TIME + 8f + GameRandom.nextFloat() * 2f)
     }
 
     override fun update(dt: Float) {
@@ -43,7 +43,7 @@ class SirenMech(b: BossBrain) : ExpansionMech(b) {
             song = 0f
             brain.cue(BossBrain.Cue.SUCCESS, p.lane)
             pop("השיר נקטע!", 0xFFE6F6FF.toInt())
-            brain.bark(listOf("אאאה! הקול שלי!", "איך העזת להפריע?!").random())
+            brain.bark(listOf("אאאה! הקול שלי!", "איך העזת להפריע?!").random(GameRandom))
         }
         return damage
     }
@@ -75,7 +75,7 @@ class GhostPirateMech(b: BossBrain) : ExpansionMech(b) {
         specials++
         if (specials % 3 == 0) {
             brain.beginSpecial(BossBrain.Special.BROADSIDE, 1.6f, "התותח הגדול מכוון אליך – הרם מגן!")
-            brain.bark(listOf("אש מכל התותחים!", "יו-הו-הו!").random())
+            brain.bark(listOf("אש מכל התותחים!", "יו-הו-הו!").random(GameRandom))
         } else {
             brain.beginSpecial(BossBrain.Special.GHOST, 0.8f, "הפיראט הופך לרוח – רק ריפוי פוגע בו!")
         }
@@ -87,9 +87,9 @@ class GhostPirateMech(b: BossBrain) : ExpansionMech(b) {
             brain.cast(Spell.FIREBALL, BROADSIDE_DAMAGE, 0.9f, ShotKind.CANNON, curve = 0f, mana = 25f)
         } else {
             ghost = GHOST_TIME
-            brain.bark(listOf("הלחשים שלך עוברים דרכי, יבשתי!", "אתה לא יכול לפגוע ברוח.").random())
+            brain.bark(listOf("הלחשים שלך עוברים דרכי, יבשתי!", "אתה לא יכול לפגוע ברוח.").random(GameRandom))
         }
-        brain.nextSpecialIn(7f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(7f + GameRandom.nextFloat() * 2f)
     }
 
     override fun update(dt: Float) { ghost = max(0f, ghost - dt) }
@@ -106,7 +106,7 @@ class GhostPirateMech(b: BossBrain) : ExpansionMech(b) {
         engine.damageBoss(dmg)
         brain.cue(BossBrain.Cue.WEAK_HIT, 0f, dmg)
         pop("האור שורף את הרוח!", 0xFFFFF0A0.toInt())
-        brain.bark(listOf("ארגגגה! האור!", "זה שורף!").random())
+        brain.bark(listOf("ארגגגה! האור!", "זה שורף!").random(GameRandom))
     }
 
     override fun holdFire() = ghost > 0f
@@ -127,17 +127,17 @@ class JellyfishMech(b: BossBrain) : ExpansionMech(b) {
     override fun cadence() = 2.8f to 3.4f
     override fun firstSpecial() = 10f
     override fun chooseAttack() = Spell.LIGHTNING
-    override fun fire(s: Spell) { brain.cast(Spell.LIGHTNING, 7f, 1.2f, ShotKind.JOLT, curve = (Random.nextFloat() - 0.5f) * 1.6f) }
+    override fun fire(s: Spell) { brain.cast(Spell.LIGHTNING, 7f, 1.2f, ShotKind.JOLT, curve = (GameRandom.nextFloat() - 0.5f) * 1.6f) }
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.PULSE, 1.4f, "המדוזה פועמת – הרם מגן!")
-        brain.bark(listOf("זזזזאפ!", "הרגש את הזרם!").random())
+        brain.bark(listOf("זזזזאפ!", "הרגש את הזרם!").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.cast(Spell.LIGHTNING, PULSE_DAMAGE, 0.7f, ShotKind.JOLT, curve = 0f, mana = 22f)
-        brain.nextSpecialIn(11f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(11f + GameRandom.nextFloat() * 2f)
     }
 
     override fun damageToBoss(p: Projectile, damage: Float): Float {
@@ -183,14 +183,14 @@ class CrabKingMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun startSpecial(): Boolean {
         brain.beginSpecial(BossBrain.Special.CLAW_SMASH, 1.5f, "מכת צבת! חסום במגן כדי לסדוק את השריון")
-        brain.bark(listOf("הצבת שלי תמחץ אותך!", "קראק!").random())
+        brain.bark(listOf("הצבת שלי תמחץ אותך!", "קראק!").random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.cast(Spell.FIREBALL, SMASH_DAMAGE, 0.8f, ShotKind.CLAW, curve = 0f, mana = 20f)
         openT = OPEN_AFTER
-        brain.nextSpecialIn(11f + Random.nextFloat() * 2f)
+        brain.nextSpecialIn(11f + GameRandom.nextFloat() * 2f)
     }
 
     override fun update(dt: Float) {
@@ -209,7 +209,7 @@ class CrabKingMech(b: BossBrain) : ExpansionMech(b) {
         cracked = CRACK_TIME
         brain.cue(BossBrain.Cue.DAZED)
         pop("השריון נסדק – תקוף!", 0xFFFFC0A0.toInt())
-        brain.bark(listOf("הקליפה שלי!", "לא! לא עכשיו!").random())
+        brain.bark(listOf("הקליפה שלי!", "לא! לא עכשיו!").random(GameRandom))
     }
 
     override fun holdFire() = !open
@@ -234,7 +234,7 @@ class MaelstromMech(b: BossBrain) : ExpansionMech(b) {
     override val defenseChance get() = 0.14f
     override fun cadence() = 2.8f to 3.4f
     override fun chooseAttack() = Spell.FIREBALL
-    override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 8f * (1f + TIDE_POWER * tide), 1.4f, ShotKind.TIDE, curve = (Random.nextFloat() - 0.5f) * 2.2f) }
+    override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 8f * (1f + TIDE_POWER * tide), 1.4f, ShotKind.TIDE, curve = (GameRandom.nextFloat() - 0.5f) * 2.2f) }
 
     override fun update(dt: Float) {
         tide = min(1f, tide + TIDE_RISE * dt * (if (hpFrac < 0.5f) 1.2f else 1f))
@@ -245,7 +245,7 @@ class MaelstromMech(b: BossBrain) : ExpansionMech(b) {
         if (tide < 0.4f) warned = false
         if (tide >= 1f && brain.special == null) {
             brain.beginSpecial(BossBrain.Special.WHIRL, 1.2f, "המערבולת שואבת את הלחשים שלך!")
-            brain.bark(listOf("הכול נבלע!", "סחררררר!").random())
+            brain.bark(listOf("הכול נבלע!", "סחררררר!").random(GameRandom))
         }
     }
 
@@ -337,7 +337,7 @@ class LeviathanMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3)) {
             brain.beginSpecial(BossBrain.Special.SUBMERGE, 0.8f, "הלוויתן צולל למעמקים!")
         } else {
             brain.beginSpecial(BossBrain.Special.TIDAL, 1.7f, "גל ענק מתקרב – הרם מגן!")
-            brain.bark(listOf("הגל יקבור אותך!", "רררוווווםםם!").random())
+            brain.bark(listOf("הגל יקבור אותך!", "רררוווווםםם!").random(GameRandom))
         }
         return true
     }
@@ -347,14 +347,14 @@ class LeviathanMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3)) {
             BossBrain.Special.SUBMERGE -> {
                 submerged = DIVE_TIME
                 brain.cue(BossBrain.Cue.SUBMERGED)
-                brain.nextSpecialIn(DIVE_TIME + 9f + Random.nextFloat() * 2f)
+                brain.nextSpecialIn(DIVE_TIME + 9f + GameRandom.nextFloat() * 2f)
             }
             BossBrain.Special.DEEP_BITE -> {
                 brain.cast(Spell.FIREBALL, BITE_DAMAGE, 0.6f, ShotKind.CLAW, curve = 0f, mana = 15f)
             }
             BossBrain.Special.TIDAL -> {
                 waveId = brain.cast(Spell.FIREBALL, WAVE_DAMAGE, 1.0f, ShotKind.TIDE, curve = 0f, mana = 25f)?.id ?: -1
-                brain.nextSpecialIn(if (stage == 3) 7f else 10f + Random.nextFloat() * 2f)
+                brain.nextSpecialIn(if (stage == 3) 7f else 10f + GameRandom.nextFloat() * 2f)
             }
             else -> Unit
         }
