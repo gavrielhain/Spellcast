@@ -368,6 +368,22 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     /** Boss rules (campaign only). */
     var rules: BossRules? = null
 
+    /**
+     * Group battles: true when a self spell the player casts goes to a teammate instead (the
+     * teammate's phone applies it), so it must not apply here.
+     */
+    var supportElsewhere: ((Spell) -> Boolean)? = null
+
+    /** Group battles: every seat casts in its own id range, so ids never clash between phones. */
+    fun setIdBase(base: Int) { nextId = base }
+
+    /** Group battles: a teammate cast [spell] on this player (free: the teammate paid for it). */
+    fun grantSupport(spell: Spell, castId: Int) {
+        if (_phase.value != Phase.FIGHT || spell.isProjectile) return
+        applySelf(Side.ME, spell, 1f, castId)
+        events.add(GameEvent.Effect(Fx.GUARDED, Side.ME))
+    }
+
     /** True when this engine decides HP and the winner. */
     val authoritative: Boolean get() = net == null || net.isHost
 
@@ -572,7 +588,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         var projectile: Projectile? = null
         when {
             spell == Spell.CAGE && w.caged != null -> projectile = throwCaged(side, w, id)
-            !spell.isProjectile -> applySelf(side, spell, 1f, id)
+            !spell.isProjectile -> if (!(side == Side.ME && supportElsewhere?.invoke(spell) == true)) applySelf(side, spell, 1f, id)
             else -> {
                 var duration = spell.travelTime
                 if (named == Combo.SHATTER && spell == Spell.LIGHTNING) {

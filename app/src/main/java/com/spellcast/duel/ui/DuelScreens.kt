@@ -379,7 +379,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     val engine = remember {
         val p = peer
         DuelEngine(
-            Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level),
+            Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear, profile.spellPalette),
             Wizard(p?.name ?: "יריב", com.spellcast.duel.data.WizardColors.allRobes.getOrElse(p?.robe ?: 2) { 0xFF9E1F3A.toInt() },
                 com.spellcast.duel.data.WizardColors.allGlows.getOrElse(p?.glow ?: 4) { 0xFFFF5C8A.toInt() }, p?.level ?: 1,
                 if (p != null) com.spellcast.duel.game.Gear.of(p.hat, p.robeStyle, p.staff) else com.spellcast.duel.game.Gear.DEFAULT,

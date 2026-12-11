@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -346,5 +347,41 @@ class UiFlowTest {
         shot("lobby")
         back()
         waitText("קרב נגד מחשב")
+
+        // Group battle: a practice room with bots, both modes, a few seconds of battle and targeting.
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("קרב קבוצתי"))
+        click("קרב קבוצתי")
+        waitText("פתח חדר")
+        shot("group_menu")
+        rule.onNodeWithTag("groupPractice").performClick()
+        waitText("תרגול קבוצתי")
+        waitText("צריך לפחות 3 קוסמים (אפשר להוסיף בוטים)")
+        repeat(3) {
+            rule.onAllNodesWithTag("addBot")[0].performScrollTo().performClick()
+            rule.waitForIdle()
+        }
+        waitText("בוט הצל")
+        rule.onNodeWithTag("mode_TEAMS").performClick()
+        waitText("הצוות הכחול ⇄")
+        runFrames(1)
+        shot("group_room_teams")
+        rule.onNodeWithTag("groupStart").performScrollTo().performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("avatar_1").fetchSemanticsNodes().isNotEmpty() }
+        runFrames(6)
+        shot("group_battle")
+        // Seat 2 is on our team: tap it to send heals and shields there.
+        rule.onNodeWithTag("avatar_2").performClick()
+        rule.waitForIdle()
+        org.junit.Assert.assertEquals(2, com.spellcast.duel.ui.AppGraph.groupSession?.client?.bridge?.supportTarget)
+        rule.onNodeWithTag("avatar_3").performClick()
+        rule.waitForIdle()
+        org.junit.Assert.assertEquals(3, com.spellcast.duel.ui.AppGraph.groupSession?.client?.bridge?.attackTarget)
+        runFrames(1)
+        shot("group_targets")
+        back()
+        waitText("לצאת מהקרב?")
+        click("צא מהקרב")
+        waitText("קרב נגד מחשב")
+        org.junit.Assert.assertNull(com.spellcast.duel.ui.AppGraph.groupSession)
     }
 }

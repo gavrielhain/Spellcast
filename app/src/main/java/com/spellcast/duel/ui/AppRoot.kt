@@ -54,6 +54,22 @@ object AppGraph {
 
     fun nearby(context: Context): NearbyDuel =
         nearbyInstance ?: NearbyDuel(context.applicationContext).also { nearbyInstance = it }
+
+    private var groupInstance: com.spellcast.duel.net.NearbyGroup? = null
+
+    /** Group battles over Nearby (3–4 phones and spectators). */
+    fun nearbyGroup(context: Context): com.spellcast.duel.net.NearbyGroup =
+        groupInstance ?: com.spellcast.duel.net.NearbyGroup(context.applicationContext).also { groupInstance = it }
+
+    /** The group battle this phone is in (the room, then the battle), or null. */
+    var groupSession by mutableStateOf<com.spellcast.duel.net.GroupSession?>(null)
+
+    /** Leaves the group battle: tells the others, closes the links. */
+    fun leaveGroup() {
+        groupSession?.close()
+        groupSession = null
+        groupInstance?.stop()
+    }
 }
 
 sealed class Screen {
@@ -67,6 +83,8 @@ sealed class Screen {
     data class AiDuel(val difficulty: Difficulty) : Screen()
     object Lobby : Screen()
     object NetDuel : Screen()
+    object GroupLobby : Screen()
+    object GroupBattle : Screen()
     object Spellbook : Screen()
     data class ProfileEdit(val firstTime: Boolean) : Screen()
     object Settings : Screen()
@@ -127,6 +145,8 @@ fun AppRoot() {
                     is Screen.AiDuel -> AiDuelScreen(profile, screen.difficulty, onExit = { nav.home() })
                     Screen.Lobby -> LobbyScreen(profile, onBack = { nav.back() }, onStart = { nav.push(Screen.NetDuel) }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) })
                     Screen.NetDuel -> NetDuelScreen(profile, onExit = { nav.home() })
+                    Screen.GroupLobby -> GroupLobbyScreen(profile, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }, onBattle = { nav.push(Screen.GroupBattle) })
+                    Screen.GroupBattle -> GroupBattleScreen(profile, onRoom = { nav.back() }, onExit = { AppGraph.leaveGroup(); nav.home() })
                     Screen.Spellbook -> SpellbookScreen(profile) { nav.back() }
                     is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime, onWardrobe = { nav.push(Screen.Wardrobe) }) { nav.back() }
                     Screen.Settings -> SettingsScreen(profile, onLoadout = { nav.push(Screen.Loadout) }) { nav.back() }

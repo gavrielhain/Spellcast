@@ -138,6 +138,8 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
             VerticalSpace(12.dp)
             MagicButton("דו־קרב מקומי", sub = "שני טלפונים, בלי אינטרנט", color = Palette.cyan) { nav.push(Screen.Lobby) }
             VerticalSpace(12.dp)
+            MagicButton("קרב קבוצתי", sub = "עד 4 קוסמים: 2 נגד 2 או כל אחד לעצמו · אפשר גם לצפות", color = Palette.green) { nav.push(Screen.GroupLobby) }
+            VerticalSpace(12.dp)
             MagicButton("ספר הלחשים שלי", sub = "בחר 7 לחשים לקרב · ${profile.loadoutName(profile.activeLoadout)}", color = Palette.violet) { nav.push(Screen.Loadout) }
             VerticalSpace(12.dp)
             val newGear = profile.newGear.size
