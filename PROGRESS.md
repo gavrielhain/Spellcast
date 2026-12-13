@@ -1,0 +1,63 @@
+# Big update – progress
+
+A checklist for the big update (9 parts). Every finished sub-step is committed and pushed to `main`
+and ticked here, so a new session can read this file and continue exactly where work stopped.
+
+Rules: GitHub Actions must be green before moving to the next part. Never break saved progress
+(migrate DataStore data). New text in Hebrew (and English once part 6 lands).
+
+## Part 1 – Remove Wind Blade and Water Wave
+- [ ] 1a. Remove both spells from the game (enum, recognizer, visuals, sounds, haptics, AI, group bots), their 6 signature combos (Electric Storm, Quicksand, Tsunami, Blade Storm, Tempest, Sky Spear) and the engine code for them; Siren now unlocks Bubble early
+- [ ] 1b. Save migration: drop the two spells from saved loadouts and fill the slots with other unlocked spells; drop their combos from the discovered list
+- [ ] 1c. Tests updated, confusion + benchmark + balance re-run, CI green
+
+## Part 2 – Magic Shop (spell upgrades)
+- [ ] 2a. Data: "נקודות קסם" balance (earned with XP, starting balance from total XP), upgrade levels per spell, daily free reset; DataStore migration
+- [ ] 2b. Rules: 5 levels per spell, a fitting bonus per spell, rising cost, cap ~+28%, combos get half; engine applies it
+- [ ] 2c. "חנות הקסם" screen (shows exact effect before buying, reset once a day)
+- [ ] 2d. "קרב הוגן" (on by default, host decides, shown in lobby) for local and group PvP
+- [ ] 2e. Balance: campaign beatable without upgrades, Hard Mode assumes some; CI green
+
+## Part 3 – Mega bosses
+- [ ] 3a. Framework: mega boss per chapter, optional, map gate, phases (4-5), giant HP bar with phase markers, intro cinematic, music intensity
+- [ ] 3b. Mega bosses chapters 1-3 (6+ abilities each, art, warnings)
+- [ ] 3c. Mega bosses chapters 4-6
+- [ ] 3d. Mega bosses chapters 7-9
+- [ ] 3e. Rewards (XP, title, gear, color effect, "Mega Slayer"), Mega Rush, balance 15-25%; CI green
+
+## Part 4 – Unique boss abilities
+- [ ] 4a. Audit all bosses: list signature attacks, find shared/generic ones
+- [ ] 4b. Replace shared attacks with unique ones (chapters 1-5)
+- [ ] 4c. Replace shared attacks with unique ones (chapters 6-9)
+- [ ] 4d. Bestiary data (abilities + tips, unlocked when met); CI green
+
+## Part 5 – A special effect for every combo
+- [ ] 5a. Procedural combo effect system (shape/motion/blend/impact seeded by the pair) for generated combos
+- [ ] 5b. Signature + triple combos: spectacular moments (slow-mo, shake, bloom), sound + haptic per combo; quality setting respected; CI green
+
+## Part 6 – Language setting (Hebrew / English)
+- [ ] 6a. Infrastructure: locales_config, AppCompat per-app locales, language option in Settings, layout direction from locale
+- [ ] 6b. Move menu/settings/shop/guide text to strings.xml (en + iw)
+- [ ] 6c. Spells, combos, bosses, lines, gear to resources
+- [ ] 6d. HUD, multiplayer, remaining screens; each player sees own language; CI green
+
+## Part 7 – Local multiplayer reliability
+- [ ] 7a. Handshake (versionCode + protocol version) with a clear Hebrew "update" message
+- [ ] 7b. Reliable ordered channel: sequence numbers, acks, resend, dedupe
+- [ ] 7c. Host-authoritative snapshots (regular + on demand), smooth client reconcile
+- [ ] 7d. Heartbeats, 15 s auto-reconnect with countdown, resume; background / screen off / radio off; clean rematch
+- [ ] 7e. Simulated lossy transport tests; "דווח על בעיה" debug log; CI green
+
+## Part 8 – Guide
+- [ ] 8a. Guide screen with topics + search, from Settings and main menu
+- [ ] 8b. All topics with animated illustrations and "נסה עכשיו"; spell pages with animated shape demo
+- [ ] 8c. Bestiary in the guide; "?" buttons on main screens; CI green
+
+## Part 9 – Better graphics, same look
+- [ ] 9a. Before snapshots; full-resolution rendering + anti-aliasing
+- [ ] 9b. Multi-pass bloom, softer particles, more on high
+- [ ] 9c. Avatar polish, spell light on the arena, screen transitions
+- [ ] 9d. Auto-lower quality on FPS drops; after snapshots compared; CI green
+
+## Final
+- [ ] README (Hebrew + English), summary
