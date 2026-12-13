@@ -437,6 +437,7 @@ fun SettingsScreen(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader("הגדרות", onBack)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LanguagePanel()
                 Panel(Modifier.fillMaxWidth()) {
                     Text("שיטת הטלה", color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     VerticalSpace(8.dp)
@@ -478,6 +479,34 @@ fun SettingsScreen(
                 VerticalSpace(20.dp)
             }
         }
+    }
+}
+
+/** עברית / English. Written in both languages so it is easy to find in either. */
+@Composable
+internal fun LanguagePanel() {
+    val context = LocalContext.current
+    Panel(Modifier.fillMaxWidth()) {
+        Text("🌐 שפה · Language", color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        VerticalSpace(8.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (code in com.spellcast.duel.Lang.Code.entries) {
+                val sel = com.spellcast.duel.Lang.current == code
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        .background(if (sel) Palette.violet.copy(alpha = 0.5f) else Color(0x33000000))
+                        .border(1.dp, if (sel) Palette.cyan else Palette.panelBorder, RoundedCornerShape(12.dp))
+                        .clickable {
+                            SoundEngine.play(Sfx.CLICK, 0.5f)
+                            (context as? android.app.Activity)?.let { com.spellcast.duel.Lang.change(it, code) }
+                        }
+                        .padding(vertical = 12.dp).testTag("lang_${code.tag}"),
+                    contentAlignment = Alignment.Center,
+                ) { Text(code.label, color = Palette.text, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal) }
+            }
+        }
+        VerticalSpace(6.dp)
+        Text("החלפת שפה מפעילה מחדש את המשחק · Changing the language restarts the game", color = Palette.dim, fontSize = 12.sp)
     }
 }
 

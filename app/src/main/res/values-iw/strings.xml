@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">"Spellcast"</string>
+    <string name="theme_back">"חזרה"</string>
+    <string name="megagate_giant_s_gate">"💀 שער הענק"</string>
+    <string name="megagate_locked_gate">"💀 שער נעול"</string>
+    <string name="megagate_defeated">"  · הובס!"</string>
+    <string name="megagate_optional_mega_boss">"בוס ענק אופציונלי – "</string>
+    <string name="megagate_phases_tap_if_you_dare">" שלבים. לחץ אם אתה מעז!"</string>
+    <string name="megagate_the_last_boss">"הבוס האחרון"</string>
+    <string name="megagate_defeat_x_to_open_the_gate">"נצח את %1$s כדי לפתוח את השער"</string>
+    <string name="megagate_mega_boss">"💀 בוס ענק 💀"</string>
+    <string name="fairplay_fair_play_on">"קרב הוגן: פעיל"</string>
+    <string name="fairplay_fair_play_off">"קרב הוגן: כבוי"</string>
+    <string name="fairplay_magic_shop_upgrades_don_t_count_ever">"השדרוגים מחנות הקסם לא נחשבים – כולם שווים"</string>
+    <string name="fairplay_magic_shop_upgrades_count_in_the_fig">"השדרוגים מחנות הקסם נחשבים בקרב"</string>
+    <string name="fairplay_the_host_decides">"המארח בוחר"</string>
+    <string name="fairplay_turn_off">"כבה"</string>
+    <string name="fairplay_turn_on">"הפעל"</string>
+    <string name="fairplay_one_of_the_phones_has_an_old_version">"לאחד הטלפונים יש גרסה ישנה, אז הקרב נשאר הוגן"</string>
+    <string name="nearbyduel_already_searching_try_again_in_a_mom">"כבר מחפש... נסה שוב בעוד רגע."</string>
+    <string name="nearbyduel_a_permission_is_missing_allow_the_pe">"חסרה הרשאה. אשר את ההרשאות בהגדרות האפליקציה."</string>
+    <string name="nearbyduel_bluetooth_error_make_sure_bluetooth">"שגיאת בלוטות'. ודא שהבלוטות' דלוק."</string>
+    <string name="nearbyduel_bluetooth_or_wi_fi_is_off_turn_them">"בלוטות' או Wi‑Fi כבויים. הדלק אותם ונסה שוב."</string>
+    <string name="nearbyduel_connection_failed_x_make_sure_blueto">"החיבור נכשל (%1$s). ודא שבלוטות', Wi‑Fi ומיקום דלוקים."</string>
+    <string name="nearbygroup_couldn_t_join_the_room_try_again">"החיבור לחדר נכשל. נסה שוב."</string>
+    <string name="nearbygroup_lost_contact_with_the_host">"הקשר עם המארח אבד."</string>
+    <string name="groupprotocol_2_vs_2">"2 נגד 2"</string>
+    <string name="groupprotocol_two_teams_no_friendly_fire">"שני צוותים, בלי פגיעה בחבר לצוות"</string>
+    <string name="groupprotocol_free_for_all">"כל אחד לעצמו"</string>
+    <string name="groupprotocol_last_one_standing_wins">"האחרון שנשאר עומד מנצח"</string>
+</resources>

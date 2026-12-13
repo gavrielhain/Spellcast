@@ -1,5 +1,7 @@
 package com.spellcast.duel.net
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import android.content.Context
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.AdvertisingOptions
@@ -168,7 +170,7 @@ class NearbyGroup(context: Context) : GroupTransport {
 
         override fun onConnectionResult(id: String, result: ConnectionResolution) {
             if (result.status.statusCode != ConnectionsStatusCodes.STATUS_OK) {
-                if (!isHost) _state.value = State.Lost("החיבור לחדר נכשל. נסה שוב.")
+                if (!isHost) _state.value = State.Lost(tr(R.string.nearbygroup_couldn_t_join_the_room_try_again))
                 return
             }
             if (isHost) {
@@ -191,7 +193,7 @@ class NearbyGroup(context: Context) : GroupTransport {
             } else if (id == hostEndpoint) {
                 hostEndpoint = null
                 _session.value?.hostGone()
-                _state.value = State.Lost("הקשר עם המארח אבד.")
+                _state.value = State.Lost(tr(R.string.nearbygroup_lost_contact_with_the_host))
             }
         }
     }
@@ -224,10 +226,10 @@ class NearbyGroup(context: Context) : GroupTransport {
     private fun describe(e: Exception): String {
         val code = (e as? com.google.android.gms.common.api.ApiException)?.statusCode
         return when (code) {
-            ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING, ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING -> "כבר מחפש... נסה שוב בעוד רגע."
-            ConnectionsStatusCodes.STATUS_BLUETOOTH_ERROR -> "שגיאת בלוטות'. ודא שהבלוטות' דלוק."
-            ConnectionsStatusCodes.STATUS_RADIO_ERROR -> "בלוטות' או Wi‑Fi כבויים. הדלק אותם ונסה שוב."
-            else -> "החיבור נכשל (${code ?: e.javaClass.simpleName}). ודא שבלוטות', Wi‑Fi ומיקום דלוקים."
+            ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING, ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING -> tr(R.string.nearbyduel_already_searching_try_again_in_a_mom)
+            ConnectionsStatusCodes.STATUS_BLUETOOTH_ERROR -> tr(R.string.nearbyduel_bluetooth_error_make_sure_bluetooth)
+            ConnectionsStatusCodes.STATUS_RADIO_ERROR -> tr(R.string.nearbyduel_bluetooth_or_wi_fi_is_off_turn_them)
+            else -> tr(R.string.nearbyduel_connection_failed_x_make_sure_blueto, code ?: e.javaClass.simpleName)
         }
     }
 

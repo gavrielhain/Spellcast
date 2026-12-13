@@ -1,5 +1,7 @@
 package com.spellcast.duel.net
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -8,9 +10,9 @@ import java.io.DataOutputStream
 /** Group battle rules. */
 enum class GroupMode(val hebrewName: String, val sub: String) {
     /** Two teams of two: no friendly fire; heals and defenses can go to the teammate. */
-    TEAMS("2 נגד 2", "שני צוותים, בלי פגיעה בחבר לצוות"),
+    TEAMS(tr(R.string.groupprotocol_2_vs_2), tr(R.string.groupprotocol_two_teams_no_friendly_fire)),
     /** Free for all: the last wizard standing wins. */
-    FFA("כל אחד לעצמו", "האחרון שנשאר עומד מנצח");
+    FFA(tr(R.string.groupprotocol_free_for_all), tr(R.string.groupprotocol_last_one_standing_wins));
 
     companion object {
         fun byId(id: Int) = entries.getOrElse(id) { FFA }

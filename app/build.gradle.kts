@@ -111,6 +111,7 @@ dependencies {
     implementation(libs.mediapipe.tasks.vision)
     implementation(libs.play.services.nearby)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.appcompat)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)

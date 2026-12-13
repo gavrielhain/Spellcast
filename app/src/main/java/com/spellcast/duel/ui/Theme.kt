@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -182,7 +184,7 @@ fun ScreenHeader(title: String, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = { SoundEngine.play(Sfx.CLICK, 0.6f); onBack() }) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "חזרה", tint = Palette.text)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.theme_back), tint = Palette.text)
         }
         Text(title, style = glowStyle(Palette.violet, 26).copy(textAlign = TextAlign.Start), modifier = Modifier.weight(1f))
         Spacer(Modifier.width(48.dp))

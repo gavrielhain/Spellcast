@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,19 +46,19 @@ fun FairPlayChip(fair: Boolean, onToggle: (() -> Unit)?, note: String? = null, m
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                if (fair) "קרב הוגן: פעיל" else "קרב הוגן: כבוי",
+                if (fair) tr(R.string.fairplay_fair_play_on) else tr(R.string.fairplay_fair_play_off),
                 color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold,
             )
             Text(
-                if (fair) "השדרוגים מחנות הקסם לא נחשבים – כולם שווים" else "השדרוגים מחנות הקסם נחשבים בקרב",
+                if (fair) tr(R.string.fairplay_magic_shop_upgrades_don_t_count_ever) else tr(R.string.fairplay_magic_shop_upgrades_count_in_the_fig),
                 color = Palette.text, fontSize = 13.sp,
             )
             if (note != null) Text(note, color = Palette.dim, fontSize = 12.sp)
-            if (onToggle == null) Text("המארח בוחר", color = Palette.dim, fontSize = 12.sp)
+            if (onToggle == null) Text(tr(R.string.fairplay_the_host_decides), color = Palette.dim, fontSize = 12.sp)
         }
         if (onToggle != null) {
             Text(
-                if (fair) "כבה" else "הפעל",
+                if (fair) tr(R.string.fairplay_turn_off) else tr(R.string.fairplay_turn_on),
                 color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 6.dp),
             )
@@ -65,4 +67,4 @@ fun FairPlayChip(fair: Boolean, onToggle: (() -> Unit)?, note: String? = null, m
 }
 
 /** Shown when the host allows upgrades but an older phone in the room can't apply them. */
-const val FAIR_PLAY_FORCED_NOTE = "לאחד הטלפונים יש גרסה ישנה, אז הקרב נשאר הוגן"
+val FAIR_PLAY_FORCED_NOTE = tr(R.string.fairplay_one_of_the_phones_has_an_old_version)

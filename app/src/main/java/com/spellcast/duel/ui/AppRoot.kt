@@ -145,7 +145,7 @@ fun AppRoot() {
     }
     val update by AppGraph.updater.state.collectAsState()
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    CompositionLocalProvider(LocalLayoutDirection provides if (com.spellcast.duel.Lang.isHebrew) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         SpellcastTheme {
           Box(Modifier.fillMaxSize()) {
             AnimatedContent(

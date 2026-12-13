@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -66,7 +68,7 @@ fun MegaGate(profile: Profile, mega: Boss, onTap: (Boolean) -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            if (unlocked) "💀 שער הענק" else "💀 שער נעול",
+            if (unlocked) tr(R.string.megagate_giant_s_gate) else tr(R.string.megagate_locked_gate),
             style = glowStyle(if (unlocked) Palette.red else Palette.dim, 18, FontWeight.Bold),
         )
         Canvas(Modifier.fillMaxWidth().height(250.dp)) { drawGate(t, theme, unlocked, defeated) }
@@ -76,9 +78,9 @@ fun MegaGate(profile: Profile, mega: Boss, onTap: (Boolean) -> Unit) {
         )
         Text(
             when {
-                defeated -> starText(profile.stars(mega)) + "  · הובס!"
-                unlocked -> "בוס ענק אופציונלי – " + mega.phases + " שלבים. לחץ אם אתה מעז!"
-                else -> "נצח את ${mega.chapter.finalBoss?.hebrewName ?: "הבוס האחרון"} כדי לפתוח את השער"
+                defeated -> starText(profile.stars(mega)) + tr(R.string.megagate_defeated)
+                unlocked -> tr(R.string.megagate_optional_mega_boss) + mega.phases + tr(R.string.megagate_phases_tap_if_you_dare)
+                else -> tr(R.string.megagate_defeat_x_to_open_the_gate, mega.chapter.finalBoss?.hebrewName ?: tr(R.string.megagate_the_last_boss))
             },
             color = if (defeated) Palette.gold else Palette.dim, fontSize = if (defeated) 16.sp else 13.sp,
             textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp),
@@ -247,7 +249,7 @@ fun MegaIntroCinematic(boss: Boss, onDone: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BossPortrait(boss, Modifier.fillMaxWidth().height(260.dp).alpha((tSec / 1.1f).coerceIn(0.05f, 1f)))
-            Text("💀 בוס ענק 💀", style = glowStyle(Palette.red, 22, FontWeight.Bold), modifier = Modifier.alpha(reveal))
+            Text(tr(R.string.megagate_mega_boss), style = glowStyle(Palette.red, 22, FontWeight.Bold), modifier = Modifier.alpha(reveal))
             Text(
                 boss.hebrewName, style = glowStyle(theme, 46),
                 modifier = Modifier.alpha(reveal).graphicsLayer { val k = 1.8f - 0.8f * reveal; scaleX = k; scaleY = k },

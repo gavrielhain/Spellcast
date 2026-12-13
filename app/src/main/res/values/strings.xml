@@ -1,3 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Spellcast</string>
+    <string name="app_name">"Spellcast"</string>
+    <string name="theme_back">"Back"</string>
+    <string name="megagate_giant_s_gate">"💀 Giant's Gate"</string>
+    <string name="megagate_locked_gate">"💀 Locked Gate"</string>
+    <string name="megagate_defeated">"  · Defeated!"</string>
+    <string name="megagate_optional_mega_boss">"Optional mega boss – "</string>
+    <string name="megagate_phases_tap_if_you_dare">" phases. Tap if you dare!"</string>
+    <string name="megagate_the_last_boss">"the last boss"</string>
+    <string name="megagate_defeat_x_to_open_the_gate">"Defeat %1$s to open the gate"</string>
+    <string name="megagate_mega_boss">"💀 MEGA BOSS 💀"</string>
+    <string name="fairplay_fair_play_on">"Fair Play: on"</string>
+    <string name="fairplay_fair_play_off">"Fair Play: off"</string>
+    <string name="fairplay_magic_shop_upgrades_don_t_count_ever">"Magic Shop upgrades don't count – everyone is equal"</string>
+    <string name="fairplay_magic_shop_upgrades_count_in_the_fig">"Magic Shop upgrades count in the fight"</string>
+    <string name="fairplay_the_host_decides">"The host decides"</string>
+    <string name="fairplay_turn_off">"Turn off"</string>
+    <string name="fairplay_turn_on">"Turn on"</string>
+    <string name="fairplay_one_of_the_phones_has_an_old_version">"One of the phones has an old version, so the fight stays fair"</string>
+    <string name="nearbyduel_already_searching_try_again_in_a_mom">"Already searching... try again in a moment."</string>
+    <string name="nearbyduel_a_permission_is_missing_allow_the_pe">"A permission is missing. Allow the permissions in the app settings."</string>
+    <string name="nearbyduel_bluetooth_error_make_sure_bluetooth">"Bluetooth error. Make sure Bluetooth is on."</string>
+    <string name="nearbyduel_bluetooth_or_wi_fi_is_off_turn_them">"Bluetooth or Wi‑Fi is off. Turn them on and try again."</string>
+    <string name="nearbyduel_connection_failed_x_make_sure_blueto">"Connection failed (%1$s). Make sure Bluetooth, Wi‑Fi and Location are on."</string>
+    <string name="nearbygroup_couldn_t_join_the_room_try_again">"Couldn't join the room. Try again."</string>
+    <string name="nearbygroup_lost_contact_with_the_host">"Lost contact with the host."</string>
+    <string name="groupprotocol_2_vs_2">"2 vs 2"</string>
+    <string name="groupprotocol_two_teams_no_friendly_fire">"Two teams, no friendly fire"</string>
+    <string name="groupprotocol_free_for_all">"Free for all"</string>
+    <string name="groupprotocol_last_one_standing_wins">"Last one standing wins"</string>
 </resources>
