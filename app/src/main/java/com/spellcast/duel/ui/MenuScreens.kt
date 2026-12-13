@@ -416,7 +416,12 @@ private fun ColorRow(colors: List<Int>, selected: Int, unlocked: (Int) -> Boolea
 }
 
 @Composable
-fun SettingsScreen(profile: Profile, onLoadout: () -> Unit = {}, onBack: () -> Unit) {
+fun SettingsScreen(
+    profile: Profile,
+    update: com.spellcast.duel.update.UpdateState = com.spellcast.duel.update.UpdateState.Idle,
+    onLoadout: () -> Unit = {},
+    onBack: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val modelOk = remember { HandTracker.modelAvailable(context) }
@@ -460,7 +465,8 @@ fun SettingsScreen(profile: Profile, onLoadout: () -> Unit = {}, onBack: () -> U
                     ToggleRow("רטט", profile.haptics) { v -> scope.launch { AppGraph.repo.setHaptics(v) } }
                     ToggleRow("מצב דיבאג (FPS, השהיה)", profile.debug) { v -> scope.launch { AppGraph.repo.setDebug(v) } }
                 }
-                Text("Spellcast גרסה ${BuildConfig.VERSION_NAME}", color = Palette.dim, fontSize = 13.sp)
+                UpdateSettingsPanel(update, AppGraph.updater)
+                Text("גרסה ${ltr(BuildConfig.VERSION_NAME)} של Spellcast · בנייה ${BuildConfig.VERSION_CODE}", color = Palette.dim, fontSize = 13.sp)
                 VerticalSpace(20.dp)
             }
         }

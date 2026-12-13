@@ -32,15 +32,20 @@ import com.spellcast.duel.game.BossDifficulty
 import com.spellcast.duel.game.Difficulty
 import com.spellcast.duel.net.NearbyDuel
 import kotlinx.coroutines.launch
+import com.spellcast.duel.update.showsDialog
 
 /** App-wide singletons. */
 object AppGraph {
     lateinit var repo: ProfileRepository
         private set
+    /** Self-updater (GitHub Release "latest"). */
+    lateinit var updater: com.spellcast.duel.update.Updater
+        private set
     private var nearbyInstance: NearbyDuel? = null
 
     fun init(context: Context) {
         if (!::repo.isInitialized) repo = ProfileRepository(context.applicationContext)
+        if (!::updater.isInitialized) updater = com.spellcast.duel.update.Updater(context.applicationContext)
     }
 
     /** Daily challenge progress made by a match (shown as a banner over any screen). */
@@ -126,6 +131,18 @@ fun AppRoot() {
 
     BackHandler(enabled = nav.stack.size > 1) { nav.back() }
 
+    // Updates: checked on start and when the app comes back (at most once every few hours),
+    // and continued after the player allows "install unknown apps" in Android's settings.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) AppGraph.updater.onResume()
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
+    val update by AppGraph.updater.state.collectAsState()
+
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         SpellcastTheme {
           Box(Modifier.fillMaxSize()) {
@@ -153,7 +170,7 @@ fun AppRoot() {
                     Screen.GroupBattle -> GroupBattleScreen(profile, onRoom = { nav.back() }, onExit = { AppGraph.leaveGroup(); nav.home() })
                     Screen.Spellbook -> SpellbookScreen(profile) { nav.back() }
                     is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime, onWardrobe = { nav.push(Screen.Wardrobe) }) { nav.back() }
-                    Screen.Settings -> SettingsScreen(profile, onLoadout = { nav.push(Screen.Loadout) }) { nav.back() }
+                    Screen.Settings -> SettingsScreen(profile, update, onLoadout = { nav.push(Screen.Loadout) }) { nav.back() }
                     Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { short -> nav.push(Screen.BossRush(short)) }) { b, hard ->
                         nav.push(Screen.BossIntro(b, hard))
                     }
@@ -180,7 +197,8 @@ fun AppRoot() {
             DailyToast()
             // Newly unlocked spells are introduced one by one on the main menu.
             val fresh = profile.newSpells
-            if (nav.current == Screen.Menu && profile.created && fresh.isNotEmpty()) {
+            val newSpellShown = nav.current == Screen.Menu && profile.created && fresh.isNotEmpty()
+            if (newSpellShown) {
                 val sp = fresh.first()
                 val scope = rememberCoroutineScope()
                 NewSpellOverlay(
@@ -188,6 +206,10 @@ fun AppRoot() {
                     onTrain = { scope.launch { AppGraph.repo.markSpellsSeen(listOf(sp)) }; nav.push(Screen.Training(sp)) },
                     onDone = { SoundEngine.play(Sfx.CLICK, 0.5f); scope.launch { AppGraph.repo.markSpellsSeen(listOf(sp)) } },
                 )
+            }
+            // "גרסה חדשה זמינה!" waits for a menu: it never interrupts a duel, a lobby or training.
+            if (nav.current.isMenu() && !newSpellShown && update.showsDialog) {
+                UpdateDialog(update, AppGraph.updater)
             }
           }
         }

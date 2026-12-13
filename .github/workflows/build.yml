@@ -58,13 +58,20 @@ jobs:
 
       - name: Write release notes
         run: |
+          # The app's self-updater reads the versionCode from these notes (the hidden marker
+          # first, then the visible line), so keep both lines exactly in this form.
           {
-            echo "## Spellcast build #${{ github.run_number }} (version 1.0.${{ github.run_number }})"
+            echo "<!-- spellcast-version-code: ${{ github.run_number }} -->"
+            echo "## Spellcast 1.0.${{ github.run_number }}"
+            echo
+            echo "**versionCode: ${{ github.run_number }}**"
+            echo
+            echo "**versionName: 1.0.${{ github.run_number }}**"
+            echo
+            echo "### What's new"
+            git log -1 --pretty=%B | grep -v -E '^(Co-Authored-By|Claude-Session):'
             echo
             echo "Commit: \`${GITHUB_SHA::7}\`"
-            echo
-            echo "### Commit message"
-            git log -1 --pretty=%B
             echo
             echo "Download **Spellcast.apk** below and open it on your phone to install / update."
           } > release_notes.md
