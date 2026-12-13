@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,7 +48,7 @@ import com.spellcast.duel.game.Spell
 
 /** Which combos the book lists. */
 private enum class BookFilter(val label: String) {
-    ALL("הכל"), FOUND("גיליתי"), HIDDEN("עוד לא"), SIGNATURE("חתימה"), LEGENDARY("אגדיים"),
+    ALL(tr(R.string.combobookscreen_all)), FOUND(tr(R.string.combobookscreen_discovered)), HIDDEN(tr(R.string.combobookscreen_not_yet)), SIGNATURE(tr(R.string.combobookscreen_signature)), LEGENDARY(tr(R.string.combobookscreen_legendary)),
 }
 
 /**
@@ -83,21 +85,21 @@ fun ComboBook(profile: Profile) {
     ) {
         item {
             Text(
-                "גילית ${found.size} מתוך ${Combo.entries.size}",
+                tr(R.string.combobookscreen_discovered_x_of_x, found.size, Combo.entries.size),
                 style = glowStyle(Palette.cyan, 20), modifier = Modifier.fillMaxWidth().testTag("comboCount"),
             )
             VerticalSpace(4.dp)
             Text(
-                "כל שני לחשים שונים תוך 1.5 שניות יוצרים שילוב. השילוב עולה מאנה נוספת " +
-                    "(רגיל +10%, חזק +20%), ואותו שילוב נטען 8 שניות. אם אין מספיק מאנה – הלחש יוצא רגיל. " +
-                    "בכישוף כפול (שתי ידיים) השילוב חזק ב־30% ועולה עוד 5%. שלושה לחשים שונים תוך 2.5 שניות יכולים ליצור שילוב אגדי סודי.",
+                tr(R.string.combobookscreen_any_two_different_spells_within_1_5) +
+                    tr(R.string.combobookscreen_regular_10_strong_20_and_the_same_co) +
+                    tr(R.string.combobookscreen_with_dual_casting_two_hands_the_comb),
                 color = Palette.text, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             )
             VerticalSpace(8.dp)
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it.take(20) },
-                label = { Text("חיפוש לפי שם שילוב או לחש") },
+                label = { Text(tr(R.string.combobookscreen_search_by_combo_or_spell_name)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 modifier = Modifier.fillMaxWidth().testTag("comboSearch"),
@@ -132,7 +134,7 @@ fun ComboBook(profile: Profile) {
             VerticalSpace(6.dp)
             val what = listOfNotNull(spell?.hebrewName, element?.hebrewName).joinToString(" · ")
             Text(
-                "${list.size} שילובים" + (if (what.isNotEmpty()) " · $what" else ""),
+                tr(R.string.combobookscreen_x_combos, list.size) + (if (what.isNotEmpty()) " · $what" else ""),
                 color = Palette.dim, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -172,22 +174,22 @@ internal fun ComboCard(c: Combo, discovered: Boolean, count: Int) {
             Column(Modifier.weight(1f)) {
                 Text(if (discovered) c.hebrewName else "???", style = glowStyle(if (discovered) Color(c.color) else Palette.dim, 21).copy(textAlign = TextAlign.Start))
                 Text(
-                    if (showSpells) c.spells.joinToString(" + ") { it.hebrewName } else "שילוב סודי",
+                    if (showSpells) c.spells.joinToString(" + ") { it.hebrewName } else tr(R.string.combobookscreen_secret_combo),
                     color = Palette.text, fontSize = 13.sp,
                 )
-                if (showSpells) Text("צורות: " + c.spells.joinToString(" + ") { it.shapeName }, color = Palette.dim, fontSize = 12.sp)
+                if (showSpells) Text(tr(R.string.combobookscreen_shapes) + c.spells.joinToString(" + ") { it.shapeName }, color = Palette.dim, fontSize = 12.sp)
             }
         }
         VerticalSpace(6.dp)
         Text(
-            if (discovered) c.description else if (c.isTriple) "הטל שלושה לחשים שונים ברצף מהיר כדי לגלות אותו." else "הטל את שני הלחשים האלה ברצף מהיר כדי לגלות מה הם עושים ביחד.",
+            if (discovered) c.description else if (c.isTriple) tr(R.string.combobookscreen_cast_three_different_spells_in_quick) else tr(R.string.combobookscreen_cast_these_two_spells_in_quick_succe),
             color = if (discovered) Palette.text else Palette.dim, fontSize = 14.sp,
         )
         VerticalSpace(6.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("סוג", if (c.isSignature && !c.isTriple) "חתימה · ${c.tier.hebrew}" else c.tier.hebrew)
-            Stat("מאנה נוספת", ltr("+${c.extraMana().toInt()}%"))
-            if (discovered) Stat("בוצע", if (count == 1) "פעם אחת" else "$count פעמים")
+            Stat(tr(R.string.bestiaryscreen_type), if (c.isSignature && !c.isTriple) tr(R.string.combobookscreen_signature_x, c.tier.hebrew) else c.tier.hebrew)
+            Stat(tr(R.string.combobookscreen_extra_mana), ltr("+${c.extraMana().toInt()}%"))
+            if (discovered) Stat(tr(R.string.combobookscreen_done), if (count == 1) tr(R.string.combobookscreen_once) else tr(R.string.combobookscreen_x_times, count))
         }
     }
 }

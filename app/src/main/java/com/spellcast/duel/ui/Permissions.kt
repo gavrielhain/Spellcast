@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -62,16 +64,16 @@ data class PermissionInfo(val permission: String?, val title: String, val reason
 fun nearbyPermissions(): List<PermissionInfo> {
     val list = ArrayList<PermissionInfo>()
     if (Build.VERSION.SDK_INT >= 31) {
-        list += PermissionInfo(Manifest.permission.BLUETOOTH_SCAN, "בלוטות' – חיפוש", "כדי למצוא קוסמים שנמצאים לידך.")
-        list += PermissionInfo(Manifest.permission.BLUETOOTH_ADVERTISE, "בלוטות' – פרסום", "כדי שקוסמים אחרים יוכלו למצוא את הזירה שפתחת.")
-        list += PermissionInfo(Manifest.permission.BLUETOOTH_CONNECT, "בלוטות' – חיבור", "כדי להתחבר לטלפון של היריב שלך.")
+        list += PermissionInfo(Manifest.permission.BLUETOOTH_SCAN, tr(R.string.permissions_bluetooth_scanning), tr(R.string.permissions_to_find_wizards_who_are_near_you))
+        list += PermissionInfo(Manifest.permission.BLUETOOTH_ADVERTISE, tr(R.string.permissions_bluetooth_advertising), tr(R.string.permissions_so_other_wizards_can_find_the_arena))
+        list += PermissionInfo(Manifest.permission.BLUETOOTH_CONNECT, tr(R.string.permissions_bluetooth_connecting), tr(R.string.permissions_to_connect_to_your_opponent_s_phone))
     }
     if (Build.VERSION.SDK_INT >= 33) {
-        list += PermissionInfo(Manifest.permission.NEARBY_WIFI_DEVICES, "מכשירי Wi‑Fi בקרבת מקום", "כדי ליצור חיבור Wi‑Fi ישיר ומהיר בין שני הטלפונים – בלי אינטרנט.")
+        list += PermissionInfo(Manifest.permission.NEARBY_WIFI_DEVICES, tr(R.string.permissions_nearby_wi_fi_devices), tr(R.string.permissions_to_create_a_fast_direct_wi_fi_connec))
     } else {
-        list += PermissionInfo(Manifest.permission.ACCESS_FINE_LOCATION, "מיקום", "בגרסה הזו של אנדרואיד, חיפוש מכשירים קרובים דורש הרשאת מיקום. המשחק לא משתמש במיקום שלך ולא שומר אותו.")
+        list += PermissionInfo(Manifest.permission.ACCESS_FINE_LOCATION, tr(R.string.permissions_location), tr(R.string.permissions_on_this_version_of_android_finding_n))
     }
-    list += PermissionInfo(null, "מצב Wi‑Fi (אוטומטי)", "כדי לבדוק ולהפעיל את ה־Wi‑Fi לחיבור הישיר. ההרשאה ניתנת אוטומטית בהתקנה.")
+    list += PermissionInfo(null, tr(R.string.permissions_wi_fi_state_automatic), tr(R.string.permissions_to_check_and_turn_on_wi_fi_for_the_d))
     return list
 }
 
@@ -99,11 +101,11 @@ fun NearbyPermissionGate(onBack: () -> Unit, content: @Composable () -> Unit) {
     }
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(if (denied) "צריך את ההרשאות" else "לפני שמתחילים", onBack)
+            ScreenHeader(if (denied) tr(R.string.permissions_permissions_needed) else tr(R.string.permissions_before_we_start), onBack)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    if (denied) "בלי ההרשאות האלה הטלפונים לא יכולים למצוא זה את זה. אפשר לאשר אותן בהגדרות האפליקציה."
-                    else "כדי להילחם בחבר בלי אינטרנט, שני הטלפונים מתחברים ישירות דרך בלוטות' ו־Wi‑Fi. אנדרואיד יבקש ממך לאשר:",
+                    if (denied) tr(R.string.permissions_without_these_permissions_the_phones)
+                    else tr(R.string.permissions_to_fight_a_friend_without_internet_t),
                     color = Palette.text, fontSize = 16.sp,
                 )
                 for (p in nearbyPermissions()) {
@@ -115,10 +117,10 @@ fun NearbyPermissionGate(onBack: () -> Unit, content: @Composable () -> Unit) {
                 }
                 VerticalSpace(8.dp)
                 if (denied) {
-                    MagicButton("פתח את הגדרות האפליקציה", color = Palette.gold) { openAppSettings(context) }
-                    MagicButton("נסה שוב", color = Palette.violet) { launcher.launch(missing.toTypedArray()) }
+                    MagicButton(tr(R.string.permissions_open_app_settings), color = Palette.gold) { openAppSettings(context) }
+                    MagicButton(tr(R.string.campaignscreens_try_again), color = Palette.violet) { launcher.launch(missing.toTypedArray()) }
                 } else {
-                    MagicButton("אשר הרשאות", color = Palette.cyan) { launcher.launch(missing.toTypedArray()) }
+                    MagicButton(tr(R.string.permissions_allow_permissions), color = Palette.cyan) { launcher.launch(missing.toTypedArray()) }
                 }
                 VerticalSpace(24.dp)
             }
@@ -178,21 +180,21 @@ fun CastingCamera(casting: CastingSetup) {
 
     if (showExplain) {
         PermissionDialog(
-            title = "הטלת לחשים באוויר",
-            body = "Spellcast משתמש במצלמה הקדמית כדי לזהות את כף היד שלך ולצייר סמלים קסומים באוויר.\n\nהתמונה מעובדת רק בתוך הטלפון – היא לא נשמרת ולא נשלחת לשום מקום.",
-            primary = "אפשר מצלמה",
+            title = tr(R.string.permissions_casting_spells_in_the_air),
+            body = tr(R.string.permissions_spellcast_uses_the_front_camera_to_r),
+            primary = tr(R.string.permissions_allow_camera),
             onPrimary = { showExplain = false; launcher.launch(Manifest.permission.CAMERA) },
-            secondary = "שחק עם מגע",
+            secondary = tr(R.string.permissions_play_with_touch),
             onSecondary = { showExplain = false; CameraChoice.declinedThisSession = true },
         )
     }
     if (showDenied) {
         PermissionDialog(
-            title = "המצלמה חסומה",
-            body = "בלי הרשאת מצלמה אי אפשר להטיל לחשים באוויר – אבל אפשר לצייר על המסך באצבע.\n\nכדי להפעיל את ההטלה באוויר: הגדרות ← הרשאות ← מצלמה ← אפשר.",
-            primary = "פתח הגדרות",
+            title = tr(R.string.permissions_the_camera_is_blocked),
+            body = tr(R.string.permissions_without_the_camera_permission_you_ca),
+            primary = tr(R.string.permissions_open_settings),
             onPrimary = { showDenied = false; openAppSettings(context) },
-            secondary = "המשך עם מגע",
+            secondary = tr(R.string.permissions_continue_with_touch),
             onSecondary = { showDenied = false; CameraChoice.declinedThisSession = true },
         )
     }

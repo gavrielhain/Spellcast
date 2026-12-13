@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,7 +61,7 @@ fun ShopScreen(profile: Profile, onBack: () -> Unit) {
     val locked = Spell.entries.size - spells.size
     FullScreenBox {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader("חנות הקסם", onBack)
+            ScreenHeader(tr(R.string.menuscreens_magic_shop), onBack)
             LazyColumn(
                 Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -67,32 +69,32 @@ fun ShopScreen(profile: Profile, onBack: () -> Unit) {
                 item {
                     Panel(Modifier.fillMaxWidth(), border = Palette.gold) {
                         Text(
-                            "✨ ${points(profile.magicPoints)} נקודות קסם",
+                            tr(R.string.shopscreen_x_magic_points, points(profile.magicPoints)),
                             style = glowStyle(Palette.gold, 26), modifier = Modifier.fillMaxWidth().testTag("magicPoints"),
                         )
                         VerticalSpace(4.dp)
                         Text(
-                            "כל XP שאתה מרוויח מוסיף גם נקודת קסם. קנייה בחנות לא מורידה את הרמה שלך.",
+                            tr(R.string.shopscreen_every_xp_you_earn_also_adds_a_magic),
                             color = Palette.dim, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         )
                         Text(
-                            "לכל לחש 5 רמות שדרוג. הבונוס קטן בכוונה – כישרון חשוב יותר משדרוגים. בשילובים השדרוג נחשב חצי, ובקרב הוגן מול חברים אין שדרוגים בכלל.",
+                            tr(R.string.shopscreen_every_spell_has_5_upgrade_levels_the),
                             color = Palette.dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         )
                         VerticalSpace(8.dp)
                         val canReset = profile.canResetUpgrades()
                         MagicButton(
-                            "איפוס שדרוגים",
+                            tr(R.string.shopscreen_reset_upgrades),
                             sub = when {
-                                profile.upgradeLevels.isEmpty() -> "אין שדרוגים לאפס"
-                                canReset -> "כל הנקודות חוזרות · חינם פעם ביום"
-                                else -> "האיפוס החינמי של היום כבר נוצל – נסה מחר"
+                                profile.upgradeLevels.isEmpty() -> tr(R.string.shopscreen_no_upgrades_to_reset)
+                                canReset -> tr(R.string.shopscreen_all_points_come_back_free_once_a_day)
+                                else -> tr(R.string.shopscreen_today_s_free_reset_was_already_used)
                             },
                             color = Palette.cyan, height = 54.dp, enabled = canReset,
                             modifier = Modifier.testTag("resetUpgrades"),
                         ) {
                             scope.launch {
-                                if (AppGraph.repo.resetUpgrades()) message = "השדרוגים אופסו – כל הנקודות חזרו!" to Palette.cyan
+                                if (AppGraph.repo.resetUpgrades()) message = tr(R.string.shopscreen_upgrades_reset_all_points_are_back) to Palette.cyan
                             }
                         }
                     }
@@ -106,18 +108,18 @@ fun ShopScreen(profile: Profile, onBack: () -> Unit) {
                             message = when (AppGraph.repo.buyUpgrade(s)) {
                                 ProfileRepository.BuyResult.BOUGHT -> {
                                     SoundEngine.play(Sfx.LEVEL_UP, 0.6f)
-                                    "${s.hebrewName} שודרג לרמה ${profile.upgradeLevel(s) + 1}!" to Palette.green
+                                    tr(R.string.shopscreen_x_upgraded_to_level_x, s.hebrewName, profile.upgradeLevel(s) + 1) to Palette.green
                                 }
-                                ProfileRepository.BuyResult.NOT_ENOUGH -> "אין מספיק נקודות קסם" to Palette.red
-                                ProfileRepository.BuyResult.MAXED -> "${s.hebrewName} כבר ברמה המקסימלית" to Palette.dim
-                                ProfileRepository.BuyResult.LOCKED -> "הלחש הזה עוד נעול" to Palette.dim
+                                ProfileRepository.BuyResult.NOT_ENOUGH -> tr(R.string.shopscreen_not_enough_magic_points) to Palette.red
+                                ProfileRepository.BuyResult.MAXED -> tr(R.string.shopscreen_x_is_already_at_the_max_level, s.hebrewName) to Palette.dim
+                                ProfileRepository.BuyResult.LOCKED -> tr(R.string.shopscreen_this_spell_is_still_locked) to Palette.dim
                             }
                         }
                     }
                 }
                 if (locked > 0) item {
                     Text(
-                        "עוד ${ltr("$locked")} לחשים יופיעו כאן כשייפתחו.",
+                        tr(R.string.shopscreen_x_more_spells_will_appear_here_when, ltr("$locked")),
                         color = Palette.dim, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), textAlign = TextAlign.Center,
                     )
                 }
@@ -147,7 +149,7 @@ private fun SpellUpgradeCard(profile: Profile, s: Spell, expanded: Boolean, onTo
                         )
                     }
                     Spacer(Modifier.width(6.dp))
-                    Text("רמה ${ltr("$level/${SpellUpgrades.MAX_LEVEL}")}", color = Palette.dim, fontSize = 12.sp)
+                    Text(tr(R.string.duelscreens_level_x, ltr("$level/${SpellUpgrades.MAX_LEVEL}")), color = Palette.dim, fontSize = 12.sp)
                 }
                 Text(SpellUpgrades.summary(s, level), color = Palette.text, fontSize = 12.sp)
             }
@@ -155,14 +157,14 @@ private fun SpellUpgradeCard(profile: Profile, s: Spell, expanded: Boolean, onTo
         }
         VerticalSpace(6.dp)
         if (cost != null) {
-            Text("הבא: " + SpellUpgrades.describe(s, track[level]), color = Palette.cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(tr(R.string.shopscreen_next) + SpellUpgrades.describe(s, track[level]), color = Palette.cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             VerticalSpace(6.dp)
             MagicButton(
-                "שדרג · ${points(cost)} ✨", color = Palette.green, height = 46.dp,
+                tr(R.string.shopscreen_upgrade_x, points(cost)), color = Palette.green, height = 46.dp,
                 enabled = profile.magicPoints >= cost, modifier = Modifier.testTag("buy_${s.name}"), onClick = onBuy,
             )
         } else {
-            Text("✓ רמה מקסימלית!", color = Palette.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(tr(R.string.shopscreen_max_level), color = Palette.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
         if (expanded) {
             VerticalSpace(8.dp)

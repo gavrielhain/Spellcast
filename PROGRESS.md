@@ -54,7 +54,7 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 
 ## Part 6 – Language setting (Hebrew / English)
 - [x] 6a. Infrastructure: locales_config, AppCompat per-app locales, language option in Settings, layout direction from locale (`Lang`, `tr()`, `tools/l10n.py` moves Hebrew literals into strings.xml; Hebrew stays the default)
-- [ ] 6b. Move menu/settings/shop/guide text to strings.xml (en + iw)
+- [x] 6b. Move menu/settings/shop/guide text to strings.xml (en + iw)
 - [ ] 6c. Spells, combos, bosses, lines, gear to resources
 - [ ] 6d. HUD, multiplayer, remaining screens; each player sees own language; CI green
 

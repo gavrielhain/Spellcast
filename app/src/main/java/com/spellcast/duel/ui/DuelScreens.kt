@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import com.spellcast.duel.game.MatchMode
 import com.spellcast.duel.game.MatchReport
 import androidx.compose.foundation.background
@@ -112,7 +114,7 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
         CastingCamera(casting)
         GameSurface(scene, Modifier.fillMaxSize())
         Column(Modifier.fillMaxWidth()) {
-            ScreenHeader("אימון", onBack)
+            ScreenHeader(tr(R.string.duelscreens_training), onBack)
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -128,8 +130,8 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
                     Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                         Text("✋✋", fontSize = 15.sp, maxLines = 1, softWrap = false)
                     }
-                    Text("כישוף כפול", color = Palette.gold, fontSize = 11.sp)
-                    Text("שיעור", color = Palette.dim, fontSize = 9.sp)
+                    Text(tr(R.string.duelscreens_dual_casting), color = Palette.gold, fontSize = 11.sp)
+                    Text(tr(R.string.duelscreens_lesson), color = Palette.dim, fontSize = 9.sp)
                 }
                 Column(
                     Modifier.clip(RoundedCornerShape(14.dp))
@@ -142,8 +144,8 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
                     Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                         Text("✦✦", fontSize = 17.sp, color = Color(0xFFFF6AD5), maxLines = 1, softWrap = false)
                     }
-                    Text("שילובים", color = Color(0xFFFF6AD5), fontSize = 11.sp)
-                    Text("שיעור", color = Palette.dim, fontSize = 9.sp)
+                    Text(tr(R.string.duelscreens_combos), color = Color(0xFFFF6AD5), fontSize = 11.sp)
+                    Text(tr(R.string.duelscreens_lesson), color = Palette.dim, fontSize = 9.sp)
                 }
                 for (s in Spell.entries.sortedBy { if (profile.isUnlocked(it)) 0 else it.unlockLevel }) {
                     val sel = s == target && !dualLesson && !comboLesson
@@ -157,7 +159,7 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
                     ) {
                         RuneIcon(s, Modifier.size(40.dp))
                         Text(s.hebrewName, color = Palette.text, fontSize = 11.sp)
-                        if (!profile.isUnlocked(s)) Text("רמה ${s.unlockLevel}", color = Palette.gold, fontSize = 9.sp)
+                        if (!profile.isUnlocked(s)) Text(tr(R.string.duelscreens_level_x, s.unlockLevel), color = Palette.gold, fontSize = 9.sp)
                     }
                 }
             }
@@ -171,7 +173,7 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (teach) "✍ מלמד: ${target.hebrewName}" else "✍ למד את הצורות שלי",
+                        if (teach) tr(R.string.duelscreens_teaching_x, target.hebrewName) else tr(R.string.duelscreens_teach_my_shapes),
                         color = if (teach) Palette.gold else Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clip(RoundedCornerShape(10.dp))
                             .background(if (teach) Palette.gold.copy(alpha = 0.25f) else Color(0x33FFFFFF))
@@ -179,7 +181,7 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
                             .padding(horizontal = 10.dp, vertical = 6.dp).testTag("teachToggle"),
                     )
                     if (mine > 0) Text(
-                        "🗑 מחק", color = Palette.dim, fontSize = 13.sp,
+                        tr(R.string.duelscreens_delete), color = Palette.dim, fontSize = 13.sp,
                         modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x33FFFFFF))
                             .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); scope.launch { AppGraph.repo.clearCustomShapes(target) } }
                             .padding(horizontal = 10.dp, vertical = 6.dp).testTag("teachClear"),
@@ -187,19 +189,19 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
                 }
                 if (teach || mine > 0) Text(
                     when {
-                        mine >= PersonalShapes.MIN_PER_SPELL -> "✓ המשחק מכיר את הסגנון שלך (" + ltr("$mine/${PersonalShapes.MAX_PER_SPELL}") + ")" +
-                            if (teach) " · אפשר להוסיף עוד" else ""
-                        else -> "צייר את ${target.hebrewName} " + ltr("3–5") + " פעמים בסגנון שלך · נשמרו " + ltr("$mine/${PersonalShapes.MAX_PER_SPELL}")
+                        mine >= PersonalShapes.MIN_PER_SPELL -> tr(R.string.duelscreens_the_game_knows_your_style) + ltr("$mine/${PersonalShapes.MAX_PER_SPELL}") + ")" +
+                            if (teach) tr(R.string.duelscreens_you_can_add_more) else ""
+                        else -> tr(R.string.duelscreens_draw_x, target.hebrewName) + ltr("3–5") + tr(R.string.duelscreens_times_in_your_style_saved) + ltr("$mine/${PersonalShapes.MAX_PER_SPELL}")
                     },
                     color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center,
                 )
             }
         }
         Text(
-            if (teach && canTeach) "הציורים נשמרים ומשמשים לזיהוי בקרבות"
-            else if (comboLesson) "הצלחות: $successes  •  ${ltr("+$XP_TRAINING XP")} לכל שלב בשיעור"
-            else if (dualLesson) "הצלחות: $successes  •  ${ltr("+$XP_DUAL_LESSON XP")} על הכישוף הכפול הראשון"
-            else "הצלחות: $successes  •  ${ltr("+$XP_TRAINING XP")} לכל הצלחה",
+            if (teach && canTeach) tr(R.string.duelscreens_the_drawings_are_saved_and_used_for)
+            else if (comboLesson) tr(R.string.duelscreens_successes_x_x_per_lesson_step, successes, ltr("+$XP_TRAINING XP"))
+            else if (dualLesson) tr(R.string.duelscreens_successes_x_x_for_the_first_dual_cas, successes, ltr("+$XP_DUAL_LESSON XP"))
+            else tr(R.string.duelscreens_successes_x_x_per_success, successes, ltr("+$XP_TRAINING XP")),
             color = Palette.dim, fontSize = 13.sp,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
         )
@@ -218,8 +220,8 @@ fun LevelUpBanner(level: Int, onDismiss: () -> Unit) {
     LaunchedEffect(level) { kotlinx.coroutines.delay(3500); onDismiss() }
     Box(Modifier.fillMaxSize().padding(top = 140.dp), contentAlignment = Alignment.TopCenter) {
         Panel(Modifier.padding(24.dp), border = Palette.gold) {
-            Text("עלית לרמה $level!", style = glowStyle(Palette.gold, 28))
-            for (s in unlocked) Text("✨ לחש חדש נפתח: ${s.hebrewName} (${s.shapeName})", color = Color(s.glow), fontSize = 16.sp)
+            Text(tr(R.string.bossrushscreen_you_reached_level_x, level), style = glowStyle(Palette.gold, 28))
+            for (s in unlocked) Text(tr(R.string.duelscreens_new_spell_unlocked_x_x, s.hebrewName, s.shapeName), color = Color(s.glow), fontSize = 16.sp)
             arenaUnlockLine(level)?.let { Text(it, color = Palette.cyan, fontSize = 16.sp) }
         }
     }
@@ -252,7 +254,7 @@ fun AiDuelScreen(profile: Profile, difficulty: Difficulty, onExit: () -> Unit) {
         DuelResults(
             engine, profile,
             xpWin = difficulty.xpWin, xpLoss = difficulty.xpLoss,
-            rematchLabel = "עוד סיבוב",
+            rematchLabel = tr(R.string.duelscreens_one_more_round),
             onRematch = { engine.restart() },
             onExit = onExit,
         )
@@ -308,7 +310,7 @@ internal fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSet
         var hints by remember { mutableStateOf(scene.hintsExpanded) }
         Box(Modifier.fillMaxSize().padding(bottom = 2.dp, start = 8.dp), contentAlignment = Alignment.BottomStart) {
             Text(
-                if (hints) "▾ הסתר צורות" else "▴ צורות הלחשים",
+                if (hints) tr(R.string.duelscreens_hide_shapes) else tr(R.string.duelscreens_spell_shapes),
                 color = Palette.text.copy(alpha = 0.8f), fontSize = 11.sp,
                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x55000000))
                     .clickable { hints = !hints; scene.hintsExpanded = hints; SoundEngine.play(Sfx.CLICK, 0.4f) }
@@ -349,36 +351,36 @@ private fun DuelResults(
     val won = winner == Side.ME
     Box(Modifier.fillMaxSize().background(Color(0xB005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(24.dp).fillMaxWidth(), border = if (won) Palette.gold else Palette.red) {
-            Text(if (won) "ניצחון!" else "הפסד...", style = glowStyle(if (won) Palette.gold else Palette.red, 44), modifier = Modifier.fillMaxWidth())
+            Text(if (won) tr(R.string.campaignscreens_victory) else tr(R.string.campaignscreens_defeat), style = glowStyle(if (won) Palette.gold else Palette.red, 44), modifier = Modifier.fillMaxWidth())
             Text(
-                if (won) "${engine.foe.name} הובס!" else "${engine.foe.name} ניצח הפעם.",
+                if (won) tr(R.string.bossrushscreen_x_defeated, engine.foe.name) else tr(R.string.campaignscreens_x_won_this_time, engine.foe.name),
                 color = Palette.text, fontSize = 17.sp, modifier = Modifier.fillMaxWidth(),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             VerticalSpace(10.dp)
             Text(ltr("+${if (won) xpWin else xpLoss} XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
             levelUp?.let { lvl ->
-                Text("עלית לרמה $lvl!", style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
                 for (s in Spell.entries.filter { it.unlockLevel in (profile.level + 1)..lvl || it.unlockLevel == lvl }) {
-                    Text("✨ נפתח: ${s.hebrewName}", color = Color(s.glow), fontSize = 15.sp, modifier = Modifier.fillMaxWidth(),
+                    Text(tr(R.string.duelscreens_unlocked_x, s.hebrewName), color = Color(s.glow), fontSize = 15.sp, modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
             VerticalSpace(18.dp)
-            MagicButton(if (rematchWaiting) "ממתין ליריב..." else rematchLabel, color = Palette.ember, enabled = !rematchWaiting, onClick = onRematch)
+            MagicButton(if (rematchWaiting) tr(R.string.duelscreens_waiting_for_the_opponent) else rematchLabel, color = Palette.ember, enabled = !rematchWaiting, onClick = onRematch)
             VerticalSpace(10.dp)
-            MagicButton("תפריט ראשי", color = Palette.violet, height = 52.dp, onClick = onExit)
+            MagicButton(tr(R.string.duelscreens_main_menu), color = Palette.violet, height = 52.dp, onClick = onExit)
         }
     }
 }
 
 @Composable
-internal fun PauseOverlay(onResume: () -> Unit, onExit: () -> Unit, title: String = "המשחק מושהה", exitLabel: String = "יציאה לתפריט") {
+internal fun PauseOverlay(onResume: () -> Unit, onExit: () -> Unit, title: String = tr(R.string.duelscreens_game_paused), exitLabel: String = tr(R.string.duelscreens_exit_to_menu)) {
     Box(Modifier.fillMaxSize().background(Color(0xC005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.cyan) {
             Text(title, style = glowStyle(Palette.cyan, 30), modifier = Modifier.fillMaxWidth())
             VerticalSpace(18.dp)
-            MagicButton("המשך", color = Palette.cyan, onClick = onResume)
+            MagicButton(tr(R.string.duelscreens_resume), color = Palette.cyan, onClick = onResume)
             VerticalSpace(10.dp)
             MagicButton(exitLabel, color = Palette.violet, height = 52.dp, onClick = onExit)
         }
@@ -425,7 +427,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
         val p = peer
         DuelEngine(
             Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear, profile.spellPalette),
-            Wizard(p?.name ?: "יריב", com.spellcast.duel.data.WizardColors.allRobes.getOrElse(p?.robe ?: 2) { 0xFF9E1F3A.toInt() },
+            Wizard(p?.name ?: tr(R.string.duelscreens_opponent), com.spellcast.duel.data.WizardColors.allRobes.getOrElse(p?.robe ?: 2) { 0xFF9E1F3A.toInt() },
                 com.spellcast.duel.data.WizardColors.allGlows.getOrElse(p?.glow ?: 4) { 0xFFFF5C8A.toInt() }, p?.level ?: 1,
                 if (p != null) com.spellcast.duel.game.Gear.of(p.hat, p.robeStyle, p.staff) else com.spellcast.duel.game.Gear.DEFAULT,
                 com.spellcast.duel.game.SpellPalette.decode(p?.colors)),
@@ -496,7 +498,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
         ReportMatch(engine) { won, sec -> MatchReport.of(MatchMode.NET, won, engine.me.hp / engine.me.maxHp, sec, scene.stats) }
         DuelResults(
             engine, profile, XP_NET_WIN, XP_NET_LOSS,
-            rematchLabel = if (remoteWantsRematch) "היריב רוצה עוד סיבוב!" else "עוד סיבוב",
+            rematchLabel = if (remoteWantsRematch) tr(R.string.duelscreens_the_opponent_wants_another_round) else tr(R.string.duelscreens_one_more_round),
             rematchWaiting = localWantsRematch,
             onRematch = {
                 localWantsRematch = true
@@ -510,20 +512,20 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
             LaunchedEffect(Unit) { engine.paused = true }
             Box(Modifier.fillMaxSize().background(Color(0xE005020C)), contentAlignment = Alignment.Center) {
                 Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.red) {
-                    Text("גרסאות שונות", style = glowStyle(Palette.red, 30), modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.duelscreens_different_versions), style = glowStyle(Palette.red, 30), modifier = Modifier.fillMaxWidth())
                     VerticalSpace(10.dp)
                     Text(
-                        "לשני הטלפונים יש גרסאות שונות של Spellcast. עדכנו את שניהם לגרסה האחרונה מעמוד ההורדה ונסו שוב.",
+                        tr(R.string.duelscreens_the_two_phones_have_different_versio),
                         color = Palette.text, fontSize = 15.sp,
                     )
                     VerticalSpace(18.dp)
-                    MagicButton("חזרה לתפריט", color = Palette.violet, height = 52.dp, onClick = onExit)
+                    MagicButton(tr(R.string.duelscreens_back_to_menu), color = Palette.violet, height = 52.dp, onClick = onExit)
                 }
             }
         }
         if (peerPaused && link is LinkState.Connected) {
             Box(Modifier.fillMaxSize().background(Color(0x9905020C)), contentAlignment = Alignment.Center) {
-                Text("${engine.foe.name} יצא לרגע מהמשחק...\nממתין שיחזור", style = glowStyle(Palette.cyan, 22))
+                Text(tr(R.string.duelscreens_x_left_the_game_for_a_moment_waiting, engine.foe.name), style = glowStyle(Palette.cyan, 22))
             }
         }
         if (link is LinkState.Disconnected || link is LinkState.Failed ||
@@ -548,18 +550,18 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
 private fun DisconnectOverlay(peerName: String, reconnecting: Boolean, onReconnect: () -> Unit, onExit: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color(0xD005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.red) {
-            Text("החיבור נותק", style = glowStyle(Palette.red, 30), modifier = Modifier.fillMaxWidth())
+            Text(tr(R.string.duelscreens_disconnected), style = glowStyle(Palette.red, 30), modifier = Modifier.fillMaxWidth())
             VerticalSpace(10.dp)
             Text(
-                if (reconnecting) "מחפש את $peerName... ודאו ששני הטלפונים במסך הזה, קרובים, ועם בלוטות' ו־Wi‑Fi דלוקים."
-                else "הקשר עם $peerName אבד. אפשר לנסות להתחבר מחדש (שני הטלפונים צריכים ללחוץ) – הקרב יתחיל מחדש.",
+                if (reconnecting) tr(R.string.duelscreens_looking_for_x_make_sure_both_phones, peerName)
+                else tr(R.string.duelscreens_lost_contact_with_x_you_can_try_to_r, peerName),
                 color = Palette.text, fontSize = 15.sp,
             )
             VerticalSpace(18.dp)
-            if (!reconnecting) MagicButton("התחבר מחדש", color = Palette.cyan, onClick = onReconnect)
+            if (!reconnecting) MagicButton(tr(R.string.duelscreens_reconnect), color = Palette.cyan, onClick = onReconnect)
             else Text("⏳", fontSize = 30.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             VerticalSpace(10.dp)
-            MagicButton("חזרה לתפריט", color = Palette.violet, height = 52.dp, onClick = onExit)
+            MagicButton(tr(R.string.duelscreens_back_to_menu), color = Palette.violet, height = 52.dp, onClick = onExit)
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import com.spellcast.duel.game.MatchMode
 import com.spellcast.duel.game.MatchReport
 import androidx.compose.animation.core.RepeatMode
@@ -65,27 +67,27 @@ import java.time.LocalDate
 fun SurvivalLobbyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> Unit)? = null, onStart: () -> Unit) {
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader("הישרדות", onBack)
+            ScreenHeader(tr(R.string.menuscreens_survival), onBack)
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("כמה גלים תשרוד?", style = glowStyle(Palette.red, 26))
+                Text(tr(R.string.survivalscreens_how_many_waves_will_you_survive), style = glowStyle(Palette.red, 26))
                 VerticalSpace(10.dp)
                 Panel(Modifier.fillMaxWidth()) {
                     Text(
-                        "גלים אינסופיים של אויבים תוקפים מכמה כיוונים. הלחש עף אל האויב שאתה מצביע עליו – " +
-                            "במגע: איפה שהציור נגמר, באוויר: איפה שהאצבע כשמשחררים. בין גל לגל בוחרים שדרוג.",
+                        tr(R.string.survivalscreens_endless_waves_of_enemies_attack_from) +
+                            tr(R.string.survivalscreens_with_touch_where_the_drawing_ends_in),
                         color = Palette.text, fontSize = 15.sp, lineHeight = 22.sp,
                     )
                     VerticalSpace(8.dp)
-                    Text("נקודות על כל הריגה, בונוס גל, בונוס קומבו – והכפלה שעולה כל עוד לא נפגעים.", color = Palette.dim, fontSize = 13.sp)
+                    Text(tr(R.string.survivalscreens_points_for_every_kill_wave_bonus_com), color = Palette.dim, fontSize = 13.sp)
                 }
                 VerticalSpace(12.dp)
                 Panel(Modifier.fillMaxWidth()) {
-                    Text("האויבים", style = glowStyle(Palette.gold, 18).copy(textAlign = TextAlign.Start))
+                    Text(tr(R.string.survivalscreens_the_enemies), style = glowStyle(Palette.gold, 18).copy(textAlign = TextAlign.Start))
                     for (k in EnemyKind.entries) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(k.hebrewName, color = Color(k.glow), fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.width(110.dp))
                             Text(
-                                k.intro + (if (k.firstWave > 1) " (מגל " + ltr("${k.firstWave}") + ")" else ""),
+                                k.intro + (if (k.firstWave > 1) tr(R.string.survivalscreens_from_wave) + ltr("${k.firstWave}") + ")" else ""),
                                 color = Palette.dim, fontSize = 13.sp, modifier = Modifier.weight(1f),
                             )
                         }
@@ -96,7 +98,7 @@ fun SurvivalLobbyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> 
                 VerticalSpace(12.dp)
                 HighScoreTable(profile.survivalScores, highlight = null)
                 VerticalSpace(18.dp)
-                MagicButton("התחל!", color = Palette.red, onClick = onStart)
+                MagicButton(tr(R.string.survivalscreens_start), color = Palette.red, onClick = onStart)
                 VerticalSpace(28.dp)
             }
         }
@@ -106,18 +108,18 @@ fun SurvivalLobbyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> 
 @Composable
 private fun HighScoreTable(scores: List<SurvivalScore>, highlight: Int?) {
     Panel(Modifier.fillMaxWidth(), border = Palette.gold.copy(alpha = 0.6f)) {
-        Text("🏆 טבלת השיאים", style = glowStyle(Palette.gold, 18).copy(textAlign = TextAlign.Start))
+        Text(tr(R.string.survivalscreens_leaderboard), style = glowStyle(Palette.gold, 18).copy(textAlign = TextAlign.Start))
         VerticalSpace(6.dp)
         if (scores.isEmpty()) {
-            Text("עוד אין שיאים – היה הראשון!", color = Palette.dim, fontSize = 14.sp)
+            Text(tr(R.string.survivalscreens_no_records_yet_be_the_first), color = Palette.dim, fontSize = 14.sp)
             return@Panel
         }
         Row(Modifier.fillMaxWidth()) {
             Text("#", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.width(28.dp))
-            Text("קוסם", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text("ניקוד", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.width(72.dp))
-            Text("גל", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.width(34.dp))
-            Text("תאריך", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.width(64.dp))
+            Text(tr(R.string.groupbattlescreen_wizard), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(tr(R.string.survivalscreens_score), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.width(72.dp))
+            Text(tr(R.string.survivalscreens_wave), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.width(34.dp))
+            Text(tr(R.string.survivalscreens_date), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.width(64.dp))
         }
         for ((i, s) in scores.withIndex()) {
             val me = highlight == i + 1
@@ -155,7 +157,7 @@ fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
     val engine = remember(run) {
         DuelEngine(
             Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear, profile.spellPalette),
-            Wizard("הלגיון", 0xFF2A1A3A.toInt(), 0xFFB46CFF.toInt(), 10),
+            Wizard(tr(R.string.survivalscreens_the_legion), 0xFF2A1A3A.toInt(), 0xFFB46CFF.toInt(), 10),
         ).also { it.me.upgrades = profile.upgrades }
     }
     val director = remember(run) { SurvivalDirector(engine) }
@@ -176,7 +178,7 @@ fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
         if (paused) {
             PauseOverlay(
                 onResume = { paused = false; engine.paused = director.choice.value != null },
-                onExit = onExit, title = "ההישרדות מושהית", exitLabel = "סיום הריצה",
+                onExit = onExit, title = tr(R.string.survivalscreens_survival_paused), exitLabel = tr(R.string.survivalscreens_end_the_run),
             )
         }
     }
@@ -188,8 +190,8 @@ private fun UpgradeChoice(d: SurvivalDirector, offers: List<Upgrade>) {
     LaunchedEffect(offers) { SoundEngine.play(Sfx.LEVEL_UP, 0.6f) }
     Box(Modifier.fillMaxSize().background(Color(0xB005020C)), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(20.dp).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("גל ${d.wave} הושלם!", style = glowStyle(Palette.green, 32))
-            Text("בחר שדרוג אחד", color = Palette.dim, fontSize = 15.sp)
+            Text(tr(R.string.survivalscreens_wave_x_complete, d.wave), style = glowStyle(Palette.green, 32))
+            Text(tr(R.string.survivalscreens_pick_one_upgrade), color = Palette.dim, fontSize = 15.sp)
             VerticalSpace(14.dp)
             for (u in offers) {
                 val lvl = d.stack(u)
@@ -209,7 +211,7 @@ private fun UpgradeChoice(d: SurvivalDirector, offers: List<Upgrade>) {
                         Text(u.description, color = Palette.dim, fontSize = 14.sp)
                     }
                     Text(
-                        if (lvl == 0) "חדש" else "רמה " + ltr("${lvl + 1}/${u.maxStacks}"),
+                        if (lvl == 0) tr(R.string.survivalscreens_new) else tr(R.string.survivalscreens_level) + ltr("${lvl + 1}/${u.maxStacks}"),
                         color = if (lvl == 0) Palette.green else Palette.gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     )
                 }
@@ -245,28 +247,28 @@ private fun SurvivalGameOver(engine: DuelEngine, d: SurvivalDirector, profile: P
     Box(Modifier.fillMaxSize().background(Color(0xC005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(20.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (record) Palette.gold else Palette.red) {
             if (record) {
-                Text("🏆 שיא חדש! 🏆", style = glowStyle(Palette.gold, 40), modifier = Modifier.fillMaxWidth().scale(pulse))
+                Text(tr(R.string.survivalscreens_new_record), style = glowStyle(Palette.gold, 40), modifier = Modifier.fillMaxWidth().scale(pulse))
             } else {
-                Text("נפלת בקרב", style = glowStyle(Palette.red, 38), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.survivalscreens_you_fell_in_battle), style = glowStyle(Palette.red, 38), modifier = Modifier.fillMaxWidth())
             }
-            Text(ltr("%,d".format(d.score)) + " נקודות", style = glowStyle(Palette.gold, 28), modifier = Modifier.fillMaxWidth())
+            Text(ltr("%,d".format(d.score)) + tr(R.string.survivalscreens_points), style = glowStyle(Palette.gold, 28), modifier = Modifier.fillMaxWidth())
             if (recorded && rank > 1) {
-                Text("נכנסת לטבלת השיאים במקום " + ltr("$rank") + "!", color = Palette.cyan, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                Text(tr(R.string.survivalscreens_you_made_the_leaderboard_in_place) + ltr("$rank") + "!", color = Palette.cyan, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             VerticalSpace(10.dp)
-            Stat("גלים ששרדת", ltr("${d.wavesSurvived}"))
-            Stat("אויבים שהובסו", ltr("${d.kills}"))
-            Stat("רצף הריגות הכי ארוך", ltr("${d.bestStreak}"))
-            Stat("הקומבו הכי חזק", d.bestCombo?.hebrewName ?: "—")
-            Stat("לחשים שהוטלו", ltr("${d.spellsCast}"))
+            Stat(tr(R.string.survivalscreens_waves_survived), ltr("${d.wavesSurvived}"))
+            Stat(tr(R.string.survivalscreens_enemies_defeated), ltr("${d.kills}"))
+            Stat(tr(R.string.survivalscreens_longest_kill_streak), ltr("${d.bestStreak}"))
+            Stat(tr(R.string.survivalscreens_strongest_combo), d.bestCombo?.hebrewName ?: "—")
+            Stat(tr(R.string.survivalscreens_spells_cast), ltr("${d.spellsCast}"))
             VerticalSpace(8.dp)
             if (recorded) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 24), modifier = Modifier.fillMaxWidth())
-            levelUp?.let { Text("עלית לרמה $it!", style = glowStyle(Palette.gold, 20), modifier = Modifier.fillMaxWidth()) }
+            levelUp?.let { Text(tr(R.string.bossrushscreen_you_reached_level_x, it), style = glowStyle(Palette.gold, 20), modifier = Modifier.fillMaxWidth()) }
             VerticalSpace(16.dp)
-            MagicButton("שחק שוב", color = Palette.red, onClick = onAgain)
+            MagicButton(tr(R.string.survivalscreens_play_again), color = Palette.red, onClick = onAgain)
             VerticalSpace(10.dp)
-            MagicButton("לטבלת השיאים", color = Palette.violet, height = 52.dp, onClick = onExit)
+            MagicButton(tr(R.string.survivalscreens_to_the_leaderboard), color = Palette.violet, height = 52.dp, onClick = onExit)
         }
     }
 }

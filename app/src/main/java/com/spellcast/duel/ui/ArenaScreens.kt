@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -77,7 +79,7 @@ fun ArenaPreview(arena: Arena, quality: GraphicsQuality, modifier: Modifier = Mo
 
 /** "Arena: <name> ›" — shown where a duel is set up; opens the arena picker. */
 @Composable
-fun ArenaChip(profile: Profile, label: String = "זירת הקרב", onClick: () -> Unit) {
+fun ArenaChip(profile: Profile, label: String = tr(R.string.arenascreens_battle_arena), onClick: () -> Unit) {
     val a = profile.arena
     Panel(
         Modifier.fillMaxWidth().testTag("arenaChip").clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -92,7 +94,7 @@ fun ArenaChip(profile: Profile, label: String = "זירת הקרב", onClick: ()
                 Text(label, color = Palette.dim, fontSize = 13.sp)
                 Text("${a.emoji} ${a.hebrewName}", style = glowStyle(Color(a.accent), 20).copy(textAlign = TextAlign.Start))
             }
-            Text("החלף ›", color = Palette.cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(tr(R.string.arenascreens_change), color = Palette.cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -104,7 +106,7 @@ fun ArenaSelectScreen(profile: Profile, onBack: () -> Unit) {
     val current = profile.arena
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader("בחירת זירה", onBack)
+            ScreenHeader(tr(R.string.arenascreens_choose_an_arena), onBack)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 for (a in Arena.entries) {
                     val unlocked = a.unlocked(profile.level)
@@ -137,22 +139,22 @@ fun ArenaSelectScreen(profile: Profile, onBack: () -> Unit) {
                                 Text("${a.emoji} ${a.hebrewName}", style = glowStyle(if (unlocked) Color(a.accent) else Palette.dim, 21).copy(textAlign = TextAlign.Start))
                                 Text(a.description, color = Palette.text, fontSize = 14.sp)
                                 when {
-                                    !unlocked -> Text("🔒 נפתח ברמה ${a.unlockLevel}", color = Palette.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                    selected -> Text("✓ הזירה שנבחרה", color = Palette.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                    else -> Text("הקש כדי לבחור", color = Palette.cyan, fontSize = 14.sp)
+                                    !unlocked -> Text(tr(R.string.arenascreens_unlocks_at_level_x, a.unlockLevel), color = Palette.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    selected -> Text(tr(R.string.arenascreens_selected_arena), color = Palette.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    else -> Text(tr(R.string.arenascreens_tap_to_choose), color = Palette.cyan, fontSize = 14.sp)
                                 }
-                                Text("בקמפיין: ${chaptersOf(a)}", color = Palette.dim, fontSize = 12.sp)
+                                Text(tr(R.string.arenascreens_in_the_campaign_x, chaptersOf(a)), color = Palette.dim, fontSize = 12.sp)
                             }
                         }
                     }
                 }
                 Panel(Modifier.fillMaxWidth()) {
-                    Text("איפה רואים את הזירות?", color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(tr(R.string.arenascreens_where_do_you_see_the_arenas), color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(
-                        "• קרב נגד מחשב ודו־קרב מקומי – בזירה שבחרת כאן (בדו־קרב, המארח בוחר).\n" +
-                            "• בקמפיין ובקרב הבוסים – לכל פרק זירה משלו.\n" +
-                            "• בהישרדות – הזירה מתחלפת כל ${Arena.WAVES_PER_ARENA} גלים.\n" +
-                            "• אפשר להוריד את איכות הגרפיקה בהגדרות אם הטלפון מתחמם.",
+                        tr(R.string.arenascreens_fights_vs_computer_and_local_duels_i) +
+                            tr(R.string.arenascreens_in_the_campaign_and_boss_rush_every) +
+                            tr(R.string.arenascreens_in_survival_the_arena_changes_every, Arena.WAVES_PER_ARENA) +
+                            tr(R.string.arenascreens_you_can_lower_the_graphics_quality_i),
                         color = Palette.text, fontSize = 14.sp,
                     )
                 }
@@ -170,7 +172,7 @@ private fun chaptersOf(a: Arena): String =
 fun GraphicsQualityPanel(profile: Profile) {
     val scope = rememberCoroutineScope()
     Panel(Modifier.fillMaxWidth()) {
-        Text("איכות גרפיקה", color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(tr(R.string.arenascreens_graphics_quality), color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         VerticalSpace(8.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (q in GraphicsQuality.entries) {
@@ -189,16 +191,16 @@ fun GraphicsQualityPanel(profile: Profile) {
         VerticalSpace(8.dp)
         Text(
             when (profile.graphics) {
-                GraphicsQuality.LOW -> "רקעים פשוטים ומעט חלקיקים ברקע – הכי חלק בטלפונים חלשים."
-                GraphicsQuality.MEDIUM -> "איזון בין יופי למהירות."
-                GraphicsQuality.HIGH -> "כל הפרטים: יותר נרות, עננים וספרים, קרני שמש ואוויר רועד מחום בהר הגעש."
+                GraphicsQuality.LOW -> tr(R.string.arenascreens_simple_backgrounds_and_few_backgroun)
+                GraphicsQuality.MEDIUM -> tr(R.string.arenascreens_a_balance_between_beauty_and_speed)
+                GraphicsQuality.HIGH -> tr(R.string.arenascreens_every_detail_more_candles_clouds_and)
             },
             color = Palette.dim, fontSize = 13.sp,
         )
-        Text("משפיע רק על רקע הזירה – הלחשים והפיצוצים תמיד מלאים.", color = Palette.dim, fontSize = 13.sp)
+        Text(tr(R.string.arenascreens_only_affects_the_arena_background_sp), color = Palette.dim, fontSize = 13.sp)
     }
 }
 
 /** A line for level-up messages when a new arena opens at [level], or null. */
 fun arenaUnlockLine(level: Int): String? =
-    Arena.entries.firstOrNull { it.unlockLevel == level && level > 1 }?.let { "🏟 זירה חדשה נפתחה: ${it.emoji} ${it.hebrewName}" }
+    Arena.entries.firstOrNull { it.unlockLevel == level && level > 1 }?.let { tr(R.string.arenascreens_new_arena_unlocked_x_x, it.emoji, it.hebrewName) }

@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import com.spellcast.duel.game.MatchMode
 import com.spellcast.duel.game.MatchReport
 import androidx.compose.animation.core.LinearEasing
@@ -125,9 +127,9 @@ fun CampaignMapScreen(
         )
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader("מסע הקוסם", onBack)
+            ScreenHeader(tr(R.string.campaignscreens_wizard_s_journey), onBack)
             Text(
-                "הבסת " + ltr("${profile.campaignProgress} / ${Boss.campaign.size}") + " בוסים   ·   ⭐ " +
+                tr(R.string.campaignscreens_defeated) + ltr("${profile.campaignProgress} / ${Boss.campaign.size}") + tr(R.string.campaignscreens_bosses) +
                     ltr("${profile.totalStars} / ${Boss.campaign.size * 3}"),
                 color = Palette.dim, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
@@ -136,15 +138,15 @@ fun CampaignMapScreen(
                 Text("$e $t $e", style = glowStyle(Palette.ember, 20), modifier = Modifier.fillMaxWidth())
             }
             Text(
-                "📖 ספר המפלצות",
+                tr(R.string.bestiaryscreen_bestiary),
                 color = Palette.cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().testTag("openBestiary").clickable { SoundEngine.play(Sfx.CLICK, 0.6f); onBestiary() }.padding(6.dp),
             )
             VerticalSpace(4.dp)
             if (profile.megaRushOpen && !hard) {
                 MagicButton(
-                    "💀 קרב ענקים", color = Palette.red, height = 60.dp,
-                    sub = "הענקים שהבסת ברצף · שיא " + ltr("${profile.rushMegaBest}/${profile.rushMegaBosses.size}") +
+                    tr(R.string.campaignscreens_clash_of_giants), color = Palette.red, height = 60.dp,
+                    sub = tr(R.string.campaignscreens_giants_defeated_in_a_row_best) + ltr("${profile.rushMegaBest}/${profile.rushMegaBosses.size}") +
                         (if (profile.rushMegaSeconds > 0) " · " + rushTime(profile.rushMegaSeconds) else ""),
                     modifier = Modifier.padding(horizontal = 16.dp).testTag("megaRush"),
                     onClick = onMegaRush,
@@ -166,7 +168,7 @@ fun CampaignMapScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                if (h) "💀 מצב קשה " + ltr("${profile.hardProgress}/${Boss.campaign.size}") else "מסע רגיל",
+                                if (h) tr(R.string.campaignscreens_hard_mode) + ltr("${profile.hardProgress}/${Boss.campaign.size}") else tr(R.string.campaignscreens_normal_journey),
                                 color = if (sel) Palette.text else Palette.dim, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                             )
                         }
@@ -175,15 +177,15 @@ fun CampaignMapScreen(
                 VerticalSpace(8.dp)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MagicButton(
-                        "⚔ קרב בוסים מלא", color = Palette.gold, height = 64.dp,
-                        sub = "בוסים: " + ltr("${profile.rushBosses.size}") + " · שיא " + ltr("${profile.rushBest}") +
+                        tr(R.string.campaignscreens_full_boss_rush), color = Palette.gold, height = 64.dp,
+                        sub = tr(R.string.campaignscreens_bosses_2) + ltr("${profile.rushBosses.size}") + tr(R.string.campaignscreens_best) + ltr("${profile.rushBest}") +
                             (if (profile.rushBestSeconds > 0) " · " + rushTime(profile.rushBestSeconds) else ""),
                         modifier = Modifier.weight(1f),
                         onClick = { onRush(false) },
                     )
                     MagicButton(
-                        "⚡ קרב בוסים קצר", color = Palette.ember, height = 64.dp,
-                        sub = "בוסי סוף בלבד · שיא " + ltr("${profile.rushShortBest}/${profile.rushShortBosses.size}") +
+                        tr(R.string.campaignscreens_short_boss_rush), color = Palette.ember, height = 64.dp,
+                        sub = tr(R.string.campaignscreens_final_bosses_only_best) + ltr("${profile.rushShortBest}/${profile.rushShortBosses.size}") +
                             (if (profile.rushShortSeconds > 0) " · " + rushTime(profile.rushShortSeconds) else ""),
                         modifier = Modifier.weight(1f),
                         onClick = { onRush(true) },
@@ -191,15 +193,15 @@ fun CampaignMapScreen(
                 }
                 if (hard) {
                     Text(
-                        "במצב קשה לבוסים " + ltr("+30%") + " חיים, " + ltr("+25%") + " נזק, והם מהירים יותר. פרס: פי 3 XP, אחרי " +
-                            ltr("${Boss.CLASSIC_COUNT}") + " בוסים התואר „$HARD_TITLE“, ובסוף כולם – „$HARD_FULL_TITLE“. בפרקים החדשים צריך קודם לנצח את הבוס במסע הרגיל.",
+                        tr(R.string.campaignscreens_in_hard_mode_bosses_have) + ltr("+30%") + tr(R.string.campaignscreens_hp) + ltr("+25%") + tr(R.string.campaignscreens_damage_and_are_faster_reward_3_xp_af) +
+                            ltr("${Boss.CLASSIC_COUNT}") + tr(R.string.campaignscreens_bosses_the_title_x_and_after_all_of, HARD_TITLE, HARD_FULL_TITLE),
                         color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
                     )
                 }
             } else if (profile.campaignProgress >= Boss.BOSSES_PER_CHAPTER * 4) {
                 Text(
-                    "🔒 נצח את " + ltr("${Boss.CLASSIC_COUNT}") + " הבוסים הראשונים כדי לפתוח את מצב קשה ואת קרב הבוסים",
+                    tr(R.string.campaignscreens_beat_the_first) + ltr("${Boss.CLASSIC_COUNT}") + tr(R.string.campaignscreens_bosses_to_unlock_hard_mode_and_the_b),
                     color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 )
@@ -223,7 +225,7 @@ fun CampaignMapScreen(
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("פרק ${c.number}", color = if (open) col else Palette.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(tr(R.string.campaignscreens_chapter_x, c.number), color = if (open) col else Palette.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text(
                             (if (!open) "🔒 " else if (profile.chapterDone(c)) "✓ " else "") + c.hebrewName,
                             color = if (open) Palette.text else Palette.dim, fontSize = 14.sp, fontWeight = FontWeight.Bold,
@@ -239,21 +241,21 @@ fun CampaignMapScreen(
                 Text(chapter.subtitle, color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center)
                 if (bosses.isNotEmpty()) {
                     val st = bosses.sumOf { profile.stars(it) }
-                    Text("⭐ " + ltr("$st / ${bosses.size * 3}") + "   ·   תואר: " + chapter.title + (if (profile.chapterDone(chapter)) " ✓" else ""),
+                    Text("⭐ " + ltr("$st / ${bosses.size * 3}") + tr(R.string.campaignscreens_title) + chapter.title + (if (profile.chapterDone(chapter)) " ✓" else ""),
                         color = if (profile.chapterDone(chapter)) Palette.gold else Palette.dim, fontSize = 13.sp)
                 }
             }
             VerticalSpace(8.dp)
             if (bosses.isEmpty()) {
                 Panel(Modifier.padding(20.dp).fillMaxWidth(), border = chTheme) {
-                    Text("🛠 הפרק הזה עוד נבנה... בקרוב!", style = glowStyle(chTheme, 20), modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.campaignscreens_this_chapter_is_still_being_built_co), style = glowStyle(chTheme, 20), modifier = Modifier.fillMaxWidth())
                 }
             } else if (!profile.chapterUnlocked(chapter)) {
                 val prev = Chapter.entries.getOrNull(chapter.ordinal - 1)?.finalBoss
                 Panel(Modifier.padding(20.dp).fillMaxWidth(), border = chTheme) {
                     Text("🔒", fontSize = 44.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     Text(
-                        if (prev != null) "נצח את ${prev.hebrewName} כדי לפתוח את ${chapter.hebrewName}" else "הפרק נעול",
+                        if (prev != null) tr(R.string.campaignscreens_beat_x_to_unlock_x, prev.hebrewName, chapter.hebrewName) else tr(R.string.campaignscreens_chapter_locked),
                         color = Palette.text, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -264,8 +266,8 @@ fun CampaignMapScreen(
                         onPick(b, hard)
                     } else {
                         SoundEngine.play(Sfx.FIZZLE, 0.6f)
-                        hint = if (hard && b.ordinal >= Boss.CLASSIC_COUNT && !profile.bossDefeated(b)) "נצח קודם את ${b.hebrewName} במסע הרגיל"
-                        else "נצח את ${Boss.campaign[b.ordinal - 1].hebrewName} כדי לפתוח את הבוס הזה"
+                        hint = if (hard && b.ordinal >= Boss.CLASSIC_COUNT && !profile.bossDefeated(b)) tr(R.string.campaignscreens_first_beat_x_in_the_normal_journey, b.hebrewName)
+                        else tr(R.string.campaignscreens_beat_x_to_unlock_this_boss, Boss.campaign[b.ordinal - 1].hebrewName)
                     }
                 }
                 if (!hard && bosses.size == Boss.BOSSES_PER_CHAPTER) {
@@ -274,7 +276,7 @@ fun CampaignMapScreen(
                         if (open) { SoundEngine.play(Sfx.GONG, 0.7f); onPick(chapter.mega, false) }
                         else {
                             SoundEngine.play(Sfx.FIZZLE, 0.6f)
-                            hint = "נצח את ${chapter.finalBoss?.hebrewName ?: ""} כדי לפתוח את שער הענק"
+                            hint = tr(R.string.campaignscreens_beat_x_to_open_the_giant_s_gate, chapter.finalBoss?.hebrewName ?: "")
                         }
                     }
                 }
@@ -364,14 +366,14 @@ private fun ChapterPath(profile: Profile, bosses: List<Boss>, pulse: Float, flow
                     style = glowStyle(if (unlocked) theme else Palette.dim, 17, FontWeight.Bold),
                 )
                 if (defeated && hard) {
-                    Text("💀 הובס במצב קשה", color = Palette.red, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(tr(R.string.campaignscreens_defeated_in_hard_mode), color = Palette.red, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 } else if (defeated) {
                     Text(starText(profile.stars(b)), color = Palette.gold, fontSize = 18.sp, letterSpacing = 2.sp)
                 } else {
                     Text(
                         when {
-                            unlocked -> if (b.isFinal) "הקרב האחרון בפרק!" else "הבוס הבא – לחץ להילחם"
-                            else -> "נעול"
+                            unlocked -> if (b.isFinal) tr(R.string.campaignscreens_the_chapter_s_last_fight) else tr(R.string.campaignscreens_next_boss_tap_to_fight)
+                            else -> tr(R.string.campaignscreens_locked)
                         },
                         color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center,
                     )
@@ -411,14 +413,14 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(boss.robe).copy(alpha = 0.55f), Color(boss.chapter.skyTop), Palette.night)))) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(
-                if (boss.isMega) "פרק ${boss.chapter.number} · 💀 בוס ענק"
-                else "פרק ${boss.chapter.number} · בוס ${boss.numberInChapter} מתוך ${Boss.BOSSES_PER_CHAPTER}", onBack,
+                if (boss.isMega) tr(R.string.campaignscreens_chapter_x_mega_boss, boss.chapter.number)
+                else tr(R.string.campaignscreens_chapter_x_boss_x_of_x, boss.chapter.number, boss.numberInChapter, Boss.BOSSES_PER_CHAPTER), onBack,
             )
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 BossPortrait(boss, Modifier.fillMaxWidth().height(if (boss.isFinal) 250.dp else 230.dp))
                 Text(boss.hebrewName, style = glowStyle(theme, 40))
                 Text(boss.title, color = Palette.dim, fontSize = 15.sp)
-                if (hard) Text("💀 מצב קשה", style = glowStyle(Palette.red, 22))
+                if (hard) Text(tr(R.string.campaignscreens_hard_mode_2), style = glowStyle(Palette.red, 22))
                 if (!first && !hard) Text(starText(profile.stars(boss)), color = Palette.gold, fontSize = 22.sp, letterSpacing = 3.sp)
                 VerticalSpace(14.dp)
                 Panel(Modifier.fillMaxWidth(), border = theme) {
@@ -430,47 +432,47 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                 }
                 VerticalSpace(12.dp)
                 Panel(Modifier.fillMaxWidth()) {
-                    Text("איך מנצחים", style = glowStyle(Palette.gold, 18).copy(textAlign = TextAlign.Start))
+                    Text(tr(R.string.bestiaryscreen_how_to_win), style = glowStyle(Palette.gold, 18).copy(textAlign = TextAlign.Start))
                     VerticalSpace(6.dp)
                     Text(boss.howTo, color = Palette.text, fontSize = 15.sp, lineHeight = 22.sp)
                     val temp = profile.equipped.filter { it.isClassic && it.unlockLevel in (profile.level + 1)..boss.spellLevel }
                     if (temp.isNotEmpty()) {
                         VerticalSpace(8.dp)
                         Text(
-                            "✨ בקרב הזה פתוחים לך גם: " + temp.joinToString(", ") { it.hebrewName },
+                            tr(R.string.campaignscreens_in_this_fight_you_can_also_use) + temp.joinToString(", ") { it.hebrewName },
                             color = Palette.cyan, fontSize = 14.sp,
                         )
                     }
                     VerticalSpace(8.dp)
                     Text(
-                        "⭐⭐⭐ ניצחון עם 60% חיים לפחות, תוך " + ltr("${boss.parSeconds.toInt()}") + " שניות",
+                        tr(R.string.campaignscreens_win_with_at_least_60_hp_within) + ltr("${boss.parSeconds.toInt()}") + tr(R.string.campaignscreens_seconds),
                         color = Palette.dim, fontSize = 13.sp,
                     )
                 }
                 VerticalSpace(12.dp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     val d = if (hard) BossDifficulty.HARD else BossDifficulty.NORMAL
-                    IntroStat("חיים", "❤ ${(boss.maxHp * d.hpK).toInt()}")
-                    IntroStat(if (first) "פרס" else "פרס חוזר", ltr("+${boss.xpFor(first, d)} XP"))
-                    if (boss.isFinal) IntroStat("תואר", boss.chapter.title)
-                    boss.megaTitle?.let { IntroStat("תואר", it) }
-                    if (boss.phases > 1) IntroStat("שלבים", "${boss.phases}")
+                    IntroStat(tr(R.string.bestiaryscreen_hp), "❤ ${(boss.maxHp * d.hpK).toInt()}")
+                    IntroStat(if (first) tr(R.string.campaignscreens_reward) else tr(R.string.campaignscreens_repeat_reward), ltr("+${boss.xpFor(first, d)} XP"))
+                    if (boss.isFinal) IntroStat(tr(R.string.campaignscreens_title_2), boss.chapter.title)
+                    boss.megaTitle?.let { IntroStat(tr(R.string.campaignscreens_title_2), it) }
+                    if (boss.phases > 1) IntroStat(tr(R.string.bestiaryscreen_phases), "${boss.phases}")
                 }
                 if (hard && profile.upgrades.isEmpty) {
                     VerticalSpace(8.dp)
-                    Text("💡 מצב קשה בנוי לקוסמים עם שדרוגים – בקר בחנות הקסם",
+                    Text(tr(R.string.campaignscreens_hard_mode_is_built_for_upgraded_wiza),
                         color = Palette.cyan, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
                 val reward = Spell.unlockedBy(boss).filter { !profile.isUnlocked(it) }
                 if (reward.isNotEmpty()) {
                     VerticalSpace(8.dp)
-                    Text("🎁 ניצחון פותח את הלחש: " + reward.joinToString(", ") { it.hebrewName },
+                    Text(tr(R.string.campaignscreens_winning_unlocks_the_spell) + reward.joinToString(", ") { it.hebrewName },
                         color = Palette.gold, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
                 val gearReward = if (profile.bossDefeated(boss)) emptyList() else com.spellcast.duel.game.Gear.rewardsOf(boss)
                 if (gearReward.isNotEmpty()) {
                     VerticalSpace(4.dp)
-                    Text("🎩 ניצחון מוסיף לארון הבגדים: " + gearReward.joinToString(", ") { it.second },
+                    Text(tr(R.string.campaignscreens_winning_adds_to_your_wardrobe) + gearReward.joinToString(", ") { it.second },
                         color = Palette.gold, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
                 VerticalSpace(12.dp)
@@ -478,46 +480,46 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                 val missing = boss.keySpells.filter { it !in profile.equipped }
                 if (missing.isNotEmpty()) {
                     Text(
-                        "⚠ נגד הבוס הזה עוזר מאוד: " + missing.joinToString(", ") { "${it.hebrewName} (${it.shapeName})" } +
-                            (if (missing.size == 1) " – הוא לא בערכה שלך." else " – הם לא בערכה שלך."),
+                        tr(R.string.campaignscreens_very_useful_against_this_boss) + missing.joinToString(", ") { "${it.hebrewName} (${it.shapeName})" } +
+                            (if (missing.size == 1) tr(R.string.campaignscreens_it_s_not_in_your_loadout) else tr(R.string.campaignscreens_they_re_not_in_your_loadout)),
                         color = Palette.ember, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("bossMissingSpells"),
                     )
                 }
-                Text("בקרב משתמשים רק ב־7 הלחשים שבערכה.", color = Palette.dim, fontSize = 12.sp,
+                Text(tr(R.string.campaignscreens_in_battle_you_only_use_the_7_spells), color = Palette.dim, fontSize = 12.sp,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 VerticalSpace(18.dp)
                 if (hard) {
                     Text(
-                        "לבוס " + ltr("+30%") + " חיים, " + ltr("+25%") + " נזק, והוא תוקף מהר יותר.",
+                        tr(R.string.campaignscreens_the_boss_has) + ltr("+30%") + tr(R.string.campaignscreens_hp) + ltr("+25%") + tr(R.string.campaignscreens_damage_and_attacks_faster),
                         color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                     )
                     VerticalSpace(8.dp)
                 }
-                MagicButton(if (hard) "💀 הילחם במצב קשה" else "הילחם!", color = if (hard) Palette.red else theme) {
+                MagicButton(if (hard) tr(R.string.campaignscreens_fight_in_hard_mode) else tr(R.string.campaignscreens_fight), color = if (hard) Palette.red else theme) {
                     onFight(if (hard) BossDifficulty.HARD else BossDifficulty.NORMAL)
                 }
                 if (boss.isMega && !profile.bossDefeated(boss)) {
                     VerticalSpace(4.dp)
                     val gi = com.spellcast.duel.data.WizardColors.megaGlowIndex(boss)
-                    Text("🎨 ניצחון פותח זוהר מיוחד: " + com.spellcast.duel.data.WizardColors.allGlowNames[gi],
+                    Text(tr(R.string.campaignscreens_winning_unlocks_a_special_glow) + com.spellcast.duel.data.WizardColors.allGlowNames[gi],
                         color = Color(com.spellcast.duel.data.WizardColors.allGlows[gi]), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
                 if (boss.isMega) {
                     VerticalSpace(10.dp)
-                    Text("💀 בוס ענק: " + ltr("${boss.phases}") + " שלבים, יכולות חדשות בכל שלב. רק קוסמים מעטים מנצחים!",
+                    Text(tr(R.string.campaignscreens_mega_boss) + ltr("${boss.phases}") + tr(R.string.campaignscreens_phases_new_abilities_in_each_one_onl),
                         color = Palette.red, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
                 if (!hard && !boss.isMega && profile.easyOffered(boss)) {
                     VerticalSpace(12.dp)
                     Text(
-                        "הפסדת ${profile.lossStreak(boss)} פעמים ברצף – אפשר לנסות במצב קל:",
+                        tr(R.string.campaignscreens_you_lost_x_times_in_a_row_you_can_tr, profile.lossStreak(boss)),
                         color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                     )
                     VerticalSpace(6.dp)
                     MagicButton(
-                        "מצב קל", color = Palette.green, height = 56.dp,
-                        sub = "לבוס פחות חיים ונזק · עד 2 כוכבים",
+                        tr(R.string.campaignscreens_easy_mode), color = Palette.green, height = 56.dp,
+                        sub = tr(R.string.campaignscreens_the_boss_has_less_hp_and_damage_up_t),
                     ) { onFight(BossDifficulty.EASY) }
                 }
                 VerticalSpace(28.dp)
@@ -566,7 +568,7 @@ fun BossFightScreen(
         BossResults(engine, brain, profile, onRetry = { brain.reset(); engine.restart() }, onRetryEasy = onRetryEasy, onExit = onExit)
         val phase by engine.phase.collectAsState()
         if (!paused && phase != Phase.OVER) PauseButton { paused = true; engine.paused = true }
-        if (paused) PauseOverlay(onResume = { paused = false; engine.paused = false }, onExit = onExit, exitLabel = "חזרה למפה")
+        if (paused) PauseOverlay(onResume = { paused = false; engine.paused = false }, onExit = onExit, exitLabel = tr(R.string.bossrushscreen_back_to_the_map))
     }
 }
 
@@ -608,77 +610,77 @@ private fun BossResults(
     Box(Modifier.fillMaxSize().background(Color(if (chapterDone != null) 0x5005020C else 0xB005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(24.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (won) Palette.gold else Palette.red) {
             if (won && hard && r?.hardDone == true) {
-                Text("ניצחון אגדי!", style = glowStyle(Palette.gold, 42), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.campaignscreens_legendary_victory), style = glowStyle(Palette.gold, 42), modifier = Modifier.fillMaxWidth())
                 val all = boss.ordinal == Boss.campaign.lastIndex
                 Text(
-                    if (all) "סיימת את כל " + ltr("${Boss.campaign.size}") + " הבוסים במצב קשה!" else "סיימת את המסע הקלאסי במצב קשה!",
+                    if (all) tr(R.string.campaignscreens_you_finished_all) + ltr("${Boss.campaign.size}") + tr(R.string.campaignscreens_bosses_in_hard_mode) else tr(R.string.campaignscreens_you_finished_the_classic_journey_in),
                     color = Palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
                 VerticalSpace(10.dp)
-                Text("קיבלת את התואר", color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.bossrushscreen_you_earned_the_title), color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 if (all) Text("👑 $HARD_FULL_TITLE 👑", style = glowStyle(Palette.gold, 32), modifier = Modifier.fillMaxWidth())
                 else Text("💀 $HARD_TITLE 💀", style = glowStyle(Palette.red, 32), modifier = Modifier.fillMaxWidth())
             } else if (won && chapterDone != null) {
-                Text("ניצחון אגדי!", style = glowStyle(Palette.gold, 42), modifier = Modifier.fillMaxWidth())
-                Text("${boss.hebrewName} הובס!", color = Palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                Text("סיימת את ${chapterDone.hebrewName}!", color = Color(chapterDone.theme), fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.campaignscreens_legendary_victory), style = glowStyle(Palette.gold, 42), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.bossrushscreen_x_defeated, boss.hebrewName), color = Palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.campaignscreens_you_finished_x, chapterDone.hebrewName), color = Color(chapterDone.theme), fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 VerticalSpace(10.dp)
-                Text("קיבלת את התואר", color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.bossrushscreen_you_earned_the_title), color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Text("${chapterDone.emoji} ${chapterDone.title} ${chapterDone.emoji}", style = glowStyle(Palette.ember, 32), modifier = Modifier.fillMaxWidth())
             } else {
-                Text(if (won) "ניצחון!" else "הפסד...", style = glowStyle(if (won) Palette.gold else Palette.red, 44), modifier = Modifier.fillMaxWidth())
+                Text(if (won) tr(R.string.campaignscreens_victory) else tr(R.string.campaignscreens_defeat), style = glowStyle(if (won) Palette.gold else Palette.red, 44), modifier = Modifier.fillMaxWidth())
                 Text(
-                    if (won) "${boss.hebrewName} הובס!" else "${boss.hebrewName} ניצח הפעם.",
+                    if (won) tr(R.string.bossrushscreen_x_defeated, boss.hebrewName) else tr(R.string.campaignscreens_x_won_this_time, boss.hebrewName),
                     color = Palette.text, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
             }
             if (won && r != null) {
                 VerticalSpace(8.dp)
                 if (hard) {
-                    Text("💀 הובס במצב קשה", style = glowStyle(Palette.red, 20), modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.campaignscreens_defeated_in_hard_mode), style = glowStyle(Palette.red, 20), modifier = Modifier.fillMaxWidth())
                 } else StarRow(r.stars)
                 if (brain.difficulty == BossDifficulty.EASY) {
-                    Text("במצב קל אפשר לקבל עד 2 כוכבים", color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.campaignscreens_in_easy_mode_you_can_get_up_to_2_sta), color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
                 if (r.newThreeStars) {
-                    Text("שלושה כוכבים! " + ltr("+${Boss.XP_THREE_STARS} XP") + " בונוס", style = glowStyle(Palette.gold, 16, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.campaignscreens_three_stars) + ltr("+${Boss.XP_THREE_STARS} XP") + tr(R.string.campaignscreens_bonus), style = glowStyle(Palette.gold, 16, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
                 }
             }
             VerticalSpace(10.dp)
             if (recorded) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
             levelUp?.let { lvl ->
-                Text("עלית לרמה $lvl!", style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
             }
             if (won && !hard && r?.firstClear == true && boss.ordinal == Boss.CLASSIC_COUNT - 1) {
                 VerticalSpace(6.dp)
-                Text("השלמת את מסע הקוסם הקלאסי!", style = glowStyle(Palette.gold, 20, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
-                Text("נפתחו: 💀 מצב קשה ו־⚔ קרב בוסים", style = glowStyle(Palette.ember, 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.campaignscreens_you_completed_the_classic_wizard_s_j), style = glowStyle(Palette.gold, 20, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.campaignscreens_unlocked_hard_mode_and_boss_rush), style = glowStyle(Palette.ember, 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
             }
             if (won && !hard && r?.firstClear == true && boss.ordinal == Boss.campaign.lastIndex) {
                 VerticalSpace(6.dp)
-                Text("השלמת את כל מסע הקוסם – " + ltr("${Boss.campaign.size}") + " בוסים!", style = glowStyle(Palette.gold, 20, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.campaignscreens_you_completed_the_whole_wizard_s_jou) + ltr("${Boss.campaign.size}") + tr(R.string.campaignscreens_bosses_3), style = glowStyle(Palette.gold, 20, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
             }
             if (won && !hard && r?.firstClear == true) {
                 val gearReward = com.spellcast.duel.game.Gear.rewardsOf(boss)
                 if (gearReward.isNotEmpty()) {
                     VerticalSpace(6.dp)
-                    Text("🎩 חדש בארון הבגדים: " + gearReward.joinToString(", ") { it.second },
+                    Text(tr(R.string.campaignscreens_new_in_your_wardrobe) + gearReward.joinToString(", ") { it.second },
                         style = glowStyle(Palette.gold, 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
                 }
             }
             if (won && boss.isMega && r?.firstClear == true) {
                 VerticalSpace(6.dp)
-                Text("💀 הבסת בוס ענק! 💀", style = glowStyle(Palette.red, 22, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.campaignscreens_you_defeated_a_mega_boss), style = glowStyle(Palette.red, 22, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
                 boss.megaTitle?.let {
-                    Text("🏅 תואר חדש: $it", style = glowStyle(Palette.gold, 18, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.campaignscreens_new_title_x, it), style = glowStyle(Palette.gold, 18, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
                 }
                 val gi = com.spellcast.duel.data.WizardColors.megaGlowIndex(boss)
-                Text("🎨 זוהר חדש למטה: " + com.spellcast.duel.data.WizardColors.allGlowNames[gi],
+                Text(tr(R.string.campaignscreens_new_glow_below) + com.spellcast.duel.data.WizardColors.allGlowNames[gi],
                     style = glowStyle(Color(com.spellcast.duel.data.WizardColors.allGlows[gi]), 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
                 if (Boss.megas.all { it == boss || profile.bossDefeated(it) }) {
                     VerticalSpace(6.dp)
-                    Text("🏆 הישג: " + Boss.MEGA_SLAYER_TITLE + "!", style = glowStyle(Palette.gold, 24, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
-                    Text("הבסת את כל " + ltr("${Boss.megas.size}") + " הבוסים הענקיים", color = Palette.text, fontSize = 15.sp,
+                    Text(tr(R.string.campaignscreens_achievement) + Boss.MEGA_SLAYER_TITLE + "!", style = glowStyle(Palette.gold, 24, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.campaignscreens_you_defeated_all) + ltr("${Boss.megas.size}") + tr(R.string.campaignscreens_mega_bosses), color = Palette.text, fontSize = 15.sp,
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
             }
@@ -686,27 +688,27 @@ private fun BossResults(
                 val next = Boss.campaign.getOrNull(boss.ordinal + 1)
                 if (next != null) {
                     VerticalSpace(6.dp)
-                    val msg = if (next.chapter != boss.chapter) "נפתח פרק חדש: ${next.chapter.hebrewName}!" else "נפתח בוס חדש: ${next.hebrewName}"
+                    val msg = if (next.chapter != boss.chapter) tr(R.string.campaignscreens_new_chapter_unlocked_x, next.chapter.hebrewName) else tr(R.string.campaignscreens_new_boss_unlocked_x, next.hebrewName)
                     Text(msg, style = glowStyle(Color(next.theme), 18, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
                 }
             }
             if (!won) {
                 VerticalSpace(8.dp)
-                Text("טיפ: " + boss.howTo, color = Palette.dim, fontSize = 13.sp, lineHeight = 19.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.campaignscreens_tip) + boss.howTo, color = Palette.dim, fontSize = 13.sp, lineHeight = 19.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             VerticalSpace(18.dp)
             if (won) {
-                MagicButton("המשך במסע", color = theme, onClick = onExit)
+                MagicButton(tr(R.string.campaignscreens_continue_the_journey), color = theme, onClick = onExit)
                 VerticalSpace(10.dp)
-                MagicButton("קרב חוזר", color = Palette.violet, height = 52.dp, onClick = onRetry)
+                MagicButton(tr(R.string.campaignscreens_rematch), color = Palette.violet, height = 52.dp, onClick = onRetry)
             } else {
-                MagicButton("נסה שוב", color = Palette.ember, onClick = onRetry)
+                MagicButton(tr(R.string.campaignscreens_try_again), color = Palette.ember, onClick = onRetry)
                 if (brain.difficulty == BossDifficulty.NORMAL && !boss.isMega && (r?.lossStreak ?: 0) >= Boss.EASY_AFTER_LOSSES) {
                     VerticalSpace(10.dp)
-                    MagicButton("נסה במצב קל", color = Palette.green, height = 52.dp, sub = "פחות חיים לבוס · עד 2 כוכבים", onClick = onRetryEasy)
+                    MagicButton(tr(R.string.campaignscreens_try_easy_mode), color = Palette.green, height = 52.dp, sub = tr(R.string.campaignscreens_less_hp_for_the_boss_up_to_2_stars), onClick = onRetryEasy)
                 }
                 VerticalSpace(10.dp)
-                MagicButton("חזרה למפה", color = Palette.violet, height = 52.dp, onClick = onExit)
+                MagicButton(tr(R.string.bossrushscreen_back_to_the_map), color = Palette.violet, height = 52.dp, onClick = onExit)
             }
         }
     }

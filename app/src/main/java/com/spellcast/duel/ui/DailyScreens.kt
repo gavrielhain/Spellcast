@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -76,8 +78,8 @@ fun DailyMenuButton(profile: Profile, onClick: () -> Unit) {
     val streak = profile.streakNow(day)
     Box {
         MagicButton(
-            (if (streak > 0) "🔥 " + ltr("$streak") + " · " else "") + "אתגר יומי",
-            sub = if (done) "✅ הושלם היום – חזור מחר" else c?.text ?: "אתגר חדש מחכה לך",
+            (if (streak > 0) "🔥 " + ltr("$streak") + " · " else "") + tr(R.string.dailyscreens_daily_challenge),
+            sub = if (done) tr(R.string.dailyscreens_done_today_come_back_tomorrow) else c?.text ?: tr(R.string.dailyscreens_a_new_challenge_awaits),
             color = Palette.ember,
             onClick = onClick,
         )
@@ -109,18 +111,18 @@ fun DailyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> Unit)? =
     val streak = profile.streakNow(day)
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader("אתגר יומי", onBack)
+            ScreenHeader(tr(R.string.dailyscreens_daily_challenge), onBack)
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Flame(streak)
                 Text(
-                    if (streak > 0) ltr("$streak") + (if (streak == 1) " יום ברצף" else " ימים ברצף") else "התחל רצף היום!",
+                    if (streak > 0) ltr("$streak") + (if (streak == 1) tr(R.string.dailyscreens_day_streak) else tr(R.string.dailyscreens_day_streak_2)) else tr(R.string.dailyscreens_start_a_streak_today),
                     style = glowStyle(if (streak > 0) Palette.ember else Palette.dim, 26),
                 )
-                if (profile.dailyBestStreak > 0) Text("הרצף הכי ארוך: " + ltr("${profile.dailyBestStreak}"), color = Palette.dim, fontSize = 13.sp)
+                if (profile.dailyBestStreak > 0) Text(tr(R.string.dailyscreens_longest_streak) + ltr("${profile.dailyBestStreak}"), color = Palette.dim, fontSize = 13.sp)
                 VerticalSpace(14.dp)
                 Panel(Modifier.fillMaxWidth(), border = if (done) Palette.green else Palette.ember) {
                     val d = LocalDate.ofEpochDay(day)
-                    Text("האתגר של " + ltr("${d.dayOfMonth}.${d.monthValue}.${d.year}"), color = Palette.dim, fontSize = 13.sp)
+                    Text(tr(R.string.dailyscreens_the_challenge_of) + ltr("${d.dayOfMonth}.${d.monthValue}.${d.year}"), color = Palette.dim, fontSize = 13.sp)
                     VerticalSpace(4.dp)
                     Text(c?.text ?: "...", color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
                     VerticalSpace(10.dp)
@@ -129,18 +131,18 @@ fun DailyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> Unit)? =
                         ChallengeBar(p.toFloat() / c.goal, done)
                         VerticalSpace(4.dp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(if (c.kind.cumulative) "מצטבר במשך היום" else "בקרב אחד", color = Palette.dim, fontSize = 12.sp)
+                            Text(if (c.kind.cumulative) tr(R.string.dailyscreens_adds_up_over_the_day) else tr(R.string.dailyscreens_in_one_fight), color = Palette.dim, fontSize = 12.sp)
                             Text(ltr("${"%,d".format(p)}/${"%,d".format(c.goal)}"), color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                         VerticalSpace(10.dp)
                         Text(
-                            "פרס: " + ltr("+${c.xp} XP") + if (c.cosmetic) " · 🎁 צבע מיוחד לקוסם" else "",
+                            tr(R.string.dailyscreens_reward) + ltr("+${c.xp} XP") + if (c.cosmetic) tr(R.string.dailyscreens_a_special_wizard_color) else "",
                             color = Palette.gold, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                         )
                     }
                     if (done) {
                         VerticalSpace(8.dp)
-                        Text("✅ הושלם! אתגר חדש בעוד " + untilMidnight(), color = Palette.green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(tr(R.string.dailyscreens_done_new_challenge_in) + untilMidnight(), color = Palette.green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 VerticalSpace(16.dp)
@@ -148,7 +150,7 @@ fun DailyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> Unit)? =
                     val need = c.kind.needs
                     if (need != null && need !in profile.equipped) {
                         Text(
-                            "⚠ האתגר דורש את ${need.hebrewName} (${need.shapeName}) – הוא לא בערכה שלך. בחר ערכה שיש בה אותו:",
+                            tr(R.string.dailyscreens_the_challenge_needs_x_x_it_s_not_in, need.hebrewName, need.shapeName),
                             color = Palette.ember, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                         )
                         VerticalSpace(6.dp)
@@ -156,25 +158,25 @@ fun DailyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> Unit)? =
                         VerticalSpace(10.dp)
                     }
                     MagicButton(
-                        "שחק עכשיו", color = Palette.ember,
+                        tr(R.string.dailyscreens_play_now), color = Palette.ember,
                         sub = when (c.kind.goal) {
-                            ChallengeGoal.SURVIVAL -> "להישרדות"
-                            ChallengeGoal.CAMPAIGN -> "למסע הקוסם"
-                            ChallengeGoal.AI -> "לקרב נגד מחשב"
-                            ChallengeGoal.ANY -> "כל קרב נחשב – מחשב, בוסים או הישרדות"
+                            ChallengeGoal.SURVIVAL -> tr(R.string.dailyscreens_to_survival)
+                            ChallengeGoal.CAMPAIGN -> tr(R.string.dailyscreens_to_the_wizard_s_journey)
+                            ChallengeGoal.AI -> tr(R.string.dailyscreens_to_a_fight_vs_computer)
+                            ChallengeGoal.ANY -> tr(R.string.dailyscreens_every_fight_counts_computer_bosses_o)
                         },
                     ) { onPlay(c.kind.goal) }
                     VerticalSpace(16.dp)
                 }
                 Panel(Modifier.fillMaxWidth()) {
-                    Text("פרסי רצף", style = glowStyle(Palette.gold, 18).copy(textAlign = TextAlign.Start))
+                    Text(tr(R.string.dailyscreens_streak_rewards), style = glowStyle(Palette.gold, 18).copy(textAlign = TextAlign.Start))
                     VerticalSpace(6.dp)
                     for ((days, xp) in DailyChallenge.MILESTONES) {
                         val reached = profile.dailyBestStreak >= days
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (reached) "✅" else "🔥", fontSize = 18.sp)
                             Text(
-                                "  " + ltr("$days") + " ימים ברצף",
+                                "  " + ltr("$days") + tr(R.string.dailyscreens_day_streak_2),
                                 color = if (reached) Palette.green else Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.weight(1f),
                             )
@@ -183,7 +185,7 @@ fun DailyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> Unit)? =
                     }
                     VerticalSpace(6.dp)
                     Text(
-                        "צבעים מיוחדים שנפתחו: " + ltr("${profile.cosmetics.size}/${WizardColors.unlockOrder.size}") + " (בוחרים אותם בפרופיל)",
+                        tr(R.string.dailyscreens_special_colors_unlocked) + ltr("${profile.cosmetics.size}/${WizardColors.unlockOrder.size}") + tr(R.string.dailyscreens_choose_them_in_your_profile),
                         color = Palette.dim, fontSize = 13.sp,
                     )
                 }
@@ -196,7 +198,7 @@ fun DailyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> Unit)? =
 private fun untilMidnight(): String {
     val now = LocalDateTime.now()
     val mins = java.time.Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMinutes()
-    return ltr("%d:%02d".format(mins / 60, mins % 60)) + " שעות"
+    return ltr("%d:%02d".format(mins / 60, mins % 60)) + tr(R.string.dailyscreens_hours)
 }
 
 @Composable
@@ -242,12 +244,12 @@ fun DailyToast() {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (o.completed) {
-                    Text("🔥 האתגר היומי הושלם! 🔥", style = glowStyle(Palette.gold, 20))
-                    Text(ltr("+${o.xp} XP") + " · " + ltr("${o.streak}") + " ימים ברצף", color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    o.milestone?.let { Text("בונוס רצף של " + ltr("$it") + " ימים!", color = Palette.ember, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
-                    for (id in o.cosmetics) Text("🎁 נפתח: " + WizardColors.cosmeticName(id), color = Palette.cyan, fontSize = 14.sp)
+                    Text(tr(R.string.dailyscreens_daily_challenge_complete), style = glowStyle(Palette.gold, 20))
+                    Text(ltr("+${o.xp} XP") + " · " + ltr("${o.streak}") + tr(R.string.dailyscreens_day_streak_2), color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    o.milestone?.let { Text(tr(R.string.dailyscreens_streak_bonus_of) + ltr("$it") + tr(R.string.dailyscreens_days), color = Palette.ember, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                    for (id in o.cosmetics) Text(tr(R.string.dailyscreens_unlocked) + WizardColors.cosmeticName(id), color = Palette.cyan, fontSize = 14.sp)
                 } else {
-                    Text("אתגר יומי: " + ltr("${"%,d".format(o.after)}/${"%,d".format(o.challenge.goal)}"), color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(tr(R.string.dailyscreens_daily_challenge_2) + ltr("${"%,d".format(o.after)}/${"%,d".format(o.challenge.goal)}"), color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text(o.challenge.text, color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
             }

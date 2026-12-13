@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,10 +58,10 @@ fun BestiaryScreen(profile: Profile, start: Boss? = null, onBack: () -> Unit) {
     val chTheme = Color(chapter.theme)
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(chapter.skyTop), Color(chapter.skyBottom), Palette.night)))) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader("📖 ספר המפלצות", onBack)
+            ScreenHeader(tr(R.string.bestiaryscreen_bestiary), onBack)
             val met = Boss.entries.count { profile.metBoss(it) }
             Text(
-                "פגשת " + ltr("$met / ${Boss.entries.size}") + " בוסים · לחץ על בוס כדי לקרוא עליו",
+                tr(R.string.bestiaryscreen_you_ve_met) + ltr("$met / ${Boss.entries.size}") + tr(R.string.bestiaryscreen_bosses_tap_a_boss_to_read_about_it),
                 color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
             Row(
@@ -116,7 +118,7 @@ private fun BestiaryCard(profile: Profile, b: Boss, expanded: Boolean, chTheme: 
                     style = glowStyle(if (met) theme else Palette.dim, 19, FontWeight.Bold).copy(textAlign = TextAlign.Start),
                 )
                 Text(
-                    if (met) b.title else if (b.isMega) "בוס ענק – נפתח אחרי הבוס האחרון בפרק" else "עוד לא פגשת את הבוס הזה",
+                    if (met) b.title else if (b.isMega) tr(R.string.bestiaryscreen_mega_boss_unlocks_after_the_chapter) else tr(R.string.bestiaryscreen_you_haven_t_met_this_boss_yet),
                     color = Palette.dim, fontSize = 13.sp,
                 )
                 if (profile.bossDefeated(b)) Text(starText(profile.stars(b)), color = Palette.gold, fontSize = 14.sp)
@@ -126,14 +128,14 @@ private fun BestiaryCard(profile: Profile, b: Boss, expanded: Boolean, chTheme: 
             VerticalSpace(8.dp)
             BossPortrait(b, Modifier.fillMaxWidth().height(170.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                BeastStat("חיים", "❤ ${b.maxHp.toInt()}")
-                if (b.phases > 1) BeastStat("שלבים", "${b.phases}")
-                BeastStat(if (b.isMega) "סוג" else "מקום", if (b.isMega) "ענק" else "בוס ${b.numberInChapter}")
+                BeastStat(tr(R.string.bestiaryscreen_hp), "❤ ${b.maxHp.toInt()}")
+                if (b.phases > 1) BeastStat(tr(R.string.bestiaryscreen_phases), "${b.phases}")
+                BeastStat(if (b.isMega) tr(R.string.bestiaryscreen_type) else tr(R.string.bestiaryscreen_place), if (b.isMega) tr(R.string.bestiaryscreen_mega) else tr(R.string.bestiaryscreen_boss_x, b.numberInChapter))
             }
             VerticalSpace(8.dp)
             Text("„${b.introLine}“", color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             VerticalSpace(8.dp)
-            Text(if (b.isMega) "💀 היכולות" else "⚔ התקפות מיוחדות", style = glowStyle(chTheme, 17, FontWeight.Bold).copy(textAlign = TextAlign.Start))
+            Text(if (b.isMega) tr(R.string.bestiaryscreen_abilities) else tr(R.string.bestiaryscreen_special_attacks), style = glowStyle(chTheme, 17, FontWeight.Bold).copy(textAlign = TextAlign.Start))
             if (b.isMega) {
                 val spec = MegaSpec.of(b)
                 for (a in spec.abilities) {
@@ -146,11 +148,11 @@ private fun BestiaryCard(profile: Profile, b: Boss, expanded: Boolean, chTheme: 
                 }
             }
             VerticalSpace(8.dp)
-            Text("איך מנצחים", style = glowStyle(Palette.gold, 17, FontWeight.Bold).copy(textAlign = TextAlign.Start))
+            Text(tr(R.string.bestiaryscreen_how_to_win), style = glowStyle(Palette.gold, 17, FontWeight.Bold).copy(textAlign = TextAlign.Start))
             Text(b.howTo, color = Palette.text, fontSize = 14.sp, lineHeight = 21.sp)
             if (b.keySpells.isNotEmpty()) {
                 VerticalSpace(6.dp)
-                Text("✨ לחשים שעוזרים: " + b.keySpells.joinToString(", ") { "${it.hebrewName} (${it.shapeName})" },
+                Text(tr(R.string.bestiaryscreen_helpful_spells) + b.keySpells.joinToString(", ") { "${it.hebrewName} (${it.shapeName})" },
                     color = Palette.cyan, fontSize = 13.sp)
             }
         }

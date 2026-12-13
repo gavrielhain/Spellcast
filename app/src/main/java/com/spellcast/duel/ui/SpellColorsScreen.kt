@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -72,9 +74,9 @@ fun SpellColorsScreen(profile: Profile, onBack: () -> Unit) {
     val palette = profile.spellLooks
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader("צבעי הלחשים", onBack)
+            ScreenHeader(tr(R.string.spellcolorsscreen_spell_colors), onBack)
             Text(
-                "בחר צבע לכל לחש – הקליע, השובל, הניצוצות, הזוהר והפגיעה. גם היריב שלך יראה אותם.",
+                tr(R.string.spellcolorsscreen_pick_a_color_for_each_spell_the_proj),
                 color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             )
@@ -101,7 +103,7 @@ fun SpellColorsScreen(profile: Profile, onBack: () -> Unit) {
             }
             VerticalSpace(14.dp)
             if (palette.looks.isNotEmpty()) {
-                MagicButton("החזר את כל הצבעים למקור", color = Palette.dim, height = 48.dp, modifier = Modifier.padding(horizontal = 20.dp)) {
+                MagicButton(tr(R.string.spellcolorsscreen_reset_all_colors_to_the_original), color = Palette.dim, height = 48.dp, modifier = Modifier.padding(horizontal = 20.dp)) {
                     scope.launch { AppGraph.repo.resetSpellColors() }
                     editing = null
                 }
@@ -155,9 +157,9 @@ private fun SpellColorEditor(profile: Profile, s: Spell, saved: SpellLook, onDon
                 Text(s.hebrewName, style = glowStyle(Color(preview.color(s)), 24).copy(textAlign = TextAlign.Start))
                 Text(
                     when {
-                        look.isDefault -> "הצבע המקורי"
+                        look.isDefault -> tr(R.string.spellcolorsscreen_original_color)
                         look.effect != ColorEffect.NONE -> look.effect.emoji + " " + look.effect.hebrewName
-                        else -> "צבע מותאם"
+                        else -> tr(R.string.spellcolorsscreen_custom_color)
                     },
                     color = Palette.dim, fontSize = 13.sp,
                 )
@@ -166,13 +168,13 @@ private fun SpellColorEditor(profile: Profile, s: Spell, saved: SpellLook, onDon
         }
         VerticalSpace(8.dp)
         // Presets.
-        Text("צבעים מוכנים", color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(tr(R.string.spellcolorsscreen_ready_made_colors), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         VerticalSpace(4.dp)
-        val presets = listOf("מקורי" to s.baseColor) + SpellColors.PRESETS
+        val presets = listOf(tr(R.string.spellcolorsscreen_original) to s.baseColor) + SpellColors.PRESETS
         for (row in presets.chunked(7)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((name, c) in row) {
-                    val original = name == "מקורי"
+                    val original = name == tr(R.string.spellcolorsscreen_original)
                     val sel = if (original) look.isDefault else look.effect == ColorEffect.NONE && look.color == c
                     Box(
                         Modifier.weight(1f).height(34.dp).clip(CircleShape)
@@ -192,7 +194,7 @@ private fun SpellColorEditor(profile: Profile, s: Spell, saved: SpellLook, onDon
             VerticalSpace(6.dp)
         }
         // The picker: hue and saturation.
-        Text("בורר צבע", color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(tr(R.string.spellcolorsscreen_color_picker), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Box(
             Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp))
                 .background(Brush.horizontalGradient((0..6).map { Color(SpellColors.hsv(it * 60f, 0.85f, 1f)) })),
@@ -204,7 +206,7 @@ private fun SpellColorEditor(profile: Profile, s: Spell, saved: SpellLook, onDon
             modifier = Modifier.testTag("hueSlider"),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("עוצמה", color = Palette.dim, fontSize = 13.sp)
+            Text(tr(R.string.spellcolorsscreen_intensity), color = Palette.dim, fontSize = 13.sp)
             Spacer(Modifier.width(8.dp))
             Slider(
                 value = sat, onValueChange = { sat = it }, valueRange = 0.1f..1f,
@@ -214,7 +216,7 @@ private fun SpellColorEditor(profile: Profile, s: Spell, saved: SpellLook, onDon
             )
         }
         // Effects.
-        Text("אפקטים מיוחדים", color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(tr(R.string.spellcolorsscreen_special_effects), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         VerticalSpace(4.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (e in ColorEffect.entries.filter { it != ColorEffect.NONE }) {
@@ -248,7 +250,7 @@ private fun SpellColorEditor(profile: Profile, s: Spell, saved: SpellLook, onDon
             Text("🔒 ${e.emoji} ${e.hebrewName}: ${e.condition}", color = Palette.gold, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
         VerticalSpace(8.dp)
-        MagicButton("סיום", color = Palette.violet, height = 44.dp, onClick = onDone)
+        MagicButton(tr(R.string.spellcolorsscreen_done), color = Palette.violet, height = 44.dp, onClick = onDone)
     }
 }
 

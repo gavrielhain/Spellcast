@@ -1,5 +1,7 @@
 package com.spellcast.duel.update
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -228,7 +230,7 @@ class Updater(
             throw e
         } catch (e: Exception) {
             part.delete()
-            _state.value = UpdateState.Failed(info, "ההורדה נכשלה. בדוק את החיבור לאינטרנט ונסה שוב.")
+            _state.value = UpdateState.Failed(info, tr(R.string.updater_the_download_failed_check_your_inter))
             return
         }
         val problem = withContext(io) { verify(target, info) }
@@ -260,7 +262,7 @@ class Updater(
         when (val s = _state.value) {
             is UpdateState.ReadyToInstall ->
                 if (!canInstall()) _state.value = UpdateState.NeedsPermission(s.info, s.file)
-                else if (!launchInstaller(context, s.file)) _state.value = UpdateState.Failed(s.info, "לא הצלחתי לפתוח את מסך ההתקנה.")
+                else if (!launchInstaller(context, s.file)) _state.value = UpdateState.Failed(s.info, tr(R.string.updater_couldn_t_open_the_install_screen))
             is UpdateState.NeedsPermission -> resumeAfterPermission()
             else -> {}
         }
@@ -312,14 +314,14 @@ class Updater(
 
     /** Null when [file] is a Spellcast APK newer than this one, otherwise why not (in Hebrew). */
     fun verify(file: File, info: ReleaseInfo? = null): String? {
-        if (!file.exists() || file.length() == 0L) return "הקובץ שהורד ריק."
-        if (info != null && info.apkSize > 0 && file.length() != info.apkSize) return "הקובץ שהורד לא שלם."
-        val facts = runCatching { inspect(file) }.getOrNull() ?: return "הקובץ שהורד פגום."
-        if (facts.packageName != app.packageName) return "הקובץ שהורד הוא לא Spellcast."
-        if (facts.versionCode <= installedCode) return "הקובץ שהורד הוא לא גרסה חדשה יותר."
+        if (!file.exists() || file.length() == 0L) return tr(R.string.updater_the_downloaded_file_is_empty)
+        if (info != null && info.apkSize > 0 && file.length() != info.apkSize) return tr(R.string.updater_the_downloaded_file_is_incomplete)
+        val facts = runCatching { inspect(file) }.getOrNull() ?: return tr(R.string.updater_the_downloaded_file_is_corrupted)
+        if (facts.packageName != app.packageName) return tr(R.string.updater_the_downloaded_file_isn_t_spellcast)
+        if (facts.versionCode <= installedCode) return tr(R.string.updater_the_downloaded_file_isn_t_a_newer_ve)
         val mine = installedSigners()
         if (facts.signers != null && mine != null && facts.signers.isNotEmpty() && mine.isNotEmpty() && facts.signers != mine)
-            return "חתימת הקובץ שהורד לא תואמת."
+            return tr(R.string.updater_the_downloaded_file_s_signature_does)
         return null
     }
 

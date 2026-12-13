@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,11 +86,11 @@ fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () 
     val preview = trying?.on(gear) ?: gear
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader("ארון הבגדים", onBack)
+            ScreenHeader(tr(R.string.menuscreens_wardrobe), onBack)
             if (onColors != null) {
                 MagicButton(
-                    "🎨 צבעי הלחשים", color = Palette.cyan, height = 52.dp,
-                    sub = if (profile.spellLooks.looks.isEmpty()) "צבע משלך לכל לחש" else "לחשים בצבע משלך: " + ltr("${profile.spellLooks.looks.size}"),
+                    tr(R.string.wardrobescreen_spell_colors), color = Palette.cyan, height = 52.dp,
+                    sub = if (profile.spellLooks.looks.isEmpty()) tr(R.string.wardrobescreen_your_own_color_for_every_spell) else tr(R.string.wardrobescreen_spells_in_your_own_color) + ltr("${profile.spellLooks.looks.size}"),
                     modifier = Modifier.padding(horizontal = 16.dp).testTag("colorsButton"),
                     onClick = onColors,
                 )
@@ -109,7 +111,7 @@ fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () 
             } else {
                 Text("${gear.hat.hebrewName} · ${gear.robe.hebrewName} · ${gear.staff.hebrewName}", color = Palette.dim, fontSize = 14.sp,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-                Text("כך היריבים יראו אותך בקרב", color = Palette.dim.copy(alpha = 0.7f), fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.wardrobescreen_this_is_how_opponents_will_see_you_i), color = Palette.dim.copy(alpha = 0.7f), fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             VerticalSpace(10.dp)
             // Tabs.
@@ -182,7 +184,7 @@ private fun GearCard(profile: Profile, item: GearItem, gear: Gear, selected: Boo
             if (!item.unlocked) Text("🔒", fontSize = 18.sp, modifier = Modifier.align(Alignment.BottomEnd))
             if (isNew) {
                 Text(
-                    "חדש!", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    tr(R.string.wardrobescreen_new), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(8.dp)).background(Palette.red).padding(horizontal = 5.dp, vertical = 1.dp),
                 )
             }
@@ -191,8 +193,8 @@ private fun GearCard(profile: Profile, item: GearItem, gear: Gear, selected: Boo
         Spacer(Modifier.height(2.dp))
         Text(
             when {
-                selected -> "✓ לבוש"
-                item.unlocked -> "לבש"
+                selected -> tr(R.string.wardrobescreen_worn)
+                item.unlocked -> tr(R.string.wardrobescreen_wear)
                 else -> item.unlock.hebrew
             },
             color = when { selected -> Palette.gold; item.unlocked -> Palette.cyan; else -> Palette.dim },

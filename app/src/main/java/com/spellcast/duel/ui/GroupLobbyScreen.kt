@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -102,23 +104,23 @@ fun GroupLobbyScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit, 
                 GroupSearch(profile, nearbyAction!!, onCancel = leave)
             }
             else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                ScreenHeader("קרב קבוצתי", onBack = onBack)
+                ScreenHeader(tr(R.string.grouplobbyscreen_group_battle), onBack = onBack)
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("הקוסם שלך: ${profile.name} (רמה ${profile.level})", color = Palette.text, fontSize = 17.sp)
-                    MagicButton("פתח חדר", sub = "החברים מצטרפים אליך עם קוד החדר", color = Palette.ember, height = 72.dp) { nearbyAction = "host" }
-                    MagicButton("הצטרף לחדר", sub = "מצא חדר שחבר פתח", color = Palette.cyan, height = 72.dp) { nearbyAction = "join" }
-                    MagicButton("👁 צפה בקרב", sub = "הצטרף כצופה – בלי להילחם", color = Palette.violet, height = 72.dp) { nearbyAction = "watch" }
-                    MagicButton("🤖 תרגול עם בוטים", sub = "על הטלפון הזה בלבד", color = Palette.green, height = 72.dp, modifier = Modifier.testTag("groupPractice")) {
+                    Text(tr(R.string.grouplobbyscreen_your_wizard_x_level_x, profile.name, profile.level), color = Palette.text, fontSize = 17.sp)
+                    MagicButton(tr(R.string.grouplobbyscreen_open_a_room), sub = tr(R.string.grouplobbyscreen_friends_join_you_with_the_room_code), color = Palette.ember, height = 72.dp) { nearbyAction = "host" }
+                    MagicButton(tr(R.string.grouplobbyscreen_join_a_room), sub = tr(R.string.grouplobbyscreen_find_a_room_a_friend_opened), color = Palette.cyan, height = 72.dp) { nearbyAction = "join" }
+                    MagicButton(tr(R.string.grouplobbyscreen_watch_a_fight), sub = tr(R.string.grouplobbyscreen_join_as_a_spectator_no_fighting), color = Palette.violet, height = 72.dp) { nearbyAction = "watch" }
+                    MagicButton(tr(R.string.grouplobbyscreen_practice_with_bots), sub = tr(R.string.grouplobbyscreen_on_this_phone_only), color = Palette.green, height = 72.dp, modifier = Modifier.testTag("groupPractice")) {
                         AppGraph.groupSession = GroupSession.host(groupMember(profile), code = "")
                     }
                     Panel(Modifier.fillMaxWidth()) {
-                        Text("איך זה עובד?", color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(tr(R.string.grouplobbyscreen_how_does_it_work), color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Text(
-                            "1. טלפון אחד לוחץ \"פתח חדר\" ומקבל קוד של 4 ספרות.\n" +
-                                "2. החברים לוחצים \"הצטרף לחדר\" ובוחרים את החדר עם אותו קוד.\n" +
-                                "3. המארח בוחר מצב – 2 נגד 2 או כל אחד לעצמו – ומתחיל.\n\n" +
-                                "במקומות פנויים אפשר לשים בוטים. מי שרוצה רק לראות – \"צפה בקרב\". " +
-                                "בלוטות' ו־Wi‑Fi צריכים להיות דלוקים (לא צריך אינטרנט).",
+                            tr(R.string.grouplobbyscreen_1_one_phone_taps_open_a_room_and_get) +
+                                tr(R.string.grouplobbyscreen_2_friends_tap_join_a_room_and_pick_t) +
+                                tr(R.string.grouplobbyscreen_3_the_host_picks_a_mode_2_vs_2_or_fr) +
+                                tr(R.string.grouplobbyscreen_empty_spots_can_be_filled_with_bots) +
+                                tr(R.string.grouplobbyscreen_bluetooth_and_wi_fi_need_to_be_on_no),
                             color = Palette.text, fontSize = 14.sp,
                         )
                     }
@@ -147,18 +149,18 @@ private fun GroupSearch(profile: Profile, action: String, onCancel: () -> Unit) 
     // A guest's session starts once the host accepted the link.
     LaunchedEffect(ngSession) { if (ngSession != null) AppGraph.groupSession = ngSession }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ScreenHeader(if (action == "watch") "צפייה בקרב" else "הצטרפות לחדר", onBack = onCancel)
+        ScreenHeader(if (action == "watch") tr(R.string.grouplobbyscreen_watching_a_fight) else tr(R.string.grouplobbyscreen_joining_a_room), onBack = onCancel)
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (val s = state) {
                 is NearbyGroup.State.Lost -> {
                     Text(s.message, color = Palette.red, fontSize = 15.sp)
-                    MagicButton("נסה שוב", color = Palette.cyan, height = 56.dp) { ng.search(groupJoin(profile, spectator = action == "watch")) }
+                    MagicButton(tr(R.string.campaignscreens_try_again), color = Palette.cyan, height = 56.dp) { ng.search(groupJoin(profile, spectator = action == "watch")) }
                 }
-                is NearbyGroup.State.Connecting -> Text("מתחבר לחדר ${s.room.code}...", style = glowStyle(Palette.cyan, 22), modifier = Modifier.fillMaxWidth())
+                is NearbyGroup.State.Connecting -> Text(tr(R.string.grouplobbyscreen_connecting_to_room_x, s.room.code), style = glowStyle(Palette.cyan, 22), modifier = Modifier.fillMaxWidth())
                 else -> {
-                    Text("מחפש חדרים...", style = glowStyle(Palette.violet, 24), modifier = Modifier.fillMaxWidth())
-                    Text("בחר את החדר עם הקוד שמופיע אצל המארח", color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                    if (rooms.isEmpty()) Text("עדיין לא נמצאו חדרים בסביבה", color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    Text(tr(R.string.grouplobbyscreen_looking_for_rooms), style = glowStyle(Palette.violet, 24), modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.grouplobbyscreen_pick_the_room_with_the_code_shown_on), color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    if (rooms.isEmpty()) Text(tr(R.string.grouplobbyscreen_no_rooms_found_nearby_yet), color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                     for (r in rooms) {
                         Panel(
                             Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -170,15 +172,15 @@ private fun GroupSearch(profile: Profile, action: String, onCancel: () -> Unit) 
                                 Text(r.code, style = glowStyle(Palette.gold, 30))
                                 Spacer(Modifier.width(16.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("החדר של ${r.hostName}", color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                                    Text(if (action == "watch") "לחץ כדי לצפות" else "לחץ כדי להצטרף", color = Palette.dim, fontSize = 13.sp)
+                                    Text(tr(R.string.grouplobbyscreen_x_s_room, r.hostName), color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (action == "watch") tr(R.string.grouplobbyscreen_tap_to_watch) else tr(R.string.grouplobbyscreen_tap_to_join), color = Palette.dim, fontSize = 13.sp)
                                 }
                             }
                         }
                     }
                 }
             }
-            MagicButton("ביטול", color = Palette.violet, height = 52.dp, onClick = onCancel)
+            MagicButton(tr(R.string.grouplobbyscreen_cancel), color = Palette.violet, height = 52.dp, onClick = onCancel)
         }
     }
 }
@@ -199,31 +201,31 @@ private fun GroupRoom(profile: Profile, session: GroupSession, onLeave: () -> Un
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val practice = host != null && host.code.isEmpty()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ScreenHeader(if (practice) "תרגול קבוצתי" else "חדר קרב", onBack = onLeave)
+        ScreenHeader(if (practice) tr(R.string.grouplobbyscreen_group_practice) else tr(R.string.grouplobbyscreen_battle_room), onBack = onLeave)
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (c.hostLost) {
                 Panel(Modifier.fillMaxWidth(), border = Palette.red) {
-                    Text("המארח סגר את החדר", style = glowStyle(Palette.red, 24), modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.grouplobbyscreen_the_host_closed_the_room), style = glowStyle(Palette.red, 24), modifier = Modifier.fillMaxWidth())
                     VerticalSpace(8.dp)
-                    MagicButton("חזרה", color = Palette.violet, height = 52.dp, onClick = onLeave)
+                    MagicButton(tr(R.string.theme_back), color = Palette.violet, height = 52.dp, onClick = onLeave)
                 }
                 return@Column
             }
             if (c.welcome == -1) {
                 Panel(Modifier.fillMaxWidth(), border = Palette.red) {
-                    Text("אי אפשר להצטרף", style = glowStyle(Palette.red, 24), modifier = Modifier.fillMaxWidth())
-                    Text("החדר מלא, או שלטלפונים יש גרסאות שונות של המשחק.", color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.grouplobbyscreen_can_t_join), style = glowStyle(Palette.red, 24), modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.grouplobbyscreen_the_room_is_full_or_the_phones_have), color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     VerticalSpace(8.dp)
-                    MagicButton("חזרה", color = Palette.violet, height = 52.dp, onClick = onLeave)
+                    MagicButton(tr(R.string.theme_back), color = Palette.violet, height = 52.dp, onClick = onLeave)
                 }
                 return@Column
             }
             if (!practice) {
                 Panel(Modifier.fillMaxWidth(), border = Palette.gold) {
-                    Text("קוד החדר", color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    Text(tr(R.string.grouplobbyscreen_room_code), color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                     Text(c.code.ifEmpty { "…" }, style = glowStyle(Palette.gold, 48), modifier = Modifier.fillMaxWidth().testTag("roomCode"))
                     Text(
-                        if (host != null) "החברים בוחרים את החדר עם הקוד הזה" else "מחובר לחדר! ממתין שהמארח יתחיל",
+                        if (host != null) tr(R.string.grouplobbyscreen_friends_pick_the_room_with_this_code) else tr(R.string.grouplobbyscreen_connected_to_the_room_waiting_for_th),
                         color = Palette.text, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                     )
                 }
@@ -266,23 +268,23 @@ private fun GroupRoom(profile: Profile, session: GroupSession, onLeave: () -> Un
             }
             val watchers = c.members.filter { !it.fighter }
             Text(
-                if (watchers.isEmpty()) "👁 אין צופים עדיין" else "👁 צופים: " + watchers.joinToString("، ") { it.name + if (it.id == c.myId) " (אתה)" else "" },
+                if (watchers.isEmpty()) tr(R.string.grouplobbyscreen_no_spectators_yet) else tr(R.string.grouplobbyscreen_spectators) + watchers.joinToString("، ") { it.name + if (it.id == c.myId) tr(R.string.groupbattlescreen_you) else "" },
                 color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             )
             if (host != null) {
-                ArenaChip(profile, label = "הזירה", onClick = onArena)
+                ArenaChip(profile, label = tr(R.string.grouplobbyscreen_arena), onClick = onArena)
                 val problem = host.startProblem()
                 if (problem != null) Text(problem, color = Palette.gold, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                MagicButton("⚔ התחל קרב", color = Palette.ember, enabled = problem == null, modifier = Modifier.testTag("groupStart")) {
+                MagicButton(tr(R.string.grouplobbyscreen_start_the_fight), color = Palette.ember, enabled = problem == null, modifier = Modifier.testTag("groupStart")) {
                     session.hostAction { arena = profile.arena.ordinal; start() }
                 }
             } else {
                 Text(
-                    if (c.spectating) "תצפה בקרב ברגע שהמארח יתחיל" else "ממתין שהמארח יתחיל את הקרב...",
+                    if (c.spectating) tr(R.string.grouplobbyscreen_you_ll_watch_the_fight_as_soon_as_th) else tr(R.string.grouplobbyscreen_waiting_for_the_host_to_start_the_fi),
                     style = glowStyle(Palette.cyan, 18), modifier = Modifier.fillMaxWidth(),
                 )
             }
-            MagicButton("צא מהחדר", color = Palette.violet, height = 50.dp, onClick = onLeave)
+            MagicButton(tr(R.string.grouplobbyscreen_leave_the_room), color = Palette.violet, height = 50.dp, onClick = onLeave)
             VerticalSpace(24.dp)
         }
     }
@@ -315,12 +317,12 @@ private fun MemberCard(m: GroupMember, c: GroupClient, host: GroupHost?, session
                 ) { Text("✕", color = Palette.red, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             }
         }
-        Text(m.name + if (m.id == c.myId) " (אתה)" else "", color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(m.name + if (m.id == c.myId) tr(R.string.groupbattlescreen_you) else "", color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(
             when {
-                m.role == MemberRole.BOT -> "🤖 בוט"
-                m.id == 0 -> "👑 מארח · רמה ${m.level}"
-                else -> "רמה ${m.level}"
+                m.role == MemberRole.BOT -> tr(R.string.grouplobbyscreen_bot)
+                m.id == 0 -> tr(R.string.grouplobbyscreen_host_level_x, m.level)
+                else -> tr(R.string.duelscreens_level_x, m.level)
             },
             color = Palette.dim, fontSize = 12.sp,
         )
@@ -349,7 +351,7 @@ private fun EmptySeat(canAddBot: Boolean, modifier: Modifier, onAddBot: () -> Un
         verticalArrangement = Arrangement.Center,
     ) {
         Text(if (canAddBot) "🤖" else "⌛", fontSize = 30.sp)
-        Text("מקום פנוי", color = Palette.dim, fontSize = 14.sp)
-        if (canAddBot) Text("+ הוסף בוט", color = Palette.green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(tr(R.string.grouplobbyscreen_empty_spot), color = Palette.dim, fontSize = 14.sp)
+        if (canAddBot) Text(tr(R.string.grouplobbyscreen_add_a_bot), color = Palette.green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }

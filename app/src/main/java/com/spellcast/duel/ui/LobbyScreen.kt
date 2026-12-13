@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -83,37 +85,37 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
     Box(Modifier.fillMaxSize().background(Palette.night)) {
         GameSurface(scene, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader("דו־קרב מקומי", onBack = { nearby.stop(); onBack() })
+            ScreenHeader(tr(R.string.lobbyscreen_local_duel), onBack = { nearby.stop(); onBack() })
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (val s = state) {
                     LinkState.Idle, is LinkState.Failed, is LinkState.Disconnected -> {
-                        Text("הקוסם שלך: ${profile.name} (רמה ${profile.level})", color = Palette.text, fontSize = 17.sp)
+                        Text(tr(R.string.grouplobbyscreen_your_wizard_x_level_x, profile.name, profile.level), color = Palette.text, fontSize = 17.sp)
                         if (s is LinkState.Failed) Text(s.message, color = Palette.red, fontSize = 15.sp)
-                        if (s is LinkState.Disconnected) Text("החיבור עם ${s.peerName} נותק.", color = Palette.red, fontSize = 15.sp)
-                        ArenaChip(profile, label = "הזירה שלך (כשאתה פותח זירה)", onClick = onArena)
+                        if (s is LinkState.Disconnected) Text(tr(R.string.lobbyscreen_the_connection_with_x_was_lost, s.peerName), color = Palette.red, fontSize = 15.sp)
+                        ArenaChip(profile, label = tr(R.string.lobbyscreen_your_arena_when_you_open_the_arena), onClick = onArena)
                         LoadoutQuickSwitch(profile, onLoadout)
                         FairPlayChip(profile.fairPlay, onToggle = { scope.launch { AppGraph.repo.setFairPlay(!profile.fairPlay) } })
-                        Text("(ההגדרה של מי שפותח את הזירה קובעת)", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                        MagicButton("פתח זירה", sub = "החבר שלך יצטרף אליך", color = Palette.ember, height = 76.dp) { nearby.host(hello) }
-                        MagicButton("הצטרף לזירה", sub = "מצא זירה שחבר פתח", color = Palette.cyan, height = 76.dp) { nearby.join(hello) }
+                        Text(tr(R.string.lobbyscreen_the_setting_of_whoever_opens_the_are), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                        MagicButton(tr(R.string.lobbyscreen_open_an_arena), sub = tr(R.string.lobbyscreen_your_friend_will_join_you), color = Palette.ember, height = 76.dp) { nearby.host(hello) }
+                        MagicButton(tr(R.string.lobbyscreen_join_an_arena), sub = tr(R.string.lobbyscreen_find_an_arena_a_friend_opened), color = Palette.cyan, height = 76.dp) { nearby.join(hello) }
                         Panel(Modifier.fillMaxWidth()) {
-                            Text("איך זה עובד?", color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(tr(R.string.grouplobbyscreen_how_does_it_work), color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                             Text(
-                                "1. טלפון אחד לוחץ \"פתח זירה\".\n2. השני לוחץ \"הצטרף לזירה\" ובוחר את שם הקוסם.\n3. ודאו שהקוד זהה בשני המסכים ואשרו.\n\nבלוטות' ו־Wi‑Fi צריכים להיות דלוקים (לא צריך אינטרנט).",
+                                tr(R.string.lobbyscreen_1_one_phone_taps_open_an_arena_2_the),
                                 color = Palette.text, fontSize = 14.sp,
                             )
                         }
                     }
                     LinkState.Advertising -> {
-                        Searching("הזירה פתוחה!", "ממתין שקוסם יצטרף... (שמך: ${profile.name})")
-                        Text("נלחמים ב: ${profile.arena.emoji} ${profile.arena.hebrewName}", color = Color(profile.arena.accent), fontSize = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                        Searching(tr(R.string.lobbyscreen_the_arena_is_open), tr(R.string.lobbyscreen_waiting_for_a_wizard_to_join_your_na, profile.name))
+                        Text(tr(R.string.lobbyscreen_fighting_in_x_x, profile.arena.emoji, profile.arena.hebrewName), color = Color(profile.arena.accent), fontSize = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         FairPlayChip(nearby.localHello?.fairPlay != NetMsg.FAIR_OFF, onToggle = null)
-                        MagicButton("ביטול", color = Palette.violet, height = 52.dp) { nearby.stop() }
+                        MagicButton(tr(R.string.grouplobbyscreen_cancel), color = Palette.violet, height = 52.dp) { nearby.stop() }
                     }
                     LinkState.Discovering -> {
-                        Searching("מחפש זירות...", "ודא שהחבר שלך לחץ \"פתח זירה\"")
+                        Searching(tr(R.string.lobbyscreen_looking_for_arenas), tr(R.string.lobbyscreen_make_sure_your_friend_tapped_open_an))
                         if (endpoints.isEmpty()) {
-                            Text("עדיין לא נמצאו קוסמים בסביבה", color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                            Text(tr(R.string.lobbyscreen_no_wizards_found_nearby_yet), color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         }
                         for (ep in endpoints) {
                             Panel(
@@ -127,36 +129,36 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(ep.name, color = Palette.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                                        Text("לחץ כדי להתחבר", color = Palette.dim, fontSize = 13.sp)
+                                        Text(tr(R.string.lobbyscreen_tap_to_connect), color = Palette.dim, fontSize = 13.sp)
                                     }
                                 }
                             }
                         }
-                        MagicButton("ביטול", color = Palette.violet, height = 52.dp) { nearby.stop() }
+                        MagicButton(tr(R.string.grouplobbyscreen_cancel), color = Palette.violet, height = 52.dp) { nearby.stop() }
                     }
                     is LinkState.Authenticating -> {
                         Panel(Modifier.fillMaxWidth(), border = Palette.gold) {
-                            Text("התחברות אל ${s.peerName}", style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
+                            Text(tr(R.string.lobbyscreen_connecting_to_x, s.peerName), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
                             VerticalSpace(10.dp)
-                            Text("ודאו שהקוד הזה מופיע בשני הטלפונים:", color = Palette.text, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                            Text(tr(R.string.lobbyscreen_make_sure_this_code_appears_on_both), color = Palette.text, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                             Text(s.digits, style = glowStyle(Palette.cyan, 56), modifier = Modifier.fillMaxWidth())
                             VerticalSpace(10.dp)
                             if (s.accepted) {
-                                Text("אישרת! ממתין שגם ${s.peerName} יאשר...", color = Palette.green, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                                Text(tr(R.string.lobbyscreen_confirmed_waiting_for_x_to_confirm_t, s.peerName), color = Palette.green, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                             } else {
-                                MagicButton("הקוד זהה – אשר", color = Palette.green) { nearby.acceptAuth() }
+                                MagicButton(tr(R.string.lobbyscreen_the_code_matches_confirm), color = Palette.green) { nearby.acceptAuth() }
                                 VerticalSpace(8.dp)
-                                MagicButton("דחה", color = Palette.red, height = 50.dp) { nearby.rejectAuth() }
+                                MagicButton(tr(R.string.lobbyscreen_reject), color = Palette.red, height = 50.dp) { nearby.rejectAuth() }
                             }
                         }
                     }
                     is LinkState.Connected -> {
-                        Searching("מחובר ל־${s.peerName}!", if (peer == null) "מחליפים פרטי קוסמים..." else "הקרב מתחיל...")
+                        Searching(tr(R.string.lobbyscreen_connected_to_x, s.peerName), if (peer == null) tr(R.string.lobbyscreen_exchanging_wizard_details) else tr(R.string.groupbattlescreen_the_fight_begins))
                         peer?.let { p ->
-                            Text("${p.name} • רמה ${p.level}", color = Palette.gold, fontSize = 18.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                            Text(tr(R.string.lobbyscreen_x_level_x, p.name, p.level), color = Palette.gold, fontSize = 18.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         }
                         val a = if (netArena >= 0) com.spellcast.duel.game.Arena.byId(netArena) else if (nearby.isHost) profile.arena else null
-                        a?.let { Text("זירה: ${it.emoji} ${it.hebrewName}", color = Color(it.accent), fontSize = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
+                        a?.let { Text(tr(R.string.lobbyscreen_arena_x_x, it.emoji, it.hebrewName), color = Color(it.accent), fontSize = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                         peer?.let { p ->
                             val hostHello = if (nearby.isHost) nearby.localHello else p
                             val hostFair = hostHello?.fairPlay != NetMsg.FAIR_OFF

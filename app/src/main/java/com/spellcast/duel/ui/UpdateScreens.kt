@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,21 +71,21 @@ fun UpdateDialog(state: UpdateState, updater: Updater) {
     ) {
         Panel(Modifier.padding(20.dp).fillMaxWidth(), border = Palette.gold) {
             val title = when (state) {
-                is UpdateState.Downloading -> "מוריד את העדכון…"
-                is UpdateState.NeedsPermission -> "עוד אישור אחד"
-                is UpdateState.ReadyToInstall -> "העדכון מוכן!"
-                is UpdateState.Failed -> "העדכון לא הצליח"
-                else -> "✨ גרסה חדשה זמינה! ✨"
+                is UpdateState.Downloading -> tr(R.string.updatescreens_downloading_the_update)
+                is UpdateState.NeedsPermission -> tr(R.string.updatescreens_one_more_approval)
+                is UpdateState.ReadyToInstall -> tr(R.string.updatescreens_the_update_is_ready)
+                is UpdateState.Failed -> tr(R.string.updatescreens_the_update_failed)
+                else -> tr(R.string.updatescreens_a_new_version_is_available)
             }
             Text(title, style = glowStyle(Palette.gold, 26), modifier = Modifier.fillMaxWidth())
             VerticalSpace(6.dp)
             Text(
-                "גרסה ${ltr(info.versionName)} · בנייה ${info.versionCode}",
+                tr(R.string.updatescreens_version_x_build_x, ltr(info.versionName), info.versionCode),
                 color = Palette.text, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             )
             Text(
-                "הגרסה שלך: ${ltr(BuildConfig.VERSION_NAME)} · בנייה ${updater.installedCode}",
+                tr(R.string.updatescreens_your_version_x_build_x, ltr(BuildConfig.VERSION_NAME), updater.installedCode),
                 color = Palette.dim, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             )
             VerticalSpace(12.dp)
@@ -91,54 +93,54 @@ fun UpdateDialog(state: UpdateState, updater: Updater) {
                 is UpdateState.Available -> {
                     Notes(info)
                     VerticalSpace(14.dp)
-                    MagicButton("עדכן עכשיו", color = Palette.green, height = 54.dp, modifier = Modifier.testTag("updateNow")) { updater.startDownload() }
+                    MagicButton(tr(R.string.updatescreens_update_now), color = Palette.green, height = 54.dp, modifier = Modifier.testTag("updateNow")) { updater.startDownload() }
                     VerticalSpace(8.dp)
-                    MagicButton("אחר כך", color = Palette.violet, height = 46.dp, modifier = Modifier.testTag("updateLater")) { updater.later() }
+                    MagicButton(tr(R.string.updatescreens_later), color = Palette.violet, height = 46.dp, modifier = Modifier.testTag("updateLater")) { updater.later() }
                 }
                 is UpdateState.Downloading -> {
                     XpBar(state.fraction, Modifier.fillMaxWidth().testTag("updateProgress"))
                     VerticalSpace(6.dp)
                     Text(
-                        if (state.total > 0) "הורדו ${ltr("${mb(state.bytes)} / ${mb(state.total)} MB")} (${(state.fraction * 100).toInt()}%)"
-                        else "הורדו ${ltr("${mb(state.bytes)} MB")}",
+                        if (state.total > 0) tr(R.string.updatescreens_downloaded_x_x, ltr("${mb(state.bytes)} / ${mb(state.total)} MB"), (state.fraction * 100).toInt())
+                        else tr(R.string.updatescreens_downloaded_x, ltr("${mb(state.bytes)} MB")),
                         color = Palette.text, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                     )
                     VerticalSpace(14.dp)
-                    MagicButton("ביטול", color = Palette.violet, height = 46.dp) { updater.cancelDownload() }
+                    MagicButton(tr(R.string.grouplobbyscreen_cancel), color = Palette.violet, height = 46.dp) { updater.cancelDownload() }
                 }
                 is UpdateState.NeedsPermission -> {
                     Text(
-                        "כדי לעדכן, אנדרואיד צריך לאשר ל־Spellcast להתקין אפליקציות.",
+                        tr(R.string.updatescreens_to_update_android_needs_to_allow_spe),
                         color = Palette.text, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(),
                     )
                     VerticalSpace(6.dp)
                     Text(
-                        "1. לחץ על הכפתור \"פתח הגדרות\" למטה.\n" +
-                            "2. הפעל את המתג \"אפשר מהמקור הזה\" (בחלק מהטלפונים: \"התר התקנה ממקור זה\").\n" +
-                            "3. חזור למשחק (כפתור החזרה) – ההתקנה תמשיך לבד.",
+                        tr(R.string.updatescreens_1_tap_the_open_settings_button_below) +
+                            tr(R.string.updatescreens_2_turn_on_the_allow_from_this_source) +
+                            tr(R.string.updatescreens_3_come_back_to_the_game_back_button),
                         color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(),
                     )
                     VerticalSpace(14.dp)
-                    MagicButton("פתח הגדרות", color = Palette.cyan, height = 54.dp, modifier = Modifier.testTag("updateSettings")) { updater.openInstallSettings(context) }
+                    MagicButton(tr(R.string.permissions_open_settings), color = Palette.cyan, height = 54.dp, modifier = Modifier.testTag("updateSettings")) { updater.openInstallSettings(context) }
                     VerticalSpace(8.dp)
-                    MagicButton("אחר כך", color = Palette.violet, height = 46.dp) { updater.later() }
+                    MagicButton(tr(R.string.updatescreens_later), color = Palette.violet, height = 46.dp) { updater.later() }
                 }
                 is UpdateState.ReadyToInstall -> {
                     Text(
-                        "במסך ההתקנה של אנדרואיד לחץ \"עדכן\". המשחק ייסגר – פתח אותו שוב והגרסה החדשה תחכה לך. ההתקדמות שלך נשמרת.",
+                        tr(R.string.updatescreens_on_android_s_install_screen_tap_upda),
                         color = Palette.text, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(),
                     )
                     VerticalSpace(14.dp)
-                    MagicButton("התקן עכשיו", color = Palette.green, height = 54.dp, modifier = Modifier.testTag("updateInstall")) { updater.install(context) }
+                    MagicButton(tr(R.string.updatescreens_install_now), color = Palette.green, height = 54.dp, modifier = Modifier.testTag("updateInstall")) { updater.install(context) }
                     VerticalSpace(8.dp)
-                    MagicButton("אחר כך", color = Palette.violet, height = 46.dp) { updater.later() }
+                    MagicButton(tr(R.string.updatescreens_later), color = Palette.violet, height = 46.dp) { updater.later() }
                 }
                 is UpdateState.Failed -> {
                     Text(state.message, color = Palette.red, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                     VerticalSpace(14.dp)
-                    MagicButton("נסה שוב", color = Palette.green, height = 54.dp) { updater.startDownload() }
+                    MagicButton(tr(R.string.campaignscreens_try_again), color = Palette.green, height = 54.dp) { updater.startDownload() }
                     VerticalSpace(8.dp)
-                    MagicButton("סגור", color = Palette.violet, height = 46.dp) { updater.later() }
+                    MagicButton(tr(R.string.updatescreens_close), color = Palette.violet, height = 46.dp) { updater.later() }
                 }
                 else -> {}
             }
@@ -149,7 +151,7 @@ fun UpdateDialog(state: UpdateState, updater: Updater) {
 @Composable
 private fun Notes(info: ReleaseInfo) {
     if (info.notes.isBlank()) return
-    Text("מה חדש:", color = Palette.cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    Text(tr(R.string.updatescreens_what_s_new), color = Palette.cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     VerticalSpace(4.dp)
     Box(
         Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(12.dp))
@@ -172,18 +174,18 @@ private fun Notes(info: ReleaseInfo) {
 @Composable
 fun UpdateSettingsPanel(state: UpdateState, updater: Updater) {
     Panel(Modifier.fillMaxWidth()) {
-        Text("עדכונים", color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(tr(R.string.updatescreens_updates), color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         VerticalSpace(8.dp)
         MagicButton(
-            if (state is UpdateState.Checking) "בודק…" else "בדוק עדכונים",
+            if (state is UpdateState.Checking) tr(R.string.updatescreens_checking) else tr(R.string.updatescreens_check_for_updates),
             color = Palette.cyan, height = 52.dp, enabled = state !is UpdateState.Checking,
             modifier = Modifier.testTag("checkUpdates"),
         ) { updater.checkNow() }
         VerticalSpace(6.dp)
         val status = when (state) {
-            UpdateState.UpToDate -> "✓ יש לך את הגרסה העדכנית ביותר."
-            UpdateState.Offline -> "אין חיבור לאינטרנט – נסה שוב מאוחר יותר."
-            else -> "המשחק בודק לבד אם יש גרסה חדשה כשהוא נפתח (פעם בכמה שעות)."
+            UpdateState.UpToDate -> tr(R.string.updatescreens_you_have_the_latest_version)
+            UpdateState.Offline -> tr(R.string.updatescreens_no_internet_connection_try_again_lat)
+            else -> tr(R.string.updatescreens_the_game_checks_for_a_new_version_by)
         }
         Text(
             status, fontSize = 13.sp, modifier = Modifier.testTag("updateStatus"),

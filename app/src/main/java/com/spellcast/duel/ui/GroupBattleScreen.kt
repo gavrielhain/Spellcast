@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import android.graphics.Paint
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -127,26 +129,26 @@ fun GroupBattleScreen(profile: Profile, onRoom: () -> Unit, onExit: () -> Unit) 
         if (confirmExit) {
             Box(Modifier.fillMaxSize().background(Color(0xC005020C)), contentAlignment = Alignment.Center) {
                 Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.cyan) {
-                    Text("לצאת מהקרב?", style = glowStyle(Palette.cyan, 30), modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.groupbattlescreen_leave_the_fight), style = glowStyle(Palette.cyan, 30), modifier = Modifier.fillMaxWidth())
                     Text(
-                        if (session.isHost) "אתה המארח: אם תצא, הקרב ייגמר לכולם." else "הקוסם שלך ייצא מהקרב, והשאר ימשיכו בלעדיך.",
+                        if (session.isHost) tr(R.string.groupbattlescreen_you_re_the_host_if_you_leave_the_fig) else tr(R.string.groupbattlescreen_your_wizard_will_leave_the_fight_and),
                         color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                     )
                     VerticalSpace(14.dp)
-                    MagicButton("המשך בקרב", color = Palette.cyan, height = 54.dp) { confirmExit = false }
+                    MagicButton(tr(R.string.groupbattlescreen_stay_in_the_fight), color = Palette.cyan, height = 54.dp) { confirmExit = false }
                     VerticalSpace(8.dp)
-                    MagicButton("צא מהקרב", color = Palette.red, height = 50.dp, onClick = onExit)
+                    MagicButton(tr(R.string.groupbattlescreen_leave_the_fight_2), color = Palette.red, height = 50.dp, onClick = onExit)
                 }
             }
         }
         if (c.hostLost) {
             Box(Modifier.fillMaxSize().background(Color(0xD005020C)), contentAlignment = Alignment.Center) {
                 Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.red) {
-                    Text("המארח התנתק", style = glowStyle(Palette.red, 30), modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.groupbattlescreen_the_host_disconnected), style = glowStyle(Palette.red, 30), modifier = Modifier.fillMaxWidth())
                     VerticalSpace(8.dp)
-                    Text("הקשר עם הטלפון של המארח אבד, והקרב נעצר.", color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.groupbattlescreen_lost_contact_with_the_host_s_phone_a), color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     VerticalSpace(14.dp)
-                    MagicButton("חזרה לתפריט", color = Palette.violet, height = 52.dp, onClick = onExit)
+                    MagicButton(tr(R.string.duelscreens_back_to_menu), color = Palette.violet, height = 52.dp, onClick = onExit)
                 }
             }
         }
@@ -188,12 +190,12 @@ private fun PlayerView(profile: Profile, session: GroupSession, onWatch: () -> U
         if (c.phase == GroupClient.Phase.FIGHT && !c.alive(c.myId)) {
             Box(Modifier.fillMaxSize().background(Color(0xA005020C)), contentAlignment = Alignment.Center) {
                 Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.red) {
-                    Text("הודחת!", style = glowStyle(Palette.red, 40), modifier = Modifier.fillMaxWidth())
-                    Text("הקרב ממשיך בלעדיך. אפשר להמשיך לצפות עד הסוף.", color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.groupbattlescreen_you_re_out), style = glowStyle(Palette.red, 40), modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.groupbattlescreen_the_fight_goes_on_without_you_you_ca), color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     VerticalSpace(14.dp)
-                    MagicButton("👁 המשך לצפות", color = Palette.cyan, onClick = onWatch, modifier = Modifier.testTag("keepWatching"))
+                    MagicButton(tr(R.string.groupbattlescreen_keep_watching), color = Palette.cyan, onClick = onWatch, modifier = Modifier.testTag("keepWatching"))
                     VerticalSpace(8.dp)
-                    MagicButton("יציאה לתפריט", color = Palette.violet, height = 50.dp, onClick = onExit)
+                    MagicButton(tr(R.string.duelscreens_exit_to_menu), color = Palette.violet, height = 50.dp, onClick = onExit)
                 }
             }
         }
@@ -245,7 +247,7 @@ private fun AvatarBar(c: GroupClient, bridge: GroupBridge, modifier: Modifier) {
         }
         if (c.phase == GroupClient.Phase.FIGHT && c.fightTime < 8f) {
             Text(
-                if (c.mode == GroupMode.TEAMS) "🎯 לחץ על יריב כדי לתקוף · 💚 על חבר כדי לרפא ולהגן עליו" else "🎯 לחץ על קוסם כדי לתקוף אותו",
+                if (c.mode == GroupMode.TEAMS) tr(R.string.groupbattlescreen_tap_an_opponent_to_attack_a_friend_t) else tr(R.string.groupbattlescreen_tap_a_wizard_to_attack_them),
                 color = Palette.gold, fontSize = 12.sp,
                 modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x88000000)).padding(horizontal = 8.dp, vertical = 2.dp),
             )
@@ -318,7 +320,7 @@ fun SpectatorView(session: GroupSession, modifier: Modifier) {
     val label = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; color = 0xFFF2EAFF.toInt() } }
     Column(modifier.background(Color(0xFF0B0618))) {
         Row(Modifier.fillMaxWidth().padding(top = 36.dp, start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("👁 מצב צופה", style = glowStyle(Palette.cyan, 22))
+            Text(tr(R.string.groupbattlescreen_spectator_mode), style = glowStyle(Palette.cyan, 22))
             Spacer(Modifier.weight(1f))
             Text(c.mode.hebrewName, color = Palette.gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
@@ -392,11 +394,11 @@ fun SpectatorView(session: GroupSession, modifier: Modifier) {
                 }
             }
             if (c.phase == GroupClient.Phase.FIGHT && c.fightTime < 0f) {
-                Text("הקרב מתחיל...", style = glowStyle(Palette.gold, 34), modifier = Modifier.align(Alignment.Center))
+                Text(tr(R.string.groupbattlescreen_the_fight_begins), style = glowStyle(Palette.gold, 34), modifier = Modifier.align(Alignment.Center))
             }
         }
         // The live feed, newest first.
-        Text("📜 מה קורה בזירה", color = Palette.gold, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
+        Text(tr(R.string.groupbattlescreen_what_s_happening_in_the_arena), color = Palette.gold, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
         Column(
             Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp, vertical = 4.dp)
                 .clip(RoundedCornerShape(14.dp)).background(Color(0x66000000)).padding(8.dp)
@@ -405,7 +407,7 @@ fun SpectatorView(session: GroupSession, modifier: Modifier) {
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             val lines = c.feed.takeLast(14).reversed()
-            if (lines.isEmpty()) Text("עוד רגע מתחילים...", color = Palette.dim, fontSize = 13.sp)
+            if (lines.isEmpty()) Text(tr(R.string.groupbattlescreen_starting_in_a_moment), color = Palette.dim, fontSize = 13.sp)
             for (l in lines) {
                 Text(l.text, color = Color(l.color).copy(alpha = if (l.minor) 0.7f else 1f), fontSize = if (l.minor) 12.sp else 14.sp, fontWeight = if (l.minor) FontWeight.Normal else FontWeight.Bold)
             }
@@ -478,9 +480,9 @@ fun FinalBlowFrame(c: GroupClient, blow: com.spellcast.duel.net.FinalBlow, t: Fl
             }
         }
         Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("הילוך חוזר", color = Palette.dim, fontSize = 15.sp)
-            Text("המכה המכרעת!", style = glowStyle(Palette.gold, 34))
-            Text("הילוך איטי ×4", color = Palette.cyan, fontSize = 13.sp)
+            Text(tr(R.string.groupbattlescreen_replay), color = Palette.dim, fontSize = 15.sp)
+            Text(tr(R.string.groupbattlescreen_the_final_blow), style = glowStyle(Palette.gold, 34))
+            Text(tr(R.string.groupbattlescreen_slow_motion_4), color = Palette.cyan, fontSize = 13.sp)
         }
         Column(Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(bottom = 90.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -488,10 +490,10 @@ fun FinalBlowFrame(c: GroupClient, blow: com.spellcast.duel.net.FinalBlow, t: Fl
                 style = glowStyle(Color(pal.glow(spell)), 24),
             )
             combo?.let { Text("💥 ${it.hebrewName}", style = glowStyle(Palette.gold, 22)) }
-            if (t > 3.6f) Text("${v?.name ?: "?"} הודח! (${blow.damage.toInt()} נזק)", style = glowStyle(Palette.red, 22))
+            if (t > 3.6f) Text(tr(R.string.groupbattlescreen_x_is_out_x_damage, v?.name ?: "?", blow.damage.toInt()), style = glowStyle(Palette.red, 22))
         }
         Text(
-            "דלג ⏭", color = Palette.text, fontSize = 14.sp,
+            tr(R.string.groupbattlescreen_skip), color = Palette.text, fontSize = 14.sp,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x66000000))
                 .clickable { onSkip() }.padding(horizontal = 16.dp, vertical = 6.dp).testTag("skipReplay"),
         )
@@ -512,9 +514,9 @@ fun GroupResults(c: GroupClient, over: GroupMsg.Over, session: GroupSession?, on
         Panel(Modifier.padding(14.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (won) Palette.gold else Palette.violet) {
             Text(
                 when {
-                    !player -> "הקרב הסתיים"
-                    won -> "ניצחון!"
-                    else -> "הפסד..."
+                    !player -> tr(R.string.groupbattlescreen_the_fight_is_over)
+                    won -> tr(R.string.campaignscreens_victory)
+                    else -> tr(R.string.campaignscreens_defeat)
                 },
                 style = glowStyle(if (won || !player) Palette.gold else Palette.red, 38), modifier = Modifier.fillMaxWidth(),
             )
@@ -523,7 +525,7 @@ fun GroupResults(c: GroupClient, over: GroupMsg.Over, session: GroupSession?, on
             VerticalSpace(10.dp)
             // The table.
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                for ((title, wgt) in listOf("מקום" to 0.8f, "קוסם" to 2.2f, "נזק" to 1f, "הדחות" to 1f, "הקומבו הטוב" to 2f)) {
+                for ((title, wgt) in listOf(tr(R.string.bestiaryscreen_place) to 0.8f, tr(R.string.groupbattlescreen_wizard) to 2.2f, tr(R.string.groupbattlescreen_damage) to 1f, tr(R.string.groupbattlescreen_knockouts) to 1f, tr(R.string.groupbattlescreen_best_combo) to 2f)) {
                     Text(title, color = Palette.dim, fontSize = 11.sp, modifier = Modifier.weight(wgt), textAlign = TextAlign.Center)
                 }
             }
@@ -540,7 +542,7 @@ fun GroupResults(c: GroupClient, over: GroupMsg.Over, session: GroupSession?, on
                 ) {
                     Text(listOf("🥇", "🥈", "🥉").getOrElse(r.place - 1) { "${r.place}" }, fontSize = 18.sp, modifier = Modifier.weight(0.8f), textAlign = TextAlign.Center)
                     Column(Modifier.weight(2.2f)) {
-                        Text((m?.name ?: "?") + if (r.id == c.myId) " (אתה)" else "", color = if (c.mode == GroupMode.TEAMS && m != null) Color(GroupClient.TEAM_COLORS[m.team.coerceIn(0, 1)]) else Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text((m?.name ?: "?") + if (r.id == c.myId) tr(R.string.groupbattlescreen_you) else "", color = if (c.mode == GroupMode.TEAMS && m != null) Color(GroupClient.TEAM_COLORS[m.team.coerceIn(0, 1)]) else Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         if (mvp) Text("⭐ MVP", color = Palette.gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                     Text("${r.damage.toInt()}", color = Palette.text, fontSize = 14.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
@@ -551,25 +553,25 @@ fun GroupResults(c: GroupClient, over: GroupMsg.Over, session: GroupSession?, on
             over.rows.firstOrNull { it.id == over.mvp }?.let { r ->
                 VerticalSpace(6.dp)
                 Text(
-                    "⭐ השחקן המצטיין: ${c.name(r.id)} – ${r.damage.toInt()} נזק, ${r.kills} הדחות" + if (r.healing > 0f) ", ${r.healing.toInt()} ריפוי" else "",
+                    tr(R.string.groupbattlescreen_mvp_x_x_damage_x_knockouts, c.name(r.id), r.damage.toInt(), r.kills) + if (r.healing > 0f) tr(R.string.groupbattlescreen_x_healing, r.healing.toInt()) else "",
                     color = Palette.gold, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
             }
             VerticalSpace(12.dp)
             if (over.blow != null) {
-                MagicButton("▶ הילוך חוזר של המכה המכרעת", color = Palette.cyan, height = 50.dp, onClick = onReplay, modifier = Modifier.testTag("replayButton"))
+                MagicButton(tr(R.string.groupbattlescreen_replay_of_the_final_blow), color = Palette.cyan, height = 50.dp, onClick = onReplay, modifier = Modifier.testTag("replayButton"))
                 VerticalSpace(8.dp)
             }
             if (host != null && session != null) {
-                MagicButton("⚔ סיבוב נוסף", color = Palette.ember, height = 56.dp, enabled = host.startProblem() == null, modifier = Modifier.testTag("groupAgain")) { session.hostAction { start() } }
+                MagicButton(tr(R.string.groupbattlescreen_another_round), color = Palette.ember, height = 56.dp, enabled = host.startProblem() == null, modifier = Modifier.testTag("groupAgain")) { session.hostAction { start() } }
                 VerticalSpace(8.dp)
-                MagicButton("🏠 חזרה לחדר", color = Palette.green, height = 50.dp) { session.hostAction { toLobby() } }
+                MagicButton(tr(R.string.groupbattlescreen_back_to_the_room), color = Palette.green, height = 50.dp) { session.hostAction { toLobby() } }
                 VerticalSpace(8.dp)
             } else {
-                Text("המארח יחליט אם יש סיבוב נוסף", color = Palette.dim, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                Text(tr(R.string.groupbattlescreen_the_host_will_decide_if_there_s_anot), color = Palette.dim, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 VerticalSpace(8.dp)
             }
-            MagicButton("יציאה לתפריט", color = Palette.violet, height = 50.dp, onClick = onExit)
+            MagicButton(tr(R.string.duelscreens_exit_to_menu), color = Palette.violet, height = 50.dp, onClick = onExit)
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import com.spellcast.duel.game.MatchMode
 import com.spellcast.duel.game.MatchReport
 import androidx.compose.foundation.background
@@ -107,7 +109,7 @@ fun BossRushScreen(profile: Profile, short: Boolean, onExit: () -> Unit, mega: B
         if (paused) {
             PauseOverlay(
                 onResume = { paused = false; engine.paused = false },
-                onExit = onExit, title = "קרב הבוסים מושהה", exitLabel = "פרישה (הריצה תאבד)",
+                onExit = onExit, title = tr(R.string.bossrushscreen_boss_rush_paused), exitLabel = tr(R.string.bossrushscreen_quit_the_run_will_be_lost),
             )
         }
     }
@@ -118,7 +120,7 @@ fun BossRushScreen(profile: Profile, short: Boolean, onExit: () -> Unit, mega: B
 private fun RushTopBar(index: Int, total: Int, short: Boolean, mega: Boolean) {
     Box(Modifier.fillMaxSize().padding(top = 86.dp), contentAlignment = Alignment.TopCenter) {
         Text(
-            (if (mega) "💀 קרב ענקים · " else if (short) "⚡ קרב בוסים קצר · " else "⚔ קרב בוסים · ") + ltr("${index + 1}/$total"),
+            (if (mega) tr(R.string.bossrushscreen_clash_of_giants) else if (short) tr(R.string.bossrushscreen_short_boss_rush) else tr(R.string.bossrushscreen_boss_rush)) + ltr("${index + 1}/$total"),
             color = Palette.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.background(Color(0x66000000), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                 .padding(horizontal = 10.dp, vertical = 3.dp),
@@ -168,14 +170,14 @@ private fun RushResults(
                 val heal = engine.me.maxHp * healK
                 val hpNext = min(engine.me.maxHp, engine.me.hp + heal)
                 val next = bosses[index + 1]
-                Text("${boss.hebrewName} הובס!", style = glowStyle(Palette.gold, 32), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.bossrushscreen_x_defeated, boss.hebrewName), style = glowStyle(Palette.gold, 32), modifier = Modifier.fillMaxWidth())
                 Text(
-                    "בוס " + ltr("${index + 1}/$total") + " · זמן " + rushTime(time.toInt()),
+                    tr(R.string.bossrushscreen_boss) + ltr("${index + 1}/$total") + tr(R.string.bossrushscreen_time) + rushTime(time.toInt()),
                     color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
                 VerticalSpace(10.dp)
                 Text(
-                    "❤ " + ltr("${engine.me.hp.toInt()} → ${hpNext.toInt()}") + "  (ריפוי " + ltr("+${(healK * 100).toInt()}%") + ")",
+                    "❤ " + ltr("${engine.me.hp.toInt()} → ${hpNext.toInt()}") + tr(R.string.bossrushscreen_heal) + ltr("+${(healK * 100).toInt()}%") + ")",
                     style = glowStyle(Palette.green, 20), modifier = Modifier.fillMaxWidth(),
                 )
                 if (next.chapter != boss.chapter) {
@@ -183,13 +185,13 @@ private fun RushResults(
                     Text(next.chapter.hebrewName, style = glowStyle(Color(next.chapter.theme), 18), modifier = Modifier.fillMaxWidth())
                 }
                 VerticalSpace(6.dp)
-                Text("הבא בתור: ${next.hebrewName}", color = Color(next.theme), fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                Text(tr(R.string.bossrushscreen_next_up_x, next.hebrewName), color = Color(next.theme), fontSize = 17.sp, fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Text(next.title, color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 VerticalSpace(16.dp)
-                MagicButton("לקרב הבא!", color = Color(next.theme)) { SoundEngine.play(Sfx.CLICK); onNext(hpNext, time) }
+                MagicButton(tr(R.string.bossrushscreen_to_the_next_fight), color = Color(next.theme)) { SoundEngine.play(Sfx.CLICK); onNext(hpNext, time) }
                 VerticalSpace(10.dp)
-                MagicButton("פרישה", color = Palette.violet, height = 48.dp, onClick = {
+                MagicButton(tr(R.string.bossrushscreen_quit), color = Palette.violet, height = 48.dp, onClick = {
                     // Leaving between fights still counts the bosses beaten so far.
                     quitRun(defeated, total, time.toInt(), short, mega)
                     onExit()
@@ -197,17 +199,17 @@ private fun RushResults(
             } else {
                 val full = won && last
                 Text(
-                    if (full) "ניצחת את כולם!" else "הריצה נגמרה",
+                    if (full) tr(R.string.bossrushscreen_you_beat_them_all) else tr(R.string.bossrushscreen_the_run_is_over),
                     style = glowStyle(if (full) Palette.gold else Palette.red, 38), modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    if (full) "כל ${ltr("$total")} הבוסים הובסו ברצף!" else "${boss.hebrewName} עצר אותך.",
+                    if (full) tr(R.string.bossrushscreen_all_x_bosses_defeated_in_a_row, ltr("$total")) else tr(R.string.bossrushscreen_x_stopped_you, boss.hebrewName),
                     color = Palette.text, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
                 VerticalSpace(10.dp)
-                Text("בוסים שהובסו: " + ltr("$defeated/$total"), style = glowStyle(Palette.cyan, 22), modifier = Modifier.fillMaxWidth())
-                Text("זמן: " + rushTime(time.toInt()), color = Palette.dim, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                if (newRecord) Text("🏆 שיא חדש!", style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.bossrushscreen_bosses_defeated) + ltr("$defeated/$total"), style = glowStyle(Palette.cyan, 22), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.bossrushscreen_time_2) + rushTime(time.toInt()), color = Palette.dim, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                if (newRecord) Text(tr(R.string.bossrushscreen_new_record), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
                 val newTitle = when {
                     short || mega || !full -> null
                     total >= Boss.campaign.size && !profile.rushFullComplete -> RUSH_FULL_TITLE
@@ -216,20 +218,20 @@ private fun RushResults(
                 }
                 if (mega && full && total >= Boss.megas.size) {
                     VerticalSpace(6.dp)
-                    Text("💀 ניצחת את כל הענקים ברצף! 💀", style = glowStyle(Palette.red, 22, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.bossrushscreen_you_beat_all_the_giants_in_a_row), style = glowStyle(Palette.red, 22, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
                 }
                 if (newTitle != null) {
                     VerticalSpace(6.dp)
-                    Text("קיבלת את התואר", color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(tr(R.string.bossrushscreen_you_earned_the_title), color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     Text("⚔ $newTitle ⚔", style = glowStyle(Palette.ember, 30), modifier = Modifier.fillMaxWidth())
                 }
                 VerticalSpace(8.dp)
                 if (done) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
-                levelUp?.let { lvl -> Text("עלית לרמה $lvl!", style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth()) }
+                levelUp?.let { lvl -> Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth()) }
                 VerticalSpace(18.dp)
-                MagicButton("ריצה חדשה", color = Palette.ember, onClick = onRestart)
+                MagicButton(tr(R.string.bossrushscreen_new_run), color = Palette.ember, onClick = onRestart)
                 VerticalSpace(10.dp)
-                MagicButton("חזרה למפה", color = Palette.violet, height = 52.dp, onClick = onExit)
+                MagicButton(tr(R.string.bossrushscreen_back_to_the_map), color = Palette.violet, height = 52.dp, onClick = onExit)
             }
         }
     }

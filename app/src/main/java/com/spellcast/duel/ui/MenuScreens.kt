@@ -1,5 +1,7 @@
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import com.spellcast.duel.recognition.Precision
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.Animatable
@@ -101,7 +103,7 @@ fun SplashScreen(onDone: () -> Unit) {
                 }
             }
             Text("Spellcast", style = glowStyle(Palette.cyan, 52), modifier = Modifier.alpha(title.value).scale(0.8f + 0.2f * title.value))
-            Text("דו־קרב קוסמים", style = glowStyle(Palette.violet, 22, FontWeight.Bold), modifier = Modifier.alpha(title.value))
+            Text(tr(R.string.menuscreens_wizard_duel), style = glowStyle(Palette.violet, 22, FontWeight.Bold), modifier = Modifier.alpha(title.value))
         }
     }
 }
@@ -118,50 +120,50 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
         ) {
             VerticalSpace(48.dp)
             Text("Spellcast", style = glowStyle(Palette.cyan, 50))
-            Text("דו־קרב קוסמים", style = glowStyle(Palette.violet, 20, FontWeight.Bold))
+            Text(tr(R.string.menuscreens_wizard_duel), style = glowStyle(Palette.violet, 20, FontWeight.Bold))
             VerticalSpace(18.dp)
             ProfileChip(profile) { nav.push(Screen.ProfileEdit(firstTime = false)) }
             VerticalSpace(22.dp)
             DailyMenuButton(profile) { nav.push(Screen.Daily) }
             VerticalSpace(12.dp)
-            MagicButton("אימון", sub = "תרגל כל לחש עם הדגמה ודיוק", color = Palette.green) { nav.push(Screen.Training()) }
+            MagicButton(tr(R.string.duelscreens_training), sub = tr(R.string.menuscreens_practice_every_spell_with_a_demo_and), color = Palette.green) { nav.push(Screen.Training()) }
             VerticalSpace(12.dp)
-            MagicButton("מסע הקוסם", sub = "מסע של " + ltr("${com.spellcast.duel.game.Boss.campaign.size}") + " בוסים ב־" + ltr("${com.spellcast.duel.game.Chapter.entries.size}") + " פרקים – מהשוליה ועד הריק", color = Palette.gold) { nav.push(Screen.Campaign) }
+            MagicButton(tr(R.string.campaignscreens_wizard_s_journey), sub = tr(R.string.menuscreens_a_journey_of) + ltr("${com.spellcast.duel.game.Boss.campaign.size}") + tr(R.string.menuscreens_bosses_in) + ltr("${com.spellcast.duel.game.Chapter.entries.size}") + tr(R.string.menuscreens_chapters_from_the_apprentice_to_the), color = Palette.gold) { nav.push(Screen.Campaign) }
             VerticalSpace(12.dp)
             MagicButton(
-                "הישרדות",
-                sub = profile.survivalBest?.let { "גלים אינסופיים · שיא: " + ltr("%,d".format(it.score)) + " (גל " + ltr("${it.wave}") + ")" }
-                    ?: "גלים אינסופיים של אויבים",
+                tr(R.string.menuscreens_survival),
+                sub = profile.survivalBest?.let { tr(R.string.menuscreens_endless_waves_best) + ltr("%,d".format(it.score)) + tr(R.string.menuscreens_wave) + ltr("${it.wave}") + ")" }
+                    ?: tr(R.string.menuscreens_endless_waves_of_enemies),
                 color = Palette.red,
             ) { nav.push(Screen.SurvivalLobby) }
             VerticalSpace(12.dp)
-            MagicButton("קרב נגד מחשב", sub = "שלוש רמות קושי", color = Palette.ember) { nav.push(Screen.AiSelect) }
+            MagicButton(tr(R.string.menuscreens_fight_vs_computer), sub = tr(R.string.menuscreens_three_difficulty_levels), color = Palette.ember) { nav.push(Screen.AiSelect) }
             VerticalSpace(12.dp)
-            MagicButton("דו־קרב מקומי", sub = "שני טלפונים, בלי אינטרנט", color = Palette.cyan) { nav.push(Screen.Lobby) }
+            MagicButton(tr(R.string.lobbyscreen_local_duel), sub = tr(R.string.menuscreens_two_phones_no_internet), color = Palette.cyan) { nav.push(Screen.Lobby) }
             VerticalSpace(12.dp)
-            MagicButton("קרב קבוצתי", sub = "עד 4 קוסמים: 2 נגד 2 או כל אחד לעצמו · אפשר גם לצפות", color = Palette.green) { nav.push(Screen.GroupLobby) }
+            MagicButton(tr(R.string.grouplobbyscreen_group_battle), sub = tr(R.string.menuscreens_up_to_4_wizards_2_vs_2_or_free_for_a), color = Palette.green) { nav.push(Screen.GroupLobby) }
             VerticalSpace(12.dp)
-            MagicButton("ספר הלחשים שלי", sub = "בחר 7 לחשים לקרב · ${profile.loadoutName(profile.activeLoadout)}", color = Palette.violet) { nav.push(Screen.Loadout) }
+            MagicButton(tr(R.string.loadoutscreens_my_spellbook), sub = tr(R.string.menuscreens_pick_7_spells_for_battle_x, profile.loadoutName(profile.activeLoadout)), color = Palette.violet) { nav.push(Screen.Loadout) }
             VerticalSpace(12.dp)
             MagicButton(
-                "חנות הקסם",
-                sub = "שדרג את הלחשים שלך · ✨ " + ltr(String.format(java.util.Locale.US, "%,d", profile.magicPoints)) + " נקודות קסם",
+                tr(R.string.menuscreens_magic_shop),
+                sub = tr(R.string.menuscreens_upgrade_your_spells) + ltr(String.format(java.util.Locale.US, "%,d", profile.magicPoints)) + tr(R.string.menuscreens_magic_points),
                 color = Palette.cyan, modifier = Modifier.testTag("menuShop"),
             ) { nav.push(Screen.Shop) }
             VerticalSpace(12.dp)
             val newGear = profile.newGear.size
             MagicButton(
-                "ארון הבגדים" + (if (newGear > 0) " 🎁" else ""),
-                sub = if (newGear > 0) "פריטים חדשים: " + ltr("$newGear") else "כובעים, גלימות ומטות",
+                tr(R.string.menuscreens_wardrobe) + (if (newGear > 0) " 🎁" else ""),
+                sub = if (newGear > 0) tr(R.string.menuscreens_new_items) + ltr("$newGear") else tr(R.string.menuscreens_hats_robes_and_staffs),
                 color = Palette.gold,
             ) { nav.push(Screen.Wardrobe) }
             VerticalSpace(12.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MagicButton("לחשים ושילובים", Modifier.weight(1f), color = Palette.violet, height = 54.dp) { nav.push(Screen.Spellbook) }
-                MagicButton("הגדרות", Modifier.weight(1f), color = Palette.dim, height = 54.dp) { nav.push(Screen.Settings) }
+                MagicButton(tr(R.string.menuscreens_spells_and_combos), Modifier.weight(1f), color = Palette.violet, height = 54.dp) { nav.push(Screen.Spellbook) }
+                MagicButton(tr(R.string.menuscreens_settings), Modifier.weight(1f), color = Palette.dim, height = 54.dp) { nav.push(Screen.Settings) }
             }
             VerticalSpace(20.dp)
-            Text("גרסה ${BuildConfig.VERSION_NAME}", color = Palette.dim.copy(alpha = 0.6f), fontSize = 12.sp)
+            Text(tr(R.string.menuscreens_version_x, BuildConfig.VERSION_NAME), color = Palette.dim.copy(alpha = 0.6f), fontSize = 12.sp)
             VerticalSpace(24.dp)
         }
     }
@@ -179,7 +181,7 @@ fun ProfileChip(profile: Profile, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(profile.name, color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 profile.title?.let { Text(profile.titleEmoji + " $it", style = glowStyle(Palette.ember, 14, FontWeight.Bold).copy(textAlign = TextAlign.Start)) }
-                Text("רמה ${profile.level}  •  ${profile.wins} ניצחונות", color = Palette.dim, fontSize = 13.sp)
+                Text(tr(R.string.menuscreens_level_x_x_wins, profile.level, profile.wins), color = Palette.dim, fontSize = 13.sp)
                 VerticalSpace(6.dp)
                 XpBar(Progression.levelProgress(profile.xp), Modifier.fillMaxWidth())
             }
@@ -208,7 +210,7 @@ fun WizardPortrait(robe: Int, glow: Int, modifier: Modifier, gear: com.spellcast
 fun AiSelectScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit = {}, onLoadout: (() -> Unit)? = null, onPick: (Difficulty) -> Unit) {
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader("בחר יריב", onBack)
+            ScreenHeader(tr(R.string.menuscreens_choose_an_opponent), onBack)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ArenaChip(profile, onClick = onArena)
                 LoadoutQuickSwitch(profile, onLoadout)
@@ -225,13 +227,13 @@ fun AiSelectScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit = {
                             Column(Modifier.weight(1f)) {
                                 Text(d.wizardName, style = glowStyle(Color(d.glow), 22).copy(textAlign = TextAlign.Start))
                                 Text(d.title, color = Palette.dim, fontSize = 14.sp)
-                                Text("רמת קושי: ${d.hebrew}", color = Palette.text, fontSize = 14.sp)
-                                Text("ניצחון: " + ltr("+${d.xpWin} XP"), color = Palette.gold, fontSize = 13.sp)
+                                Text(tr(R.string.menuscreens_difficulty_x, d.hebrew), color = Palette.text, fontSize = 14.sp)
+                                Text(tr(R.string.menuscreens_win) + ltr("+${d.xpWin} XP"), color = Palette.gold, fontSize = 13.sp)
                             }
                         }
                     }
                 }
-                Text("טיפ: כשהיריב מצייר רונה ליד הכובע שלו – תתכונן להגן!", color = Palette.dim, fontSize = 14.sp)
+                Text(tr(R.string.menuscreens_tip_when_the_opponent_draws_a_rune_n), color = Palette.dim, fontSize = 14.sp)
                 VerticalSpace(20.dp)
             }
         }
@@ -243,9 +245,9 @@ fun SpellbookScreen(profile: Profile, onBack: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     FullScreenBox {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader("ספר הלחשים", onBack)
+            ScreenHeader(tr(R.string.menuscreens_spellbook), onBack)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((i, label) in listOf("הלחשים", "ספר השילובים").withIndex()) {
+                for ((i, label) in listOf(tr(R.string.menuscreens_spells), tr(R.string.menuscreens_combo_book)).withIndex()) {
                     val sel = i == tab
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
@@ -281,7 +283,7 @@ fun SpellbookScreen(profile: Profile, onBack: () -> Unit) {
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(s.hebrewName, style = glowStyle(Color(s.color), 22).copy(textAlign = TextAlign.Start))
-                                Text("צורה: ${s.shapeName}", color = Palette.text, fontSize = 14.sp)
+                                Text(tr(R.string.loadoutscreens_shape_x, s.shapeName), color = Palette.text, fontSize = 14.sp)
                                 Text("${s.role.hebrewName} · ${s.elements.joinToString("/") { it.hebrewName }}", color = Palette.dim, fontSize = 13.sp)
                                 if (!unlocked) Text("🔒 " + unlockText(s), color = Palette.gold, fontSize = 14.sp)
                             }
@@ -290,10 +292,10 @@ fun SpellbookScreen(profile: Profile, onBack: () -> Unit) {
                         Text(s.description, color = Palette.text, fontSize = 14.sp)
                         VerticalSpace(6.dp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Stat("מאנה", if (s == Spell.NOVA) ltr("100%") else s.manaCost.toInt().toString())
-                            if (s.damage > 0f) Stat("נזק", s.damage.toInt().toString())
-                            Stat("טעינה", "${s.cooldown} שנ׳")
-                            if (s.isProjectile) Stat("מעוף", "${s.travelTime} שנ׳")
+                            Stat(tr(R.string.menuscreens_mana), if (s == Spell.NOVA) ltr("100%") else s.manaCost.toInt().toString())
+                            if (s.damage > 0f) Stat(tr(R.string.groupbattlescreen_damage), s.damage.toInt().toString())
+                            Stat(tr(R.string.menuscreens_cooldown), tr(R.string.menuscreens_x_s, s.cooldown))
+                            if (s.isProjectile) Stat(tr(R.string.menuscreens_flight), tr(R.string.menuscreens_x_s, s.travelTime))
                         }
                         VerticalSpace(6.dp)
                         Text("⚔ ${s.counters}", color = Palette.dim, fontSize = 13.sp)
@@ -331,11 +333,11 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onWardrobe: (() -> Unit)
     }
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(if (firstTime) "ברוך הבא, קוסם!" else "פרופיל קוסם", onBack = save)
+            ScreenHeader(if (firstTime) tr(R.string.menuscreens_welcome_wizard) else tr(R.string.menuscreens_wizard_profile), onBack = save)
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 WizardPortrait(WizardColors.allRobes[robe], WizardColors.allGlows[glow], Modifier.size(170.dp), profile.gear)
                 if (!firstTime && onWardrobe != null) {
-                    MagicButton("🎩 ארון הבגדים", color = Palette.gold, height = 48.dp, sub = profile.gear.hat.hebrewName + " · " + profile.gear.staff.hebrewName) {
+                    MagicButton(tr(R.string.menuscreens_wardrobe_2), color = Palette.gold, height = 48.dp, sub = profile.gear.hat.hebrewName + " · " + profile.gear.staff.hebrewName) {
                         scope.launch { AppGraph.repo.saveIdentity(name.ifBlank { profile.name }, robe, glow); onWardrobe() }
                     }
                     VerticalSpace(10.dp)
@@ -343,7 +345,7 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onWardrobe: (() -> Unit)
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(16) },
-                    label = { Text("שם הקוסם") },
+                    label = { Text(tr(R.string.menuscreens_wizard_name)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     modifier = Modifier.fillMaxWidth(),
@@ -353,36 +355,36 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onWardrobe: (() -> Unit)
                     ),
                 )
                 VerticalSpace(16.dp)
-                Text("צבע גלימה: ${WizardColors.allRobeNames[robe]}", color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.menuscreens_robe_color_x, WizardColors.allRobeNames[robe]), color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
                 ColorRow(WizardColors.allRobes, robe, profile::robeUnlocked) { robe = it }
                 VerticalSpace(12.dp)
-                Text("זוהר המטה: ${WizardColors.allGlowNames[glow]}", color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.menuscreens_staff_glow_x, WizardColors.allGlowNames[glow]), color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
                 ColorRow(WizardColors.allGlows, glow, profile::glowUnlocked) { glow = it }
-                Text("🔒 צבעים מיוחדים נפתחים באתגר היומי, בימי רצף ובניצחון על בוסים ענקיים", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.menuscreens_special_colors_unlock_in_the_daily_c), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
                 VerticalSpace(20.dp)
-                MagicButton(if (firstTime) "צא להרפתקה!" else "שמור", color = Palette.cyan, onClick = save)
+                MagicButton(if (firstTime) tr(R.string.menuscreens_begin_the_adventure) else tr(R.string.menuscreens_save), color = Palette.cyan, onClick = save)
                 if (!firstTime) {
                     VerticalSpace(20.dp)
                     Panel(Modifier.fillMaxWidth()) {
-                        Text("סטטיסטיקות", style = glowStyle(Palette.violet, 20))
+                        Text(tr(R.string.menuscreens_statistics), style = glowStyle(Palette.violet, 20))
                         VerticalSpace(8.dp)
-                        StatLine("רמה", ltr("${profile.level} / ${Progression.MAX_LEVEL}"))
+                        StatLine(tr(R.string.menuscreens_level), ltr("${profile.level} / ${Progression.MAX_LEVEL}"))
                         StatLine("XP", "${profile.xp}")
-                        StatLine("ניצחונות", "${profile.wins}")
-                        StatLine("הפסדים", "${profile.losses}")
-                        StatLine("דיוק הטלה", "${profile.accuracy}%  " + ltr("(${profile.castsRecognized}/${profile.castsAttempted})"))
-                        StatLine("לחש אהוב", profile.favoriteSpell?.hebrewName ?: "—")
-                        StatLine("מסע הקוסם", ltr("${profile.campaignProgress} / ${com.spellcast.duel.game.Boss.campaign.size}"))
-                        StatLine("כוכבי בוסים", ltr("${profile.totalStars} / ${com.spellcast.duel.game.Boss.campaign.size * 3}"))
-                        StatLine("💀 בוסים ענקיים", ltr("${profile.megaWins} / ${com.spellcast.duel.game.Boss.megas.size}") +
+                        StatLine(tr(R.string.menuscreens_wins), "${profile.wins}")
+                        StatLine(tr(R.string.menuscreens_losses), "${profile.losses}")
+                        StatLine(tr(R.string.menuscreens_casting_accuracy), "${profile.accuracy}%  " + ltr("(${profile.castsRecognized}/${profile.castsAttempted})"))
+                        StatLine(tr(R.string.menuscreens_favorite_spell), profile.favoriteSpell?.hebrewName ?: "—")
+                        StatLine(tr(R.string.campaignscreens_wizard_s_journey), ltr("${profile.campaignProgress} / ${com.spellcast.duel.game.Boss.campaign.size}"))
+                        StatLine(tr(R.string.menuscreens_boss_stars), ltr("${profile.totalStars} / ${com.spellcast.duel.game.Boss.campaign.size * 3}"))
+                        StatLine(tr(R.string.menuscreens_mega_bosses), ltr("${profile.megaWins} / ${com.spellcast.duel.game.Boss.megas.size}") +
                             (if (profile.megaSlayer) "  🏆 " + com.spellcast.duel.game.Boss.MEGA_SLAYER_TITLE else ""))
                         if (profile.campaignComplete) {
-                            StatLine("מצב קשה", ltr("${profile.hardProgress} / ${com.spellcast.duel.game.Boss.campaign.size}"))
-                            StatLine("שיא קרב בוסים", ltr("${profile.rushBest} / ${com.spellcast.duel.game.Boss.campaign.size}") +
+                            StatLine(tr(R.string.menuscreens_hard_mode), ltr("${profile.hardProgress} / ${com.spellcast.duel.game.Boss.campaign.size}"))
+                            StatLine(tr(R.string.menuscreens_boss_rush_record), ltr("${profile.rushBest} / ${com.spellcast.duel.game.Boss.campaign.size}") +
                                 (if (profile.rushBestSeconds > 0) "  · " + rushTime(profile.rushBestSeconds) else ""))
                         }
-                        StatLine("תארים", profile.allTitles.joinToString(" · ").ifEmpty { "—" })
-                        StatLine("שילובים", "גילית ${profile.discoveredCombos.size} מתוך ${Combo.entries.size}")
+                        StatLine(tr(R.string.menuscreens_titles), profile.allTitles.joinToString(" · ").ifEmpty { "—" })
+                        StatLine(tr(R.string.duelscreens_combos), tr(R.string.combobookscreen_discovered_x_of_x, profile.discoveredCombos.size, Combo.entries.size))
                     }
                 }
                 VerticalSpace(28.dp)
@@ -435,11 +437,11 @@ fun SettingsScreen(
     val modelOk = remember { HandTracker.modelAvailable(context) }
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader("הגדרות", onBack)
+            ScreenHeader(tr(R.string.menuscreens_settings), onBack)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 LanguagePanel()
                 Panel(Modifier.fillMaxWidth()) {
-                    Text("שיטת הטלה", color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(tr(R.string.menuscreens_casting_method), color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     VerticalSpace(8.dp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (m in listOf(InputMode.AIR, InputMode.TOUCH, InputMode.AUTO)) {
@@ -457,25 +459,25 @@ fun SettingsScreen(
                     VerticalSpace(8.dp)
                     Text(
                         when (profile.inputMode) {
-                            InputMode.AIR -> "מציירים באוויר מול המצלמה הקדמית: צביטה = התחלת ציור, שחרור = הטלה."
-                            InputMode.TOUCH -> "מציירים על המסך באצבע, הרמת האצבע = הטלה."
-                            InputMode.AUTO -> "אוויר כשיש יד במצלמה, ובכל רגע אפשר גם לצייר על המסך."
+                            InputMode.AIR -> tr(R.string.menuscreens_draw_in_the_air_in_front_of_the_fron)
+                            InputMode.TOUCH -> tr(R.string.menuscreens_draw_on_the_screen_with_your_finger)
+                            InputMode.AUTO -> tr(R.string.menuscreens_air_when_a_hand_is_in_the_camera_and)
                         },
                         color = Palette.dim, fontSize = 13.sp,
                     )
-                    if (!modelOk) Text("מודל זיהוי היד חסר בגרסה הזו – ההטלה תהיה במגע בלבד.", color = Palette.red, fontSize = 13.sp)
+                    if (!modelOk) Text(tr(R.string.menuscreens_the_hand_recognition_model_is_missin), color = Palette.red, fontSize = 13.sp)
                 }
                 PrecisionPanel(profile)
-                MagicButton("ספר הלחשים שלי", sub = "בחר את 7 הלחשים לקרב (עד 3 ערכות)", color = Palette.violet, height = 60.dp, onClick = onLoadout)
+                MagicButton(tr(R.string.loadoutscreens_my_spellbook), sub = tr(R.string.menuscreens_pick_the_7_spells_for_battle_up_to_3), color = Palette.violet, height = 60.dp, onClick = onLoadout)
                 GraphicsQualityPanel(profile)
                 Panel(Modifier.fillMaxWidth()) {
-                    ToggleRow("אפקטים קוליים", profile.sound) { v -> scope.launch { AppGraph.repo.setSound(v) } }
-                    ToggleRow("מוזיקת רקע", profile.music) { v -> scope.launch { AppGraph.repo.setMusic(v) } }
-                    ToggleRow("רטט", profile.haptics) { v -> scope.launch { AppGraph.repo.setHaptics(v) } }
-                    ToggleRow("מצב דיבאג (FPS, השהיה)", profile.debug) { v -> scope.launch { AppGraph.repo.setDebug(v) } }
+                    ToggleRow(tr(R.string.menuscreens_sound_effects), profile.sound) { v -> scope.launch { AppGraph.repo.setSound(v) } }
+                    ToggleRow(tr(R.string.menuscreens_background_music), profile.music) { v -> scope.launch { AppGraph.repo.setMusic(v) } }
+                    ToggleRow(tr(R.string.menuscreens_vibration), profile.haptics) { v -> scope.launch { AppGraph.repo.setHaptics(v) } }
+                    ToggleRow(tr(R.string.menuscreens_debug_mode_fps_latency), profile.debug) { v -> scope.launch { AppGraph.repo.setDebug(v) } }
                 }
                 UpdateSettingsPanel(update, AppGraph.updater)
-                Text("גרסה ${ltr(BuildConfig.VERSION_NAME)} של Spellcast · בנייה ${BuildConfig.VERSION_CODE}", color = Palette.dim, fontSize = 13.sp)
+                Text(tr(R.string.menuscreens_spellcast_version_x_build_x, ltr(BuildConfig.VERSION_NAME), BuildConfig.VERSION_CODE), color = Palette.dim, fontSize = 13.sp)
                 VerticalSpace(20.dp)
             }
         }
@@ -487,7 +489,7 @@ fun SettingsScreen(
 internal fun LanguagePanel() {
     val context = LocalContext.current
     Panel(Modifier.fillMaxWidth()) {
-        Text("🌐 שפה · Language", color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(tr(R.string.menuscreens_language), color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         VerticalSpace(8.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (code in com.spellcast.duel.Lang.Code.entries) {
@@ -506,7 +508,7 @@ internal fun LanguagePanel() {
             }
         }
         VerticalSpace(6.dp)
-        Text("החלפת שפה מפעילה מחדש את המשחק · Changing the language restarts the game", color = Palette.dim, fontSize = 12.sp)
+        Text(tr(R.string.menuscreens_changing_the_language_restarts_the_g), color = Palette.dim, fontSize = 12.sp)
     }
 }
 
@@ -515,7 +517,7 @@ internal fun LanguagePanel() {
 internal fun PrecisionPanel(profile: Profile) {
     val scope = rememberCoroutineScope()
     Panel(Modifier.fillMaxWidth()) {
-        Text("רמת דיוק", color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(tr(R.string.menuscreens_precision), color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         VerticalSpace(8.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (p in Precision.entries) {
@@ -533,13 +535,13 @@ internal fun PrecisionPanel(profile: Profile) {
         VerticalSpace(8.dp)
         Text(
             when (profile.precision) {
-                Precision.EASY -> "סלחני: ציור בערך נכון מספיק. מומלץ לציור באוויר."
-                Precision.NORMAL -> "צריך לצייר את הצורה די ברור."
-                Precision.PRECISE -> "רק ציורים מדויקים עובדים – כמעט אין טעויות בזיהוי."
+                Precision.EASY -> tr(R.string.menuscreens_forgiving_a_roughly_right_drawing_is)
+                Precision.NORMAL -> tr(R.string.menuscreens_you_need_to_draw_the_shape_fairly_cl)
+                Precision.PRECISE -> tr(R.string.menuscreens_only_precise_drawings_work_almost_no)
             },
             color = Palette.dim, fontSize = 13.sp,
         )
-        Text("טיפ: באימון, בכפתור ✍ למד את הצורות שלי, אפשר ללמד את המשחק את הסגנון שלך.", color = Palette.dim, fontSize = 12.sp)
+        Text(tr(R.string.menuscreens_tip_in_training_with_the_teach_my_sh), color = Palette.dim, fontSize = 12.sp)
     }
 }
 
