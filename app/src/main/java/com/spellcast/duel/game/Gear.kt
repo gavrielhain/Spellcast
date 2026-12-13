@@ -60,6 +60,9 @@ enum class Hat(val id: Int, val hebrewName: String, val unlock: GearUnlock) {
     HALO(11, "הילת האור", GearUnlock.SurvivalWave(15)),
     FEATHER(12, "כובע נוצה", GearUnlock.Level(25)),
     VOID_CROWN(13, "כתר הריק", GearUnlock.BossWin(Boss.THE_VOID)),
+    TITAN_CROWN(14, "כתר הטיטאן", GearUnlock.BossWin(Boss.MEGA_TITAN)),
+    SPHINX_EYE(15, "עין הספינקס", GearUnlock.BossWin(Boss.MEGA_SPHINX)),
+    TWILIGHT_CROWN(16, "כתר הדמדומים", GearUnlock.BossWin(Boss.MEGA_TWILIGHT)),
     ;
 
     companion object {
@@ -81,6 +84,9 @@ enum class RobeStyle(val id: Int, val hebrewName: String, val unlock: GearUnlock
     SHADOW(10, "גלימת צללים", GearUnlock.SurvivalWave(25)),
     TIDE(11, "גלימת הים", GearUnlock.BossWin(Boss.LEVIATHAN)),
     COSMIC(12, "גלימה קוסמית", GearUnlock.BossWin(Boss.NEWBORN_STAR)),
+    ENDLESS_NIGHT(13, "גלימת הלילה האינסופי", GearUnlock.BossWin(Boss.MEGA_NIGHT)),
+    CHAOS_HEART(14, "גלימת לב הכאוס", GearUnlock.BossWin(Boss.MEGA_HEART)),
+    SERPENT_SCALES(15, "גלימת הקשקשים", GearUnlock.BossWin(Boss.MEGA_SERPENT)),
     ;
 
     companion object {
@@ -104,6 +110,9 @@ enum class Staff(val id: Int, val hebrewName: String, val unlock: GearUnlock) {
     STORM(12, "מטה הסערה", GearUnlock.SurvivalWave(8)),
     STAR(13, "מטה הכוכב", GearUnlock.Streak(30)),
     EMBER(14, "מטה הגחלת", GearUnlock.Streak(3)),
+    WINTER(15, "מטה החורף הנצחי", GearUnlock.BossWin(Boss.MEGA_WINTER)),
+    WORLD_TREE(16, "מטה עץ העולם", GearUnlock.BossWin(Boss.MEGA_WORLD_TREE)),
+    COLOSSUS(17, "פטיש הענק", GearUnlock.BossWin(Boss.MEGA_COLOSSUS)),
     ;
 
     companion object {

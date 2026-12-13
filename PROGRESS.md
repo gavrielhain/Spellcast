@@ -35,10 +35,12 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 - [x] 3a. Framework: mega boss per chapter, optional, map gate, phases (4-5), giant HP bar with phase markers, intro cinematic, music intensity
   - [x] 3a-1. Engine: 9 mega bosses appended to `Boss` (after the 54 campaign bosses; `Boss.campaign`, `Boss.megas`), `MegaMech` with 18 abilities (each with a warning), `MegaSpecs` (phases, ability names, lines), art (`MegaBossArt`), taunts; first balance pass
   - [x] 3a-2. Save (mega win = its stars, campaign untouched), glowing skull gate under each chapter path, intro cinematic, giant HP bar with skull phase markers, war-drum music that builds each phase
-- [ ] 3b. Mega bosses chapters 1-3 (6+ abilities each, art, warnings)
-- [ ] 3c. Mega bosses chapters 4-6
-- [ ] 3d. Mega bosses chapters 7-9
-- [ ] 3e. Rewards (XP, title, gear, color effect, "Mega Slayer"), Mega Rush, balance 15-25%; CI green
+- [x] 3b. Mega bosses chapters 1-3 (6+ abilities each, art, warnings) – built in 3a-1; `MegaSpecTest` checks 4-5 phases, 6+ named abilities, lines
+- [x] 3c. Mega bosses chapters 4-6 (same)
+- [x] 3d. Mega bosses chapters 7-9 (same)
+- [x] 3e. Rewards (XP, title, gear, color effect, "Mega Slayer"), Mega Rush, balance 15-25%; CI green
+  - [x] 3e-1. Each mega: XP, its own title, a gear item (3 hats, 3 robes, 3 staffs, new art), a special staff glow; "קוטל הענקים" for all 9 (title + profile line); "💀 קרב ענקים" (Mega Rush) on the map once 2 are beaten
+  - [x] 3e-2. Final balance check: the simulated smart player (no upgrades) wins 3-7 of 30 against each mega (about 18% overall, noisy), median fight 4-6 min; full test run green
 
 ## Part 4 – Unique boss abilities
 - [ ] 4a. Audit all bosses: list signature attacks, find shared/generic ones

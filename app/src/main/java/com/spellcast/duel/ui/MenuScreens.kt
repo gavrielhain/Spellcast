@@ -358,7 +358,7 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onWardrobe: (() -> Unit)
                 VerticalSpace(12.dp)
                 Text("זוהר המטה: ${WizardColors.allGlowNames[glow]}", color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
                 ColorRow(WizardColors.allGlows, glow, profile::glowUnlocked) { glow = it }
-                Text("🔒 צבעים מיוחדים נפתחים באתגר היומי ובימי רצף", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
+                Text("🔒 צבעים מיוחדים נפתחים באתגר היומי, בימי רצף ובניצחון על בוסים ענקיים", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
                 VerticalSpace(20.dp)
                 MagicButton(if (firstTime) "צא להרפתקה!" else "שמור", color = Palette.cyan, onClick = save)
                 if (!firstTime) {
@@ -374,6 +374,8 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onWardrobe: (() -> Unit)
                         StatLine("לחש אהוב", profile.favoriteSpell?.hebrewName ?: "—")
                         StatLine("מסע הקוסם", ltr("${profile.campaignProgress} / ${com.spellcast.duel.game.Boss.campaign.size}"))
                         StatLine("כוכבי בוסים", ltr("${profile.totalStars} / ${com.spellcast.duel.game.Boss.campaign.size * 3}"))
+                        StatLine("💀 בוסים ענקיים", ltr("${profile.megaWins} / ${com.spellcast.duel.game.Boss.megas.size}") +
+                            (if (profile.megaSlayer) "  🏆 " + com.spellcast.duel.game.Boss.MEGA_SLAYER_TITLE else ""))
                         if (profile.campaignComplete) {
                             StatLine("מצב קשה", ltr("${profile.hardProgress} / ${com.spellcast.duel.game.Boss.campaign.size}"))
                             StatLine("שיא קרב בוסים", ltr("${profile.rushBest} / ${com.spellcast.duel.game.Boss.campaign.size}") +

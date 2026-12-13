@@ -468,6 +468,19 @@ enum class Boss(
     val number: Int get() = ordinal + 1
     /** An optional giant after a chapter's final (not part of the campaign's order). */
     val isMega: Boolean get() = ordinal >= CAMPAIGN_COUNT
+    /** The title a mega boss's first defeat gives (null for the campaign bosses). */
+    val megaTitle: String? get() = when (this) {
+        MEGA_TITAN -> "שובר הטיטאן"
+        MEGA_NIGHT -> "מגרש הלילה"
+        MEGA_WINTER -> "מפשיר החורף"
+        MEGA_SPHINX -> "פותר החידה"
+        MEGA_HEART -> "מנפץ הלב"
+        MEGA_WORLD_TREE -> "שומר העץ"
+        MEGA_SERPENT -> "מכניע הנחש"
+        MEGA_COLOSSUS -> "מפיל הענק"
+        MEGA_TWILIGHT -> "אדון הדמדומים"
+        else -> null
+    }
     val chapter: Chapter get() = if (isMega) Chapter.entries[ordinal - CAMPAIGN_COUNT] else Chapter.entries[ordinal / BOSSES_PER_CHAPTER]
     /** 1..6 inside its chapter (a mega boss is the seventh). */
     val numberInChapter: Int get() = if (isMega) BOSSES_PER_CHAPTER + 1 else ordinal % BOSSES_PER_CHAPTER + 1
@@ -632,6 +645,8 @@ enum class Boss(
         const val EASY_AFTER_LOSSES = 3
         /** Boss Rush: share of max HP healed between fights. */
         const val RUSH_HEAL = 0.35f
+        /** Between mega bosses in the Mega Rush. */
+        const val MEGA_RUSH_HEAL = 0.6f
         /** Boss Rush: XP per boss defeated, and for finishing all of them. */
         const val RUSH_XP_PER_BOSS = 40
         const val RUSH_XP_FULL = 1500

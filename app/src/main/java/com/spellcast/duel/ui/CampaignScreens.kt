@@ -101,7 +101,10 @@ private fun currentChapter(profile: Profile): Chapter {
 private var hardMapMode by mutableStateOf(false)
 
 @Composable
-fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onRush: (short: Boolean) -> Unit = {}, onPick: (Boss, Boolean) -> Unit) {
+fun CampaignMapScreen(
+    profile: Profile, onBack: () -> Unit, onRush: (short: Boolean) -> Unit = {}, onMegaRush: () -> Unit = {},
+    onPick: (Boss, Boolean) -> Unit,
+) {
     var hint by remember { mutableStateOf<String?>(null) }
     val hard = hardMapMode && profile.campaignComplete
     var chapter by remember { mutableStateOf(currentChapter(profile)) }
@@ -133,6 +136,16 @@ fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onRush: (short: Bool
                 Text("$e $t $e", style = glowStyle(Palette.ember, 20), modifier = Modifier.fillMaxWidth())
             }
             VerticalSpace(8.dp)
+            if (profile.megaRushOpen && !hard) {
+                MagicButton(
+                    "💀 קרב ענקים", color = Palette.red, height = 60.dp,
+                    sub = "הענקים שהבסת ברצף · שיא " + ltr("${profile.rushMegaBest}/${profile.rushMegaBosses.size}") +
+                        (if (profile.rushMegaSeconds > 0) " · " + rushTime(profile.rushMegaSeconds) else ""),
+                    modifier = Modifier.padding(horizontal = 16.dp).testTag("megaRush"),
+                    onClick = onMegaRush,
+                )
+                VerticalSpace(8.dp)
+            }
             if (profile.campaignComplete) {
                 // After the first 30: Hard Mode and the Boss Rush.
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -435,6 +448,7 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                     IntroStat("חיים", "❤ ${(boss.maxHp * d.hpK).toInt()}")
                     IntroStat(if (first) "פרס" else "פרס חוזר", ltr("+${boss.xpFor(first, d)} XP"))
                     if (boss.isFinal) IntroStat("תואר", boss.chapter.title)
+                    boss.megaTitle?.let { IntroStat("תואר", it) }
                     if (boss.phases > 1) IntroStat("שלבים", "${boss.phases}")
                 }
                 if (hard && profile.upgrades.isEmpty) {
@@ -477,6 +491,12 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                 }
                 MagicButton(if (hard) "💀 הילחם במצב קשה" else "הילחם!", color = if (hard) Palette.red else theme) {
                     onFight(if (hard) BossDifficulty.HARD else BossDifficulty.NORMAL)
+                }
+                if (boss.isMega && !profile.bossDefeated(boss)) {
+                    VerticalSpace(4.dp)
+                    val gi = com.spellcast.duel.data.WizardColors.megaGlowIndex(boss)
+                    Text("🎨 ניצחון פותח זוהר מיוחד: " + com.spellcast.duel.data.WizardColors.allGlowNames[gi],
+                        color = Color(com.spellcast.duel.data.WizardColors.allGlows[gi]), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
                 if (boss.isMega) {
                     VerticalSpace(10.dp)
@@ -639,6 +659,22 @@ private fun BossResults(
                     VerticalSpace(6.dp)
                     Text("🎩 חדש בארון הבגדים: " + gearReward.joinToString(", ") { it.second },
                         style = glowStyle(Palette.gold, 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                }
+            }
+            if (won && boss.isMega && r?.firstClear == true) {
+                VerticalSpace(6.dp)
+                Text("💀 הבסת בוס ענק! 💀", style = glowStyle(Palette.red, 22, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                boss.megaTitle?.let {
+                    Text("🏅 תואר חדש: $it", style = glowStyle(Palette.gold, 18, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                }
+                val gi = com.spellcast.duel.data.WizardColors.megaGlowIndex(boss)
+                Text("🎨 זוהר חדש למטה: " + com.spellcast.duel.data.WizardColors.allGlowNames[gi],
+                    style = glowStyle(Color(com.spellcast.duel.data.WizardColors.allGlows[gi]), 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                if (Boss.megas.all { it == boss || profile.bossDefeated(it) }) {
+                    VerticalSpace(6.dp)
+                    Text("🏆 הישג: " + Boss.MEGA_SLAYER_TITLE + "!", style = glowStyle(Palette.gold, 24, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                    Text("הבסת את כל " + ltr("${Boss.megas.size}") + " הבוסים הענקיים", color = Palette.text, fontSize = 15.sp,
+                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
             }
             if (won && !boss.isMega && (if (hard) r?.hardFirst == true else r?.firstClear == true)) {

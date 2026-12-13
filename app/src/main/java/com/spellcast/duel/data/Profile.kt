@@ -52,10 +52,21 @@ object WizardColors {
     val specialRobeNames = listOf("גלימת השמש", "גלימת הכוכבים", "גלימת הדרקון", "גלימת השלג")
     val specialGlows = listOf(0xFFFF2AD4.toInt(), 0xFF00FFB2.toInt(), 0xFFFFE600.toInt(), 0xFFFF2A2A.toInt())
     val specialGlowNames = listOf("להבת הנצח", "זוהר צפוני", "ברק זהוב", "אש הדם")
+    /** One glow color per mega boss (in [Boss.megas] order), earned by defeating it. */
+    val megaGlows = listOf(
+        0xFFFF5A1A.toInt(), 0xFF9A4AFF.toInt(), 0xFFA8F4FF.toInt(), 0xFFFFD84A.toInt(), 0xFFFF1A5A.toInt(),
+        0xFF8AFF4A.toInt(), 0xFF2AFFC8.toInt(), 0xFFFFA860.toInt(), 0xFFFF8AE0.toInt(),
+    )
+    val megaGlowNames = listOf(
+        "אש הטיטאן", "סגול הלילה", "קרח החורף", "זהב הספינקס", "דם הלב", "ירוק העץ", "ארס הנחש", "אבן לוהטת", "ורוד הדמדומים",
+    )
     val allRobes get() = robes + specialRobes
     val allRobeNames get() = robeNames + specialRobeNames
-    val allGlows get() = glows + specialGlows
-    val allGlowNames get() = glowNames + specialGlowNames
+    val allGlows get() = glows + specialGlows + megaGlows
+    val allGlowNames get() = glowNames + specialGlowNames + megaGlowNames
+    /** The index in [allGlows] of the first mega boss glow. */
+    val MEGA_GLOW_START get() = FREE + specialGlows.size
+    fun megaGlowIndex(b: Boss): Int = MEGA_GLOW_START + Boss.megas.indexOf(b)
 
     /** The order in which rewards unlock the special colors ("robe8", "glow8", ...). */
     val unlockOrder = (0 until 4).flatMap { listOf("robe${FREE + it}", "glow${FREE + it}") }
@@ -107,6 +118,9 @@ data class Profile(
     /** The short Boss Rush (chapter finals only): best run and its time. */
     val rushShortBest: Int = 0,
     val rushShortSeconds: Int = 0,
+    /** Mega Rush (the mega bosses beaten, in a row): best run and its time. */
+    val rushMegaBest: Int = 0,
+    val rushMegaSeconds: Int = 0,
     /** Survival: the 10 best runs, best first. */
     val survivalScores: List<SurvivalScore> = emptyList(),
     /** Daily challenge: the day it was made for (local epoch day), its kind, goal, progress. */
@@ -193,7 +207,8 @@ data class Profile(
     val robeColor: Int get() = WizardColors.allRobes[(if (robeUnlocked(robe)) robe else 0).coerceIn(0, WizardColors.allRobes.lastIndex)]
     val glowColor: Int get() = WizardColors.allGlows[(if (glowUnlocked(glow)) glow else 0).coerceIn(0, WizardColors.allGlows.lastIndex)]
     fun robeUnlocked(i: Int) = i < WizardColors.FREE || "robe$i" in cosmetics
-    fun glowUnlocked(i: Int) = i < WizardColors.FREE || "glow$i" in cosmetics
+    fun glowUnlocked(i: Int) = i < WizardColors.FREE || "glow$i" in cosmetics ||
+        (i >= WizardColors.MEGA_GLOW_START && Boss.megas.getOrNull(i - WizardColors.MEGA_GLOW_START)?.let { bossDefeated(it) } == true)
 
     /** Today's challenge (null until it is generated for [today]). */
     fun daily(today: Long): DailyChallenge? {
@@ -235,9 +250,12 @@ data class Profile(
     val allTitles: List<String> get() = chapterTitles + listOfNotNull(
         RUSH_TITLE.takeIf { rushComplete }, HARD_TITLE.takeIf { hardComplete },
         RUSH_FULL_TITLE.takeIf { rushFullComplete }, HARD_FULL_TITLE.takeIf { hardFullComplete },
-    )
+    ) + Boss.megas.filter { bossDefeated(it) }.mapNotNull { it.megaTitle } + listOfNotNull(Boss.MEGA_SLAYER_TITLE.takeIf { megaSlayer })
+    /** The "Mega Slayer" achievement: every mega boss defeated. */
+    val megaSlayer: Boolean get() = megaWins >= Boss.megas.size
     /** The emoji shown next to the title. */
     val titleEmoji: String get() = when {
+        megaSlayer -> "☠"
         hardFullComplete -> "👑"
         chapterDone(Chapter.STARS) -> Chapter.STARS.emoji
         hardComplete -> "💀"
@@ -249,6 +267,7 @@ data class Profile(
      * Hard Mode, the Boss Rush, then the last chapter completed.
      */
     val title: String? get() = when {
+        megaSlayer -> Boss.MEGA_SLAYER_TITLE
         hardFullComplete -> HARD_FULL_TITLE
         chapterDone(Chapter.STARS) -> Chapter.STARS.title
         hardComplete -> HARD_TITLE
@@ -272,6 +291,9 @@ data class Profile(
     val rushBosses: List<Boss> get() = Boss.campaign.filter { bossDefeated(it) }
     /** The short Boss Rush: the final boss of every chapter done. */
     val rushShortBosses: List<Boss> get() = Boss.finals.filter { bossDefeated(it) }
+    /** Mega Rush: every mega boss beaten, in chapter order (opens with two). */
+    val rushMegaBosses: List<Boss> get() = Boss.megas.filter { bossDefeated(it) }
+    val megaRushOpen: Boolean get() = megaWins >= 2
     fun hardDefeated(b: Boss) = !b.isMega && b.ordinal < hardProgress
     /** A mega boss waits behind its chapter's final boss; the campaign bosses open in order. */
     fun bossUnlocked(b: Boss) = if (b.isMega) chapterDone(b.chapter) else b.ordinal <= campaignProgress
@@ -459,6 +481,8 @@ class ProfileRepository(private val context: Context) {
         val RUSH_TIME = intPreferencesKey("rush_best_seconds")
         val RUSH_SHORT_BEST = intPreferencesKey("rush_short_best")
         val RUSH_SHORT_TIME = intPreferencesKey("rush_short_time")
+        val RUSH_MEGA_BEST = intPreferencesKey("rush_mega_best")
+        val RUSH_MEGA_TIME = intPreferencesKey("rush_mega_time")
         val SURVIVAL = stringPreferencesKey("survival_scores")
         val D_DAY = longPreferencesKey("daily_day")
         val D_KIND = stringPreferencesKey("daily_kind")
@@ -520,6 +544,8 @@ class ProfileRepository(private val context: Context) {
             rushBestSeconds = p[K.RUSH_TIME] ?: 0,
             rushShortBest = (p[K.RUSH_SHORT_BEST] ?: 0).coerceIn(0, Boss.finals.size),
             rushShortSeconds = p[K.RUSH_SHORT_TIME] ?: 0,
+            rushMegaBest = (p[K.RUSH_MEGA_BEST] ?: 0).coerceIn(0, Boss.megas.size),
+            rushMegaSeconds = p[K.RUSH_MEGA_TIME] ?: 0,
             survivalScores = SurvivalScore.decode(p[K.SURVIVAL]),
             dailyDay = p[K.D_DAY] ?: -1,
             dailyKind = p[K.D_KIND],
@@ -883,10 +909,10 @@ class ProfileRepository(private val context: Context) {
      * for a new record (more bosses, or the same number in a completed run, faster). The time
      * belongs to the best run, so a longer unfinished run clears it.
      */
-    suspend fun recordRush(defeated: Int, total: Int, seconds: Int, short: Boolean = false): Boolean {
+    suspend fun recordRush(defeated: Int, total: Int, seconds: Int, short: Boolean = false, mega: Boolean = false): Boolean {
         var better = false
-        val kBest = if (short) K.RUSH_SHORT_BEST else K.RUSH_BEST
-        val kTime = if (short) K.RUSH_SHORT_TIME else K.RUSH_TIME
+        val kBest = if (mega) K.RUSH_MEGA_BEST else if (short) K.RUSH_SHORT_BEST else K.RUSH_BEST
+        val kTime = if (mega) K.RUSH_MEGA_TIME else if (short) K.RUSH_SHORT_TIME else K.RUSH_TIME
         context.dataStore.edit {
             val best = it[kBest] ?: 0
             val bestTime = it[kTime] ?: 0

@@ -41,7 +41,7 @@ object MegaSpecs {
             "שלב 3: טיטאן הברק! ברק כמעט לא פוגע בו – השתמש באש ובקרח",
             "שלב אחרון: כל היסודות ביחד – והוא זועם!",
         ),
-        minion = MechTarget.Kind.WISP, meteor = ShotKind.DEBRIS, power = 1.16f,
+        minion = MechTarget.Kind.WISP, meteor = ShotKind.DEBRIS, power = 1.13f,
     )
 
     private val night = MegaSpec(
@@ -62,7 +62,7 @@ object MegaSpecs {
             "שלב 3: ילדי הצל מרפאים אותה – השמד אותם!",
             "שלב אחרון: הלילה כולו זועם!",
         ),
-        minion = MechTarget.Kind.WISP, meteor = ShotKind.SHADOW, power = 1.33f,
+        minion = MechTarget.Kind.WISP, meteor = ShotKind.SHADOW, power = 1.28f,
     )
 
     private val winter = MegaSpec(
@@ -169,7 +169,7 @@ object MegaSpecs {
             "שלב 3: ערפל מסתיר את התקפותיו",
             "שלב אחרון: הנחש זועם!",
         ),
-        minion = MechTarget.Kind.EGG, meteor = ShotKind.TIDE, power = 1.26f,
+        minion = MechTarget.Kind.EGG, meteor = ShotKind.TIDE, power = 1.21f,
     )
 
     private val colossus = MegaSpec(

@@ -39,7 +39,11 @@ class GearTest {
         val done = fresh.copy(
             campaignProgress = Boss.campaign.size, dailyBestStreak = 30, xp = 10_000_000,
             survivalScores = listOf(SurvivalScore("x", 9999, 40, 1)),
+            bossStars = Boss.megas.associateWith { 1 },
         )
+        // The campaign alone doesn't open the mega bosses' gear.
+        val noMegas = done.copy(bossStars = emptyMap())
+        assertTrue(!noMegas.hatUnlocked(Hat.TITAN_CROWN) && !noMegas.staffUnlocked(Staff.COLOSSUS))
         assertEquals(Gear(Hat.VOID_CROWN, RobeStyle.COSMIC, Staff.STAR), done.gear)
         assertTrue(Hat.entries.all { done.hatUnlocked(it) })
         assertTrue(RobeStyle.entries.all { done.robeStyleUnlocked(it) })
