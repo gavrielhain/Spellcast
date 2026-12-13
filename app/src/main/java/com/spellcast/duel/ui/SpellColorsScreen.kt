@@ -74,7 +74,7 @@ fun SpellColorsScreen(profile: Profile, onBack: () -> Unit) {
     val palette = profile.spellLooks
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.spellcolorsscreen_spell_colors), onBack)
+            ScreenHeader(tr(R.string.spellcolorsscreen_spell_colors), onBack, help = "wardrobe")
             Text(
                 tr(R.string.spellcolorsscreen_pick_a_color_for_each_spell_the_proj),
                 color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center,

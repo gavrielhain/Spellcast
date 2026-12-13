@@ -66,9 +66,9 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 - [x] 7e. Simulated lossy transport tests (30-40% loss, duplicates, reordering, a 6 s outage, app restart); "דווח על בעיה" copies the connection log (lobby + overlays); full test run green. Group battles keep their own protocol (unchanged)
 
 ## Part 8 – Guide
-- [ ] 8a. Guide screen with topics + search, from Settings and main menu
-- [ ] 8b. All topics with animated illustrations and "נסה עכשיו"; spell pages with animated shape demo
-- [ ] 8c. Bestiary in the guide; "?" buttons on main screens; CI green
+- [x] 8a. Guide screen with topics + search, from Settings and main menu
+- [x] 8b. 20 topics with animated illustrations and "נסה עכשיו"; a page per spell with its shape drawn again and again (Hebrew + English)
+- [x] 8c. Bestiary in the guide; "?" buttons on 15 main screens open the matching topic; tests + snapshots green
 
 ## Part 9 – Better graphics, same look
 - [ ] 9a. Before snapshots; full-resolution rendering + anti-aliasing

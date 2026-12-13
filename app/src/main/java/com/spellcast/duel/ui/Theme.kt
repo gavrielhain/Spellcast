@@ -1,5 +1,8 @@
 package com.spellcast.duel.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import com.spellcast.duel.R
 import com.spellcast.duel.tr
 import android.app.Activity
@@ -178,7 +181,8 @@ fun Panel(modifier: Modifier = Modifier, border: Color = Palette.panelBorder, co
 
 /** Title bar with a back button (RTL: the arrow points right, at the start edge). */
 @Composable
-fun ScreenHeader(title: String, onBack: () -> Unit) {
+fun ScreenHeader(title: String, onBack: () -> Unit, help: String? = null) {
+    val guide = LocalGuide.current
     Row(
         Modifier.fillMaxWidth().padding(top = 28.dp, start = 4.dp, end = 4.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -187,7 +191,12 @@ fun ScreenHeader(title: String, onBack: () -> Unit) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.theme_back), tint = Palette.text)
         }
         Text(title, style = glowStyle(Palette.violet, 26).copy(textAlign = TextAlign.Start), modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(48.dp))
+        if (help != null && guide != null) {
+            // "?" opens the guide at this screen's topic.
+            IconButton(onClick = { SoundEngine.play(Sfx.CLICK, 0.6f); guide(help) }, modifier = Modifier.testTag("help_$help")) {
+                Text("?", style = glowStyle(Palette.cyan, 24), modifier = Modifier.semantics { contentDescription = tr(R.string.guide_help) })
+            }
+        } else Spacer(Modifier.width(48.dp))
     }
 }
 

@@ -162,6 +162,8 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
                 MagicButton(tr(R.string.menuscreens_spells_and_combos), Modifier.weight(1f), color = Palette.violet, height = 54.dp) { nav.push(Screen.Spellbook) }
                 MagicButton(tr(R.string.menuscreens_settings), Modifier.weight(1f), color = Palette.dim, height = 54.dp) { nav.push(Screen.Settings) }
             }
+            VerticalSpace(12.dp)
+            MagicButton("📘 " + tr(R.string.guide_title), sub = tr(R.string.guide_menu_sub), color = Palette.cyan, height = 60.dp, modifier = Modifier.testTag("menuGuide")) { nav.push(Screen.Guide()) }
             VerticalSpace(20.dp)
             Text(tr(R.string.menuscreens_version_x, BuildConfig.VERSION_NAME), color = Palette.dim.copy(alpha = 0.6f), fontSize = 12.sp)
             VerticalSpace(24.dp)
@@ -210,7 +212,7 @@ fun WizardPortrait(robe: Int, glow: Int, modifier: Modifier, gear: com.spellcast
 fun AiSelectScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit = {}, onLoadout: (() -> Unit)? = null, onPick: (Difficulty) -> Unit) {
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.menuscreens_choose_an_opponent), onBack)
+            ScreenHeader(tr(R.string.menuscreens_choose_an_opponent), onBack, help = "ai")
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ArenaChip(profile, onClick = onArena)
                 LoadoutQuickSwitch(profile, onLoadout)
@@ -245,7 +247,7 @@ fun SpellbookScreen(profile: Profile, onBack: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     FullScreenBox {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader(tr(R.string.menuscreens_spellbook), onBack)
+            ScreenHeader(tr(R.string.menuscreens_spellbook), onBack, help = "combos")
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((i, label) in listOf(tr(R.string.menuscreens_spells), tr(R.string.menuscreens_combo_book)).withIndex()) {
                     val sel = i == tab
@@ -437,9 +439,12 @@ fun SettingsScreen(
     val modelOk = remember { HandTracker.modelAvailable(context) }
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.menuscreens_settings), onBack)
+            ScreenHeader(tr(R.string.menuscreens_settings), onBack, help = "settings")
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 LanguagePanel()
+                LocalGuide.current?.let { g ->
+                    MagicButton("📘 " + tr(R.string.guide_title), sub = tr(R.string.guide_menu_sub), color = Palette.cyan, height = 58.dp, modifier = Modifier.testTag("settingsGuide")) { g(null) }
+                }
                 Panel(Modifier.fillMaxWidth()) {
                     Text(tr(R.string.menuscreens_casting_method), color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     VerticalSpace(8.dp)

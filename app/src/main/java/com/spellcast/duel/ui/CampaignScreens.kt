@@ -127,7 +127,7 @@ fun CampaignMapScreen(
         )
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.campaignscreens_wizard_s_journey), onBack)
+            ScreenHeader(tr(R.string.campaignscreens_wizard_s_journey), onBack, help = "campaign")
             Text(
                 tr(R.string.campaignscreens_defeated) + ltr("${profile.campaignProgress} / ${Boss.campaign.size}") + tr(R.string.campaignscreens_bosses) +
                     ltr("${profile.totalStars} / ${Boss.campaign.size * 3}"),

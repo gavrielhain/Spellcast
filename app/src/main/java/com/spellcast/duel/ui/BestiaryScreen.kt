@@ -58,7 +58,7 @@ fun BestiaryScreen(profile: Profile, start: Boss? = null, onBack: () -> Unit) {
     val chTheme = Color(chapter.theme)
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(chapter.skyTop), Color(chapter.skyBottom), Palette.night)))) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.bestiaryscreen_bestiary), onBack)
+            ScreenHeader(tr(R.string.bestiaryscreen_bestiary), onBack, help = "bestiary")
             val met = Boss.entries.count { profile.metBoss(it) }
             Text(
                 tr(R.string.bestiaryscreen_you_ve_met) + ltr("$met / ${Boss.entries.size}") + tr(R.string.bestiaryscreen_bosses_tap_a_boss_to_read_about_it),

@@ -86,7 +86,7 @@ fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () 
     val preview = trying?.on(gear) ?: gear
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.menuscreens_wardrobe), onBack)
+            ScreenHeader(tr(R.string.menuscreens_wardrobe), onBack, help = "wardrobe")
             if (onColors != null) {
                 MagicButton(
                     tr(R.string.wardrobescreen_spell_colors), color = Palette.cyan, height = 52.dp,

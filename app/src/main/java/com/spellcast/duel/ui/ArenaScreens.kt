@@ -106,7 +106,7 @@ fun ArenaSelectScreen(profile: Profile, onBack: () -> Unit) {
     val current = profile.arena
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.arenascreens_choose_an_arena), onBack)
+            ScreenHeader(tr(R.string.arenascreens_choose_an_arena), onBack, help = "settings")
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 for (a in Arena.entries) {
                     val unlocked = a.unlocked(profile.level)

@@ -93,7 +93,7 @@ fun LoadoutScreen(profile: Profile, onBack: () -> Unit) {
     }
     FullScreenBox {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader(tr(R.string.loadoutscreens_my_spellbook), onBack)
+            ScreenHeader(tr(R.string.loadoutscreens_my_spellbook), onBack, help = "loadout")
             Column(Modifier.padding(horizontal = 16.dp)) {
                 // Loadout tabs.
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

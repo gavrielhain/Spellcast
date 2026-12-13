@@ -104,7 +104,7 @@ fun GroupLobbyScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit, 
                 GroupSearch(profile, nearbyAction!!, onCancel = leave)
             }
             else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                ScreenHeader(tr(R.string.grouplobbyscreen_group_battle), onBack = onBack)
+                ScreenHeader(tr(R.string.grouplobbyscreen_group_battle), onBack = onBack, help = "group")
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(tr(R.string.grouplobbyscreen_your_wizard_x_level_x, profile.name, profile.level), color = Palette.text, fontSize = 17.sp)
                     MagicButton(tr(R.string.grouplobbyscreen_open_a_room), sub = tr(R.string.grouplobbyscreen_friends_join_you_with_the_room_code), color = Palette.ember, height = 72.dp) { nearbyAction = "host" }

@@ -61,7 +61,7 @@ fun ShopScreen(profile: Profile, onBack: () -> Unit) {
     val locked = Spell.entries.size - spells.size
     FullScreenBox {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader(tr(R.string.menuscreens_magic_shop), onBack)
+            ScreenHeader(tr(R.string.menuscreens_magic_shop), onBack, help = "shop")
             LazyColumn(
                 Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

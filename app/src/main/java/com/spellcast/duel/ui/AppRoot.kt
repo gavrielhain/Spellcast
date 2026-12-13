@@ -103,6 +103,9 @@ sealed class Screen {
     object Survival : Screen()
     object Daily : Screen()
     object ArenaSelect : Screen()
+    /** The guide: the topic list (null) or one topic. */
+    data class Guide(val topic: String? = null) : Screen()
+    data class GuideSpell(val spell: com.spellcast.duel.game.Spell) : Screen()
     data class BossFight(val boss: Boss, val difficulty: BossDifficulty = BossDifficulty.NORMAL) : Screen()
 }
 
@@ -146,6 +149,7 @@ fun AppRoot() {
     val update by AppGraph.updater.state.collectAsState()
 
     CompositionLocalProvider(LocalLayoutDirection provides if (com.spellcast.duel.Lang.isHebrew) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+        CompositionLocalProvider(LocalGuide provides { topic -> nav.push(Screen.Guide(topic)) }) {
         SpellcastTheme {
           Box(Modifier.fillMaxSize()) {
             AnimatedContent(
@@ -178,6 +182,8 @@ fun AppRoot() {
                         nav.push(Screen.BossIntro(b, hard))
                     }
                     is Screen.BossIntro -> BossIntroScreen(profile, screen.boss, screen.hard, onBack = { nav.back() }, onLoadout = { nav.push(Screen.Loadout) }) { d -> nav.replace(Screen.BossFight(screen.boss, d)) }
+                    is Screen.Guide -> GuideScreen(profile, screen.topic, open = { nav.push(it) }) { nav.back() }
+                    is Screen.GuideSpell -> GuideSpellScreen(profile, screen.spell, open = { nav.push(it) }) { nav.back() }
                     is Screen.Bestiary -> BestiaryScreen(profile, screen.start) { nav.back() }
                     is Screen.BossRush -> BossRushScreen(profile, screen.short, onExit = { nav.back() }, mega = screen.mega)
                     Screen.SurvivalLobby -> SurvivalLobbyScreen(profile, onBack = { nav.back() }, onLoadout = { nav.push(Screen.Loadout) }, onStart = { nav.push(Screen.Survival) })
@@ -216,6 +222,7 @@ fun AppRoot() {
                 UpdateDialog(update, AppGraph.updater)
             }
           }
+        }
         }
     }
 }

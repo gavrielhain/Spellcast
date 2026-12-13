@@ -114,7 +114,7 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
         CastingCamera(casting)
         GameSurface(scene, Modifier.fillMaxSize())
         Column(Modifier.fillMaxWidth()) {
-            ScreenHeader(tr(R.string.duelscreens_training), onBack)
+            ScreenHeader(tr(R.string.duelscreens_training), onBack, help = "basics")
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
