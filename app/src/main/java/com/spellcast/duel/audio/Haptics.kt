@@ -26,33 +26,36 @@ object Haptics {
         }
     }
 
-    fun cast(spell: Spell) = when (spell) {
-        Spell.FIREBALL -> wave(longArrayOf(0, 30, 40, 60), intArrayOf(0, 160, 0, 255))
-        Spell.LIGHTNING -> wave(longArrayOf(0, 15, 20, 15, 20, 15, 20, 40), intArrayOf(0, 255, 0, 200, 0, 255, 0, 180))
-        Spell.SHIELD -> wave(longArrayOf(0, 90), intArrayOf(0, 90))
-        Spell.ICE -> wave(longArrayOf(0, 18, 30, 18), intArrayOf(0, 140, 0, 220))
-        Spell.VORTEX -> wave(longArrayOf(0, 40, 40, 40, 40, 60), intArrayOf(0, 50, 100, 150, 210, 255))
-        Spell.HEAL -> wave(longArrayOf(0, 40, 90, 60), intArrayOf(0, 70, 0, 110))
-        Spell.METEOR -> wave(longArrayOf(0, 120, 60, 320), intArrayOf(0, 200, 0, 255))
-        Spell.STONE_WALL -> wave(longArrayOf(0, 140, 40, 140), intArrayOf(0, 230, 0, 230))
-        Spell.EARTHQUAKE -> wave(longArrayOf(0, 60, 20, 60, 20, 60, 20, 200), intArrayOf(0, 180, 0, 220, 0, 255, 0, 255))
-        Spell.POISON_CLOUD -> wave(longArrayOf(0, 30, 60, 30, 60, 30), intArrayOf(0, 90, 0, 110, 0, 130))
-        Spell.MANA_MAGNET -> wave(longArrayOf(0, 30, 30, 30, 30, 30, 30, 30), intArrayOf(0, 60, 0, 110, 0, 170, 0, 230))
-        Spell.DECOY -> wave(longArrayOf(0, 50, 50, 50), intArrayOf(0, 120, 0, 120))
-        Spell.TIME_STOP -> wave(longArrayOf(0, 10, 230, 10, 230, 10, 120, 300), intArrayOf(0, 255, 0, 255, 0, 255, 0, 120))
-        Spell.SHADOW_BOLT -> wave(longArrayOf(0, 70, 30, 25), intArrayOf(0, 90, 0, 230))
-        Spell.LIGHT_BEAM -> wave(longArrayOf(0, 200), intArrayOf(0, 255))
-        Spell.THORNS -> wave(longArrayOf(0, 10, 25, 10, 25, 10, 25, 10), intArrayOf(0, 200, 0, 200, 0, 200, 0, 200))
-        Spell.CAGE -> wave(longArrayOf(0, 25, 40, 90), intArrayOf(0, 255, 0, 120))
-        Spell.BLOOD_PACT -> wave(longArrayOf(0, 60, 120, 60, 300, 60, 120, 60), intArrayOf(0, 255, 0, 180, 0, 255, 0, 180))
-        Spell.FAMILIAR -> wave(longArrayOf(0, 20, 40, 20, 40, 60), intArrayOf(0, 150, 0, 170, 0, 210))
-        Spell.GRAVITY_WELL -> wave(longArrayOf(0, 80, 20, 80, 20, 260), intArrayOf(0, 255, 0, 200, 0, 120))
-        Spell.LAVA_BURST -> wave(longArrayOf(0, 100, 50, 60, 30, 180), intArrayOf(0, 220, 0, 160, 0, 255))
-        Spell.BLINK -> wave(longArrayOf(0, 8, 60, 8), intArrayOf(0, 255, 0, 255))
-        Spell.BUBBLE -> wave(longArrayOf(0, 25, 50, 25, 50, 25), intArrayOf(0, 80, 0, 60, 0, 40))
-        Spell.SANDSTORM -> wave(longArrayOf(0, 300), intArrayOf(0, 70))
-        Spell.CURSE -> wave(longArrayOf(0, 150, 80, 150, 80, 150), intArrayOf(0, 140, 0, 100, 0, 60))
-        Spell.NOVA -> wave(longArrayOf(0, 60, 40, 60, 40, 80, 60, 500), intArrayOf(0, 160, 0, 200, 0, 240, 0, 255))
+    fun cast(spell: Spell) { val (t, a) = castPattern(spell); wave(t, a) }
+
+    /** The vibration of a single spell: timings and amplitudes. */
+    fun castPattern(spell: Spell): Pair<LongArray, IntArray> = when (spell) {
+        Spell.FIREBALL -> Pair(longArrayOf(0, 30, 40, 60), intArrayOf(0, 160, 0, 255))
+        Spell.LIGHTNING -> Pair(longArrayOf(0, 15, 20, 15, 20, 15, 20, 40), intArrayOf(0, 255, 0, 200, 0, 255, 0, 180))
+        Spell.SHIELD -> Pair(longArrayOf(0, 90), intArrayOf(0, 90))
+        Spell.ICE -> Pair(longArrayOf(0, 18, 30, 18), intArrayOf(0, 140, 0, 220))
+        Spell.VORTEX -> Pair(longArrayOf(0, 40, 40, 40, 40, 60), intArrayOf(0, 50, 100, 150, 210, 255))
+        Spell.HEAL -> Pair(longArrayOf(0, 40, 90, 60), intArrayOf(0, 70, 0, 110))
+        Spell.METEOR -> Pair(longArrayOf(0, 120, 60, 320), intArrayOf(0, 200, 0, 255))
+        Spell.STONE_WALL -> Pair(longArrayOf(0, 140, 40, 140), intArrayOf(0, 230, 0, 230))
+        Spell.EARTHQUAKE -> Pair(longArrayOf(0, 60, 20, 60, 20, 60, 20, 200), intArrayOf(0, 180, 0, 220, 0, 255, 0, 255))
+        Spell.POISON_CLOUD -> Pair(longArrayOf(0, 30, 60, 30, 60, 30), intArrayOf(0, 90, 0, 110, 0, 130))
+        Spell.MANA_MAGNET -> Pair(longArrayOf(0, 30, 30, 30, 30, 30, 30, 30), intArrayOf(0, 60, 0, 110, 0, 170, 0, 230))
+        Spell.DECOY -> Pair(longArrayOf(0, 50, 50, 50), intArrayOf(0, 120, 0, 120))
+        Spell.TIME_STOP -> Pair(longArrayOf(0, 10, 230, 10, 230, 10, 120, 300), intArrayOf(0, 255, 0, 255, 0, 255, 0, 120))
+        Spell.SHADOW_BOLT -> Pair(longArrayOf(0, 70, 30, 25), intArrayOf(0, 90, 0, 230))
+        Spell.LIGHT_BEAM -> Pair(longArrayOf(0, 200), intArrayOf(0, 255))
+        Spell.THORNS -> Pair(longArrayOf(0, 10, 25, 10, 25, 10, 25, 10), intArrayOf(0, 200, 0, 200, 0, 200, 0, 200))
+        Spell.CAGE -> Pair(longArrayOf(0, 25, 40, 90), intArrayOf(0, 255, 0, 120))
+        Spell.BLOOD_PACT -> Pair(longArrayOf(0, 60, 120, 60, 300, 60, 120, 60), intArrayOf(0, 255, 0, 180, 0, 255, 0, 180))
+        Spell.FAMILIAR -> Pair(longArrayOf(0, 20, 40, 20, 40, 60), intArrayOf(0, 150, 0, 170, 0, 210))
+        Spell.GRAVITY_WELL -> Pair(longArrayOf(0, 80, 20, 80, 20, 260), intArrayOf(0, 255, 0, 200, 0, 120))
+        Spell.LAVA_BURST -> Pair(longArrayOf(0, 100, 50, 60, 30, 180), intArrayOf(0, 220, 0, 160, 0, 255))
+        Spell.BLINK -> Pair(longArrayOf(0, 8, 60, 8), intArrayOf(0, 255, 0, 255))
+        Spell.BUBBLE -> Pair(longArrayOf(0, 25, 50, 25, 50, 25), intArrayOf(0, 80, 0, 60, 0, 40))
+        Spell.SANDSTORM -> Pair(longArrayOf(0, 300), intArrayOf(0, 70))
+        Spell.CURSE -> Pair(longArrayOf(0, 150, 80, 150, 80, 150), intArrayOf(0, 140, 0, 100, 0, 60))
+        Spell.NOVA -> Pair(longArrayOf(0, 60, 40, 60, 40, 80, 60, 500), intArrayOf(0, 160, 0, 200, 0, 240, 0, 255))
     }
 
     /** Named combos get longer, stronger patterns than single spells; each has its own rhythm. */
@@ -84,12 +87,32 @@ object Haptics {
         Combo.REBIRTH -> wave(longArrayOf(0, 60, 200, 60, 150, 60, 100, 500), intArrayOf(0, 120, 0, 160, 0, 200, 0, 255))
         Combo.ICE_AGE -> wave(longArrayOf(0, 20, 30, 20, 30, 20, 30, 600), intArrayOf(0, 255, 0, 255, 0, 255, 0, 120))
         Combo.PLASMA_STORM -> wave(longArrayOf(0, 12, 15, 12, 15, 12, 15, 12, 15, 300, 40, 300), intArrayOf(0, 255, 0, 255, 0, 255, 0, 255, 0, 200, 0, 255))
-        // The expansion's combos: one pulse per spell, then a merge as strong as the tier.
-        else -> when (c.tier) {
+        // The expansion's generated pairs: both spells' own rhythms, then a merge.
+        else -> if (!c.isTriple && !c.isSignature) pairPattern(c) else when (c.tier) {
             Combo.Tier.TRIPLE -> wave(longArrayOf(0, 80, 40, 80, 40, 120, 60, 400), intArrayOf(0, 180, 0, 220, 0, 255, 0, 255))
             Combo.Tier.STRONG -> wave(longArrayOf(0, 60, 40, 60, 60, 260), intArrayOf(0, 160, 0, 200, 0, 255))
             Combo.Tier.REGULAR -> wave(longArrayOf(0, 40, 40, 40, 60, 180), intArrayOf(0, 120, 0, 160, 0, 220))
         }
+    }
+
+    /** A generated pair's own pattern: the first spell, the second spell, then a merge as strong as the tier. */
+    fun pairPattern(c: Combo) {
+        val (t, a) = pairWave(c)
+        wave(t, a)
+    }
+
+    fun pairWave(c: Combo): Pair<LongArray, IntArray> {
+        val t = ArrayList<Long>()
+        val a = ArrayList<Int>()
+        for (sp in c.spells) {
+            val (st, sa) = castPattern(sp)
+            // Each pattern starts with a 0 ms pause; keep a short gap between the two spells.
+            t.add(if (t.isEmpty()) 0L else 50L); a.add(0)
+            for (i in 1 until st.size) { t.add(st[i]); a.add(sa[i]) }
+        }
+        t.add(60L); a.add(0)
+        t.add(when (c.tier) { Combo.Tier.STRONG -> 260L; else -> 180L }); a.add(255)
+        return t.toLongArray() to a.toIntArray()
     }
 
     /** Two quick pulses (one per hand) and a heavy merge. */

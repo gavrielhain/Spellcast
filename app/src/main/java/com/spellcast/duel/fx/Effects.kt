@@ -192,13 +192,25 @@ class ScreenFx {
     var offsetY = 0f
         private set
 
+    /** A soft additive glow that blooms out of a point and fades (big combo moments). */
+    var bloom = 0f
+        private set
+    private var bloomColor = 0
+    private var bloomX = 0f
+    private var bloomY = 0f
+
     fun shake(amount: Float) { shake = maxOf(shake, amount) }
+    fun bloom(color: Int, strength: Float, x: Float, y: Float) {
+        if (strength < bloom) return
+        bloom = strength; bloomColor = color; bloomX = x; bloomY = y
+    }
     fun flash(color: Int, strength: Float = 1f) { flashColor = color; flash = maxOf(flash, strength) }
     fun slowMo(seconds: Float, scale: Float, zoomTo: Float, x: Float, y: Float) {
         slowTimer = seconds; timeScale = scale; zoomTarget = zoomTo; zoomX = x; zoomY = y
     }
 
     fun reset() {
+        bloom = 0f
         shake = 0f; flash = 0f; zoom = 1f; zoomTarget = 1f; timeScale = 1f; slowTimer = 0f; offsetX = 0f; offsetY = 0f
     }
 
@@ -208,6 +220,7 @@ class ScreenFx {
         offsetX = (Random.nextFloat() - 0.5f) * 2f * shake
         offsetY = (Random.nextFloat() - 0.5f) * 2f * shake
         flash = (flash - dt * 3.5f).coerceAtLeast(0f)
+        bloom = (bloom - dt * 1.4f).coerceAtLeast(0f)
         if (slowTimer > 0f) {
             slowTimer -= dt
             if (slowTimer <= 0f) { timeScale = 1f; zoomTarget = 1f }
@@ -218,6 +231,22 @@ class ScreenFx {
     fun apply(canvas: Canvas) {
         canvas.translate(offsetX, offsetY)
         if (zoom != 1f) canvas.scale(zoom, zoom, zoomX, zoomY)
+    }
+
+    private val bloomPaint = FxAssets.additive()
+
+    /** Draws the [bloom] glow over a [w] x [h] screen. */
+    fun drawBloom(canvas: Canvas, w: Float, h: Float) {
+        if (bloom <= 0f) return
+        val a = bloom.coerceAtMost(1f)
+        val r = maxOf(w, h) * (0.45f + (1f - a) * 0.4f)
+        bloomPaint.shader = android.graphics.RadialGradient(
+            bloomX, bloomY, r,
+            intArrayOf(ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), a * 0.55f), ParticleSystem.withAlpha(bloomColor, a * 0.5f), 0),
+            floatArrayOf(0f, 0.35f, 1f), android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(0f, 0f, w, h, bloomPaint)
+        bloomPaint.shader = null
     }
 
     fun drawFlash(canvas: Canvas, paint: Paint) {

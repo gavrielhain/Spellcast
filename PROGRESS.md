@@ -49,8 +49,8 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 - [x] 4d. Bestiary "📖 ספר המפלצות" (from the campaign map): bosses met so far, their attacks with tips, how to win, key spells; unknown ones are shadows (linked from the guide in Part 8)
 
 ## Part 5 – A special effect for every combo
-- [ ] 5a. Procedural combo effect system (shape/motion/blend/impact seeded by the pair) for generated combos
-- [ ] 5b. Signature + triple combos: spectacular moments (slow-mo, shake, bloom), sound + haptic per combo; quality setting respected; CI green
+- [x] 5a. Procedural combo effect system (shape/motion/blend/impact seeded by the pair) for generated combos — `ComboMotif`: 8 shapes × arms × spin × particle kind × color order × echo, unique for all 287 generated pairs
+- [x] 5b. Signature + triple combos: spectacular moments (slow-mo, shake, bloom), sound + haptic per combo; quality setting respected (no slow-mo online, less on Medium, shake only on Low)
 
 ## Part 6 – Language setting (Hebrew / English)
 - [ ] 6a. Infrastructure: locales_config, AppCompat per-app locales, language option in Settings, layout direction from locale

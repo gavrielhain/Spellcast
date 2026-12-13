@@ -107,9 +107,14 @@ object SoundEngine {
         val data = comboBuffers[c] ?: expansionCombo(c) ?: buffers[Sfx.COMBO] ?: return
         synchronized(lock) {
             if (voices.size > 24) voices.removeAt(0)
-            voices.add(Voice(data, 0f, 1f, gain, false, 1000 + c.ordinal))
+            voices.add(Voice(data, 0f, comboPitch(c), gain, false, 1000 + c.ordinal))
         }
     }
+
+    /** Generated pairs that share elements share a sting; each pair gets its own pitch. */
+    fun comboPitch(c: Combo): Float =
+        if (!com.spellcast.duel.game.ComboMotif.applies(c)) 1f
+        else 0.86f + Math.floorMod(com.spellcast.duel.game.ComboMotif.seed(c) ushr 5, 29L) * 0.01f
 
     /** The cast sound of an expansion spell (classic spells use their [Sfx]). */
     fun playSpell(s: Spell, gain: Float = 1f, pitch: Float = 1f) {

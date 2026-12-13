@@ -275,6 +275,7 @@ internal fun duelScene(
     ).apply {
         knownCombos = profile.discoveredCombos.toMutableSet()
         graphics = profile.graphics
+        online = nearby != null
         this.arena = arena
         // Every mode fights with exactly the equipped loadout: the hint bar shows these seven and
         // the recognizer only matches their shapes.

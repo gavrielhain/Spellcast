@@ -111,6 +111,9 @@ class DuelScene(
 
     /** Named combos the player has already discovered, and a callback for new ones. */
     var knownCombos: MutableSet<Combo> = HashSet()
+
+    /** A game against another phone: combo slow motion would slow only this screen, so it is skipped. */
+    var online = false
     var onComboDiscovered: ((Combo) -> Unit)? = null
     /** Every named combo the player performs (for the Combo Book counts). */
     var onComboPerformed: ((Combo) -> Unit)? = null
@@ -666,7 +669,29 @@ class DuelScene(
             }
             else -> comboFx.burst(c, cx, cy, sx, sy, tx, ty)
         }
+        spectacle(c, cx, cy)
         if (side == Side.ME) comboFeedback(c, cx, cy)
+    }
+
+    /**
+     * The camera side of a combo, scaled by the graphics quality: signature combos get a short
+     * slow motion, a heavy shake and a bloom; generated combos a lighter bloom.
+     */
+    private fun spectacle(c: Combo, x: Float, y: Float) {
+        val big = c.isClassic || c.recipe == Combo.Recipe.SIGNATURE
+        when (graphics) {
+            GraphicsQuality.LOW -> if (big) screen.shake(dp(12f))
+            GraphicsQuality.MEDIUM -> if (big) {
+                screen.shake(dp(16f))
+                screen.bloom(c.glow, 0.55f, x, y)
+                if (!online && !c.isClassic) screen.slowMo(0.35f, 0.55f, 1f, x, y)
+            } else screen.bloom(c.glow, 0.25f, x, y)
+            GraphicsQuality.HIGH -> if (big) {
+                screen.shake(dp(20f))
+                screen.bloom(c.glow, 0.85f, x, y)
+                if (!online && !c.isClassic) screen.slowMo(0.55f, 0.4f, 1.07f, x, y)
+            } else screen.bloom(c.glow, 0.4f, x, y)
+        }
     }
 
     /** A legendary triple: full-screen effect, slow motion and a huge title. */
@@ -677,7 +702,8 @@ class DuelScene(
         legendary = 2.2f
         legendaryCombo = c
         fx.clearTexts()
-        screen.slowMo(1.3f, 0.3f, 1.12f, cx, cy)
+        screen.slowMo(1.3f, 0.3f, if (graphics == GraphicsQuality.LOW) 1.05f else 1.12f, cx, cy)
+        if (graphics != GraphicsQuality.LOW) screen.bloom(c.glow, if (graphics == GraphicsQuality.HIGH) 1.2f else 0.7f, cx, cy)
         screen.flash(c.color, 0.9f)
         screen.shake(dp(26f))
         SoundEngine.playCombo(c)
@@ -1537,6 +1563,7 @@ class DuelScene(
         input.draw(canvas, dp(5f))
         input.drawHandCursors(canvas, density, add)
         canvas.restore()
+        screen.drawBloom(canvas, w.toFloat(), h.toFloat())
 
         drawHud(canvas)
         screen.drawFlash(canvas, flashPaint)

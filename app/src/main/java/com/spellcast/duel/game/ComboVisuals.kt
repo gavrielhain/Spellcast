@@ -51,15 +51,17 @@ class ComboVisuals(private val s: DuelScene) {
         // The two spells fly in from both sides and merge into the combo's color.
         for ((i, sp) in listOf(x, y).withIndex()) {
             val dir = if (i == 0) -1f else 1f
-            repeat(46) {
-                val t = it / 46f
+            val fly = n(46)
+            repeat(fly) {
+                val t = it / fly.toFloat()
                 val px = cx + dir * w * (0.45f + 0.1f * Random.nextFloat())
                 val py = cy + rnd(dp(50f))
                 ps.spawn(PK.GLOW, px, py, (cx - px) / 0.45f, (cy - py) / 0.45f, 0.45f, dp(12f) * (1f - t * 0.5f), dp(3f), sp.color, sp.glow, 0f, 0f)
             }
         }
-        ps.burst(cx, cy, 90, dp(600f), c.glow, dp(14f), 0.8f, PK.GLOW, c.color)
-        ps.sparks(cx, cy, 50, dp(1100f), ParticleSystem.lerpColor(x.glow, y.glow, 0.5f), dp(2.5f), 0.6f, 0f)
+        ps.burst(cx, cy, n(90), dp(600f), c.glow, dp(14f), 0.8f, PK.GLOW, c.color)
+        if (ComboMotif.applies(c)) motif(c, cx, cy, sx, sy, tx, ty)
+        ps.sparks(cx, cy, n(50), dp(1100f), ParticleSystem.lerpColor(x.glow, y.glow, 0.5f), dp(2.5f), 0.6f, 0f)
         when (c.recipe) {
             Combo.Recipe.FUSION, Combo.Recipe.STRIKE, Combo.Recipe.CHARGED, Combo.Recipe.LEECH, Combo.Recipe.COUNTER, Combo.Recipe.AMBUSH -> {
                 fx.addRing(sx, sy - dp(20f), dp(20f), dp(200f), c.color, 0.5f, dp(8f))
@@ -161,6 +163,137 @@ class ComboVisuals(private val s: DuelScene) {
     }
 
     private fun target(side: Side, out: FloatArray) = spot(side, out)
+
+    /** How many particles the motifs use at the current graphics quality. */
+    private val q: Float
+        get() = when (s.graphics) {
+            GraphicsQuality.LOW -> 0.4f
+            GraphicsQuality.MEDIUM -> 0.7f
+            GraphicsQuality.HIGH -> 1f
+        }
+
+    private fun n(v: Int) = max(2, (v * q).toInt())
+
+    /**
+     * The generated combo's own motif ([ComboMotif]), drawn at the title ([cx], [cy]) or between
+     * the caster ([sx], [sy]) and the target ([tx], [ty]).
+     */
+    fun motif(c: Combo, cx: Float, cy: Float, sx: Float, sy: Float, tx: Float, ty: Float) {
+        val m = ComboMotif.of(c) ?: return
+        val (x0, y0) = c.spells
+        val x = if (m.swap) y0 else x0
+        val y = if (m.swap) x0 else y0
+        val a = x.color
+        val b = y.glow
+        val mid = ParticleSystem.lerpColor(a, b, 0.5f)
+        val dir = if (m.clockwise) 1f else -1f
+        val k = m.kind
+        val arms = m.arms
+        when (m.shape) {
+            ComboMotif.Shape.SPIRAL -> for (arm in 0 until arms) {
+                val per = n(16)
+                for (i in 0 until per) {
+                    val t = i / per.toFloat()
+                    val ang = arm / arms.toFloat() * 6.283f + dir * t * 3.2f
+                    val r = dp(14f) + t * dp(150f)
+                    // Tangential plus outward velocity, so the arms keep turning as they grow.
+                    val vx = cos(ang) * dp(140f) - dir * sin(ang) * dp(220f)
+                    val vy = sin(ang) * dp(140f) + dir * cos(ang) * dp(220f)
+                    ps.spawn(k, cx + cos(ang) * r, cy + sin(ang) * r * 0.8f, vx, vy, 0.45f + t * 0.4f, dp(11f) * (1f - t * 0.5f), dp(2f),
+                        ParticleSystem.lerpColor(a, b, t), b, 1.2f, 0f)
+                }
+            }
+            ComboMotif.Shape.STAR -> {
+                val step = if (arms >= 5) 2 else 1
+                val rr = dp(140f)
+                for (i in 0 until arms) {
+                    val ang = -1.571f + i / arms.toFloat() * 6.283f
+                    val j = (i + step) % arms
+                    val ang2 = -1.571f + j / arms.toFloat() * 6.283f
+                    fx.addBolt(cx + cos(ang) * rr, cy + sin(ang) * rr, cx + cos(ang2) * rr, cy + sin(ang2) * rr, mid, 0.5f, dp(3f), dp(6f))
+                    repeat(n(14)) {
+                        val sp = dp(250f + Random.nextFloat() * 650f)
+                        ps.spawn(k, cx, cy, cos(ang) * sp, sin(ang) * sp, 0.5f, dp(8f), dp(1.5f), a, b, 2.4f, 0f)
+                    }
+                }
+            }
+            ComboMotif.Shape.PETALS -> {
+                val total = n(150)
+                val half = arms / 2f
+                for (i in 0 until total) {
+                    val th = i / total.toFloat() * 6.283f
+                    val r = dp(170f) * kotlin.math.abs(cos(half * th))
+                    // Spawned at the center, each lands on its petal as it stops.
+                    ps.spawn(k, cx, cy, cos(th) * r * 2.4f, sin(th) * r * 2.4f, 0.75f, dp(9f), dp(2f),
+                        if (i % 2 == 0) a else b, mid, 2.4f, 0f)
+                }
+            }
+            ComboMotif.Shape.HELIX -> {
+                val per = n(40)
+                val dx = tx - sx
+                val dy = ty - sy
+                val len = kotlin.math.hypot(dx, dy).coerceAtLeast(1f)
+                val nx = -dy / len
+                val ny = dx / len
+                for (strand in 0 until 2) {
+                    val sign = if (strand == 0) 1f else -1f
+                    for (i in 0 until per) {
+                        val t = i / per.toFloat()
+                        val off = sign * sin(t * arms * 3.1416f) * dp(38f)
+                        val px = sx + dx * t + nx * off
+                        val py = sy + dy * t + ny * off
+                        ps.spawn(k, px, py, dx * 0.15f + rnd(dp(20f)), dy * 0.15f + rnd(dp(20f)), 0.25f + t * 0.55f, dp(10f), dp(2f),
+                            if (strand == 0) a else b, mid, 1f, 0f)
+                    }
+                }
+            }
+            ComboMotif.Shape.LATTICE -> for (ringI in 1..3) {
+                val cnt = arms * ringI
+                val r = dp(42f) * ringI
+                val col = if (ringI % 2 == 1) a else b
+                fx.addRing(cx, cy, r * 0.6f, r * 1.4f, col, 0.35f + ringI * 0.12f, dp(3f))
+                for (i in 0 until cnt) {
+                    val ang = i / cnt.toFloat() * 6.283f + dir * ringI * 0.3f
+                    val px = cx + cos(ang) * r
+                    val py = cy + sin(ang) * r * 0.8f
+                    ps.spawn(k, px, py, cos(ang) * dp(90f), sin(ang) * dp(90f), 0.5f + ringI * 0.1f, dp(10f), dp(2f), col, mid, 1.5f, 0f)
+                }
+            }
+            ComboMotif.Shape.COMETS -> for (i in 0 until arms) {
+                val base = i / arms.toFloat() * 6.283f
+                val tail = n(14)
+                for (j in 0 until tail) {
+                    val t = j / tail.toFloat()
+                    val ang = base + dir * t * 1.6f
+                    val r = dp(30f) + t * dp(170f)
+                    val vx = cos(ang) * dp(260f)
+                    val vy = sin(ang) * dp(260f)
+                    // The head (last) lives longest and is biggest; the tail fades first.
+                    ps.spawn(k, cx + cos(ang) * r, cy + sin(ang) * r * 0.8f, vx, vy, 0.2f + t * 0.6f, dp(4f + 12f * t), dp(2f),
+                        if (j == tail - 1) 0xFFFFFFFF.toInt() else a, b, 1.6f, 0f)
+                }
+            }
+            ComboMotif.Shape.FOUNTAIN -> repeat(n(110)) {
+                val spread = (Random.nextFloat() - 0.5f) * (0.4f + arms * 0.1f)
+                val sp = dp(500f + Random.nextFloat() * 400f)
+                ps.spawn(k, sx + rnd(dp(16f)), sy - dp(10f), kotlin.math.sin(spread) * sp, -kotlin.math.cos(spread) * sp, 1.0f, dp(10f), dp(2f),
+                    if (Random.nextBoolean()) a else b, mid, 0.6f, dp(900f))
+            }
+            ComboMotif.Shape.CROWN -> for (i in 0 until arms + 2) {
+                val ang = i / (arms + 2f) * 6.283f
+                val px = sx + cos(ang) * dp(110f)
+                val py = sy + sin(ang) * dp(34f)
+                repeat(n(12)) {
+                    ps.spawn(k, px + rnd(dp(5f)), py, rnd(dp(10f)), -dp(180f + Random.nextFloat() * 260f), 0.7f, dp(9f), dp(2f),
+                        if (i % 2 == 0) a else b, mid, 0.8f, 0f)
+                }
+            }
+        }
+        if (m.echo) {
+            fx.addRing(cx, cy, dp(10f), dp(190f), b, 0.55f, dp(5f))
+            fx.addRing(cx, cy, dp(10f), dp(120f), a, 0.75f, dp(3f))
+        }
+    }
 
     // ------------------------------------------------------------------
     // Shots
