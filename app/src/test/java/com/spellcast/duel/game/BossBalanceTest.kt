@@ -17,10 +17,14 @@ class BossBalanceTest {
 
     data class Result(val won: Boolean, val seconds: Float)
 
-    private fun fight(boss: Boss, seed: Int, skill: Float = 1f, difficulty: BossDifficulty = BossDifficulty.NORMAL): Result {
+    private fun fight(
+        boss: Boss, seed: Int, skill: Float = 1f, difficulty: BossDifficulty = BossDifficulty.NORMAL,
+        upgrades: UpgradeSet = UpgradeSet.NONE,
+    ): Result {
         GameRandom.source = Random(seed * 7919 + 1)
         val level = maxOf(4, boss.spellLevel)
         val engine = DuelEngine(Wizard("me", 0, 0, level), Wizard(boss.hebrewName, boss.robe, boss.glow, 10))
+        engine.me.upgrades = upgrades
         val brain = BossBrain(engine, boss, difficulty)
         val rnd = Random(seed)
         val trace = System.getProperty("bossBalance.trace") == boss.name && seed == 17 + boss.ordinal
@@ -198,5 +202,26 @@ class BossBalanceTest {
             println("EASY ${boss.name}: normal $normal/20, easy $easy/20")
             assertTrue("${boss.name}: easy mode should win more", easy > normal)
         }
+    }
+
+    /**
+     * The campaign is balanced without upgrades (see [fightsLastOneToThreeMinutesAndRampUp]); Hard
+     * Mode assumes some: it is clearly harder than normal without them, and they clearly help.
+     */
+    @Test
+    fun hardModeAssumesSomeUpgrades() {
+        val some = UpgradeSet(Spell.entries.associateWith { 3 })
+        val boss = Boss.ICE_WITCH
+        val normal = (0 until 20).count { fight(boss, it * 37).won }
+        val hardBare = (0 until 20).count { fight(boss, it * 37, difficulty = BossDifficulty.HARD).won }
+        val hardUp = (0 until 20).count { fight(boss, it * 37, difficulty = BossDifficulty.HARD, upgrades = some).won }
+        println("HARD ${boss.name}: normal $normal/20, hard $hardBare/20, hard with upgrades $hardUp/20")
+        assertTrue("Hard Mode without upgrades should be harder", hardBare < normal)
+        assertTrue("upgrades should clearly help in Hard Mode", hardUp >= hardBare + 4)
+        // A chapter final with upgrades: normal mode gets clearly easier.
+        val finalBare = (0 until 20).count { fight(Boss.SHADOW_LORD, it * 37).won }
+        val finalUp = (0 until 20).count { fight(Boss.SHADOW_LORD, it * 37, upgrades = some).won }
+        println("UPGRADES SHADOW_LORD: $finalBare/20 -> $finalUp/20")
+        assertTrue("upgrades should help against a final", finalUp > finalBare)
     }
 }

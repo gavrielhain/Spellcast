@@ -423,6 +423,11 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                     if (boss.isFinal) IntroStat("תואר", boss.chapter.title)
                     if (boss.phases > 1) IntroStat("שלבים", "${boss.phases}")
                 }
+                if (hard && profile.upgrades.isEmpty) {
+                    VerticalSpace(8.dp)
+                    Text("💡 מצב קשה בנוי לקוסמים עם שדרוגים – בקר בחנות הקסם",
+                        color = Palette.cyan, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                }
                 val reward = Spell.unlockedBy(boss).filter { !profile.isUnlocked(it) }
                 if (reward.isNotEmpty()) {
                     VerticalSpace(8.dp)
