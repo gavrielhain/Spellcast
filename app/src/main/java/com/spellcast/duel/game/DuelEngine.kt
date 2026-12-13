@@ -99,6 +99,8 @@ class Wizard(
     var vortex = 0f
     var slow = 0f
     val cooldowns = FloatArray(Spell.ID_SLOTS)
+    /** "חנות הקסם" upgrades this wizard fights with (none for AI, bosses and fair PvP). Kept across rematches. */
+    var upgrades: UpgradeSet = UpgradeSet.NONE
     var lastSpell: Spell? = null
     var lastCastAt = -100f
     /** The spell before [lastSpell] (for triple combos). */
@@ -262,7 +264,10 @@ class Projectile(
         newId, spell, target, power, duration, -curve, reflected = true,
         baseDamage = baseDamage, combo = combo, comboK = comboK, partner = partner, dual = dual,
         kind = if (kind.keepsOnReflect) kind else ShotKind.NORMAL,
-    ).also { it.lane = lane }
+    ).also { it.lane = lane; it.statusK = statusK }
+
+    /** Upgrade multiplier for the spell's status effect (stun, roots, poison...), see [UpgradeSet.powerK]. */
+    var statusK = 1f
 
     var t = 0f
     /** Free marker for combo shots (the last shard of an Avalanche freezes). */
@@ -499,8 +504,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         spell == Spell.NOVA -> min(spell.manaCost, w.maxMana)
         // Future Meteor: the second spell of Time Stop + Meteor is borrowed from the future.
         (spell == Spell.METEOR && justCast(w, Spell.TIME_STOP)) || (spell == Spell.TIME_STOP && justCast(w, Spell.METEOR)) ->
-            spell.manaCost * Combo.FUTURE_COST_K
-        else -> spell.manaCost
+            spell.manaCost * Combo.FUTURE_COST_K * w.upgrades.manaK(spell)
+        else -> spell.manaCost * w.upgrades.manaK(spell)
     }
 
     private fun justCast(w: Wizard, s: Spell) = w.lastSpell == s && time - w.lastCastAt <= Spell.COMBO_WINDOW
@@ -584,7 +589,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if (!(named?.isTriple ?: false)) { w.prevSpell = w.lastSpell; w.prevCastAt = w.lastCastAt }
         w.lastSpell = spell
         w.lastCastAt = time
-        w.cooldowns[spell.id] = spell.cooldown * cooldownK(w)
+        w.cooldowns[spell.id] = spell.cooldown * cooldownK(w) * w.upgrades.cooldownK(spell)
         w.drawing = null
         var projectile: Projectile? = null
         when {
@@ -600,7 +605,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 }
                 val aimed = targetId >= 0 && projectiles.any { it.id == targetId }
                 val p = Projectile(
-                    id, spell, side, 1f, if (aimed) SKULL_SHOT_TIME else duration,
+                    id, spell, side, w.upgrades.damageK(spell), if (aimed) SKULL_SHOT_TIME else duration,
                     (GameRandom.nextFloat() - 0.5f) * 1.2f, reflected = false,
                     combo = if (named == Combo.SHATTER) named else null,
                     targetId = if (aimed) targetId else -1,
@@ -608,6 +613,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 p.t = min(elapsed, duration * 0.5f)
                 p.lane = lane
                 p.hidden = w.sandstorm > 0f
+                p.statusK = w.upgrades.powerK(spell)
                 projectiles.add(p)
                 projectile = p
             }
@@ -636,8 +642,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         w.lastCastAt = time
         if (named?.isTriple == true) w.prevSpell = null
         val cdK = cooldownK(w)
-        w.cooldowns[a.id] = a.cooldown * cdK
-        w.cooldowns[b.id] = b.cooldown * cdK
+        w.cooldowns[a.id] = a.cooldown * cdK * w.upgrades.cooldownK(a)
+        w.cooldowns[b.id] = b.cooldown * cdK * w.upgrades.cooldownK(b)
         w.dualCooldown = DUAL_COOLDOWN
         w.drawing = null
         // The same self spell in both hands doubles it; mixed with something else it is 1.5x.
@@ -651,7 +657,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if (shots.isNotEmpty()) {
             val duration = shots.map { it.travelTime }.average().toFloat()
             val p = Projectile(
-                id, shots[0], side, DUAL_MULTIPLIER, duration,
+                id, shots[0], side, DUAL_MULTIPLIER * w.upgrades.damageK(shots[0]), duration,
                 (GameRandom.nextFloat() - 0.5f) * 0.6f, reflected = false,
                 baseDamage = shots.sumOf { it.damage.toDouble() }.toFloat(),
                 combo = if (named == Combo.SHATTER) named else null,
@@ -662,6 +668,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             p.t = min(elapsed, duration * 0.5f)
             p.lane = lane
             p.hidden = w.sandstorm > 0f
+            p.statusK = shots.maxOf { w.upgrades.powerK(it) }
             projectiles.add(p)
             projectile = p
         }
@@ -679,8 +686,10 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
      * stronger in a dual cast. [slot] keeps ids of spawned shots apart (familiar shots use 0..4
      * of the cast's id block; a dual cast's second spell starts higher).
      */
-    private fun applySelf(side: Side, spell: Spell, k: Float, castId: Int, slot: Int = 0) {
+    private fun applySelf(side: Side, spell: Spell, strength: Float, castId: Int, slot: Int = 0) {
         val w = wizard(side)
+        // Upgrades make the spell's main effect stronger (duration, healing, power...).
+        val k = strength * w.upgrades.powerK(spell)
         val other = side.other
         val o = wizard(other)
         when (spell) {
@@ -689,7 +698,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             Spell.HEAL -> heal(side, Spell.HEAL_AMOUNT * k, combo = false)
             Spell.STONE_WALL -> {
                 w.wall = Spell.WALL_TIME * k
-                w.wallCharges = if (k > 1f) Spell.WALL_CHARGES + 1 else Spell.WALL_CHARGES
+                w.wallCharges = if (strength > 1f) Spell.WALL_CHARGES + 1 else Spell.WALL_CHARGES
             }
             Spell.MANA_MAGNET -> {
                 val taken = min(o.mana, Spell.MAGNET_STEAL * k)
@@ -939,7 +948,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
 
     /** Statuses the expansion's attack spells leave on whoever they hit. */
     private fun spellHit(p: Projectile, target: Side) {
-        val k = if (p.dual) Combo.DUAL_K else 1f
+        val k = (if (p.dual) Combo.DUAL_K else 1f) * p.statusK
         if (p.has(Spell.EARTHQUAKE)) stun(target, Spell.QUAKE_STUN * k)
         if (p.has(Spell.POISON_CLOUD)) venom(target, Spell.VENOM_DPS * k, Spell.VENOM_TIME)
         if (p.has(Spell.THORNS)) root(target, Spell.ROOT_TIME * k)
@@ -956,7 +965,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     private fun applyCombo(side: Side, combo: Combo, strength: Float, castId: Int) {
         val w = wizard(side)
         // Defensive and healing combos tire the caster, so turtling can't last forever.
-        val k = if (combo.defensive) {
+        // Upgrades of the combo's spells count half (UpgradeSet.comboK).
+        val k = w.upgrades.comboK(combo) * if (combo.defensive) {
             val f = max(Combo.FATIGUE_MIN, 1f - Combo.FATIGUE_STEP * w.fatigue)
             w.fatigue += 1f
             strength * f
@@ -982,7 +992,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 target.firestormTick = Combo.FIRESTORM_TICK
             }
             Combo.MIRROR -> {
-                w.mirrorCharges = if (k > 1f) Combo.MIRROR_CHARGES + 1 else Combo.MIRROR_CHARGES
+                w.mirrorCharges = if (strength > 1f) Combo.MIRROR_CHARGES + 1 else Combo.MIRROR_CHARGES
                 w.mirrorTime = Combo.MIRROR_TIME
             }
             Combo.SANCTUARY -> {

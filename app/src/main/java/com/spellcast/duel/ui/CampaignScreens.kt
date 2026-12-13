@@ -501,7 +501,7 @@ fun BossFightScreen(
         DuelEngine(
             Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear, profile.spellPalette),
             Wizard(boss.hebrewName, boss.robe, boss.glow, 10),
-        )
+        ).also { it.me.upgrades = profile.upgrades }
     }
     val brain = remember { BossBrain(engine, boss, difficulty) }
     val scene = remember { duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, boss.spellLevel), arena = com.spellcast.duel.game.Arena.forBoss(boss)) }

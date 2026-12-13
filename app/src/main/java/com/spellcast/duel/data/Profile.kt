@@ -139,6 +139,14 @@ data class Profile(
     val precisionId: Int = 0,
     /** "למד את הצורות שלי": the player's own drawings of each spell (normalized). */
     val customShapes: Map<Spell, List<List<Pt>>> = emptyMap(),
+    /** "נקודות קסם": spendable in the Magic Shop. Every XP earned also adds a point; spending never lowers the level. */
+    val magicPoints: Int = 0,
+    /** Upgrade level (0..5) of each spell. */
+    val upgradeLevels: Map<Spell, Int> = emptyMap(),
+    /** Epoch day of the last free "reset upgrades" (once a day). */
+    val upgradeResetDay: Long = -10,
+    /** "קרב הוגן": PvP without upgrades (when this phone hosts). On by default. */
+    val fairPlay: Boolean = true,
 ) : GearProgress {
     val survivalBest: SurvivalScore? get() = survivalScores.firstOrNull()
 
@@ -203,6 +211,13 @@ data class Profile(
     /** Spells unlocked early by a boss (below their level). */
     val bonusSpells: Set<Spell> get() = Spell.entries.filter { level < it.unlockLevel && isUnlocked(it) }.toSet()
     val unlockedSpells: List<Spell> get() = Spell.entries.filter { isUnlocked(it) }
+
+    /** The Magic Shop upgrades this player fights with (only spells that are unlocked). */
+    val upgrades: com.spellcast.duel.game.UpgradeSet
+        get() = com.spellcast.duel.game.UpgradeSet(upgradeLevels.filterKeys { isUnlocked(it) })
+    fun upgradeLevel(s: Spell): Int = upgradeLevels[s] ?: 0
+    /** The free "reset upgrades" is available today. */
+    fun canResetUpgrades(today: Long = java.time.LocalDate.now().toEpochDay()): Boolean = upgradeResetDay != today && upgradeLevels.isNotEmpty()
 
     /** Loadout [i]: its saved spells that are unlocked, topped up to seven with the classic spells. */
     fun loadout(i: Int): List<Spell> = Loadouts.sanitize(loadouts.getOrNull(i).orEmpty(), ::isUnlocked)
@@ -405,7 +420,10 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class ProfileRepository(private val context: Context) {
     companion object {
         /** The current save format; see [migrate]. */
-        const val SAVE_VERSION = 2
+        const val SAVE_VERSION = 3
+
+        /** Magic points an existing player starts with: half of the XP earned before the shop existed. */
+        fun startingMagicPoints(totalXp: Int): Int = totalXp / 2
     }
 
     private object K {
@@ -460,6 +478,10 @@ class ProfileRepository(private val context: Context) {
         val PRECISION = intPreferencesKey("precision")
         val MY_SHAPES = stringPreferencesKey("my_shapes")
         val SAVE_VERSION = intPreferencesKey("save_version")
+        val MAGIC_POINTS = intPreferencesKey("magic_points")
+        val UPGRADES = stringPreferencesKey("spell_upgrades")
+        val UPGRADE_RESET = longPreferencesKey("upgrade_reset_day")
+        val FAIR_PLAY = booleanPreferencesKey("fair_play")
     }
 
     val profile: Flow<Profile> = context.dataStore.data.map { read(it) }
@@ -516,6 +538,10 @@ class ProfileRepository(private val context: Context) {
             spellLooks = SpellPalette.decode(p[K.SPELL_COLORS]),
             precisionId = (p[K.PRECISION] ?: 0).coerceIn(0, Precision.entries.size - 1),
             customShapes = PersonalShapes.decode(p[K.MY_SHAPES]),
+            magicPoints = p[K.MAGIC_POINTS] ?: 0,
+            upgradeLevels = com.spellcast.duel.game.UpgradeSet.decode(p[K.UPGRADES]),
+            upgradeResetDay = p[K.UPGRADE_RESET] ?: -10L,
+            fairPlay = p[K.FAIR_PLAY] ?: true,
         )
 
     suspend fun saveIdentity(name: String, robe: Int, glow: Int) = context.dataStore.edit {
@@ -530,6 +556,7 @@ class ProfileRepository(private val context: Context) {
      *  - 2: Wind Blade (10) and Water Wave (11) were removed: their loadout slots are refilled with
      *    other unlocked spells, and their combos and cast counts are dropped. Nothing was ever spent on
      *    spells, so there is nothing to refund.
+     *  - 3: the Magic Shop: an existing player gets a starting balance of magic points from their total XP.
      */
     suspend fun migrate() = context.dataStore.edit { prefs ->
         val version = prefs[K.SAVE_VERSION] ?: 1
@@ -545,8 +572,59 @@ class ProfileRepository(private val context: Context) {
             }
             prefs[K.COUNTS]?.let { prefs[K.COUNTS] = decodeCounts(it).filterKeys { id -> Spell.byId(id) != null }.entries.joinToString(",") { e -> "${e.key}:${e.value}" } }
         }
+        if (version < 3 && prefs[K.MAGIC_POINTS] == null) {
+            prefs[K.MAGIC_POINTS] = startingMagicPoints(prefs[K.XP] ?: 0)
+        }
         prefs[K.SAVE_VERSION] = SAVE_VERSION
     }
+
+    // ---- "חנות הקסם" ----
+
+    /** What happened when buying an upgrade. */
+    enum class BuyResult { BOUGHT, MAXED, NOT_ENOUGH, LOCKED }
+
+    /** Buys the next upgrade level of [spell] with magic points. */
+    suspend fun buyUpgrade(spell: Spell): BuyResult {
+        var result = BuyResult.LOCKED
+        context.dataStore.edit { prefs ->
+            val profile = read(prefs)
+            if (!profile.isUnlocked(spell)) { result = BuyResult.LOCKED; return@edit }
+            val levels = profile.upgradeLevels.toMutableMap()
+            val lv = levels[spell] ?: 0
+            val cost = com.spellcast.duel.game.SpellUpgrades.cost(lv)
+            result = when {
+                cost == null -> BuyResult.MAXED
+                profile.magicPoints < cost -> BuyResult.NOT_ENOUGH
+                else -> {
+                    levels[spell] = lv + 1
+                    prefs[K.UPGRADES] = com.spellcast.duel.game.UpgradeSet(levels).encode()
+                    prefs[K.MAGIC_POINTS] = profile.magicPoints - cost
+                    BuyResult.BOUGHT
+                }
+            }
+        }
+        return result
+    }
+
+    /** The free daily reset: every point spent comes back. False if it was already used today. */
+    suspend fun resetUpgrades(today: Long = java.time.LocalDate.now().toEpochDay()): Boolean {
+        var ok = false
+        context.dataStore.edit { prefs ->
+            val profile = read(prefs)
+            if (profile.upgradeResetDay == today || profile.upgradeLevels.isEmpty()) return@edit
+            val refund = profile.upgradeLevels.values.sumOf { com.spellcast.duel.game.SpellUpgrades.spent(it) }
+            prefs[K.MAGIC_POINTS] = profile.magicPoints + refund
+            prefs.remove(K.UPGRADES)
+            prefs[K.UPGRADE_RESET] = today
+            ok = true
+        }
+        return ok
+    }
+
+    suspend fun setFairPlay(on: Boolean) = context.dataStore.edit { it[K.FAIR_PLAY] = on }
+
+    /** Tests only: starts from an empty save (DataStore outlives a single Robolectric test). */
+    internal suspend fun clearForTest() = context.dataStore.edit { it.clear() }
 
     /** Tests only: writes a raw value the way an older version of the app would have saved it. */
     internal suspend fun writeRaw(key: String, value: Any) = context.dataStore.edit {
@@ -699,6 +777,8 @@ class ProfileRepository(private val context: Context) {
             before = Progression.levelForXp(old)
             val nw = (old + amount).coerceAtLeast(0)
             it[K.XP] = nw
+            // Every XP earned is also a magic point for the shop (spending them never touches XP).
+            if (amount > 0) it[K.MAGIC_POINTS] = (it[K.MAGIC_POINTS] ?: 0) + amount
             after = Progression.levelForXp(nw)
         }
         return before to after

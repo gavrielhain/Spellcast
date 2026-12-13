@@ -71,7 +71,7 @@ fun BossRushScreen(profile: Profile, short: Boolean, onExit: () -> Unit) {
         DuelEngine(
             Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear, profile.spellPalette),
             Wizard(boss.hebrewName, boss.robe, boss.glow, 10),
-        ).also { it.me.hp = carriedHp; it.me.ghostHp = carriedHp }
+        ).also { it.me.hp = carriedHp; it.me.ghostHp = carriedHp; it.me.upgrades = profile.upgrades }
     }
     val brain = remember(run, index) { BossBrain(engine, boss, BossDifficulty.RUSH) }
     val scene = remember(run, index) {

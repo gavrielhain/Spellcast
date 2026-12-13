@@ -9,18 +9,22 @@ Rules: GitHub Actions must be green before moving to the next part. Never break 
 ## Part 1 – Remove Wind Blade and Water Wave
 - [x] 1a. Remove both spells from the game (enum, recognizer, visuals, sounds, haptics, AI, group bots), their 6 signature combos (Electric Storm, Quicksand, Tsunami, Blade Storm, Tempest, Sky Spear) and the engine code for them; Siren now unlocks Bubble early
 - [x] 1b. Save migration: drop the two spells from saved loadouts and fill the slots with other unlocked spells; drop their combos from the discovered list
-- [x] 1c. Tests updated, confusion + benchmark + balance re-run, CI green
+- [x] 1c. Tests updated, confusion + benchmark + balance re-run, CI green (17193ce)
 
 Notes: ids 10 and 11 are never reused (`Spell.REMOVED_IDS`); arrays indexed by id use `Spell.ID_SLOTS`.
 Saves are versioned: `ProfileRepository.SAVE_VERSION` / `migrate()` (version 2 = this part).
 Recognizer after removal: easy 96.9% ok / 0.27% wrong, normal 95.5% / 0.15%, precise 91.0% / 0.08%.
 
 ## Part 2 – Magic Shop (spell upgrades)
-- [ ] 2a. Data: "נקודות קסם" balance (earned with XP, starting balance from total XP), upgrade levels per spell, daily free reset; DataStore migration
-- [ ] 2b. Rules: 5 levels per spell, a fitting bonus per spell, rising cost, cap ~+28%, combos get half; engine applies it
+- [x] 2a. Data: "נקודות קסם" balance (earned with XP, starting balance from total XP), upgrade levels per spell, daily free reset; DataStore migration
+- [x] 2b. Rules: 5 levels per spell, a fitting bonus per spell, rising cost, cap ~+28%, combos get half; engine applies it
 - [ ] 2c. "חנות הקסם" screen (shows exact effect before buying, reset once a day)
 - [ ] 2d. "קרב הוגן" (on by default, host decides, shown in lobby) for local and group PvP
 - [ ] 2e. Balance: campaign beatable without upgrades, Hard Mode assumes some; CI green
+
+Notes: rules in `game/Upgrades.kt` (`SpellUpgrades`, `UpgradeSet`); `Wizard.upgrades` is set from
+`profile.upgrades` for AI duels, bosses, Boss Rush and Survival (daily challenges use those screens).
+Repo: `buyUpgrade`, `resetUpgrades`, `setFairPlay`; save version 3 gives existing players XP/2 points.
 
 ## Part 3 – Mega bosses
 - [ ] 3a. Framework: mega boss per chapter, optional, map gate, phases (4-5), giant HP bar with phase markers, intro cinematic, music intensity

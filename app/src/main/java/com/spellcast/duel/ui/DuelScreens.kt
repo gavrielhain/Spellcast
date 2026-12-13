@@ -238,7 +238,7 @@ fun AiDuelScreen(profile: Profile, difficulty: Difficulty, onExit: () -> Unit) {
         DuelEngine(
             Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear, profile.spellPalette),
             Wizard(difficulty.wizardName, difficulty.robe, difficulty.glow, difficulty.level, difficulty.gear),
-        )
+        ).also { it.me.upgrades = profile.upgrades }
     }
     val ai = remember { AiWizard(engine, difficulty) }
     val scene = remember { duelScene(context, engine, ai, casting, profile, null) }

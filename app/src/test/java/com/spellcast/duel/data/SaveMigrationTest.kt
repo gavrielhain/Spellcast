@@ -21,6 +21,7 @@ class SaveMigrationTest {
     @Test
     fun removedSpellsLeaveTheLoadoutsAndCombosOfAnOldSave() = runBlocking {
         val repo = ProfileRepository(context)
+        repo.clearForTest()
         // An old save: level 30 or so, Wind Blade and Water Wave in two loadouts and in the combo book.
         repo.writeRaw("xp", Progression.totalXpForLevel(30))
         repo.writeRaw("loadouts", "0,10,2,11,3,7,9|10,11|")

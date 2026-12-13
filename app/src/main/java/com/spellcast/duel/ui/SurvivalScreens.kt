@@ -156,7 +156,7 @@ fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
         DuelEngine(
             Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear, profile.spellPalette),
             Wizard("הלגיון", 0xFF2A1A3A.toInt(), 0xFFB46CFF.toInt(), 10),
-        )
+        ).also { it.me.upgrades = profile.upgrades }
     }
     val director = remember(run) { SurvivalDirector(engine) }
     val scene = remember(run) { duelScene(context, engine, director, casting, profile, null, arena = com.spellcast.duel.game.Arena.forWave(1)) }
