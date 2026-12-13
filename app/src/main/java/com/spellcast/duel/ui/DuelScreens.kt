@@ -412,6 +412,8 @@ private class NearbyBridge(private val n: NearbyDuel) : DuelNet {
         n.send(NetMsg.Impact(projId, outcome.ordinal, damage, newProjId))
     override fun sendHp(hostHp: Float, guestHp: Float) = n.send(NetMsg.HpSync(hostHp, guestHp))
     override fun sendGameOver(hostWon: Boolean) = n.send(NetMsg.GameOver(hostWon))
+    override fun sendSnapshot(over: Boolean, hostWon: Boolean, hostHp: Float, guestHp: Float, hostMana: Float, guestMana: Float) =
+        n.sendSnapshot(over, hostWon, hostHp, guestHp, hostMana, guestMana)
 }
 
 @Composable
@@ -445,8 +447,23 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     var localWantsRematch by remember { mutableStateOf(false) }
     var remoteWantsRematch by remember { mutableStateOf(false) }
     var peerPaused by remember { mutableStateOf(false) }
-    var reconnecting by remember { mutableStateOf(false) }
+    var inForeground by remember { mutableStateOf(true) }
+    val reconnectUntil by nearby.reconnectUntil.collectAsState()
+    val resumes by nearby.resumes.collectAsState()
     val firstStart = remember { starts }
+    val firstResume = remember { resumes }
+    val versionOk = peer.let { it == null || it.version == NearbyDuel.PROTOCOL_VERSION }
+    // The duel only runs while both phones are here and connected; anything else freezes it on this phone.
+    LaunchedEffect(link, peerPaused, inForeground, versionOk) {
+        engine.paused = link !is LinkState.Connected || peerPaused || !inForeground || !versionOk
+    }
+    // Back after a drop: the guest asks the host for the true state, both say whether they are here.
+    LaunchedEffect(resumes) {
+        if (resumes != firstResume) {
+            nearby.send(NetMsg.Pause(!inForeground))
+            if (!nearby.isHost) nearby.send(NetMsg.SnapshotReq)
+        }
+    }
 
     // Peer identity may arrive (again) after a reconnect.
     LaunchedEffect(peer) {
@@ -463,9 +480,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
             engine.restart()
             localWantsRematch = false
             remoteWantsRematch = false
-            reconnecting = false
             peerPaused = false
-            engine.paused = false
         }
     }
     DisposableEffect(nearby) {
@@ -479,19 +494,27 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
                     remoteWantsRematch = true
                     if (nearby.isHost && localWantsRematch) nearby.startDuel()
                 }
-                is NetMsg.Pause -> { peerPaused = msg.paused; engine.paused = msg.paused }
+                is NetMsg.Pause -> peerPaused = msg.paused
+                is NetMsg.Snapshot -> engine.remoteSnapshot(msg.phase == NetMsg.SNAP_OVER, msg.hostWon, msg.hostHp, msg.guestHp, msg.hostMana)
+                is NetMsg.SnapshotReq -> engine.sendSnapshot()
                 else -> Unit
             }
         }
+        nearby.inDuel = true
         onDispose {
+            nearby.inDuel = false
             nearby.listener = null
             nearby.stop()
         }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { nearby.send(NetMsg.Pause(true)); engine.paused = true }
+    // Home button, screen off, a phone call: freeze the duel on both phones until this player is back.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { inForeground = false; engine.paused = true; nearby.send(NetMsg.Pause(true)) }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        inForeground = true
         nearby.send(NetMsg.Pause(false))
-        if (!peerPaused) engine.paused = false
+        // The automatic reconnect may have given up while this phone was away: try again now.
+        val l = nearby.state.value
+        if (l is LinkState.Disconnected && !l.left && nearby.reconnectUntil.value == 0L) nearby.autoReconnect()
     }
 
     DuelFrame(engine, scene, casting) {
@@ -507,36 +530,21 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
             },
             onExit = onExit,
         )
-        val peerVersion = peer?.version
-        if (peerVersion != null && peerVersion != NearbyDuel.PROTOCOL_VERSION) {
-            LaunchedEffect(Unit) { engine.paused = true }
-            Box(Modifier.fillMaxSize().background(Color(0xE005020C)), contentAlignment = Alignment.Center) {
-                Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.red) {
-                    Text(tr(R.string.duelscreens_different_versions), style = glowStyle(Palette.red, 30), modifier = Modifier.fillMaxWidth())
-                    VerticalSpace(10.dp)
-                    Text(
-                        tr(R.string.duelscreens_the_two_phones_have_different_versio),
-                        color = Palette.text, fontSize = 15.sp,
-                    )
-                    VerticalSpace(18.dp)
-                    MagicButton(tr(R.string.duelscreens_back_to_menu), color = Palette.violet, height = 52.dp, onClick = onExit)
-                }
-            }
-        }
+        val peerHello = peer
+        if (peerHello != null && !versionOk) VersionMismatchOverlay(peerHello, onExit)
         if (peerPaused && link is LinkState.Connected) {
             Box(Modifier.fillMaxSize().background(Color(0x9905020C)), contentAlignment = Alignment.Center) {
                 Text(tr(R.string.duelscreens_x_left_the_game_for_a_moment_waiting, engine.foe.name), style = glowStyle(Palette.cyan, 22))
             }
         }
-        if (link is LinkState.Disconnected || link is LinkState.Failed ||
-            (reconnecting && link !is LinkState.Connected)
-        ) {
-            DisconnectOverlay(
-                peerName = engine.foe.name,
-                reconnecting = reconnecting,
-                onReconnect = { reconnecting = true; nearby.reconnect() },
-                onExit = onExit,
-            )
+        val l = link
+        when {
+            l is LinkState.Connected -> Unit
+            l is LinkState.Disconnected && l.left -> DuelClosedOverlay(engine.foe.name, onExit)
+            reconnectUntil > 0L -> ReconnectingOverlay(engine.foe.name, reconnectUntil, (l as? LinkState.Failed)?.message, nearby::now, onExit)
+            l is LinkState.Disconnected || l is LinkState.Failed ->
+                DisconnectOverlay(peerName = engine.foe.name, onReconnect = { nearby.autoReconnect() }, onExit = onExit)
+            else -> Unit
         }
         if (profile.debug) {
             val rtt by nearby.rttMs.collectAsState()
@@ -546,22 +554,90 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     }
 }
 
+/** The link dropped mid-duel: a countdown while the phones find each other again by themselves. */
 @Composable
-private fun DisconnectOverlay(peerName: String, reconnecting: Boolean, onReconnect: () -> Unit, onExit: () -> Unit) {
+private fun ReconnectingOverlay(peerName: String, until: Long, error: String?, now: () -> Long, onExit: () -> Unit) {
+    var left by remember { mutableStateOf(((until - now()) / 1000).coerceAtLeast(0)) }
+    LaunchedEffect(until) {
+        while (true) {
+            left = ((until - now() + 999) / 1000).coerceAtLeast(0)
+            kotlinx.coroutines.delay(250)
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Color(0xC005020C)).testTag("reconnecting"), contentAlignment = Alignment.Center) {
+        Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.cyan) {
+            Text(tr(R.string.net_reconnecting_title), style = glowStyle(Palette.cyan, 28), modifier = Modifier.fillMaxWidth())
+            VerticalSpace(8.dp)
+            Text("$left", style = glowStyle(Palette.gold, 54), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            VerticalSpace(8.dp)
+            Text(tr(R.string.net_reconnecting_body, peerName, left), color = Palette.text, fontSize = 15.sp)
+            if (error != null) { VerticalSpace(6.dp); Text(error, color = Palette.red, fontSize = 14.sp) }
+            VerticalSpace(16.dp)
+            MagicButton(tr(R.string.duelscreens_back_to_menu), color = Palette.violet, height = 52.dp, onClick = onExit)
+            ReportProblemLink()
+        }
+    }
+}
+
+/** The other player closed the duel on purpose: nothing to reconnect to. */
+@Composable
+private fun DuelClosedOverlay(peerName: String, onExit: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color(0xD005020C)).testTag("duel_closed"), contentAlignment = Alignment.Center) {
+        Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.violet) {
+            Text(tr(R.string.net_duel_closed_title), style = glowStyle(Palette.violet, 28), modifier = Modifier.fillMaxWidth())
+            VerticalSpace(10.dp)
+            Text(tr(R.string.net_duel_closed_body, peerName), color = Palette.text, fontSize = 15.sp)
+            VerticalSpace(18.dp)
+            MagicButton(tr(R.string.duelscreens_back_to_menu), color = Palette.violet, height = 52.dp, onClick = onExit)
+        }
+    }
+}
+
+@Composable
+private fun DisconnectOverlay(peerName: String, onReconnect: () -> Unit, onExit: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color(0xD005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.red) {
             Text(tr(R.string.duelscreens_disconnected), style = glowStyle(Palette.red, 30), modifier = Modifier.fillMaxWidth())
             VerticalSpace(10.dp)
-            Text(
-                if (reconnecting) tr(R.string.duelscreens_looking_for_x_make_sure_both_phones, peerName)
-                else tr(R.string.duelscreens_lost_contact_with_x_you_can_try_to_r, peerName),
-                color = Palette.text, fontSize = 15.sp,
-            )
+            Text(tr(R.string.duelscreens_lost_contact_with_x_you_can_try_to_r, peerName), color = Palette.text, fontSize = 15.sp)
             VerticalSpace(18.dp)
-            if (!reconnecting) MagicButton(tr(R.string.duelscreens_reconnect), color = Palette.cyan, onClick = onReconnect)
-            else Text("⏳", fontSize = 30.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            MagicButton(tr(R.string.duelscreens_reconnect), color = Palette.cyan, onClick = onReconnect)
             VerticalSpace(10.dp)
             MagicButton(tr(R.string.duelscreens_back_to_menu), color = Palette.violet, height = 52.dp, onClick = onExit)
+            ReportProblemLink()
+        }
+    }
+}
+
+/** Two phones that speak different protocol versions: says which one needs the update. */
+@Composable
+private fun VersionMismatchOverlay(peer: NetMsg.Hello, onExit: () -> Unit) {
+    val mine = com.spellcast.duel.BuildConfig.VERSION_CODE
+    // Older builds sent no build number, so a lower protocol (or no number) means the other phone is behind.
+    val iAmOlder = peer.version > NearbyDuel.PROTOCOL_VERSION || (peer.appVersion > mine && peer.version >= NearbyDuel.PROTOCOL_VERSION)
+    Box(Modifier.fillMaxSize().background(Color(0xE005020C)), contentAlignment = Alignment.Center) {
+        Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.red) {
+            Text(tr(R.string.duelscreens_different_versions), style = glowStyle(Palette.red, 30), modifier = Modifier.fillMaxWidth().testTag("version_mismatch"))
+            VerticalSpace(10.dp)
+            Text(
+                if (iAmOlder) tr(R.string.net_you_need_update, peer.name) else tr(R.string.net_peer_needs_update, peer.name),
+                color = Palette.text, fontSize = 15.sp,
+            )
+            VerticalSpace(6.dp)
+            Text(
+                tr(R.string.net_versions_line, mine, peer.name, if (peer.appVersion > 0) peer.appVersion.toString() else tr(R.string.net_unknown_build)),
+                color = Palette.dim, fontSize = 13.sp,
+            )
+            VerticalSpace(18.dp)
+            if (iAmOlder) {
+                MagicButton(tr(R.string.net_check_update), color = Palette.green, height = 52.dp) {
+                    com.spellcast.duel.ui.AppGraph.updater.checkNow()
+                    onExit()
+                }
+                VerticalSpace(10.dp)
+            }
+            MagicButton(tr(R.string.duelscreens_back_to_menu), color = Palette.violet, height = 52.dp, onClick = onExit)
+            ReportProblemLink()
         }
     }
 }

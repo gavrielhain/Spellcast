@@ -2,6 +2,7 @@ package com.spellcast.duel.game
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
@@ -336,6 +337,8 @@ interface DuelNet {
     fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int)
     fun sendHp(hostHp: Float, guestHp: Float)
     fun sendGameOver(hostWon: Boolean)
+    /** Host only, about twice a second: the full authoritative state (see [DuelEngine.remoteSnapshot]). */
+    fun sendSnapshot(over: Boolean, hostWon: Boolean, hostHp: Float, guestHp: Float, hostMana: Float, guestMana: Float) {}
 }
 
 /**
@@ -368,6 +371,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     /** Seconds of the knockout moment before the results (longer for the last boss's cinematic). */
     var koSeconds = KO_SECONDS
     private var hpSyncTimer = 0f
+    private var snapshotTimer = 0f
     private var nextId = if (net != null && !net.isHost) 1 else 0
 
     private class Scheduled(var t: Float, val action: () -> Unit)
@@ -1394,9 +1398,10 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 if (koTimer <= 0f) _phase.value = Phase.OVER
                 return
             }
-            Phase.OVER -> { tickWizards(dt, regen = false); return }
+            Phase.OVER -> { tickWizards(dt, regen = false); tickSnapshot(dt); return }
             Phase.FIGHT -> Unit
         }
+        tickSnapshot(dt)
         runScheduled(dt)
         tickWizards(dt, regen = true)
         advanceProjectiles(dt)
@@ -1738,6 +1743,20 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
 
     private fun hpChanged() { if (net?.isHost == true) sendHp() }
 
+    private fun tickSnapshot(dt: Float) {
+        if (net?.isHost != true) return
+        snapshotTimer -= dt
+        if (snapshotTimer <= 0f) { snapshotTimer = SNAPSHOT_SECONDS; sendSnapshot() }
+    }
+
+    /** Host only: sends the authoritative state now (also on the guest's request after a reconnect). */
+    fun sendSnapshot() {
+        val n = net ?: return
+        if (!n.isHost) return
+        val over = _phase.value == Phase.KO || _phase.value == Phase.OVER
+        n.sendSnapshot(over, _winner.value == Side.ME, me.hp, foe.hp, me.mana, foe.mana)
+    }
+
     private fun sendHp() {
         val n = net ?: return
         n.sendHp(hostHp = me.hp, guestHp = foe.hp)
@@ -1818,6 +1837,23 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         foe.hp = newFoe
     }
 
+    /**
+     * The host's snapshot (guest only): HP snaps to the host's numbers (they are the truth and the bars
+     * animate the change), the host's mana glides toward its value, and a game over this phone missed
+     * is applied. The guest's own mana stays its own: it is the one spending it.
+     */
+    fun remoteSnapshot(over: Boolean, hostWon: Boolean, hostHp: Float, guestHp: Float, hostMana: Float) {
+        if (authoritative) return
+        when (_phase.value) {
+            Phase.FIGHT -> {
+                if (abs(me.hp - guestHp) > 0.01f || abs(foe.hp - hostHp) > 0.01f) remoteHp(hostHp, guestHp)
+                foe.mana += (hostMana - foe.mana) * 0.5f
+                if (over) remoteGameOver(iWon = !hostWon)
+            }
+            Phase.KO, Phase.OVER, Phase.COUNTDOWN -> Unit
+        }
+    }
+
     /** Game over from the host (guest only). */
     fun remoteGameOver(iWon: Boolean) {
         if (authoritative) return
@@ -1831,6 +1867,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         const val MANA_REGEN = 11f
         const val COUNTDOWN_SECONDS = 3.2f
         const val KO_SECONDS = 2.2f
+        /** How often the host sends a full snapshot in a local duel. */
+        const val SNAPSHOT_SECONDS = 0.5f
         const val AWAIT_TIMEOUT = 1.5f
         /** Both hands must finish their shapes within this many seconds of each other. */
         const val DUAL_WINDOW = 0.8f

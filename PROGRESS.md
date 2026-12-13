@@ -59,11 +59,11 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 - [x] 6d. HUD, multiplayer, remaining screens; each player sees own language (boss lines, mechanics, scenes, AI, recognizer: 3061 strings); full test run green. Balance fix found on the way: the Snow Giant and Lava Demon (chapter openers) hit too hard since Part 4 — damage ×0.7 / ×0.6
 
 ## Part 7 – Local multiplayer reliability
-- [ ] 7a. Handshake (versionCode + protocol version) with a clear Hebrew "update" message
-- [ ] 7b. Reliable ordered channel: sequence numbers, acks, resend, dedupe
-- [ ] 7c. Host-authoritative snapshots (regular + on demand), smooth client reconcile
-- [ ] 7d. Heartbeats, 15 s auto-reconnect with countdown, resume; background / screen off / radio off; clean rematch
-- [ ] 7e. Simulated lossy transport tests; "דווח על בעיה" debug log; CI green
+- [x] 7a. Handshake (versionCode + protocol version) with a clear Hebrew "update" message — says which phone is older; "Check for an update" on the older one
+- [x] 7b. Reliable ordered channel: sequence numbers, acks, resend, dedupe (`ReliableLink`: cumulative acks, backoff resends, in-order delivery, epoch reset if the other app restarted)
+- [x] 7c. Host-authoritative snapshots twice a second + on request after a reconnect (HP, mana, game over); the guest snaps HP, glides the host's mana, applies a missed game over
+- [x] 7d. Heartbeats (5 s silence = drop), 15 s auto-reconnect with countdown, the duel resumes instead of restarting; background / screen off / calls freeze both phones; radio off shows the reason and retries; a player who leaves on purpose gets "the duel ended" instead of a reconnect
+- [x] 7e. Simulated lossy transport tests (30-40% loss, duplicates, reordering, a 6 s outage, app restart); "דווח על בעיה" copies the connection log (lobby + overlays); full test run green. Group battles keep their own protocol (unchanged)
 
 ## Part 8 – Guide
 - [ ] 8a. Guide screen with topics + search, from Settings and main menu

@@ -31,7 +31,8 @@ sealed class LinkState {
     object Discovering : LinkState()
     data class Authenticating(val endpointId: String, val peerName: String, val digits: String, val accepted: Boolean) : LinkState()
     data class Connected(val endpointId: String, val peerName: String) : LinkState()
-    data class Disconnected(val peerName: String) : LinkState()
+    /** [left]: the other player exited on purpose (no point reconnecting). */
+    data class Disconnected(val peerName: String, val left: Boolean = false) : LinkState()
     data class Failed(val message: String) : LinkState()
 }
 
@@ -60,6 +61,19 @@ class NearbyDuel(context: Context) {
     @Volatile var hostArena = 0
     private val _rttMs = MutableStateFlow(-1)
     val rttMs: StateFlow<Int> = _rttMs
+    /** While an automatic reconnect runs: when it gives up ([now] ms); 0 when none runs. */
+    private val _reconnectUntil = MutableStateFlow(0L)
+    val reconnectUntil: StateFlow<Long> = _reconnectUntil
+    /** Increments when a dropped duel is back on (the duel goes on where it was, it does not restart). */
+    private val _resumes = MutableStateFlow(0)
+    val resumes: StateFlow<Int> = _resumes
+    /** Set by the duel screen while a duel runs: a drop then reconnects by itself and the duel resumes. */
+    @Volatile var inDuel = false
+    /** True from a drop in a duel until the link is back: the next hello resumes instead of starting over. */
+    private var resumeDuel = false
+    private var lastHeard = 0L
+    private var snapSeq = 0
+    private var lastSnapSeq = -1
 
     var isHost = false
         private set
@@ -83,9 +97,33 @@ class NearbyDuel(context: Context) {
     private var clockOffset = 0L
     private val samples = ArrayDeque<Pair<Long, Long>>() // (rtt, offset)
 
+    /** The reliable ordered channel for game messages (one per lobby session; it survives reconnects). */
+    private var rel: ReliableLink? = null
+    /** Whether the peer's version speaks [ReliableLink] (protocol 7+); older peers get plain messages. */
+    private val peerReliable: Boolean get() = (_peer.value?.version ?: 0) >= 7
+
+    private val relTask = object : Runnable {
+        override fun run() {
+            rel?.tick()
+            if (_state.value is LinkState.Connected) main.postDelayed(this, 80)
+        }
+    }
+
+    private fun newLink() {
+        rel = ReliableLink(sendRaw = ::sendRaw, deliver = { b -> NetMsg.decode(b)?.let { handle(it) } }, clock = ::now)
+            .also { NetLog.log("rel", "new link epoch=${it.epoch}") }
+    }
+
     private val pingTask = object : Runnable {
         override fun run() {
             if (_state.value is LinkState.Connected) {
+                if (now() - lastHeard > HEARTBEAT_TIMEOUT_MS) {
+                    // Nearby can take a long time to notice a dead link: hang up and reconnect now.
+                    NetLog.log("link", "heartbeat timeout (${now() - lastHeard} ms silent)")
+                    endpointId?.let { runCatching { client.disconnectFromEndpoint(it) } }
+                    lost()
+                    return
+                }
                 send(NetMsg.Ping(now()))
                 main.postDelayed(this, 1000)
             }
@@ -93,6 +131,11 @@ class NearbyDuel(context: Context) {
     }
 
     fun now(): Long = SystemClock.elapsedRealtime()
+
+    private fun setState(s: LinkState) {
+        if (s != _state.value) NetLog.log("state", s.toString())
+        _state.value = s
+    }
 
     /** Seconds since the remote peer cast at [remoteTime] (its own clock). */
     fun elapsedSince(remoteTime: Long): Float {
@@ -109,6 +152,8 @@ class NearbyDuel(context: Context) {
 
     fun host(hello: NetMsg.Hello) {
         stop()
+        NetLog.log("lobby", "host protocol=$PROTOCOL_VERSION build=${hello.appVersion}")
+        newLink()
         isHost = true
         myName = hello.name
         myHello = hello
@@ -117,6 +162,8 @@ class NearbyDuel(context: Context) {
 
     fun join(hello: NetMsg.Hello) {
         stop()
+        NetLog.log("lobby", "join protocol=$PROTOCOL_VERSION build=${hello.appVersion}")
+        newLink()
         isHost = false
         myName = hello.name
         myHello = hello
@@ -125,41 +172,82 @@ class NearbyDuel(context: Context) {
 
     private fun startAdvertising() {
         val options = AdvertisingOptions.Builder().setStrategy(STRATEGY).build()
-        _state.value = LinkState.Advertising
+        setState(LinkState.Advertising)
         client.startAdvertising(myName, SERVICE_ID, lifecycle, options)
-            .addOnFailureListener { e -> _state.value = LinkState.Failed(describe(e)) }
+            .addOnFailureListener { e -> setState(LinkState.Failed(describe(e))) }
     }
 
     private fun startDiscovery() {
         _endpoints.value = emptyList()
         val options = DiscoveryOptions.Builder().setStrategy(STRATEGY).build()
-        _state.value = LinkState.Discovering
+        setState(LinkState.Discovering)
         client.startDiscovery(SERVICE_ID, discovery, options)
-            .addOnFailureListener { e -> _state.value = LinkState.Failed(describe(e)) }
+            .addOnFailureListener { e -> setState(LinkState.Failed(describe(e))) }
     }
 
     fun connectTo(endpoint: Endpoint) {
         client.requestConnection(myName, endpoint.id, lifecycle)
             .addOnFailureListener { e ->
-                if (_state.value !is LinkState.Connected) _state.value = LinkState.Failed(describe(e))
+                if (_state.value !is LinkState.Connected) setState(LinkState.Failed(describe(e)))
             }
     }
 
     fun acceptAuth() {
         val s = _state.value as? LinkState.Authenticating ?: return
         client.acceptConnection(s.endpointId, payloads)
-        _state.value = s.copy(accepted = true)
+        setState(s.copy(accepted = true))
     }
 
     fun rejectAuth() {
         val s = _state.value as? LinkState.Authenticating ?: return
         client.rejectConnection(s.endpointId)
-        if (isHost) _state.value = LinkState.Advertising else startDiscovery()
+        if (isHost) setState(LinkState.Advertising) else startDiscovery()
+    }
+
+    /** The link dropped (not a goodbye): in a duel, try to get it back for [RECONNECT_WINDOW_MS]. */
+    private fun lost() {
+        endpointId = null
+        main.removeCallbacks(pingTask)
+        main.removeCallbacks(relTask)
+        setState(LinkState.Disconnected(lastPeerName ?: ""))
+        if (inDuel && lastPeerName != null) autoReconnect()
+    }
+
+    /** Reconnects by itself, retrying every few seconds, and gives up after [RECONNECT_WINDOW_MS]. */
+    fun autoReconnect() {
+        if (lastPeerName == null) return
+        resumeDuel = inDuel
+        _reconnectUntil.value = now() + RECONNECT_WINDOW_MS
+        NetLog.log("link", "auto reconnect for ${RECONNECT_WINDOW_MS / 1000} s")
+        reconnect()
+        main.removeCallbacks(retryTask)
+        main.postDelayed(retryTask, RETRY_MS)
+    }
+
+    private val retryTask = object : Runnable {
+        override fun run() {
+            val until = _reconnectUntil.value
+            if (until == 0L) return
+            val st = _state.value
+            if (st is LinkState.Connected) return
+            if (now() >= until) {
+                NetLog.log("link", "auto reconnect gave up")
+                _reconnectUntil.value = 0L
+                runCatching { client.stopAdvertising(); client.stopDiscovery() }
+                reconnecting = false
+                setState(LinkState.Disconnected(lastPeerName ?: ""))
+                return
+            }
+            // A failure (radio off, busy): start the search afresh; a search or handshake in progress is left alone.
+            if (st is LinkState.Failed || st is LinkState.Disconnected) reconnect()
+            main.postDelayed(this, RETRY_MS)
+        }
     }
 
     /** Try to get the same two wizards back together after a drop. */
     fun reconnect() {
         val peerName = lastPeerName ?: return
+        NetLog.log("link", "reconnect as ${if (isHost) "host" else "guest"}")
         reconnecting = true
         client.stopAllEndpoints()
         client.stopAdvertising()
@@ -171,6 +259,12 @@ class NearbyDuel(context: Context) {
 
     fun stop() {
         main.removeCallbacks(pingTask)
+        main.removeCallbacks(relTask)
+        main.removeCallbacks(retryTask)
+        _reconnectUntil.value = 0L
+        resumeDuel = false
+        inDuel = false
+        lastSnapSeq = -1
         try {
             if (_state.value is LinkState.Connected) send(NetMsg.Leave)
             client.stopAdvertising()
@@ -186,15 +280,33 @@ class NearbyDuel(context: Context) {
         _rttMs.value = -1
         _arena.value = -1
         samples.clear()
-        _state.value = LinkState.Idle
+        setState(LinkState.Idle)
     }
 
+    /**
+     * Game messages go through the reliable channel (numbered, acked, resent, in order); the handshake,
+     * clock pings and the goodbye travel plain, as do all messages to a peer on an older version.
+     */
     fun send(msg: NetMsg) {
+        val link = rel
+        val plain = msg is NetMsg.Hello || msg is NetMsg.Ping || msg is NetMsg.Pong || msg is NetMsg.Leave
+        if (link != null && !plain && peerReliable) link.send(msg.encode()) else sendRaw(msg.encode())
+    }
+
+    private fun sendRaw(bytes: ByteArray) {
         val id = endpointId ?: return
         try {
-            client.sendPayload(id, Payload.fromBytes(msg.encode()))
-        } catch (_: Throwable) {
+            client.sendPayload(id, Payload.fromBytes(bytes))
+        } catch (t: Throwable) {
+            NetLog.log("error", "send: ${t.javaClass.simpleName}")
         }
+    }
+
+    /** Host only: the snapshot travels plain (a lost one is replaced by the next half a second later). */
+    fun sendSnapshot(over: Boolean, hostWon: Boolean, hostHp: Float, guestHp: Float, hostMana: Float, guestMana: Float) {
+        if (!isHost || !peerReliable) return
+        val phase = if (over) NetMsg.SNAP_OVER else NetMsg.SNAP_FIGHT
+        sendRaw(NetMsg.Snapshot(_starts.value, ++snapSeq, phase, hostWon, hostHp, guestHp, hostMana, guestMana).encode())
     }
 
     /** Host only: start (or restart) the duel on both phones. */
@@ -227,10 +339,10 @@ class NearbyDuel(context: Context) {
             if (reconnecting && info.endpointName == lastPeerName) {
                 // Same opponent coming back: no need to confirm the code again.
                 client.acceptConnection(id, payloads)
-                _state.value = LinkState.Authenticating(id, info.endpointName, info.authenticationDigits, accepted = true)
+                setState(LinkState.Authenticating(id, info.endpointName, info.authenticationDigits, accepted = true))
                 return
             }
-            _state.value = LinkState.Authenticating(id, info.endpointName, info.authenticationDigits, accepted = false)
+            setState(LinkState.Authenticating(id, info.endpointName, info.authenticationDigits, accepted = false))
         }
 
         override fun onConnectionResult(id: String, result: ConnectionResolution) {
@@ -239,14 +351,20 @@ class NearbyDuel(context: Context) {
                 endpointId = id
                 lastPeerName = name
                 reconnecting = false
+                lastHeard = now()
+                main.removeCallbacks(retryTask)
+                _reconnectUntil.value = 0L
                 client.stopAdvertising()
                 client.stopDiscovery()
-                _state.value = LinkState.Connected(id, name)
+                setState(LinkState.Connected(id, name))
                 sentHello = true
                 myHello?.let { send(it) }
                 main.removeCallbacks(pingTask)
                 main.post(pingTask)
+                main.removeCallbacks(relTask)
+                main.post(relTask)
             } else {
+                NetLog.log("link", "connection result ${result.status.statusCode}")
                 // Rejected or failed: go back to looking.
                 if (isHost) startAdvertising() else startDiscovery()
             }
@@ -254,38 +372,63 @@ class NearbyDuel(context: Context) {
 
         override fun onDisconnected(id: String) {
             if (id != endpointId) return
-            endpointId = null
-            main.removeCallbacks(pingTask)
-            _state.value = LinkState.Disconnected(lastPeerName ?: "")
+            NetLog.log("link", "disconnected")
+            lost()
         }
     }
 
     private val payloads = object : PayloadCallback() {
         override fun onPayloadReceived(id: String, payload: Payload) {
             if (payload.type != Payload.Type.BYTES) return
-            val msg = NetMsg.decode(payload.asBytes() ?: return) ?: return
-            when (msg) {
-                is NetMsg.Ping -> send(NetMsg.Pong(msg.t0, now()))
-                is NetMsg.Pong -> onPong(msg)
-                is NetMsg.Hello -> {
-                    _peer.value = msg
-                    if (!sentHello) { sentHello = true; myHello?.let { send(it) } }
-                    // Host starts the duel as soon as both sides know each other.
-                    if (isHost) main.postDelayed({ if (_state.value is LinkState.Connected) startDuel() }, 600)
-                }
-                is NetMsg.Start -> _starts.value = _starts.value + 1
-                is NetMsg.ArenaPick -> _arena.value = msg.arena
-                is NetMsg.Leave -> {
-                    endpointId = null
-                    main.removeCallbacks(pingTask)
-                    _state.value = LinkState.Disconnected(lastPeerName ?: "")
-                    listener?.invoke(msg)
-                }
-                else -> listener?.invoke(msg)
-            }
+            val bytes = payload.asBytes() ?: return
+            lastHeard = now()
+            if (rel?.receive(bytes) == true) return
+            handle(NetMsg.decode(bytes) ?: return)
         }
 
         override fun onPayloadTransferUpdate(id: String, update: PayloadTransferUpdate) = Unit
+    }
+
+    private fun handle(msg: NetMsg) {
+        when (msg) {
+            is NetMsg.Ping -> send(NetMsg.Pong(msg.t0, now()))
+            is NetMsg.Pong -> onPong(msg)
+            is NetMsg.Hello -> {
+                NetLog.log("hello", "peer protocol=${msg.version} build=${msg.appVersion} fair=${msg.fairPlay}")
+                _peer.value = msg
+                if (!sentHello) { sentHello = true; myHello?.let { send(it) } }
+                // After a reconnect: whatever the other phone missed goes again now.
+                rel?.resendAll()
+                if (resumeDuel && peerReliable) {
+                    // Back after a drop in a duel: carry on where it was.
+                    resumeDuel = false
+                    NetLog.log("link", "duel resumed")
+                    _resumes.value = _resumes.value + 1
+                } else if (isHost) {
+                    // Host starts the duel as soon as both sides know each other.
+                    main.postDelayed({ if (_state.value is LinkState.Connected) startDuel() }, 600)
+                }
+            }
+            is NetMsg.Start -> { lastSnapSeq = -1; _starts.value = _starts.value + 1 }
+            is NetMsg.Snapshot -> {
+                // Only the newest snapshot of the running round counts.
+                if (msg.round != _starts.value || msg.seq <= lastSnapSeq) return
+                lastSnapSeq = msg.seq
+                listener?.invoke(msg)
+            }
+            is NetMsg.ArenaPick -> _arena.value = msg.arena
+            is NetMsg.Leave -> {
+                NetLog.log("link", "peer left")
+                endpointId = null
+                main.removeCallbacks(pingTask)
+                main.removeCallbacks(retryTask)
+                _reconnectUntil.value = 0L
+                resumeDuel = false
+                setState(LinkState.Disconnected(lastPeerName ?: "", left = true))
+                listener?.invoke(msg)
+            }
+            else -> listener?.invoke(msg)
+        }
     }
 
     private fun onPong(p: NetMsg.Pong) {
@@ -302,6 +445,7 @@ class NearbyDuel(context: Context) {
 
     private fun describe(e: Exception): String {
         val code = (e as? com.google.android.gms.common.api.ApiException)?.statusCode
+        NetLog.log("error", "${e.javaClass.simpleName} code=$code ${e.message ?: ""}")
         return when (code) {
             ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING, ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING ->
                 tr(R.string.nearbyduel_already_searching_try_again_in_a_mom)
@@ -318,6 +462,9 @@ class NearbyDuel(context: Context) {
     companion object {
         const val SERVICE_ID = "com.spellcast.duel.arena"
         val STRATEGY: Strategy = Strategy.P2P_POINT_TO_POINT
-        const val PROTOCOL_VERSION = 6
+        const val PROTOCOL_VERSION = 7
+        const val HEARTBEAT_TIMEOUT_MS = 5000L
+        const val RECONNECT_WINDOW_MS = 15_000L
+        const val RETRY_MS = 4000L
     }
 }

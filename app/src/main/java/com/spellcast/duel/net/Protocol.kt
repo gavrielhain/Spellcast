@@ -17,6 +17,8 @@ sealed class NetMsg {
         val upgrades: String = "",
         /** The sender's "fair duel" choice: [FAIR_UNKNOWN] (an older version), [FAIR_ON] or [FAIR_OFF]. The host's counts. */
         val fairPlay: Int = FAIR_UNKNOWN,
+        /** The sender's app build number (versionCode); 0 = an older version that did not send it. */
+        val appVersion: Int = 0,
     ) : NetMsg()
     /** Host -> guest: start (or restart) a duel; both run a countdown. */
     object Start : NetMsg()
@@ -34,6 +36,17 @@ sealed class NetMsg {
     object Leave : NetMsg()
     /** Host -> guest: the arena of the coming duel (Arena.ordinal). Older versions ignore it. */
     data class ArenaPick(val arena: Int) : NetMsg()
+    /**
+     * Host -> guest, about twice a second (plain, the newest wins): the authoritative state the guest
+     * corrects itself to. [round] counts duel starts, so a snapshot from the previous round is ignored.
+     * [phase]: [SNAP_COUNTDOWN], [SNAP_FIGHT] or [SNAP_OVER] (then [hostWon] says who won).
+     */
+    data class Snapshot(
+        val round: Int, val seq: Int, val phase: Int, val hostWon: Boolean,
+        val hostHp: Float, val guestHp: Float, val hostMana: Float, val guestMana: Float,
+    ) : NetMsg()
+    /** Guest -> host: send a [Snapshot] now (after a reconnect). */
+    object SnapshotReq : NetMsg()
 
     fun encode(): ByteArray {
         val bos = ByteArrayOutputStream(32)
@@ -44,6 +57,7 @@ sealed class NetMsg {
                 o.writeByte(hat); o.writeByte(robeStyle); o.writeByte(staff)
                 o.writeUTF(colors)
                 o.writeUTF(upgrades); o.writeByte(fairPlay)
+                o.writeInt(appVersion)
             }
             is Start -> o.writeByte(T_START)
             is Cast -> { o.writeByte(T_CAST); o.writeInt(projId); o.writeByte(spellId); o.writeByte(partnerId); o.writeLong(castTime); o.writeShort(comboCode) }
@@ -56,6 +70,11 @@ sealed class NetMsg {
             is Pause -> { o.writeByte(T_PAUSE); o.writeBoolean(paused) }
             is Leave -> o.writeByte(T_LEAVE)
             is ArenaPick -> { o.writeByte(T_ARENA); o.writeByte(arena) }
+            is Snapshot -> {
+                o.writeByte(T_SNAPSHOT); o.writeInt(round); o.writeInt(seq); o.writeByte(phase); o.writeBoolean(hostWon)
+                o.writeFloat(hostHp); o.writeFloat(guestHp); o.writeFloat(hostMana); o.writeFloat(guestMana)
+            }
+            is SnapshotReq -> o.writeByte(T_SNAPSHOT_REQ)
         }
         o.flush()
         return bos.toByteArray()
@@ -85,6 +104,11 @@ sealed class NetMsg {
         private const val T_PAUSE = 10
         private const val T_LEAVE = 11
         private const val T_ARENA = 12
+        private const val T_SNAPSHOT = 13
+        private const val T_SNAPSHOT_REQ = 14
+        const val SNAP_COUNTDOWN = 0
+        const val SNAP_FIGHT = 1
+        const val SNAP_OVER = 2
 
         fun decode(bytes: ByteArray): NetMsg? = try {
             val i = DataInputStream(ByteArrayInputStream(bytes))
@@ -95,7 +119,8 @@ sealed class NetMsg {
                     val g = if (i.available() >= 3) h.copy(hat = i.readUnsignedByte(), robeStyle = i.readUnsignedByte(), staff = i.readUnsignedByte()) else h
                     val c = if (i.available() >= 2) g.copy(colors = i.readUTF()) else g
                     // Older versions send no upgrades and no fair duel choice.
-                    if (i.available() >= 3) c.copy(upgrades = i.readUTF(), fairPlay = i.readUnsignedByte()) else c
+                    val u = if (i.available() >= 3) c.copy(upgrades = i.readUTF(), fairPlay = i.readUnsignedByte()) else c
+                    if (i.available() >= 4) u.copy(appVersion = i.readInt()) else u
                 }
                 T_START -> Start
                 T_CAST -> Cast(i.readInt(), i.readUnsignedByte(), i.readUnsignedByte(), i.readLong(), i.readUnsignedShort())
@@ -108,6 +133,11 @@ sealed class NetMsg {
                 T_PAUSE -> Pause(i.readBoolean())
                 T_LEAVE -> Leave
                 T_ARENA -> ArenaPick(i.readUnsignedByte())
+                T_SNAPSHOT -> Snapshot(
+                    i.readInt(), i.readInt(), i.readUnsignedByte(), i.readBoolean(),
+                    i.readFloat(), i.readFloat(), i.readFloat(), i.readFloat(),
+                )
+                T_SNAPSHOT_REQ -> SnapshotReq
                 else -> null
             }
         } catch (_: Throwable) {
