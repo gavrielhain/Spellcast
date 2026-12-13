@@ -154,7 +154,16 @@ fun AppRoot() {
           Box(Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = nav.current,
-                transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(250)) },
+                transitionSpec = {
+                    // Between menus the new screen also grows in slightly (a soft "zoom" into it); screens with
+                    // a camera or a game surface only fade, since scaling a live surface can stutter.
+                    if (initialState.isMenu() && targetState.isMenu()) {
+                        (fadeIn(tween(320)) + androidx.compose.animation.scaleIn(tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.96f)) togetherWith
+                            (fadeOut(tween(220)) + androidx.compose.animation.scaleOut(tween(220), targetScale = 1.02f))
+                    } else {
+                        fadeIn(tween(350)) togetherWith fadeOut(tween(250))
+                    }
+                },
                 label = "nav",
             ) { screen ->
                 when (screen) {

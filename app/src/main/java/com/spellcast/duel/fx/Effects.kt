@@ -233,20 +233,27 @@ class ScreenFx {
         if (zoom != 1f) canvas.scale(zoom, zoom, zoomX, zoomY)
     }
 
-    private val bloomPaint = FxAssets.additive()
+    private val bloomPaint = FxAssets.additive().apply { isDither = true }
 
-    /** Draws the [bloom] glow over a [w] x [h] screen. */
+    /**
+     * Draws the [bloom] glow over a [w] x [h] screen in three passes, like a real bloom: a wide,
+     * faint color haze, a mid glow and a small white-hot core. Together they fall off smoothly.
+     */
     fun drawBloom(canvas: Canvas, w: Float, h: Float) {
         if (bloom <= 0f) return
         val a = bloom.coerceAtMost(1f)
         val r = maxOf(w, h) * (0.45f + (1f - a) * 0.4f)
-        bloomPaint.shader = android.graphics.RadialGradient(
-            bloomX, bloomY, r,
-            intArrayOf(ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), a * 0.55f), ParticleSystem.withAlpha(bloomColor, a * 0.5f), 0),
-            floatArrayOf(0f, 0.35f, 1f), android.graphics.Shader.TileMode.CLAMP,
-        )
-        canvas.drawRect(0f, 0f, w, h, bloomPaint)
+        bloomPass(canvas, w, h, r * 1.25f, ParticleSystem.withAlpha(bloomColor, a * 0.22f), ParticleSystem.withAlpha(bloomColor, a * 0.12f))
+        bloomPass(canvas, w, h, r * 0.6f, ParticleSystem.withAlpha(bloomColor, a * 0.4f), ParticleSystem.withAlpha(bloomColor, a * 0.18f))
+        bloomPass(canvas, w, h, r * 0.22f, ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), a * 0.5f), ParticleSystem.withAlpha(bloomColor, a * 0.25f))
         bloomPaint.shader = null
+    }
+
+    private fun bloomPass(canvas: Canvas, w: Float, h: Float, r: Float, center: Int, mid: Int) {
+        bloomPaint.shader = android.graphics.RadialGradient(
+            bloomX, bloomY, r, intArrayOf(center, mid, 0), floatArrayOf(0f, 0.4f, 1f), android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(maxOf(0f, bloomX - r), maxOf(0f, bloomY - r), minOf(w, bloomX + r), minOf(h, bloomY + r), bloomPaint)
     }
 
     fun drawFlash(canvas: Canvas, paint: Paint) {

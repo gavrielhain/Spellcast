@@ -59,7 +59,7 @@ class TrainingScene(
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
-    private val flashPaint = Paint()
+    private val flashPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val add = com.spellcast.duel.fx.FxAssets.additive()
 
     var target: Spell = Spell.FIREBALL

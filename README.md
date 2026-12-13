@@ -129,6 +129,23 @@
   הניצוצות, הזוהר והפגיעה. אפקטים מיוחדים: קשת 🌈 (7 ימים ברצף באתגר היומי), צל (ניצחון על אדון הצללים) וזהב ✨ (ניצחון על הריק).
   גם היריב רואה את הצבעים שלך.
 
+## מה חדש בעדכון הגדול
+- **חנות הקסמים** 💎: קרבות מרוויחים נקודות קסם, ובחנות משדרגים כל לחש עד רמה 3 (יותר נזק, פחות מאנה, טעינה קצרה).
+  בדו־קרב בין חברים **"משחק הוגן"** (פועל כברירת מחדל, המארח מחליט) משאיר את השדרוגים בחוץ.
+- **מגה בוסים** 💀: אחרי הבוס האחרון של פרק נפתח "שער הענק" – בוס רשות ענק עם כמה שלבים והרבה יכולות.
+- **יכולות לכל בוס**: לכל בוס יכולות עם שם (מפולת סלעים, כדור שלג ענק...) ואזהרה עם השם רגע לפני הפגיעה. הבסטיארי מסביר כל אחת.
+- **אפקט לכל שילוב**: לכל אחד מ־325 הצמדים מראה משלו (צורה, תנועה, צבעים), צליל ורטט משלו, ורגעי שיא עם הילוך איטי וזוהר.
+- **שפה**: בהגדרות בוחרים **עברית** או **English**. כל המשחק מתורגם, והמסכים מתהפכים לכיוון הנכון (ימין־לשמאל / שמאל־לימין).
+- **דו־קרב מקומי אמין**: הודעות ממוספרות עם אישור ושליחה חוזרת, "תמונת מצב" מהמארח פעמיים בשנייה,
+  וחיבור מחדש **אוטומטי** במשך 15 שניות עם ספירה לאחור – והקרב **ממשיך מאיפה שעצר** (לא מתחיל מחדש).
+  יציאה לרקע / כיבוי מסך / שיחה מקפיאים את הקרב בשני הטלפונים. גרסאות שונות? המשחק אומר **איזה** טלפון צריך עדכון.
+  **"🐞 דווח על בעיה"** מעתיק יומן חיבור שאפשר להדביק בהודעה.
+- **מדריך** 📘 (בתפריט הראשי ובהגדרות): 20 נושאים עם חיפוש, איור מונפש וכפתור **"נסה עכשיו"**, ודף לכל לחש עם הדגמה מונפשת של הצורה.
+  כפתור **"?"** בראש המסכים הראשיים פותח את הנושא המתאים.
+- **גרפיקה**: אותו מראה, חד יותר – רקע ברזולוציה מלאה באיכות גבוהה, זוהר רך יותר, בלום בשלוש שכבות, צל רך מתחת לקוסמים,
+  ולחשים **שמאירים את הזירה** בזמן שהם עפים. אם הטלפון לא עומד בקצב, האיכות יורדת לבד לאותו קרב כדי לשמור על משחק חלק.
+  השוואה: `docs/graphics_before_after.png`.
+
 ## איך מורידים ומתקינים (מהטלפון)
 1. פתח בדפדפן בטלפון את דף ה־Releases של הפרויקט:
    `https://github.com/gavrielhain/Spellcast/releases/tag/latest`
@@ -160,7 +177,7 @@
 
 חשוב: שני הטלפונים צריכים את אותה גרסה של המשחק (אם לא – תופיע הודעה לעדכן).
 
-טיפים: החזיקו את הטלפונים במרחק של עד כמה מטרים, עם בלוטות' ו־Wi‑Fi דלוקים (לא צריך חיבור לרשת). אם החיבור נופל – יופיע כפתור **"התחבר מחדש"**.
+טיפים: החזיקו את הטלפונים במרחק של עד כמה מטרים, עם בלוטות' ו־Wi‑Fi דלוקים (לא צריך חיבור לרשת). אם החיבור נופל – הטלפונים מתחברים מחדש לבד (עד 15 שניות) והקרב ממשיך; אם זה לא הצליח – יופיע כפתור **"התחבר מחדש"**.
 
 ## קרב קבוצתי (3–4 טלפונים) וצפייה
 1. בכל הטלפונים: **קרב קבוצתי** (ואישור הרשאות, כמו בדו־קרב).
@@ -197,3 +214,43 @@
   `<!-- spellcast-version-code: N -->` ושורה גלויה `versionCode: N`. אם שתיהן חסרות (Releases ישנים) – "build N" מהכותרת.
 - הקובץ יורד ל־`cache/updates`, נבדק עם `PackageManager.getPackageArchiveInfo` (שם חבילה, versionCode גדול יותר, גודל, וחתימה כשאפשר),
   ונפתח במתקין המערכת דרך `FileProvider` עם ההרשאה `REQUEST_INSTALL_PACKAGES`.
+
+---
+
+## English
+
+**Spellcast** is an Android wizard-duel game: you cast spells by **drawing magic symbols in the air** in front of the front camera (or on the screen with a finger).
+Two phones can duel in real time **without internet** (Google Nearby Connections: Bluetooth + Wi-Fi Direct), and up to **4 wizards** can fight a group battle, with spectators.
+The game is in Hebrew by default; choose **English** in Settings → Language.
+
+### What's in the game
+- **26 spells**, each with its own shape, element, role, sound and vibration. You take a loadout of 7 into battle.
+- **Combos**: any two different spells cast in a row make a named combo – all 325 pairs, each with its own effect, sound and vibration;
+  three different spells within 2.5 s can make a secret **legendary** combo. **Dual casting**: one shape with each hand at once.
+- **The Wizard's Journey**: chapters of bosses, each boss with named abilities and a warning before they strike, stars, easy mode,
+  hard mode, boss rush, a bestiary, and optional multi-phase **mega bosses** behind each chapter's Giant's Gate.
+- **Survival**, **daily challenge** with streaks, **fight vs. computer** (3 levels), **local duel** (2 phones) and **group battle** (up to 4 + spectators).
+- **Magic Shop**: spend magic points to upgrade spells (up to level 3). "Fair play" (on by default, the host decides) keeps upgrades out of duels between friends.
+- **Wardrobe** (hats, robes, staffs) and a color for every spell. Five hand-drawn arenas.
+- **Guide** (main menu and Settings): 20 topics with search, animated pictures and "Try now", a page per spell with an animated shape demo, and "?" buttons on the main screens.
+
+### Local duel
+1. Install the game on both phones (same version).
+2. On both: **Local duel**, allow the permissions. One phone taps **Open an arena**, the other **Join an arena** and picks it.
+3. Check that the 4-digit code matches on both screens and confirm. The duel starts.
+
+If the connection drops, the duel freezes and the phones reconnect by themselves for up to 15 seconds; the duel then goes on where it stopped.
+Going to the background (home button, screen off, a call) pauses the duel on both phones. If the versions differ, the game says which phone needs the update.
+**Report a problem** copies a connection log to the clipboard (nothing is sent anywhere).
+
+### Install and update
+Download **Spellcast.apk** from the "latest" release on GitHub and install it. The app checks for updates by itself and can download and install a new version;
+a new version installs over the old one and keeps your progress (all builds are signed with the same key).
+
+### Build (technical)
+- Kotlin + Jetpack Compose, single `app` module, Gradle Kotlin DSL with a version catalog; all graphics and sounds are generated in code.
+- GitHub Actions (`.github/workflows/build.yml`) downloads the MediaPipe hand model, runs `assembleRelease` and publishes the "latest" release.
+- Text lives in `res/values/strings.xml` (English) and `res/values-iw/strings.xml` (Hebrew); `tools/l10n.py` moves string literals into resources.
+- Local duel networking: `net/NearbyDuel.kt` (link, heartbeats, auto-reconnect), `net/ReliableLink.kt` (sequence numbers, acks, resends, in-order delivery),
+  `net/Protocol.kt` (messages, host snapshots), `net/NetLog.kt` (the log behind "Report a problem").
+- Tests: `gradle testDebugUnitTest` (Robolectric; snapshots go to `app/build/snapshots`), including lossy-network tests, boss balance simulations and English/Hebrew UI snapshots.

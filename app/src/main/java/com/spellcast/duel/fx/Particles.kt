@@ -14,17 +14,31 @@ import kotlin.random.Random
 
 /** Shared paints and pre-rendered sprites. */
 object FxAssets {
-    /** Soft white radial glow as an ALPHA_8 mask: drawing it tints it with the paint color. */
-    val glow: Bitmap by lazy { radialMask(64, floatArrayOf(0f, 0.25f, 0.6f, 1f), intArrayOf(255, 170, 45, 0)) }
+    /**
+     * Soft white radial glow as an ALPHA_8 mask: drawing it tints it with the paint color.
+     * 128 px with a Gaussian-like falloff, so big glows stay smooth (no rings, no visible pixels).
+     */
+    val glow: Bitmap by lazy { softMask(128, 255f, 4.5f) }
 
     /** A softer, wider puff used for smoke. */
-    val puff: Bitmap by lazy { radialMask(64, floatArrayOf(0f, 0.5f, 1f), intArrayOf(200, 90, 0)) }
+    val puff: Bitmap by lazy { softMask(128, 200f, 2.8f) }
+
+    /** alpha(r) = peak * exp(-k r²) * (1 - r⁴), r = 0..1 from the center: smooth to exactly 0 at the edge. */
+    private fun softMask(size: Int, peak: Float, k: Float): Bitmap {
+        val n = 12
+        val stops = FloatArray(n) { it / (n - 1f) }
+        val alphas = IntArray(n) { i ->
+            val r = stops[i]
+            (peak * kotlin.math.exp(-k * r * r) * (1f - r * r * r * r)).toInt().coerceIn(0, 255)
+        }
+        return radialMask(size, stops, alphas)
+    }
 
     private fun radialMask(size: Int, stops: FloatArray, alphas: IntArray): Bitmap {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val colors = IntArray(alphas.size) { (alphas[it] shl 24) or 0xFFFFFF }
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
         p.shader = RadialGradient(size / 2f, size / 2f, size / 2f, colors, stops, Shader.TileMode.CLAMP)
         c.drawCircle(size / 2f, size / 2f, size / 2f, p)
         val alpha = bmp.extractAlpha()

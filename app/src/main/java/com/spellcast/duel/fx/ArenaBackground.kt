@@ -64,7 +64,7 @@ class ArenaBackground {
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val add = FxAssets.additive()
     private val addLine = FxAssets.additive().apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-    private val bmp = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val bmp = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val path = Path()
     private val rect = RectF()
     private val src = Rect()
@@ -719,7 +719,8 @@ class ArenaBackground {
         w = width; h = height
         u = w / 400f
         dirty = false
-        res = when (quality) { GraphicsQuality.LOW -> 0.45f; GraphicsQuality.MEDIUM -> 0.6f; GraphicsQuality.HIGH -> 0.75f }
+        // HIGH renders the painted layers at the screen's full resolution (sharp edges, no blur when scaled).
+        res = when (quality) { GraphicsQuality.LOW -> 0.5f; GraphicsQuality.MEDIUM -> 0.7f; GraphicsQuality.HIGH -> 1f }
         farM = w * 0.05f
         midM = w * 0.1f
         far?.recycle(); mid?.recycle()

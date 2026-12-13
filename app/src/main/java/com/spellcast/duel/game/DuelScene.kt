@@ -83,6 +83,7 @@ class DuelScene(
     private val handPen = TwoHandPen(input)
     private val dualCaster = DualCaster()
     private var announcedDowngrade = false
+    private val governor = com.spellcast.duel.fx.QualityGovernor()
     internal var time = 0f
         private set
     internal var w = 1
@@ -99,7 +100,7 @@ class DuelScene(
         color = 0xFFFFFFFF.toInt()
     }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-    private val flashPaint = Paint()
+    private val flashPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private val pos = FloatArray(2)
 
@@ -327,6 +328,12 @@ class DuelScene(
             val tc = CastInput.touchColors(engine.me.glow)
             input.colors[0] = tc[0]; input.colors[1] = tc[1]
             if (input.anyHandVisible) handPen.reset()
+        }
+        // A phone that cannot keep up gets a lighter picture for the rest of this fight.
+        val q = governor.feed(dt, fpsProvider(), graphics)
+        if (q != graphics) {
+            graphics = q
+            fx.addText(w / 2f, h * 0.7f, tr(R.string.duelscene_graphics_lowered), 0xFFB8C4FF.toInt(), dp(14f), 2.2f, vy = -10f, pop = false)
         }
         casting.hand?.let { hand ->
             hand.renderFps = fpsProvider()
@@ -1301,7 +1308,7 @@ class DuelScene(
         }
     }
 
-    private val tintPaint = Paint()
+    private val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val tintMatrix = android.graphics.ColorMatrix()
     private var tintColor = 0
     private var tintCached: android.graphics.ColorMatrixColorFilter? = null
@@ -1513,6 +1520,8 @@ class DuelScene(
         canvas.save()
         screen.apply(canvas)
 
+        drawSpellLight(canvas)
+
         // Floor circles.
         if (survival == null) MagicCircle.draw(canvas, foeX, foeGroundY, dp(90f), dp(22f), engine.foe.glow, time, 0.8f)
         MagicCircle.draw(canvas, meX, meY + dp(10f), w * 0.42f, dp(46f), engine.me.glow, -time, 0.7f)
@@ -1687,6 +1696,38 @@ class DuelScene(
                     canvas.drawRect(px - dp(4f), py - dp(9f), px + dp(4f), py + dp(9f), add)
                 }
             }
+        }
+    }
+
+    private val lightPaint = FxAssets.additive()
+    private val lightRect = android.graphics.RectF()
+
+    /**
+     * Spells light up the arena they fly through: a wide, faint glow around each shot on the walls
+     * and a pool of its color on the floor underneath (not on low quality).
+     */
+    private fun drawSpellLight(canvas: Canvas) {
+        if (graphics == GraphicsQuality.LOW) return
+        val k = if (graphics == GraphicsQuality.HIGH) 1f else 0.7f
+        for (p in engine.projectiles) {
+            if (p.from == Side.FOE && p.concealed) continue
+            val vis = bossLayer?.shotAlpha(p) ?: 1f
+            if (vis < 0.1f) continue
+            projectilePos(p, pos)
+            val c = pal(p.from).color(p.spell)
+            val x = pos[0]; val y = pos[1]
+            // The shot is closer (bigger) near the player: its light reaches further there.
+            val near = ((y - foeY) / (meY - foeY).coerceAtLeast(1f)).coerceIn(0f, 1f)
+            val r = dp(120f + 90f * near)
+            lightPaint.color = ParticleSystem.withAlpha(c, 0.13f * vis * k)
+            lightRect.set(x - r, y - r, x + r, y + r)
+            canvas.drawBitmap(FxAssets.glow, null, lightRect, lightPaint)
+            // The floor pool: flattened, a little below the shot.
+            val fy = y + dp(30f + 40f * near)
+            val fw = r * 0.9f
+            lightPaint.color = ParticleSystem.withAlpha(c, 0.18f * vis * k)
+            lightRect.set(x - fw, fy - fw * 0.22f, x + fw, fy + fw * 0.22f)
+            canvas.drawBitmap(FxAssets.glow, null, lightRect, lightPaint)
         }
     }
 

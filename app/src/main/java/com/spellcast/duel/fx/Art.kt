@@ -65,6 +65,7 @@ class SkyBackground {
 object WizardArt {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val add = FxAssets.additive()
+    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val path = Path()
     private val rect = RectF()
 
@@ -73,7 +74,13 @@ object WizardArt {
         canvas: Canvas, cx: Float, cy0: Float, s: Float, robe: Int, glow: Int, time: Float, hitFlash: Float, casting: Float,
         gear: com.spellcast.duel.game.Gear = com.spellcast.duel.game.Gear.DEFAULT,
     ) {
-        val cy = cy0 + sin(time * 2.1f) * 4f * s
+        val bob = sin(time * 2.1f)
+        val cy = cy0 + bob * 4f * s
+        // A soft contact shadow on the floor: it shrinks a little as the wizard floats up.
+        shadow.color = ParticleSystem.withAlpha(0xFF000000.toInt(), 0.42f - bob * 0.06f)
+        val sw = (54f - bob * 4f) * s
+        rect.set(cx - sw, cy0 + 50f * s, cx + sw, cy0 + 64f * s)
+        canvas.drawBitmap(FxAssets.glow, null, rect, shadow)
         // Aura.
         glowSprite(canvas, cx, cy, 110f * s, glow, 0.16f + 0.08f * sin(time * 3f) + casting * 0.2f)
 
@@ -103,6 +110,9 @@ object WizardArt {
 
         GearArt.hat(canvas, gear.hat, cx, cy, s, robe, glow, time)
         GearArt.staff(canvas, gear.staff, cx, cy, s, glow, time, casting)
+
+        // Casting lights the robe from the front: the glow color creeps over the chest.
+        if (casting > 0f) glowSprite(canvas, cx, cy + 6f * s, 46f * s, glow, casting * 0.28f)
 
         if (hitFlash > 0f) glowSprite(canvas, cx, cy + 10f * s, 140f * s, 0xFFFFFFFF.toInt(), hitFlash * 0.8f)
     }

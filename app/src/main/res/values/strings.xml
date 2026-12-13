@@ -3121,4 +3121,5 @@
     <string name="guide_levels_body">"Every fight gives experience, and a win gives more. Levels unlock spells, arenas and items."</string>
     <string name="guide_settings_title">"Settings"</string>
     <string name="guide_settings_body">"In Settings: language (Hebrew or English), how to draw, precision, sound, music, vibration, graphics quality and updates."</string>
+    <string name="duelscene_graphics_lowered">"Graphics lowered to keep the fight smooth"</string>
 </resources>

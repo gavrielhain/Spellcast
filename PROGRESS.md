@@ -71,10 +71,10 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 - [x] 8c. Bestiary in the guide; "?" buttons on 15 main screens open the matching topic; tests + snapshots green
 
 ## Part 9 – Better graphics, same look
-- [ ] 9a. Before snapshots; full-resolution rendering + anti-aliasing
-- [ ] 9b. Multi-pass bloom, softer particles, more on high
-- [ ] 9c. Avatar polish, spell light on the arena, screen transitions
-- [ ] 9d. Auto-lower quality on FPS drops; after snapshots compared; CI green
+- [x] 9a. Before snapshots (`GraphicsSnapshotTest`, 3 moments × 3 qualities); the arena layers render at full resolution on high (0.75 → 1.0), anti-aliased / dithered paints
+- [x] 9b. Three-pass bloom (haze, glow, core); 128 px Gaussian glow and smoke sprites (softer, smoother particles)
+- [x] 9c. Soft contact shadow under wizards and a casting glow on the robe; spells light the walls and floor as they fly (medium/high); menus zoom in softly
+- [x] 9d. `QualityGovernor` lowers the quality one step for the fight when FPS stays under 42 for 4 s (never raises mid-fight); after snapshots compared (`docs/graphics_before_after.png`, same look); full test run + release build green
 
 ## Final
-- [ ] README (Hebrew + English), summary
+- [x] README (Hebrew + English), summary
