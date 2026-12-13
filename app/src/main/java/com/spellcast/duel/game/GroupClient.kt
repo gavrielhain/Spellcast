@@ -33,6 +33,12 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
         private set
     var members: List<GroupMember> = emptyList()
         private set
+    /** The host's "fair battle" choice. */
+    var fairPlay = true
+        private set
+    /** Whether spell upgrades count in this room (see [GroupMsg.Roster.upgradesCount]). */
+    var upgradesCount = false
+        private set
     var phase = Phase.LOBBY
         private set
     var round = 0
@@ -83,6 +89,8 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
                 mode = GroupMode.byId(msg.mode)
                 // Someone who dropped mid-battle stays listed (as disconnected) until it ends.
                 members = msg.members
+                fairPlay = msg.fairPlay
+                upgradesCount = msg.upgradesCount
                 // The host took everyone back to the room after the results.
                 if (msg.lobby && phase == Phase.OVER) phase = Phase.LOBBY
             }
@@ -257,7 +265,16 @@ class GroupBridge(val client: GroupClient) : DuelNet {
         client.touch()
     }
 
+    /** A member's upgrades, when they count in this room. */
+    private fun upgradesOf(id: Int): UpgradeSet =
+        if (client.upgradesCount) UpgradeSet.parse(client.member(id)?.upgrades) else UpgradeSet.NONE
+
+    /** The player's own upgrades (set by the screen); they count only when the room allows them. */
+    var myUpgrades: UpgradeSet = UpgradeSet.NONE
+
     fun onStart() {
+        engine.me.upgrades = if (client.upgradesCount) myUpgrades else UpgradeSet.NONE
+        engine.foe.upgrades = UpgradeSet.NONE
         engine.restart()
         engine.setIdBase(GroupIds.base(myId))
         supportTarget = null
@@ -292,6 +309,7 @@ class GroupBridge(val client: GroupClient) : DuelNet {
         val enemy = client.enemies(c.from, myId)
         when {
             c.target == myId && enemy && attacks -> {
+                engine.foe.upgrades = upgradesOf(c.from)
                 engine.remoteCast(c.projId, spell, partner, c.comboCode, ELAPSED)
                 lastAttacker = c.from
                 lastAttackedAt = client.time
@@ -299,7 +317,10 @@ class GroupBridge(val client: GroupClient) : DuelNet {
             c.target == myId && !enemy -> engine.grantSupport(spell, c.projId)
             // The wizard we aim at raised a defense: show it on the stand-in.
             !attacks && partner == null && c.from == attackTarget && spell in GroupRules.MIRRORED &&
-                (c.target == c.from || client.enemies(c.from, c.target)) -> engine.remoteCast(c.projId, spell, null, c.comboCode, 0f)
+                (c.target == c.from || client.enemies(c.from, c.target)) -> {
+                    engine.foe.upgrades = upgradesOf(c.from)
+                    engine.remoteCast(c.projId, spell, null, c.comboCode, 0f)
+                }
         }
     }
 

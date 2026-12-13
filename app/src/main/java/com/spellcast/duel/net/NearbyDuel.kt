@@ -63,6 +63,12 @@ class NearbyDuel(context: Context) {
         private set
     private var myName = ""
     private var myHello: NetMsg.Hello? = null
+    /** This phone's hello (the one sent to the peer). */
+    val localHello: NetMsg.Hello? get() = myHello
+
+    /** Whether spell upgrades count in this duel (see [NetMsg.upgradesCount]). */
+    val upgradesCount: Boolean
+        get() = if (isHost) NetMsg.upgradesCount(myHello, _peer.value) else NetMsg.upgradesCount(_peer.value, myHello)
     private var endpointId: String? = null
     private var lastPeerName: String? = null
     private var reconnecting = false

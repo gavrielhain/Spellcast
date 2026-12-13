@@ -429,7 +429,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
                 if (p != null) com.spellcast.duel.game.Gear.of(p.hat, p.robeStyle, p.staff) else com.spellcast.duel.game.Gear.DEFAULT,
                 com.spellcast.duel.game.SpellPalette.decode(p?.colors)),
             NearbyBridge(nearby),
-        )
+        ).also { applyNetUpgrades(it, nearby, profile) }
     }
     val arenaId by nearby.arena.collectAsState()
     val scene = remember {
@@ -447,6 +447,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
 
     // Peer identity may arrive (again) after a reconnect.
     LaunchedEffect(peer) {
+        applyNetUpgrades(engine, nearby, profile)
         peer?.let { p ->
             engine.foe.name = p.name
             engine.foe.robe = com.spellcast.duel.data.WizardColors.allRobes.getOrElse(p.robe) { engine.foe.robe }
@@ -560,4 +561,11 @@ private fun DisconnectOverlay(peerName: String, reconnecting: Boolean, onReconne
             MagicButton("חזרה לתפריט", color = Palette.violet, height = 52.dp, onClick = onExit)
         }
     }
+}
+
+/** Spell upgrades count in a local duel only when the host turned "fair duel" off (both phones agree on it). */
+private fun applyNetUpgrades(engine: DuelEngine, nearby: com.spellcast.duel.net.NearbyDuel, profile: Profile) {
+    val on = nearby.upgradesCount
+    engine.me.upgrades = if (on) profile.upgrades else com.spellcast.duel.game.UpgradeSet.NONE
+    engine.foe.upgrades = if (on) com.spellcast.duel.game.UpgradeSet.parse(nearby.peer.value?.upgrades) else com.spellcast.duel.game.UpgradeSet.NONE
 }

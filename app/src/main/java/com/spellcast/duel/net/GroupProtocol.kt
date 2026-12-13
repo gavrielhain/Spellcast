@@ -35,6 +35,10 @@ data class GroupMember(
     /** 0 or 1 in 2 vs 2 (ignored in free for all). */
     val team: Int = 0,
     val connected: Boolean = true,
+    /** Spell upgrades ([com.spellcast.duel.game.UpgradeSet.encode]); used only when the room isn't a fair battle. */
+    val upgrades: String = "",
+    /** False for an older version that doesn't know upgrades (the battle then stays fair). */
+    val knowsUpgrades: Boolean = true,
 ) {
     val fighter: Boolean get() = role != MemberRole.SPECTATOR
 
@@ -70,11 +74,20 @@ sealed class GroupMsg {
         val name: String, val robe: Int, val glow: Int, val level: Int,
         val hat: Int, val robeStyle: Int, val staff: Int, val colors: String,
         val spectator: Boolean, val version: Int,
+        /** Null from an older version. */
+        val upgrades: String? = "",
     ) : GroupMsg()
     /** Host -> guest: your member id (or -1: the room is full / the battle already started). */
     data class Welcome(val id: Int, val version: Int) : GroupMsg()
     /** Host -> all: the room ([lobby] = waiting for a battle to start, not mid-battle or on the results). */
-    data class Roster(val code: String, val mode: Int, val members: List<GroupMember>, val lobby: Boolean = true) : GroupMsg()
+    data class Roster(
+        val code: String, val mode: Int, val members: List<GroupMember>, val lobby: Boolean = true,
+        /** The host's "fair battle" choice (an older host sends none: fair). */
+        val fairPlay: Boolean = true,
+    ) : GroupMsg() {
+        /** Upgrades count only when the host allows them and every fighter's version applies them. */
+        val upgradesCount: Boolean get() = !fairPlay && members.filter { it.fighter }.all { it.knowsUpgrades }
+    }
     /** Host -> all: a battle starts (countdown on every phone). */
     data class Start(val arena: Int, val round: Int) : GroupMsg()
     /** A cast by [from] aimed at [target] (an enemy, a teammate for support, or [from] itself). Relayed to all. */
@@ -99,6 +112,7 @@ sealed class GroupMsg {
             is Join -> {
                 o.writeByte(T_JOIN); o.writeUTF(name); o.writeByte(robe); o.writeByte(glow); o.writeByte(level)
                 o.writeByte(hat); o.writeByte(robeStyle); o.writeByte(staff); o.writeUTF(colors); o.writeBoolean(spectator); o.writeShort(version)
+                o.writeUTF(upgrades ?: "")
             }
             is Welcome -> { o.writeByte(T_WELCOME); o.writeByte(id + 1); o.writeShort(version) }
             is Roster -> {
@@ -108,6 +122,9 @@ sealed class GroupMsg {
                     o.writeByte(m.hat); o.writeByte(m.robeStyle); o.writeByte(m.staff); o.writeUTF(m.colors)
                     o.writeByte(m.role.ordinal); o.writeByte(m.team); o.writeBoolean(m.connected)
                 }
+                // Trailing (older versions stop reading before it).
+                o.writeBoolean(fairPlay)
+                for (m in members) { o.writeUTF(m.upgrades); o.writeBoolean(m.knowsUpgrades) }
             }
             is Start -> { o.writeByte(T_START); o.writeByte(arena); o.writeShort(round) }
             is Cast -> { o.writeByte(T_CAST); o.writeByte(from); o.writeByte(target); o.writeInt(projId); o.writeByte(spellId); o.writeByte(partnerId); o.writeShort(comboCode) }
@@ -150,19 +167,29 @@ sealed class GroupMsg {
             val i = DataInputStream(ByteArrayInputStream(bytes))
             fun b() = i.readUnsignedByte()
             when (b()) {
-                T_JOIN -> Join(i.readUTF(), b(), b(), b(), b(), b(), b(), i.readUTF(), i.readBoolean(), i.readUnsignedShort())
+                T_JOIN -> Join(
+                    i.readUTF(), b(), b(), b(), b(), b(), b(), i.readUTF(), i.readBoolean(), i.readUnsignedShort(),
+                    if (i.available() >= 2) i.readUTF() else null,
+                )
                 T_WELCOME -> Welcome(b() - 1, i.readUnsignedShort())
                 T_ROSTER -> {
                     val code = i.readUTF()
                     val mode = b()
                     val lobby = i.readBoolean()
                     val n = b()
-                    Roster(code, mode, List(n) {
+                    val members = List(n) {
                         GroupMember(
                             b(), i.readUTF(), b(), b(), b(), b(), b(), b(), i.readUTF(),
                             MemberRole.entries.getOrElse(b()) { MemberRole.SPECTATOR }, b(), i.readBoolean(),
                         )
-                    }, lobby)
+                    }
+                    if (i.available() >= 1) {
+                        val fair = i.readBoolean()
+                        Roster(code, mode, members.map { it.copy(upgrades = i.readUTF(), knowsUpgrades = i.readBoolean()) }, lobby, fair)
+                    } else {
+                        // An older host: nobody's upgrades count.
+                        Roster(code, mode, members.map { it.copy(knowsUpgrades = false) }, lobby, fairPlay = true)
+                    }
                 }
                 T_START -> Start(b(), i.readUnsignedShort())
                 T_CAST -> Cast(b(), b(), i.readInt(), b(), b(), i.readUnsignedShort())

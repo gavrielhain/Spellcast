@@ -13,6 +13,10 @@ sealed class NetMsg {
         val hat: Int = 0, val robeStyle: Int = 0, val staff: Int = 0,
         /** The sender's spell colors ([com.spellcast.duel.game.SpellPalette.encode]). */
         val colors: String = "",
+        /** The sender's spell upgrades ([com.spellcast.duel.game.UpgradeSet.encode]). */
+        val upgrades: String = "",
+        /** The sender's "fair duel" choice: [FAIR_UNKNOWN] (an older version), [FAIR_ON] or [FAIR_OFF]. The host's counts. */
+        val fairPlay: Int = FAIR_UNKNOWN,
     ) : NetMsg()
     /** Host -> guest: start (or restart) a duel; both run a countdown. */
     object Start : NetMsg()
@@ -39,6 +43,7 @@ sealed class NetMsg {
                 o.writeByte(T_HELLO); o.writeUTF(name); o.writeByte(robe); o.writeByte(glow); o.writeByte(level); o.writeShort(version)
                 o.writeByte(hat); o.writeByte(robeStyle); o.writeByte(staff)
                 o.writeUTF(colors)
+                o.writeUTF(upgrades); o.writeByte(fairPlay)
             }
             is Start -> o.writeByte(T_START)
             is Cast -> { o.writeByte(T_CAST); o.writeInt(projId); o.writeByte(spellId); o.writeByte(partnerId); o.writeLong(castTime); o.writeShort(comboCode) }
@@ -58,6 +63,16 @@ sealed class NetMsg {
 
     companion object {
         const val NO_SPELL = 255
+        const val FAIR_UNKNOWN = 0
+        const val FAIR_ON = 1
+        const val FAIR_OFF = 2
+
+        /**
+         * Whether spell upgrades count in a duel: only when the host turned "fair duel" off and the
+         * guest's version knows about upgrades (an older phone would not apply them).
+         */
+        fun upgradesCount(host: Hello?, guest: Hello?): Boolean =
+            host?.fairPlay == FAIR_OFF && guest != null && guest.fairPlay != FAIR_UNKNOWN
         private const val T_HELLO = 1
         private const val T_START = 2
         private const val T_CAST = 3
@@ -78,7 +93,9 @@ sealed class NetMsg {
                     val h = Hello(i.readUTF(), i.readUnsignedByte(), i.readUnsignedByte(), i.readUnsignedByte(), i.readUnsignedShort())
                     // Older versions send no gear.
                     val g = if (i.available() >= 3) h.copy(hat = i.readUnsignedByte(), robeStyle = i.readUnsignedByte(), staff = i.readUnsignedByte()) else h
-                    if (i.available() >= 2) g.copy(colors = i.readUTF()) else g
+                    val c = if (i.available() >= 2) g.copy(colors = i.readUTF()) else g
+                    // Older versions send no upgrades and no fair duel choice.
+                    if (i.available() >= 3) c.copy(upgrades = i.readUTF(), fairPlay = i.readUnsignedByte()) else c
                 }
                 T_START -> Start
                 T_CAST -> Cast(i.readInt(), i.readUnsignedByte(), i.readUnsignedByte(), i.readLong(), i.readUnsignedShort())

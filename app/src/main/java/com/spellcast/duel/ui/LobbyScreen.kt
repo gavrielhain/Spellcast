@@ -41,6 +41,7 @@ import com.spellcast.duel.game.Spell
 import com.spellcast.duel.net.LinkState
 import com.spellcast.duel.net.NearbyDuel
 import com.spellcast.duel.net.NetMsg
+import kotlinx.coroutines.launch
 
 /** Host or join a local duel; confirm the connection with the authentication code. */
 @Composable
@@ -65,7 +66,9 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
     val hello = NetMsg.Hello(
         profile.name, profile.robe, profile.glow, profile.level, NearbyDuel.PROTOCOL_VERSION,
         profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id, profile.spellPalette.encode(),
+        profile.upgrades.encode(), if (profile.fairPlay) NetMsg.FAIR_ON else NetMsg.FAIR_OFF,
     )
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     LaunchedEffect(starts) {
         if (starts != initialStarts && state is LinkState.Connected) {
@@ -89,6 +92,8 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
                         if (s is LinkState.Disconnected) Text("החיבור עם ${s.peerName} נותק.", color = Palette.red, fontSize = 15.sp)
                         ArenaChip(profile, label = "הזירה שלך (כשאתה פותח זירה)", onClick = onArena)
                         LoadoutQuickSwitch(profile, onLoadout)
+                        FairPlayChip(profile.fairPlay, onToggle = { scope.launch { AppGraph.repo.setFairPlay(!profile.fairPlay) } })
+                        Text("(ההגדרה של מי שפותח את הזירה קובעת)", color = Palette.dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         MagicButton("פתח זירה", sub = "החבר שלך יצטרף אליך", color = Palette.ember, height = 76.dp) { nearby.host(hello) }
                         MagicButton("הצטרף לזירה", sub = "מצא זירה שחבר פתח", color = Palette.cyan, height = 76.dp) { nearby.join(hello) }
                         Panel(Modifier.fillMaxWidth()) {
@@ -102,6 +107,7 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
                     LinkState.Advertising -> {
                         Searching("הזירה פתוחה!", "ממתין שקוסם יצטרף... (שמך: ${profile.name})")
                         Text("נלחמים ב: ${profile.arena.emoji} ${profile.arena.hebrewName}", color = Color(profile.arena.accent), fontSize = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                        FairPlayChip(nearby.localHello?.fairPlay != NetMsg.FAIR_OFF, onToggle = null)
                         MagicButton("ביטול", color = Palette.violet, height = 52.dp) { nearby.stop() }
                     }
                     LinkState.Discovering -> {
@@ -151,6 +157,14 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
                         }
                         val a = if (netArena >= 0) com.spellcast.duel.game.Arena.byId(netArena) else if (nearby.isHost) profile.arena else null
                         a?.let { Text("זירה: ${it.emoji} ${it.hebrewName}", color = Color(it.accent), fontSize = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
+                        peer?.let { p ->
+                            val hostHello = if (nearby.isHost) nearby.localHello else p
+                            val hostFair = hostHello?.fairPlay != NetMsg.FAIR_OFF
+                            FairPlayChip(
+                                hostFair || !nearby.upgradesCount, onToggle = null,
+                                note = if (!hostFair && !nearby.upgradesCount) FAIR_PLAY_FORCED_NOTE else null,
+                            )
+                        }
                     }
                 }
                 VerticalSpace(24.dp)

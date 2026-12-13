@@ -116,7 +116,10 @@ class GroupHost(
 
     /** A guest asks to join. Returns its member id, or -1 when there is no room for it. */
     fun join(j: GroupMsg.Join): Int {
-        val m = GroupMember(-1, j.name, j.robe, j.glow, j.level, j.hat, j.robeStyle, j.staff, j.colors)
+        val m = GroupMember(
+            -1, j.name, j.robe, j.glow, j.level, j.hat, j.robeStyle, j.staff, j.colors,
+            upgrades = j.upgrades ?: "", knowsUpgrades = j.upgrades != null,
+        )
         val id = if (j.spectator || phase == Phase.FIGHT) {
             val used = spectators.map { it.id }.toSet()
             if (used.size >= GroupMember.MAX_SPECTATORS) return -1
@@ -165,6 +168,16 @@ class GroupHost(
         if (members.removeAll { it.id == id }) changed()
     }
 
+    /** "Fair battle": nobody's spell upgrades count (the default). */
+    var fairPlay = true
+        private set
+
+    fun setFairPlay(on: Boolean) {
+        if (phase == Phase.FIGHT || fairPlay == on) return
+        fairPlay = on
+        changed()
+    }
+
     fun setMode(m: GroupMode) {
         if (phase == Phase.FIGHT) return
         mode = m
@@ -195,7 +208,7 @@ class GroupHost(
         onChange?.invoke()
     }
 
-    fun roster() = GroupMsg.Roster(code, mode.ordinal, members.sortedBy { it.id }, lobby = phase == Phase.LOBBY)
+    fun roster() = GroupMsg.Roster(code, mode.ordinal, members.sortedBy { it.id }, lobby = phase == Phase.LOBBY, fairPlay = fairPlay)
 
     // ------------------------------------------------------------------
     // The battle

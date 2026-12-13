@@ -52,17 +52,19 @@ import com.spellcast.duel.net.GroupMsg
 import com.spellcast.duel.net.GroupSession
 import com.spellcast.duel.net.MemberRole
 import com.spellcast.duel.net.NearbyGroup
+import kotlinx.coroutines.launch
 
 /** This phone's wizard as a room member. */
 fun groupMember(profile: Profile) = GroupMember(
     0, profile.name, profile.robe, profile.glow, profile.level,
     profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id, profile.spellPalette.encode(),
+    upgrades = profile.upgrades.encode(),
 )
 
 fun groupJoin(profile: Profile, spectator: Boolean) = GroupMsg.Join(
     profile.name, profile.robe, profile.glow, profile.level,
     profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id, profile.spellPalette.encode(),
-    spectator, GroupHost.PROTOCOL_VERSION,
+    spectator, GroupHost.PROTOCOL_VERSION, profile.upgrades.encode(),
 )
 
 /**
@@ -192,6 +194,9 @@ private fun GroupRoom(profile: Profile, session: GroupSession, onLeave: () -> Un
         if (c.phase == GroupClient.Phase.FIGHT && c.round != seenRound) onBattle()
     }
     LaunchedEffect(profile.arena) { session.hostAction { arena = profile.arena.ordinal } }
+    // The host's saved "fair battle" choice is the room's.
+    LaunchedEffect(profile.fairPlay) { session.hostAction { setFairPlay(profile.fairPlay) } }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val practice = host != null && host.code.isEmpty()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ScreenHeader(if (practice) "תרגול קבוצתי" else "חדר קרב", onBack = onLeave)
@@ -243,6 +248,11 @@ private fun GroupRoom(profile: Profile, session: GroupSession, onLeave: () -> Un
                     }
                 }
             }
+            FairPlayChip(
+                c.fairPlay,
+                onToggle = if (host != null) ({ scope.launch { AppGraph.repo.setFairPlay(!profile.fairPlay) } }) else null,
+                note = if (!c.fairPlay && !c.upgradesCount) FAIR_PLAY_FORCED_NOTE else null,
+            )
             // The wizards.
             val fighters = c.fighters
             for (row in (0 until GroupMember.MAX_FIGHTERS).chunked(2)) {

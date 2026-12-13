@@ -172,6 +172,7 @@ private fun PlayerView(profile: Profile, session: GroupSession, onWatch: () -> U
                 b,
             )
             b.attach(engine)
+            b.myUpgrades = profile.upgrades
             c.bridge = b
             if (c.phase == GroupClient.Phase.FIGHT) b.onStart()
         }

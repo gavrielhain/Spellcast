@@ -19,12 +19,15 @@ Recognizer after removal: easy 96.9% ok / 0.27% wrong, normal 95.5% / 0.15%, pre
 - [x] 2a. Data: "נקודות קסם" balance (earned with XP, starting balance from total XP), upgrade levels per spell, daily free reset; DataStore migration
 - [x] 2b. Rules: 5 levels per spell, a fitting bonus per spell, rising cost, cap ~+28%, combos get half; engine applies it
 - [x] 2c. "חנות הקסם" screen (shows exact effect before buying, reset once a day)
-- [ ] 2d. "קרב הוגן" (on by default, host decides, shown in lobby) for local and group PvP
+- [x] 2d. "קרב הוגן" (on by default, host decides, shown in lobby) for local and group PvP
 - [ ] 2e. Balance: campaign beatable without upgrades, Hard Mode assumes some; CI green
 
 Notes: rules in `game/Upgrades.kt` (`SpellUpgrades`, `UpgradeSet`); `Wizard.upgrades` is set from
 `profile.upgrades` for AI duels, bosses, Boss Rush and Survival (daily challenges use those screens).
 Repo: `buyUpgrade`, `resetUpgrades`, `setFairPlay`; save version 3 gives existing players XP/2 points.
+Fair play: the duel `Hello` and group `Join`/`Roster` carry upgrades + the host's choice as trailing
+fields; upgrades count only when the host turned it off AND every phone is new enough
+(`NetMsg.upgradesCount`, `Roster.upgradesCount`). Group casts set the stand-in foe's upgrades per caster.
 
 ## Part 3 – Mega bosses
 - [ ] 3a. Framework: mega boss per chapter, optional, map gate, phases (4-5), giant HP bar with phase markers, intro cinematic, music intensity
