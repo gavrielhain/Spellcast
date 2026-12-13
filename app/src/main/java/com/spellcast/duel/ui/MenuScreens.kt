@@ -143,6 +143,12 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
             VerticalSpace(12.dp)
             MagicButton("ספר הלחשים שלי", sub = "בחר 7 לחשים לקרב · ${profile.loadoutName(profile.activeLoadout)}", color = Palette.violet) { nav.push(Screen.Loadout) }
             VerticalSpace(12.dp)
+            MagicButton(
+                "חנות הקסם",
+                sub = "שדרג את הלחשים שלך · ✨ " + ltr(String.format(java.util.Locale.US, "%,d", profile.magicPoints)) + " נקודות קסם",
+                color = Palette.cyan, modifier = Modifier.testTag("menuShop"),
+            ) { nav.push(Screen.Shop) }
+            VerticalSpace(12.dp)
             val newGear = profile.newGear.size
             MagicButton(
                 "ארון הבגדים" + (if (newGear > 0) " 🎁" else ""),

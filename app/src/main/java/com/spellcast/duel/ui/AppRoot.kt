@@ -83,6 +83,7 @@ sealed class Screen {
     object Menu : Screen()
     data class Training(val spell: com.spellcast.duel.game.Spell? = null) : Screen()
     object Loadout : Screen()
+    object Shop : Screen()
     object Wardrobe : Screen()
     object SpellColors : Screen()
     object AiSelect : Screen()
@@ -159,6 +160,7 @@ fun AppRoot() {
                     Screen.Menu -> MenuScreen(profile, nav)
                     is Screen.Training -> TrainingScreen(profile, screen.spell) { nav.back() }
                     Screen.Loadout -> LoadoutScreen(profile) { nav.back() }
+                    Screen.Shop -> ShopScreen(profile) { nav.back() }
                     Screen.Wardrobe -> WardrobeScreen(profile, onColors = { nav.push(Screen.SpellColors) }) { nav.back() }
                     Screen.SpellColors -> SpellColorsScreen(profile) { nav.back() }
                     Screen.AiSelect -> AiSelectScreen(profile, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) }) { nav.push(Screen.AiDuel(it)) }

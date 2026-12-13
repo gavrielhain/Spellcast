@@ -64,10 +64,11 @@ object SpellUpgrades {
         return listOf(UpgradeStep(main, p), second, UpgradeStep(main, p), UpgradeStep(UpgradeStat.COOLDOWN, cd), UpgradeStep(main, p))
     }
 
-    /** "+6% נזק" / "−5% עלות מאנה", with a concrete example where it helps. */
+    /** "נזק +6%" / "עלות מאנה −5% (19 במקום 20)", with a concrete example where it helps. */
     fun describe(s: Spell, step: UpgradeStep): String {
         val sign = if (step.lowers) "−" else "+"
-        val base = "⁦$sign${step.percent}%⁩ ${step.stat.hebrew}"
+        // The stat comes first: a Hebrew line must not start with a left-to-right fragment.
+        val base = "${step.stat.hebrew} ⁦$sign${step.percent}%⁩"
         val extra = when {
             s == Spell.SHIELD && step.stat == UpgradeStat.DURATION -> " (⁦+${fmt(Spell.SHIELD_DURATION * step.percent / 100f)}⁩ שניות מגן)"
             s == Spell.HEAL && step.stat == UpgradeStat.HEAL -> " (⁦+${fmt(Spell.HEAL_AMOUNT * step.percent / 100f)}⁩ חיים)"
@@ -79,18 +80,22 @@ object SpellUpgrades {
         return base + extra
     }
 
-    /** What all levels up to [level] add up to, e.g. "+12% נזק · −5% עלות מאנה". */
+    /** What all levels up to [level] add up to, e.g. "נזק +12% · עלות מאנה −5%". */
     fun summary(s: Spell, level: Int): String {
         if (level <= 0) return "ללא שדרוגים"
         val sums = LinkedHashMap<UpgradeStat, Int>()
         for (st in track(s).take(level)) sums[st.stat] = (sums[st.stat] ?: 0) + st.percent
         return sums.entries.joinToString(" · ") { (stat, pct) ->
             val sign = if (stat == UpgradeStat.MANA || stat == UpgradeStat.COOLDOWN) "−" else "+"
-            "⁦$sign$pct%⁩ ${stat.hebrew}"
+            "${stat.hebrew} ⁦$sign$pct%⁩"
         }
     }
 
-    private fun fmt(v: Float): String = if (kotlin.math.abs(v - Math.round(v)) < 0.05f) "${Math.round(v)}" else String.format(java.util.Locale.US, "%.1f", v)
+    private fun fmt(v: Float): String = when {
+        kotlin.math.abs(v - Math.round(v)) < 0.05f -> "${Math.round(v)}"
+        v < 1f -> String.format(java.util.Locale.US, "%.2f", v)
+        else -> String.format(java.util.Locale.US, "%.1f", v)
+    }
 }
 
 /** The upgrade levels a wizard fights with (empty for AI, bosses and fair PvP). */
@@ -137,6 +142,9 @@ class UpgradeSet(levels: Map<Spell, Int>) {
     companion object {
         const val COMBO_SHARE = 0.5f
         val NONE = UpgradeSet(emptyMap())
+
+        /** An [encode]d set (from another phone). */
+        fun parse(s: String?): UpgradeSet = decode(s).let { if (it.isEmpty()) NONE else UpgradeSet(it) }
 
         fun decode(s: String?): Map<Spell, Int> {
             if (s.isNullOrBlank()) return emptyMap()

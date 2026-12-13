@@ -38,7 +38,7 @@ import java.util.Locale
 
 /** Screens where an update dialog may appear: menus only, never a duel, a lobby or training. */
 fun Screen.isMenu(): Boolean = when (this) {
-    Screen.Menu, Screen.Settings, Screen.Spellbook, Screen.Loadout, Screen.Wardrobe, Screen.SpellColors,
+    Screen.Menu, Screen.Settings, Screen.Spellbook, Screen.Loadout, Screen.Shop, Screen.Wardrobe, Screen.SpellColors,
     Screen.AiSelect, Screen.ArenaSelect, Screen.Campaign, Screen.SurvivalLobby, Screen.Daily -> true
     else -> false
 }

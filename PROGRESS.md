@@ -18,7 +18,7 @@ Recognizer after removal: easy 96.9% ok / 0.27% wrong, normal 95.5% / 0.15%, pre
 ## Part 2 – Magic Shop (spell upgrades)
 - [x] 2a. Data: "נקודות קסם" balance (earned with XP, starting balance from total XP), upgrade levels per spell, daily free reset; DataStore migration
 - [x] 2b. Rules: 5 levels per spell, a fitting bonus per spell, rising cost, cap ~+28%, combos get half; engine applies it
-- [ ] 2c. "חנות הקסם" screen (shows exact effect before buying, reset once a day)
+- [x] 2c. "חנות הקסם" screen (shows exact effect before buying, reset once a day)
 - [ ] 2d. "קרב הוגן" (on by default, host decides, shown in lobby) for local and group PvP
 - [ ] 2e. Balance: campaign beatable without upgrades, Hard Mode assumes some; CI green
 
