@@ -37,8 +37,6 @@ object Haptics {
         Spell.STONE_WALL -> wave(longArrayOf(0, 140, 40, 140), intArrayOf(0, 230, 0, 230))
         Spell.EARTHQUAKE -> wave(longArrayOf(0, 60, 20, 60, 20, 60, 20, 200), intArrayOf(0, 180, 0, 220, 0, 255, 0, 255))
         Spell.POISON_CLOUD -> wave(longArrayOf(0, 30, 60, 30, 60, 30), intArrayOf(0, 90, 0, 110, 0, 130))
-        Spell.WIND_BLADE -> wave(longArrayOf(0, 12, 12, 8), intArrayOf(0, 255, 0, 140))
-        Spell.WATER_WAVE -> wave(longArrayOf(0, 60, 0, 80, 0, 120), intArrayOf(0, 60, 0, 140, 0, 220))
         Spell.MANA_MAGNET -> wave(longArrayOf(0, 30, 30, 30, 30, 30, 30, 30), intArrayOf(0, 60, 0, 110, 0, 170, 0, 230))
         Spell.DECOY -> wave(longArrayOf(0, 50, 50, 50), intArrayOf(0, 120, 0, 120))
         Spell.TIME_STOP -> wave(longArrayOf(0, 10, 230, 10, 230, 10, 120, 300), intArrayOf(0, 255, 0, 255, 0, 255, 0, 120))

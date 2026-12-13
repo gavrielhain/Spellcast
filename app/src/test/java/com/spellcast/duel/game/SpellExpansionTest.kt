@@ -30,9 +30,11 @@ class SpellExpansionTest {
 
     @Test
     fun everySpellHasCompleteData() {
-        assertEquals(28, Spell.entries.size)
+        assertEquals(26, Spell.entries.size)
+        assertTrue(Spell.entries.none { it.id in Spell.REMOVED_IDS })
         for (s in Spell.entries) {
-            assertEquals("ids are stable", s.ordinal, s.id)
+            assertEquals("ids are stable", s, Spell.byId(s.id))
+            assertTrue("ids keep their order", s.ordinal == 0 || Spell.entries[s.ordinal - 1].id < s.id)
             assertTrue("$s name", s.hebrewName.isNotBlank() && s.shapeName.isNotBlank() && s.description.isNotBlank())
             assertTrue("$s unlock", s.unlockLevel in 1..60)
             if (!s.isClassic) assertTrue("$s unlocks between 5 and 60", s.unlockLevel in 5..60)
@@ -46,9 +48,9 @@ class SpellExpansionTest {
     fun stoneWallStopsTwoProjectiles() {
         val e = fight()
         e.castFoe(Spell.STONE_WALL)
-        e.castLocal(Spell.WIND_BLADE, true); e.run(0.7f); e.ready()
+        e.castLocal(Spell.ICE, true); e.run(1.6f); e.ready()
         e.castLocal(Spell.FIREBALL, true); e.run(1.6f); e.ready()
-        e.castLocal(Spell.WIND_BLADE, true); e.run(0.7f)
+        e.castLocal(Spell.ICE, true); e.run(1.6f)
         val o = e.impacts().map { it.outcome }
         assertEquals(listOf(Outcome.WALL, Outcome.WALL, Outcome.HIT), o)
     }
@@ -107,8 +109,8 @@ class SpellExpansionTest {
     fun blinkDodgesAndDecoyAbsorbs() {
         val e = fight()
         e.castFoe(Spell.BLINK)
-        e.castLocal(Spell.WIND_BLADE, true)
-        e.run(0.7f)
+        e.castLocal(Spell.LIGHTNING, true)
+        e.run(0.9f)
         assertEquals(Outcome.DODGE, e.impacts().last().outcome)
         e.ready(); e.run(2f)
         e.castFoe(Spell.DECOY)
@@ -160,10 +162,10 @@ class SpellExpansionTest {
 
     @Test
     fun loadoutsAlwaysHaveSevenUnlockedSpells() {
-        val unlocked = setOf(Spell.FIREBALL, Spell.SHIELD, Spell.WIND_BLADE, Spell.STONE_WALL)
-        val l = Loadouts.sanitize(listOf(Spell.WIND_BLADE.id, Spell.NOVA.id, 99, Spell.WIND_BLADE.id, Spell.STONE_WALL.id)) { it in unlocked }
+        val unlocked = setOf(Spell.FIREBALL, Spell.SHIELD, Spell.CURSE, Spell.STONE_WALL)
+        val l = Loadouts.sanitize(listOf(Spell.CURSE.id, Spell.NOVA.id, 99, Spell.CURSE.id, Spell.STONE_WALL.id)) { it in unlocked }
         assertEquals(7, l.size)
-        assertEquals(listOf(Spell.WIND_BLADE, Spell.STONE_WALL), l.take(2))
+        assertEquals(listOf(Spell.CURSE, Spell.STONE_WALL), l.take(2))
         assertTrue("locked Nova removed", Spell.NOVA !in l)
         assertEquals(7, l.distinct().size)
         assertEquals(Spell.classic, Loadouts.sanitize(emptyList()) { true })

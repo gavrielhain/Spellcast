@@ -40,7 +40,7 @@ data class Recognition(
  * Spell recognition.
  *
  * 1. The stroke is cleaned ([StrokeCleaner]): pinch jitter, hand tremble and end hooks go.
- * 2. Straight lines are checked first: vertical is HEAL, sideways is WIND_BLADE.
+ * 2. Straight lines are checked first: a vertical line is HEAL (other lines cast nothing).
  * 3. Everything else is matched with [ShapeMatcher] against the templates of the given spells
  *    only (the equipped loadout in battle), built-in variations plus the player's own drawings.
  * 4. The best spell is accepted if it scores well enough and clearly beats the second best.
@@ -65,7 +65,7 @@ object SpellRecognizer {
     class Analysis(
         /** The stroke is a straight line. */
         val isLine: Boolean,
-        /** The line's spell (HEAL vertical, WIND_BLADE sideways), null for diagonal lines. */
+        /** The line's spell (HEAL for a vertical line), null for any other line. */
         val line: Spell?,
         val lineScore: Float,
         /** Best template score of each scored spell, by ordinal (-1 = not scored). */
@@ -150,12 +150,8 @@ object SpellRecognizer {
         val side = abs(last.x - first.x)
         val vertical = abs(first.y - last.y)
         val score = (straightness * (1f - maxDev / chord)).coerceIn(0f, 1f)
-        // Either direction: a vertical line is HEAL, a sideways one WIND_BLADE.
-        return when {
-            side < vertical * 0.75f -> Spell.HEAL to score
-            side > vertical * 1.4f -> Spell.WIND_BLADE to score
-            else -> null to score
-        }
+        // Either direction: a vertical line is HEAL; sideways and diagonal lines cast nothing.
+        return if (side < vertical * 0.75f) Spell.HEAL to score else null to score
     }
 
     /** Whether a drawing may be kept as one of the player's own shapes, and why not. */

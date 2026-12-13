@@ -28,7 +28,7 @@ enum class Difficulty(
     val spells: List<Spell>
         get() = Spell.classic.filter { it.unlockLevel <= level } + when (this) {
             EASY -> emptyList()
-            MEDIUM -> listOf(Spell.WIND_BLADE, Spell.STONE_WALL)
+            MEDIUM -> listOf(Spell.POISON_CLOUD, Spell.STONE_WALL)
             HARD -> listOf(Spell.SHADOW_BOLT, Spell.EARTHQUAKE, Spell.THORNS, Spell.BUBBLE)
         }
 
@@ -198,7 +198,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
         drawTime = 0f
         val base = when (spell) {
             Spell.SHIELD -> 0.35f
-            Spell.HEAL, Spell.WIND_BLADE -> 0.3f
+            Spell.HEAL -> 0.3f
             Spell.ICE -> 0.45f
             Spell.FIREBALL -> 0.6f
             Spell.LIGHTNING -> 0.7f
@@ -284,7 +284,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
         if (usable(Spell.FIREBALL) && exclude != Spell.FIREBALL) options.add(Spell.FIREBALL to 3f)
         if (usable(Spell.ICE) && exclude != Spell.ICE) options.add(Spell.ICE to (if (me.mana > 70f) 3f else 1.5f))
         if (usable(Spell.LIGHTNING) && exclude != Spell.LIGHTNING) options.add(Spell.LIGHTNING to (if (me.shield > 0f) 0.5f else 2.5f))
-        if (usable(Spell.WIND_BLADE) && exclude != Spell.WIND_BLADE) options.add(Spell.WIND_BLADE to (if (engine.incoming(Side.FOE).isNotEmpty()) 2f else 1f))
+        if (usable(Spell.POISON_CLOUD) && exclude != Spell.POISON_CLOUD && foe.venom <= 0f) options.add(Spell.POISON_CLOUD to 1.2f)
         if (usable(Spell.SHADOW_BOLT) && exclude != Spell.SHADOW_BOLT) options.add(Spell.SHADOW_BOLT to (if (me.shield > 0f) 2.5f else 1.5f))
         if (usable(Spell.EARTHQUAKE) && exclude != Spell.EARTHQUAKE && me.stun <= 0f) options.add(Spell.EARTHQUAKE to 1.2f)
         if (usable(Spell.THORNS) && exclude != Spell.THORNS && me.rooted <= 0f) options.add(Spell.THORNS to 0.8f)

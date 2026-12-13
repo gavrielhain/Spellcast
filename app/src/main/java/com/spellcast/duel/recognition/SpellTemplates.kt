@@ -10,7 +10,7 @@ import kotlin.math.sin
  * Canonical shapes for every spell (unit square, y down) plus several variations each:
  * different start points, drawing directions and proportions.
  *
- * The shapes are checked by SpellConfusionTest (all 28 at once) and RecognitionBenchmarkTest
+ * The shapes are checked by SpellConfusionTest (all 26 at once) and RecognitionBenchmarkTest
  * (thousands of sloppy drawings in random 7-spell loadouts).
  */
 object SpellTemplates {
@@ -27,8 +27,6 @@ object SpellTemplates {
         Spell.STONE_WALL -> battlement()
         Spell.EARTHQUAKE -> poly(0.05f to 0.05f, 0.95f to 0.05f, 0.05f to 0.95f, 0.95f to 0.95f)
         Spell.POISON_CLOUD -> sShape()
-        Spell.WIND_BLADE -> poly(0.05f to 0.5f, 0.95f to 0.5f)
-        Spell.WATER_WAVE -> arc(0.5f, 0.5f, 0.45f, 0.45f, -PI / 4, -PI * 1.5, 40)
         Spell.MANA_MAGNET -> uShape()
         Spell.DECOY -> eight(1f)
         Spell.TIME_STOP -> infinity(1f)
@@ -61,7 +59,7 @@ object SpellTemplates {
     )
 
     /** Spells recognized by the line check instead of templates (upward and sideways lines). */
-    val lineSpells = setOf(Spell.HEAL, Spell.WIND_BLADE)
+    val lineSpells = setOf(Spell.HEAL)
 
     /** Built-in templates of each spell (lines have none). */
     val bySpell: Map<Spell, List<ShapeTemplate>> by lazy {
@@ -113,7 +111,6 @@ object SpellTemplates {
         add(Spell.STONE_WALL, poly(0f to 1f, 0f to 0f, 0.3f to 0f, 0.3f to 0.5f, 0.7f to 0.5f, 0.7f to 0f, 1f to 0f, 1f to 1f))
         add(Spell.EARTHQUAKE, poly(0f to 0f, 1f to 0f, 0f to 1f, 1f to 1f))
         add(Spell.POISON_CLOUD, sShape())
-        add(Spell.WATER_WAVE, arc(0.5f, 0.5f, 0.5f, 0.5f, -PI / 4, -PI * 1.5, 40))
         add(Spell.MANA_MAGNET, uShape())
         for (d in listOf(1f, -1f)) add(Spell.DECOY, eight(d))
         for (d in listOf(1f, -1f)) add(Spell.TIME_STOP, infinity(d))

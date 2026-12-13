@@ -7,9 +7,13 @@ Rules: GitHub Actions must be green before moving to the next part. Never break 
 (migrate DataStore data). New text in Hebrew (and English once part 6 lands).
 
 ## Part 1 – Remove Wind Blade and Water Wave
-- [ ] 1a. Remove both spells from the game (enum, recognizer, visuals, sounds, haptics, AI, group bots), their 6 signature combos (Electric Storm, Quicksand, Tsunami, Blade Storm, Tempest, Sky Spear) and the engine code for them; Siren now unlocks Bubble early
-- [ ] 1b. Save migration: drop the two spells from saved loadouts and fill the slots with other unlocked spells; drop their combos from the discovered list
-- [ ] 1c. Tests updated, confusion + benchmark + balance re-run, CI green
+- [x] 1a. Remove both spells from the game (enum, recognizer, visuals, sounds, haptics, AI, group bots), their 6 signature combos (Electric Storm, Quicksand, Tsunami, Blade Storm, Tempest, Sky Spear) and the engine code for them; Siren now unlocks Bubble early
+- [x] 1b. Save migration: drop the two spells from saved loadouts and fill the slots with other unlocked spells; drop their combos from the discovered list
+- [x] 1c. Tests updated, confusion + benchmark + balance re-run, CI green
+
+Notes: ids 10 and 11 are never reused (`Spell.REMOVED_IDS`); arrays indexed by id use `Spell.ID_SLOTS`.
+Saves are versioned: `ProfileRepository.SAVE_VERSION` / `migrate()` (version 2 = this part).
+Recognizer after removal: easy 96.9% ok / 0.27% wrong, normal 95.5% / 0.15%, precise 91.0% / 0.08%.
 
 ## Part 2 – Magic Shop (spell upgrades)
 - [ ] 2a. Data: "נקודות קסם" balance (earned with XP, starting balance from total XP), upgrade levels per spell, daily free reset; DataStore migration

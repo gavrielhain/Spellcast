@@ -2,9 +2,9 @@ package com.spellcast.duel.game
 
 /**
  * Named combos. Every pair of two different spells cast within [Spell.COMBO_WINDOW] is a combo:
- * 28 spells make 378 pairs. Of those, the classic 21 and 31 more are *signature* combos with
+ * 26 spells make 325 pairs. Of those, the classic 21 and 27 more are *signature* combos with
  * their own effect and look (the Blink family, "Blink + any attack", is one of them); the rest
- * are generated from the two spells' roles and elements (see [Recipe]). On top of that 18 secret
+ * are generated from the two spells' roles and elements (see [Recipe]). On top of that 16 secret
  * triples fire when three different spells are cast within [TRIPLE_WINDOW]. Order never matters.
  *
  * Costs and limits (on top of the spells' own mana):
@@ -48,16 +48,12 @@ package com.spellcast.duel.game
  * | Life Drain        | 26 | 1.6 dps stolen for 3 s: 4.8 + 4.8 heal ≈ 9.6                 | 37%  | 20 |
  * | Black Hole        | 44 | swallows ~1 shot (≈ 8) + 10 explosion (half if shielded)≈ 15 | 34%  | 20 |
  * | Starfall Blessing | 50 | heal 10 + 7 unblockable damage ≈ 17                          | 34%  | 20 |
- * | Electric Storm    | 22 | 3 × 3 chain (×0.6 through shields) + 0.4 s stun ≈ 8          | 36%  | 10 |
  * | Eclipse           | 33 | 8 unblockable + 2.5 s blind (≈ 4) ≈ 12                       | 36%  | 20 |
  * | Future Meteor     | 46 | a 20-damage meteor 2.5 s later (blocked ~40%) ≈ 12           | 26%  | 20 |
- * | Quicksand         | 22 | 4 s roots + 3 s mana slow + foe shots slowed ≈ 8             | 36%  | 10 |
  * | Forest Fire       | 22 | burn 3 dps × 3 s + 1.5 s more roots ≈ 8                      | 36%  | 10 |
  * | Gas Blast         | 28 | 8 shield-piercing damage (12 on a poisoned foe) ≈ 9          | 32%  | 10 |
  * | Avalanche         | 28 | 3 × 4 shards (blockable) + 0.8 s freeze ≈ 9                  | 32%  | 10 |
- * | Tsunami           | 22 | swallows ~1 shot (≈ 6) + a 6+ damage wave ≈ 8                | 36%  | 20 |
  * | Eruption          | 44 | 4 × 5 lava drops, a shield stops one ≈ 14                    | 32%  | 20 |
- * | Blade Storm       | 17 | 5 × 2.5 blades that cut foe shots ≈ 6                        | 35%  | 10 |
  * | Holy Light        | 32 | heal 10 + cleanse + 5 s status guard ≈ 12                    | 38%  | 20 |
  * | Dark Pact         | 25 | 10 unblockable shadow damage                                 | 40%  | 10 |
  * | Mana Storm        | 26 | 12 mana stolen (≈ 4) + 4..12 damage ≈ 9                      | 35%  | 10 |
@@ -77,7 +73,6 @@ package com.spellcast.duel.game
  * | Ice Age           | 33 | foe and its shots frozen 2.5 s ≈ 12.5                        | 38%  | 35 |
  * | Plasma Storm      | 36 | 3.5 dps × 4 s = 14, ignores shields                          | 39%  | 35 |
  * | Dawn              | 36 | heal 14 + cleanse + 6 s guard + 2 s shield ≈ 15              | 42%  | 35 |
- * | Tempest           | 34 | swallows incoming (≈ 6) + 3 × 4 chain ≈ 14                   | 41%  | 35 |
  * | Ancient Forest    | 44 | 5 s roots + 3 dps × 5 s venom + 1.5 hp/s × 5 s ≈ 18          | 41%  | 35 |
  * | Eternal Night     | 38 | 16 unblockable + 6 s curse ≈ 16 (×fatigue-free)              | 42%  | 35 |
  * | Star Collapse     | 41 | swallows incoming (≈ 6) + 12 unblockable ≈ 15                | 37%  | 35 |
@@ -87,7 +82,6 @@ package com.spellcast.duel.game
  * | Spirit Host       | 32 | 6 × 2.5 spirit shots (blockable) ≈ 12                        | 38%  | 35 |
  * | Prism             | 40 | 4 × 4 unblockable beams ≈ 16                                 | 40%  | 35 |
  * | Plague            | 40 | venom 3 dps × 5 s + 5 s curse ≈ 16                           | 40%  | 35 |
- * | Sky Spear         | 39 | 16 unblockable, very fast                                    | 41%  | 35 |
  *
  * Generated pairs (A = the attack's damage, its "punch"; status = the other spell's effect):
  *
@@ -284,9 +278,6 @@ class Combo private constructor(
         const val LEGENDARY_TRAVEL = 1.1f
 
         // ---- signature pairs of the expansion ----
-        const val ELECTRIC_HITS = 3
-        const val ELECTRIC_DAMAGE = 3f
-        const val ELECTRIC_STUN = 0.4f
         const val ECLIPSE_BLIND = 2.5f
         const val ECLIPSE_DAMAGE = 8f
         const val FUTURE_DELAY = 2.5f
@@ -294,8 +285,6 @@ class Combo private constructor(
         const val FUTURE_TRAVEL = 0.55f
         /** Meteor after one's own Time Stop (or the other way round) costs this much of its mana. */
         const val FUTURE_COST_K = 0.5f
-        const val QUICKSAND_ROOT = 4f
-        const val QUICKSAND_SLOW = 3f
         const val FOREST_FIRE_DPS = 3f
         const val FOREST_FIRE_ROOT = 1.5f
         const val GAS_DAMAGE = 8f
@@ -303,12 +292,8 @@ class Combo private constructor(
         const val AVALANCHE_SHARDS = 3
         const val AVALANCHE_DAMAGE = 4f
         const val AVALANCHE_FREEZE = 0.8f
-        const val TSUNAMI_DAMAGE = 6f
-        const val TSUNAMI_MAX_EXTRA = 16f
         const val ERUPTION_DROPS = 4
         const val ERUPTION_DAMAGE = 5f
-        const val BLADE_COUNT = 5
-        const val BLADE_DAMAGE = 2.5f
         const val HOLY_HEAL = 10f
         const val HOLY_GUARD = 5f
         const val DARK_PACT_DAMAGE = 10f
@@ -336,8 +321,6 @@ class Combo private constructor(
         const val DAWN_HEAL = 14f
         const val DAWN_GUARD = 6f
         const val DAWN_SHIELD = 2f
-        const val TEMPEST_HITS = 3
-        const val TEMPEST_DAMAGE = 4f
         const val FOREST_ROOT = 5f
         const val FOREST_VENOM_DPS = 3f
         const val FOREST_TIME = 5f
@@ -356,8 +339,6 @@ class Combo private constructor(
         const val PRISM_DAMAGE = 4f
         const val PLAGUE_DPS = 3f
         const val PLAGUE_TIME = 5f
-        const val SPEAR_DAMAGE = 16f
-        const val SPEAR_TRAVEL = 0.5f
 
         // ---- generated recipes ----
         const val FUSION_K = 0.3f
@@ -500,10 +481,6 @@ class Combo private constructor(
         )
 
         // ---- signature pairs of the expansion ----
-        val ELECTRIC_STORM = sig(
-            "ELECTRIC_STORM", "סערה חשמלית", listOf(Spell.WATER_WAVE, Spell.LIGHTNING), 0xFF4FC8FF.toInt(), 0xFFE6F6FF.toInt(),
-            "המים מוליכים חשמל: הברק קופץ ביריב 3 פעמים (3 נזק כל פעם, חלקי דרך מגן) ומהמם אותו לרגע.", Tier.REGULAR,
-        )
         val ECLIPSE = sig(
             "ECLIPSE", "ליקוי", listOf(Spell.SHADOW_BOLT, Spell.LIGHT_BEAM), 0xFF2A1A3A.toInt(), 0xFFFFF0A0.toInt(),
             "צל מכסה את האור: היריב לא רואה כלום ל־2.5 שניות ומקבל 8 נזק שאי אפשר לחסום.", Tier.STRONG,
@@ -511,10 +488,6 @@ class Combo private constructor(
         val FUTURE_METEOR = sig(
             "FUTURE_METEOR", "מטאור מהעתיד", listOf(Spell.TIME_STOP, Spell.METEOR), 0xFFFFC85A.toInt(), 0xFFFFF4D0.toInt(),
             "מטאור נוסף מגיע מהעתיד אחרי 2.5 שניות ופוגע מהר (20 נזק). הלחש השני מהזוג עולה חצי מאנה.", Tier.STRONG,
-        )
-        val QUICKSAND = sig(
-            "QUICKSAND", "בוץ טובעני", listOf(Spell.EARTHQUAKE, Spell.WATER_WAVE), 0xFF8A6A3A.toInt(), 0xFFD8C090.toInt(),
-            "היריב שוקע בבוץ: שורשים ל־4 שניות, מאנה איטית ל־3 שניות והלחשים שלו באוויר מואטים.", Tier.REGULAR,
         )
         val FOREST_FIRE = sig(
             "FOREST_FIRE", "שריפת יער", listOf(Spell.THORNS, Spell.FIREBALL), 0xFFFF6A1A.toInt(), 0xFFB8FF6A.toInt(),
@@ -528,17 +501,9 @@ class Combo private constructor(
             "AVALANCHE", "מפולת", listOf(Spell.EARTHQUAKE, Spell.ICE), 0xFFCFE8F4.toInt(), 0xFFFFFFFF.toInt(),
             "3 גושי קרח מתגלגלים אל היריב (4 נזק כל אחד). האחרון מקפיא אותו לרגע.", Tier.REGULAR,
         )
-        val TSUNAMI = sig(
-            "TSUNAMI", "צונאמי", listOf(Spell.WATER_WAVE, Spell.VORTEX), 0xFF2A8AFF.toInt(), 0xFFB8E4FF.toInt(),
-            "גל ענק בולע את כל הלחשים שבדרך אליך ומתנפץ על היריב: 6 נזק ועוד חצי מהנזק שנבלע.", Tier.STRONG,
-        )
         val ERUPTION = sig(
             "ERUPTION", "התפרצות", listOf(Spell.LAVA_BURST, Spell.EARTHQUAKE), 0xFFFF3A10.toInt(), 0xFFFFB050.toInt(),
             "האדמה נפתחת: 4 גושי לבה פורצים מתחת ליריב במשך 2 שניות (5 נזק כל אחד). מגן עוצר רק אחד.", Tier.STRONG,
-        )
-        val BLADE_STORM = sig(
-            "BLADE_STORM", "סופת להבים", listOf(Spell.WIND_BLADE, Spell.VORTEX), 0xFFDFFFF2.toInt(), 0xFFFFFFFF.toInt(),
-            "5 להבי רוח בצורת מניפה (2.5 נזק כל אחד), וכל להב חותך בדרך לחש חלש של היריב.", Tier.REGULAR,
         )
         val HOLY_LIGHT = sig(
             "HOLY_LIGHT", "אור קדוש", listOf(Spell.LIGHT_BEAM, Spell.HEAL), 0xFFFFF4B0.toInt(), 0xFFFFFFFF.toInt(),
@@ -590,10 +555,6 @@ class Combo private constructor(
             "DAWN", "שחר הנצח", listOf(Spell.HEAL, Spell.BUBBLE, Spell.SHIELD), 0xFFFFE8C0.toInt(), 0xFFFFFFFF.toInt(),
             "ריפוי של 14, ניקוי מלא, מגן ל־2 שניות והגנה מהשפעות רעות ל־6 שניות.", Tier.TRIPLE,
         )
-        val TEMPEST = sig(
-            "TEMPEST", "סערת הים", listOf(Spell.WATER_WAVE, Spell.LIGHTNING, Spell.WIND_BLADE), 0xFF3AA8FF.toInt(), 0xFFFFFFFF.toInt(),
-            "הים בולע את כל הלחשים שבדרך אליך, וברקים מכים ביריב 3 פעמים.", Tier.TRIPLE,
-        )
         val ANCIENT_FOREST = sig(
             "ANCIENT_FOREST", "יער קדום", listOf(Spell.THORNS, Spell.POISON_CLOUD, Spell.HEAL), 0xFF4FB848.toInt(), 0xFFD8FF9A.toInt(),
             "היער מתעורר: היריב לכוד ומורעל ל־5 שניות, ואתה מתרפא באותו זמן.", Tier.TRIPLE,
@@ -630,16 +591,12 @@ class Combo private constructor(
             "PLAGUE", "מגפה", listOf(Spell.POISON_CLOUD, Spell.CURSE, Spell.GRAVITY_WELL), 0xFF9AC83A.toInt(), 0xFFE08AFF.toInt(),
             "מגפה קסומה: רעל חזק וקללה על היריב ל־5 שניות.", Tier.TRIPLE,
         )
-        val SKY_SPEAR = sig(
-            "SKY_SPEAR", "חנית השמיים", listOf(Spell.WIND_BLADE, Spell.LIGHTNING, Spell.LIGHT_BEAM), 0xFFE6F6FF.toInt(), 0xFFFFF0A0.toInt(),
-            "חנית של רוח, ברק ואור: מהירה מאוד ואי אפשר לחסום אותה (16 נזק).", Tier.TRIPLE,
-        )
 
         private val HEALING by lazy {
             setOf(SANCTUARY, PHOENIX, FROZEN_HEART, LIFE_DRAIN, STARFALL, DIVINE_PROTECTION, REBIRTH, HOLY_LIGHT, BUBBLE_SHIELD, DAWN, ANCIENT_FOREST)
         }
         private val GUARDING by lazy {
-            setOf(MIRROR, FLAME_SHIELD, STATIC_BARRIER, FROST_ARMOR, FORTRESS, DECOY_ARMY, TSUNAMI, EVENT_HORIZON, TRICKSTER)
+            setOf(MIRROR, FLAME_SHIELD, STATIC_BARRIER, FROST_ARMOR, FORTRESS, DECOY_ARMY, EVENT_HORIZON, TRICKSTER)
         }
 
         /** Every combo: signature ones first, then the generated pairs. */

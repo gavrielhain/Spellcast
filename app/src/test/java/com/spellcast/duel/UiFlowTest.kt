@@ -144,7 +144,7 @@ class UiFlowTest {
         waitText("כדור אש")
         shot("spellbook")
         click("ספר השילובים")
-        waitText("גילית 0 מתוך 396")
+        waitText("גילית 0 מתוך 341")
         shot("combo_book")
         click("חתימה")
         rule.onNodeWithTag("bookSpell23").performScrollTo().performClick()

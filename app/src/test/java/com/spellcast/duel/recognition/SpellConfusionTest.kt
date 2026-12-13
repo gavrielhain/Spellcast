@@ -8,7 +8,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Confusion matrix over all 28 spell shapes: noisy drawings of every shape are recognized
+ * Confusion matrix over all 26 spell shapes: noisy drawings of every shape are recognized
  * against every other spell at once, except the few it's known to look like
  * ([SpellTemplates.similar], which the loadout screen warns about).
  */
@@ -55,7 +55,7 @@ class SpellConfusionTest {
                 SpellTemplates.arc(0.5f, 0.5f, 0.45f, 0.45f, 0.0, -2 * Math.PI, 40),
                 SpellTemplates.arc(0.5f, 0.5f, 0.45f, 0.45f, Math.PI, 2 * Math.PI, 40),
             )
-            Spell.ICE, Spell.WIND_BLADE, Spell.TIME_STOP -> listOf(c.reversed())
+            Spell.ICE, Spell.TIME_STOP -> listOf(c.reversed())
             Spell.VORTEX -> listOf(
                 SpellTemplates.spiral(0.5f, 0.5f, 0.5f, 2.2, clockwise = false, outward = true),
                 SpellTemplates.spiral(0.5f, 0.5f, 0.5f, 2.0, clockwise = true, outward = true, start = 0.4),
@@ -125,15 +125,15 @@ class SpellConfusionTest {
     @Test
     fun onlyEquippedSpellsAreRecognized() {
         val rnd = Random(11)
-        val loadout = listOf(Spell.FIREBALL, Spell.SHIELD, Spell.STONE_WALL, Spell.WIND_BLADE, Spell.BUBBLE, Spell.CURSE, Spell.NOVA)
+        val loadout = listOf(Spell.FIREBALL, Spell.SHIELD, Spell.STONE_WALL, Spell.THORNS, Spell.BUBBLE, Spell.CURSE, Spell.NOVA)
         for (s in Spell.entries) repeat(20) {
             val r = SpellRecognizer.recognize(humanize(SpellTemplates.canonical(s), rnd), 80f, loadout)
             assertTrue("$s became ${r.spell} with a loadout without it", r.spell == null || r.spell in loadout)
         }
-        // Lines: sideways is Wind Blade only when equipped, upward is Heal only when equipped.
+        // Lines: a sideways line casts nothing (Wind Blade is gone), upward is Heal only when equipped.
         val side = (0..20).map { Pt(200f + it * 30f, 900f) }
-        assertTrue(SpellRecognizer.recognize(side, 80f, loadout).spell == Spell.WIND_BLADE)
-        assertTrue(SpellRecognizer.recognize(side, 80f, Spell.classic).spell == null)
+        assertTrue(SpellRecognizer.recognize(side, 80f, loadout).spell == null)
+        assertTrue(SpellRecognizer.recognize(side, 80f, Spell.entries).spell == null)
         val up = (0..20).map { Pt(500f, 900f - it * 30f) }
         assertTrue(SpellRecognizer.recognize(up.reversed(), 80f, loadout).spell == null)
         assertTrue(SpellRecognizer.recognize(up, 80f, loadout).spell == null)

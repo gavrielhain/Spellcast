@@ -396,7 +396,7 @@ class GroupHost(
                 val friend = fighters.filter { alive[it.id] && !GroupRules.enemies(mode, me, it) && hp[it.id] < 45f }.minByOrNull { hp[it.id] }
                 if (friend != null) { cast(Spell.HEAL, friend.id); return }
             }
-            val spell = listOf(Spell.FIREBALL, Spell.FIREBALL, Spell.LIGHTNING, Spell.ICE, Spell.WIND_BLADE).random(rnd)
+            val spell = listOf(Spell.FIREBALL, Spell.FIREBALL, Spell.LIGHTNING, Spell.ICE, Spell.SHADOW_BOLT).random(rnd)
             if (mana < spell.manaCost) return
             val target = if (rnd.nextFloat() < 0.45f) enemies.minBy { hp[it.id] } else enemies.random(rnd)
             cast(spell, target.id)

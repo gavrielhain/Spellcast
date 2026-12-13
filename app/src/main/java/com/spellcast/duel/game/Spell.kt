@@ -95,7 +95,8 @@ enum class Spell(
         Element.FIRE, Role.ATTACK, Element.EARTH,
     ),
 
-    // ---- The expansion spells (ids 7..27, appended so saved ids never change) ----
+    // ---- The expansion spells (ids 7..27, appended so saved ids never change; 10 and 11, Wind Blade
+    // and Water Wave, were removed and their ids are never reused) ----
 
     STONE_WALL(
         7, "קיר אבן", "חומה", 20f, 0f, 5f, 0f, 7,
@@ -115,22 +116,8 @@ enum class Spell(
         9, "ענן רעל", "S", 25f, 4f, 3f, 1.5f, 9,
         0xFF8CE04A.toInt(), 0xFFD8FF9A.toInt(),
         "ענן ירוק איטי שמרעיל: 12 נזק נוסף לאורך 5 שניות.",
-        "ריפוי ובועה מנקים רעל. גל מים מחזיר את הענן.",
+        "ריפוי ובועה מנקים רעל.",
         Element.NATURE, Role.ATTACK,
-    ),
-    WIND_BLADE(
-        10, "להב רוח", "קו לצד", 10f, 7f, 0.6f, 0.4f, 5,
-        0xFFCFF5E8.toInt(), 0xFFFFFFFF.toInt(),
-        "מהיר מאוד ונזק נמוך. חותך בדרך לחש חלש אחד של היריב.",
-        "זול ומהיר – מעולה להפריע. מגן חוסם אותו.",
-        Element.AIR, Role.ATTACK,
-    ),
-    WATER_WAVE(
-        11, "גל מים", "C", 20f, 0f, 4f, 0f, 18,
-        0xFF3FA8FF.toInt(), 0xFFB8E4FF.toInt(),
-        "דוחף אחורה את כל הלחשים שבדרך אליך ומכבה בעירה ממך.",
-        "קונה זמן נגד מטחים ומטאורים.",
-        Element.WATER, Role.DEFENSE,
     ),
     MANA_MAGNET(
         12, "מגנט מאנה", "U", 10f, 0f, 6f, 0f, 23,
@@ -277,7 +264,6 @@ enum class Spell(
         const val QUAKE_STUN = 1f
         const val VENOM_TIME = 5f
         const val VENOM_DPS = 2.4f
-        const val WAVE_PUSH = 0.3f
         const val MAGNET_STEAL = 22f
         const val DECOY_TIME = 6f
         const val TIME_STOP_TIME = 1.5f
@@ -305,6 +291,12 @@ enum class Spell(
 
         fun byId(id: Int): Spell? = entries.firstOrNull { it.id == id }
 
+        /** Ids of spells that were removed from the game (Wind Blade, Water Wave): never reused. */
+        val REMOVED_IDS = setOf(10, 11)
+
+        /** Size for arrays indexed by [id] (ids have gaps where spells were removed). */
+        val ID_SLOTS: Int = entries.maxOf { it.id } + 1
+
         /** The original seven spells: the default loadout. */
         val classic: List<Spell> get() = entries.filter { it.isClassic }
 
@@ -319,7 +311,7 @@ enum class Spell(
             CURSE -> Boss.NECROMANCER
             THORNS -> Boss.DRYAD
             CAGE -> Boss.SPIDER_QUEEN
-            WATER_WAVE -> Boss.SIREN
+            BUBBLE -> Boss.SIREN
             FAMILIAR -> Boss.ARCANE_ENGINEER
             BLINK -> Boss.GRIFFIN
             BLOOD_PACT -> Boss.ALCHEMIST

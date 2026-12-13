@@ -112,7 +112,7 @@ class SnapshotTest {
                     run(30); shot("a_state")
                     run(40); shot("b_outcome")
                 } else {
-                    if (sp == Spell.TIME_STOP || sp == Spell.WATER_WAVE) { engine.castFoe(Spell.FIREBALL); run(30) }
+                    if (sp == Spell.TIME_STOP) { engine.castFoe(Spell.FIREBALL); run(30) }
                     if (sp == Spell.MANA_MAGNET || sp == Spell.BLOOD_PACT) engine.me.mana = 40f
                     engine.castLocal(sp, true)
                     run(8); shot("a_cast")

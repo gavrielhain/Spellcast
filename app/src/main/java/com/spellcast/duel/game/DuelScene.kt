@@ -985,7 +985,7 @@ class DuelScene(
         val p = e.p
         val ps = fx.particles
         comboFx.impact(p, x, y)
-        if (p.kind == ShotKind.FUTURE || p.kind == ShotKind.WAVE) return true
+        if (p.kind == ShotKind.FUTURE) return true
         when (p.combo) {
             Combo.THUNDER_STAR -> repeat(8) {
                 val a = Random.nextFloat() * 6.283f
@@ -1737,7 +1737,7 @@ class DuelScene(
                     return
                 }
                 ShotKind.BLACK_HOLE -> { drawBlackHole(canvas, x, y, 0.6f + 0.6f * p.progress); return }
-                ShotKind.FUTURE, ShotKind.WAVE -> { comboFx.drawShot(canvas, p, x, y); return }
+                ShotKind.FUTURE -> { comboFx.drawShot(canvas, p, x, y); return }
                 ShotKind.ECHO, ShotKind.FUSION, ShotKind.AMBUSH, ShotKind.SHARD -> {
                     if (comboFx.drawShot(canvas, p, x, y)) return
                     comboFx.drawHalo(canvas, p, x, y)

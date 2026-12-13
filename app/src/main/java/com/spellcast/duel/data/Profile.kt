@@ -197,7 +197,7 @@ data class Profile(
     /** The streak still counts if the last challenge was done today or yesterday. */
     fun streakNow(today: Long) = if (dailyLastDone >= today - 1) dailyStreak else 0
     val accuracy: Int get() = if (castsAttempted == 0) 0 else castsRecognized * 100 / castsAttempted
-    val favoriteSpell: Spell? get() = spellCounts.maxByOrNull { it.value }?.key?.let { Spell.byId(it) }
+    val favoriteSpell: Spell? get() = spellCounts.filterKeys { Spell.byId(it) != null }.maxByOrNull { it.value }?.key?.let { Spell.byId(it) }
     /** Unlocked by level, or early by beating the spell's boss. */
     fun isUnlocked(spell: Spell) = level >= spell.unlockLevel || Spell.bossUnlock(spell)?.let { bossDefeated(it) } == true
     /** Spells unlocked early by a boss (below their level). */
@@ -321,11 +321,17 @@ object Loadouts {
     fun defaultName(i: Int) = "ערכה ${i + 1}"
 
     /**
-     * The saved ids that are real, unlocked and distinct (at most seven), topped up with the
-     * classic spells so there are always exactly seven.
+     * The saved ids that are real, unlocked and distinct (at most seven), topped up so there are
+     * always exactly seven. Empty slots (a spell that was removed from the game, like Wind Blade
+     * and Water Wave, or one that is locked) are filled with unlocked classic spells first, then
+     * other unlocked spells in unlock order, and only then with classic spells.
      */
     fun sanitize(ids: List<Int>, unlocked: (Spell) -> Boolean): List<Spell> {
         val out = ids.mapNotNull { Spell.byId(it) }.filter(unlocked).distinct().take(Spell.LOADOUT_SIZE).toMutableList()
+        if (ids.isNotEmpty()) {
+            val fill = Spell.classic.filter(unlocked) + Spell.entries.filter { !it.isClassic && unlocked(it) }.sortedBy { it.unlockLevel }
+            for (c in fill) if (out.size < Spell.LOADOUT_SIZE && c !in out) out.add(c)
+        }
         for (c in Spell.classic) if (out.size < Spell.LOADOUT_SIZE && c !in out) out.add(c)
         return out
     }
@@ -397,6 +403,11 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 
 /** Persists the profile, stats and settings with Jetpack DataStore. */
 class ProfileRepository(private val context: Context) {
+    companion object {
+        /** The current save format; see [migrate]. */
+        const val SAVE_VERSION = 2
+    }
+
     private object K {
         val NAME = stringPreferencesKey("name")
         val ROBE = intPreferencesKey("robe")
@@ -448,9 +459,12 @@ class ProfileRepository(private val context: Context) {
         val SPELL_COLORS = stringPreferencesKey("spell_colors")
         val PRECISION = intPreferencesKey("precision")
         val MY_SHAPES = stringPreferencesKey("my_shapes")
+        val SAVE_VERSION = intPreferencesKey("save_version")
     }
 
-    val profile: Flow<Profile> = context.dataStore.data.map { p ->
+    val profile: Flow<Profile> = context.dataStore.data.map { read(it) }
+
+    private fun read(p: Preferences): Profile =
         Profile(
             name = p[K.NAME] ?: "קוסם",
             robe = p[K.ROBE] ?: 0,
@@ -503,13 +517,44 @@ class ProfileRepository(private val context: Context) {
             precisionId = (p[K.PRECISION] ?: 0).coerceIn(0, Precision.entries.size - 1),
             customShapes = PersonalShapes.decode(p[K.MY_SHAPES]),
         )
-    }
 
     suspend fun saveIdentity(name: String, robe: Int, glow: Int) = context.dataStore.edit {
         it[K.NAME] = name.trim().ifEmpty { "קוסם" }.take(16)
         it[K.ROBE] = robe
         it[K.GLOW] = glow
         it[K.CREATED] = true
+    }
+
+    /**
+     * Brings an older save up to date; runs on every start and does nothing once the save is current.
+     *  - 2: Wind Blade (10) and Water Wave (11) were removed: their loadout slots are refilled with
+     *    other unlocked spells, and their combos and cast counts are dropped. Nothing was ever spent on
+     *    spells, so there is nothing to refund.
+     */
+    suspend fun migrate() = context.dataStore.edit { prefs ->
+        val version = prefs[K.SAVE_VERSION] ?: 1
+        if (version < 2) {
+            val profile = read(prefs)
+            val all = Loadouts.decode(prefs[K.LOADOUTS])
+            if (all.any { ids -> ids.any { it in Spell.REMOVED_IDS } }) {
+                prefs[K.LOADOUTS] = Loadouts.encode(all.mapIndexed { i, ids -> if (ids.isEmpty()) ids else profile.loadout(i).map { it.id } })
+            }
+            prefs[K.COMBOS]?.let { prefs[K.COMBOS] = decodeCombos(it).joinToString(",") { c -> c.name } }
+            prefs[K.COMBO_COUNTS]?.let {
+                prefs[K.COMBO_COUNTS] = comboCountsOf(decodeCombos(prefs[K.COMBOS]), it).entries.joinToString(",") { e -> "${e.key.name}:${e.value}" }
+            }
+            prefs[K.COUNTS]?.let { prefs[K.COUNTS] = decodeCounts(it).filterKeys { id -> Spell.byId(id) != null }.entries.joinToString(",") { e -> "${e.key}:${e.value}" } }
+        }
+        prefs[K.SAVE_VERSION] = SAVE_VERSION
+    }
+
+    /** Tests only: writes a raw value the way an older version of the app would have saved it. */
+    internal suspend fun writeRaw(key: String, value: Any) = context.dataStore.edit {
+        when (value) {
+            is Int -> it[intPreferencesKey(key)] = value
+            is Boolean -> it[booleanPreferencesKey(key)] = value
+            else -> it[stringPreferencesKey(key)] = value.toString()
+        }
     }
 
     /** Saves loadout [i] (spell ids in order) and its name. */

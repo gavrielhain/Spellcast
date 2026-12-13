@@ -34,7 +34,7 @@ enum class ShotKind {
      * attacks, an ambush from the side (Blink family, ignores shields and walls), small shards
      * of a volley, a meteor from the future and a tidal wave.
      */
-    ECHO, FUSION, AMBUSH, SHARD, FUTURE, WAVE,
+    ECHO, FUSION, AMBUSH, SHARD, FUTURE,
     /** Boss attacks of chapters 6-9. */
     THORN, ARROW, WEB, SPIRIT, LEAF, SEED,
     NOTE, CANNON, JOLT, CLAW, TIDE,
@@ -43,7 +43,7 @@ enum class ShotKind {
 
     /** Kept when the projectile is reflected (boss attacks turn into plain spells). */
     val keepsOnReflect: Boolean get() = this == TORNADO || this == PHOENIX || this == SHOWER || this == BLACK_HOLE ||
-        this == ECHO || this == FUSION || this == SHARD || this == WAVE
+        this == ECHO || this == FUSION || this == SHARD
 }
 
 /** A shield made by a combo hurts whoever hits it. */
@@ -74,7 +74,7 @@ enum class ComboFail { NO_MANA, COOLDOWN, REPEAT }
 enum class Fx {
     STUN, FREEZE, BURN, CLEANSE, DRAIN_BROKEN, SWALLOWED, DESTROYED, CHAIN_HIT, STARFALL, REBIRTH, ICE_AGE, BLIZZARD, BLACK_HOLE_BOOM, POISON,
     /** Expansion spells. */
-    ROOT, CURSE, GUARDED, VENOM, MANA_STOLEN, TIME_STOP, WAVE, CRUSHED, CUT, PACT, CAGE_EMPTY,
+    ROOT, CURSE, GUARDED, VENOM, MANA_STOLEN, TIME_STOP, CRUSHED, PACT, CAGE_EMPTY,
     /** Expansion combos: direct damage from a combo, mana gained, and a reset of cooldowns. */
     COMBO_BLAST, MANA_GAIN, TIME_LOOP,
 }
@@ -98,7 +98,7 @@ class Wizard(
     var shield = 0f
     var vortex = 0f
     var slow = 0f
-    val cooldowns = FloatArray(Spell.entries.size)
+    val cooldowns = FloatArray(Spell.ID_SLOTS)
     var lastSpell: Spell? = null
     var lastCastAt = -100f
     /** The spell before [lastSpell] (for triple combos). */
@@ -280,8 +280,6 @@ class Projectile(
     var slowFor = 0f
     /** Cast under a Sandstorm: the enemy only sees it once it is close. */
     var hidden = false
-    /** A Wind Blade that already cut through an enemy shot. */
-    var cut = false
     /** Waiting for the remote peer to tell us how the impact went (network duels). */
     var awaiting = false
     var awaitTime = 0f
@@ -692,11 +690,6 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             Spell.STONE_WALL -> {
                 w.wall = Spell.WALL_TIME * k
                 w.wallCharges = if (k > 1f) Spell.WALL_CHARGES + 1 else Spell.WALL_CHARGES
-            }
-            Spell.WATER_WAVE -> {
-                for (p in projectiles) if (p.target == side && !p.awaiting) p.t *= Spell.WAVE_PUSH / k
-                w.burn = 0f; w.firestorm = 0f; w.plasma = 0f
-                events.add(GameEvent.Effect(Fx.WAVE, side))
             }
             Spell.MANA_MAGNET -> {
                 val taken = min(o.mana, Spell.MAGNET_STEAL * k)
@@ -1155,18 +1148,12 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 for (i in w.cooldowns.indices) w.cooldowns[i] = max(0f, w.cooldowns[i] - Combo.SURGE_COOLDOWN * k)
             }
             Combo.Recipe.SIGNATURE -> when (combo) {
-                Combo.ELECTRIC_STORM -> chain(Combo.ELECTRIC_HITS, Combo.ELECTRIC_DAMAGE, 0.3f) { stun(other, Combo.ELECTRIC_STUN * k) }
                 Combo.ECLIPSE -> {
                     target.steam = max(target.steam, Combo.ECLIPSE_BLIND * k)
                     schedule(0.5f) { blast(Combo.ECLIPSE_DAMAGE * k) }
                 }
                 Combo.FUTURE_METEOR -> schedule(Combo.FUTURE_DELAY) {
                     shoot(0, Spell.METEOR, ShotKind.FUTURE, Combo.FUTURE_DAMAGE * k, Combo.FUTURE_TRAVEL, curve = 0f)
-                }
-                Combo.QUICKSAND -> {
-                    root(other, Combo.QUICKSAND_ROOT * k)
-                    target.slow = max(target.slow, Combo.QUICKSAND_SLOW * k)
-                    for (p in projectiles) if (p.from == other) p.slowFor = max(p.slowFor, 2f * k)
                 }
                 Combo.FOREST_FIRE -> {
                     burn(other, Combo.FOREST_FIRE_DPS * k, Combo.BURN_TIME)
@@ -1177,12 +1164,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                     blast(Combo.GAS_DAMAGE * k * (if (poisoned) Combo.GAS_POISONED_K else 1f))
                 }
                 Combo.AVALANCHE -> volley(Combo.AVALANCHE_SHARDS, 0.25f, Spell.ICE, Combo.AVALANCHE_DAMAGE, 0.9f) { it.tag = 1 }
-                Combo.TSUNAMI -> {
-                    val swallowed = swallowAll(side)
-                    shoot(0, Spell.WATER_WAVE, ShotKind.WAVE, (Combo.TSUNAMI_DAMAGE + min(Combo.TSUNAMI_MAX_EXTRA, swallowed * 0.5f)) * k, 1.1f, curve = 0f)
-                }
                 Combo.ERUPTION -> volley(Combo.ERUPTION_DROPS, 0.5f, Spell.LAVA_BURST, Combo.ERUPTION_DAMAGE, 0.45f, spread = 2f)
-                Combo.BLADE_STORM -> volley(Combo.BLADE_COUNT, 0.08f, Spell.WIND_BLADE, Combo.BLADE_DAMAGE, 0.45f, spread = 2.4f)
                 Combo.HOLY_LIGHT -> {
                     cleanse()
                     heal(side, Combo.HOLY_HEAL * k, combo = true)
@@ -1220,7 +1202,6 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                     w.guard = max(w.guard, Combo.DAWN_GUARD)
                     shield(Combo.DAWN_SHIELD * k)
                 }
-                Combo.TEMPEST -> { swallowAll(side); chain(Combo.TEMPEST_HITS, Combo.TEMPEST_DAMAGE, 0.3f) }
                 Combo.ANCIENT_FOREST -> {
                     root(other, Combo.FOREST_ROOT * k)
                     venom(other, Combo.FOREST_VENOM_DPS * k, Combo.FOREST_TIME)
@@ -1253,7 +1234,6 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                     venom(other, Combo.PLAGUE_DPS * k, Combo.PLAGUE_TIME)
                     curse(other, Combo.PLAGUE_TIME * k)
                 }
-                Combo.SKY_SPEAR -> shoot(0, Spell.LIGHT_BEAM, ShotKind.LEGENDARY, Combo.SPEAR_DAMAGE * k, Combo.SPEAR_TRAVEL, curve = 0f, partner = Spell.LIGHTNING)
                 else -> Unit
             }
         }
@@ -1595,18 +1575,10 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         for (p in arrived) if (p in projectiles) arrive(p)
     }
 
-    /** Fire tornadoes destroy weak shots they meet; black holes keep swallowing; wind blades cut one. */
+    /** Fire tornadoes destroy weak shots they meet; black holes keep swallowing. */
     private fun comboInteractions() {
         val tornadoes = projectiles.filter { it.kind == ShotKind.TORNADO && !it.awaiting }
         val holes = projectiles.filter { it.kind == ShotKind.BLACK_HOLE && !it.awaiting }
-        for (b in projectiles.filter { it.spell == Spell.WIND_BLADE && !it.cut && !it.awaiting && !it.reflected }) {
-            val victim = projectiles.firstOrNull {
-                it.from == b.target && it.weak && !it.awaiting && it.spell != Spell.WIND_BLADE && (1f - it.progress) <= b.progress + 0.04f
-            } ?: continue
-            b.cut = true
-            projectiles.remove(victim)
-            events.add(GameEvent.Effect(Fx.CUT, b.from, p = victim))
-        }
         if (tornadoes.isEmpty() && holes.isEmpty()) return
         for (h in holes) swallowAll(h.from)
         for (tn in tornadoes) {

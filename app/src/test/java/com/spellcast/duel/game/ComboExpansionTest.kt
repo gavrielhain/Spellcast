@@ -33,11 +33,13 @@ class ComboExpansionTest {
     @Test
     fun everyPairOfSpellsIsACombo() {
         val n = Spell.entries.size
-        assertEquals(28, n)
+        assertEquals(26, n)
         assertEquals(n * (n - 1) / 2, Combo.pairs.size)
-        assertEquals(378, Combo.pairs.size)
-        assertEquals(18, Combo.triples.size)
-        assertEquals(396, Combo.entries.size)
+        assertEquals(325, Combo.pairs.size)
+        assertEquals(16, Combo.triples.size)
+        assertEquals(341, Combo.entries.size)
+        // Nothing is left of the removed spells.
+        assertTrue(Combo.entries.none { c -> c.spells.any { it.id in Spell.REMOVED_IDS } })
         val seen = HashSet<Combo>()
         for (x in Spell.entries) for (y in Spell.entries) {
             if (x == y) { assertNull(Combo.of(x, y)); continue }
@@ -47,7 +49,7 @@ class ComboExpansionTest {
             assertTrue(c!!.has(x) && c.has(y))
             seen.add(c)
         }
-        assertEquals(378, seen.size)
+        assertEquals(325, seen.size)
         // Names, keys and codes are unique; codes and keys round-trip.
         assertEquals(Combo.entries.size, Combo.entries.map { it.hebrewName }.toSet().size)
         assertEquals(Combo.entries.size, Combo.entries.map { it.key }.toSet().size)
@@ -57,18 +59,16 @@ class ComboExpansionTest {
             assertTrue("${c.key}: ${c.description}", c.description.isNotBlank() && "null" !in c.description)
             assertTrue(c.hebrewName.isNotBlank())
         }
-        // Signature combos: at least 40 pairs (the classic 21 kept) and the requested ones.
+        // Signature combos: at least 36 pairs (the classic 21 kept) and the requested ones.
         val sigPairs = Combo.pairs.filter { it.isSignature }
-        assertTrue("signature pairs: ${sigPairs.size}", sigPairs.size >= 40)
-        assertEquals(Combo.ELECTRIC_STORM, Combo.of(Spell.WATER_WAVE, Spell.LIGHTNING))
+        assertTrue("signature pairs: ${sigPairs.size}", sigPairs.size >= 36)
         assertEquals(Combo.ECLIPSE, Combo.of(Spell.SHADOW_BOLT, Spell.LIGHT_BEAM))
         assertEquals(Combo.FUTURE_METEOR, Combo.of(Spell.TIME_STOP, Spell.METEOR))
-        assertEquals(Combo.QUICKSAND, Combo.of(Spell.EARTHQUAKE, Spell.WATER_WAVE))
         assertEquals(Combo.FOREST_FIRE, Combo.of(Spell.THORNS, Spell.FIREBALL))
         for (atk in Spell.entries.filter { it.role == Role.ATTACK }) {
             assertEquals("Blink + $atk", Combo.Recipe.AMBUSH, Combo.of(Spell.BLINK, atk)!!.recipe)
         }
-        assertEquals(12, Combo.triples.count { !it.isClassic })
+        assertEquals(10, Combo.triples.count { !it.isClassic })
     }
 
     @Test
@@ -136,21 +136,11 @@ class ComboExpansionTest {
     @Test
     fun twoAttacksFuseIntoOneShot() {
         val e = fight()
-        val cast = e.pair(Spell.SHADOW_BOLT, Spell.WIND_BLADE)
+        val cast = e.pair(Spell.SHADOW_BOLT, Spell.ICE)
         assertEquals(Combo.Recipe.FUSION, cast.named!!.recipe)
         val fused = e.projectiles.single { it.kind == ShotKind.FUSION }
-        assertEquals(Combo.fusionDamage(Spell.SHADOW_BOLT, Spell.WIND_BLADE), fused.baseDamage, 0.01f)
+        assertEquals(Combo.fusionDamage(Spell.SHADOW_BOLT, Spell.ICE), fused.baseDamage, 0.01f)
         assertNotNull(fused.partner)
-    }
-
-    @Test
-    fun electricStormChainsAndStuns() {
-        val e = fight()
-        assertEquals(Combo.ELECTRIC_STORM, e.pair(Spell.WATER_WAVE, Spell.LIGHTNING).named)
-        e.run(0.25f + 0.3f * 2 + 0.05f)
-        val chains = e.events.filterIsInstance<GameEvent.Effect>().filter { it.fx == Fx.CHAIN_HIT }
-        assertEquals(Combo.ELECTRIC_HITS, chains.size)
-        assertTrue(e.events.any { it is GameEvent.Effect && it.fx == Fx.STUN && it.side == Side.FOE })
     }
 
     @Test
@@ -307,7 +297,7 @@ class ComboExpansionTest {
         assertTrue("average gain ${avg * 100}%", avg in 0.25..0.40)
     }
 
-    /** Random players with random loadouts of all 28 spells: duels end, combos fire, nothing crashes. */
+    /** Random players with random loadouts of all 26 spells: duels end, combos fire, nothing crashes. */
     @Test
     fun duelsWithEveryLoadoutFinish() {
         var combos = 0
@@ -341,8 +331,8 @@ class ComboExpansionTest {
     /** A pure turtle (only defensive and healing spells) still loses to steady attacks in time. */
     @Test
     fun turtlingCannotStallForever() {
-        val defense = listOf(Spell.SHIELD, Spell.HEAL, Spell.BUBBLE, Spell.STONE_WALL, Spell.WATER_WAVE, Spell.DECOY, Spell.BLINK)
-        val attack = listOf(Spell.FIREBALL, Spell.LIGHTNING, Spell.ICE, Spell.SHADOW_BOLT, Spell.WIND_BLADE, Spell.POISON_CLOUD, Spell.CURSE)
+        val defense = listOf(Spell.SHIELD, Spell.HEAL, Spell.BUBBLE, Spell.STONE_WALL, Spell.CAGE, Spell.DECOY, Spell.BLINK)
+        val attack = listOf(Spell.FIREBALL, Spell.LIGHTNING, Spell.ICE, Spell.SHADOW_BOLT, Spell.LAVA_BURST, Spell.POISON_CLOUD, Spell.CURSE)
         repeat(6) { g ->
             val rnd = Random(100 + g)
             val e = DuelEngine(Wizard("turtle", 0, 0, 60), Wizard("attacker", 0, 0, 60))

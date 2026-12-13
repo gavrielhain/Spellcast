@@ -39,7 +39,7 @@ class SceneRenderTest {
             val engine = DuelEngine(Wizard("אני", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 30), Wizard(d.wizardName, d.robe, d.glow, d.level))
             val ai = AiWizard(engine, d)
             val casts = ArrayList<Spell?>()
-            // All 28 spells equipped, so every spell's visuals are drawn.
+            // All 26 spells equipped, so every spell's visuals are drawn.
             val scene = DuelScene(context, engine, ai, CastingSetup(null, InputMode.TOUCH), 60, debug = true, onCastAttempt = { casts.add(it) })
                 .apply { activeSpells = Spell.entries; hintsExpanded = d.ordinal == 1 }
             var frame = 0

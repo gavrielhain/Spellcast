@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
         Haptics.init(this)
         SoundEngine.init()
         lifecycleScope.launch {
+            AppGraph.repo.migrate()
             val p = AppGraph.repo.profile.first()
             SoundEngine.soundOn = p.sound
             SoundEngine.musicOn = p.music

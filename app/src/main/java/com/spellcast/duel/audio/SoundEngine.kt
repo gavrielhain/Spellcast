@@ -363,8 +363,6 @@ object SoundEngine {
         Spell.STONE_WALL -> reverb(layer(1.2f, rumble(0.9f, 0.9f) to 0f, boom(0.6f, 70f, 0.9f) to 0.05f, crackle(0.6f, 40f, 0.3f) to 0.1f), 0.25f)
         Spell.EARTHQUAKE -> reverb(layer(1.4f, rumble(1.3f, 1f) to 0f, boom(1.0f, 45f, 1f) to 0.1f), 0.3f)
         Spell.POISON_CLOUD -> reverb(layer(1.2f, bubble(220f) to 0f, bubble(180f) to 0.12f, bubble(260f) to 0.25f, whoosh(1f, 200f, 700f) to 0f), 0.35f)
-        Spell.WIND_BLADE -> layer(0.4f, whoosh(0.3f, 1200f, 6000f) to 0f, sweep(0.18f, 3000f, 1800f, 0.08f, 0f) to 0.05f)
-        Spell.WATER_WAVE -> reverb(layer(1.4f, whoosh(1.2f, 150f, 900f) to 0f, drip(700f) to 0.6f, drip(900f) to 0.75f, drip(600f) to 0.9f), 0.4f)
         Spell.MANA_MAGNET -> reverb(layer(1.2f, sweep(1.0f, 220f, 880f, 0.25f, 6f) to 0f, buzz(0.6f, 110f, 0.15f) to 0.1f), 0.3f)
         Spell.DECOY -> reverb(layer(1.0f, mirrorShimmer() to 0f, chimes(floatArrayOf(988f, 1318f), 0.08f, 0.6f, soft = true) to 0.1f), 0.4f)
         Spell.TIME_STOP -> reverb(layer(1.8f, tick(2000f) to 0f, tick(1600f) to 0.25f, tick(2000f) to 0.5f, sweep(1.2f, 900f, 120f, 0.25f, 0f) to 0.5f, gong() to 0.6f), 0.55f)
@@ -388,7 +386,6 @@ object SoundEngine {
     private fun impactSound(s: Spell): FloatArray? = when (s) {
         Spell.EARTHQUAKE -> reverb(layer(1.2f, boom(1f, 50f, 1f) to 0f, rumble(1f, 0.8f) to 0f), 0.3f)
         Spell.POISON_CLOUD -> reverb(layer(0.8f, bubble(200f) to 0f, bubble(160f) to 0.08f, whoosh(0.6f, 300f, 900f) to 0f), 0.3f)
-        Spell.WIND_BLADE -> layer(0.3f, whoosh(0.2f, 2500f, 7000f) to 0f, tick(4000f) to 0f)
         Spell.SHADOW_BOLT -> reverb(layer(0.8f, boom(0.6f, 110f, 0.6f) to 0f, sweep(0.5f, 220f, 110f, 0.2f, 0f) to 0f), 0.4f)
         Spell.LIGHT_BEAM -> reverb(layer(0.9f, sweep(0.4f, 3000f, 1200f, 0.2f, 0f) to 0f, chimes(floatArrayOf(2637f), 0f, 0.6f) to 0f), 0.4f)
         Spell.THORNS -> layer(0.6f, crackle(0.5f, 120f, 0.5f) to 0f, rustle() to 0f)

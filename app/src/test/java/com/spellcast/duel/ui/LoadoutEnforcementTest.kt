@@ -37,7 +37,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LoadoutEnforcementTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-    private val loadout = listOf(Spell.FIREBALL, Spell.STONE_WALL, Spell.CURSE, Spell.NOVA, Spell.BUBBLE, Spell.WIND_BLADE, Spell.THORNS)
+    private val loadout = listOf(Spell.FIREBALL, Spell.STONE_WALL, Spell.CURSE, Spell.NOVA, Spell.BUBBLE, Spell.POISON_CLOUD, Spell.THORNS)
     private val maxLevel = Profile(xp = Progression.totalXpForLevel(60))
 
     private fun stroke(scene: DuelScene, spell: Spell, w: Int, h: Int) {

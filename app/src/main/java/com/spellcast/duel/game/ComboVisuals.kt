@@ -80,35 +80,21 @@ class ComboVisuals(private val s: DuelScene) {
 
     private fun signature(c: Combo, cx: Float, cy: Float, sx: Float, sy: Float, tx: Float, ty: Float) {
         when (c) {
-            Combo.ELECTRIC_STORM -> {
-                repeat(6) { fx.addBolt(tx + rnd(w * 0.3f), ty - dp(220f), tx + rnd(dp(60f)), ty, Spell.LIGHTNING.color, 0.4f, dp(3f), dp(50f)) }
-                ps.burst(tx, ty, 80, dp(500f), Spell.WATER_WAVE.color, dp(14f), 0.8f)
-                s.screen.flash(0xFFCFEFFF.toInt(), 0.4f)
-            }
             Combo.ECLIPSE -> {
                 fx.addRing(cx, cy, dp(160f), dp(20f), 0xFF000000.toInt(), 0.8f, dp(40f))
                 fx.addRing(cx, cy, dp(60f), dp(260f), Spell.LIGHT_BEAM.glow, 0.7f, dp(6f))
                 s.screen.flash(0xFF120818.toInt(), 0.7f)
             }
             Combo.FUTURE_METEOR -> clock(tx, ty - dp(140f), c.color)
-            Combo.QUICKSAND -> ps.smoke(tx, ty + dp(30f), 26, dp(60f), 0xFF5A4020.toInt(), 1.6f)
             Combo.FOREST_FIRE -> {
                 ps.burst(tx, ty + dp(30f), 200, dp(500f), 0xFFFFE070.toInt(), dp(16f), 1.1f, PK.FIRE, 0xFFFF2A10.toInt(), -dp(220f))
                 ps.burst(tx, ty + dp(40f), 60, dp(300f), Spell.THORNS.color, dp(10f), 0.8f)
             }
             Combo.GAS_BLAST -> ps.smoke(tx, ty, 18, dp(50f), 0xFF6A8A2A.toInt(), 1.0f)
-            Combo.TSUNAMI, Combo.TEMPEST -> {
-                ps.burst(sx, sy - dp(40f), 220, dp(900f), Spell.WATER_WAVE.color, dp(16f), 1.0f, PK.GLOW, 0xFFFFFFFF.toInt(), -dp(200f))
-                s.screen.flash(0xFF2A8AFF.toInt(), 0.35f)
-            }
             Combo.ERUPTION, Combo.VOLCANO -> {
                 s.screen.shake(dp(22f))
                 ps.smoke(tx, ty + dp(40f), 30, dp(70f), 0xFF2A1A1A.toInt(), 1.6f)
                 ps.burst(tx, ty + dp(50f), 160, dp(700f), 0xFFFFB050.toInt(), dp(16f), 1.0f, PK.FIRE, 0xFFFF2A10.toInt(), dp(600f))
-            }
-            Combo.BLADE_STORM -> repeat(5) {
-                val a = -1.57f + (it - 2) * 0.35f
-                fx.addBolt(sx, sy, sx + cos(a) * dp(300f), sy + sin(a) * dp(300f), Spell.WIND_BLADE.glow, 0.25f, dp(3f), dp(4f))
             }
             Combo.HOLY_LIGHT, Combo.DAWN -> {
                 rise(sx, sy + dp(40f), dp(150f), 150, 0xFFFFF4B0.toInt(), 0xFFFFFFFF.toInt())
@@ -161,7 +147,6 @@ class ComboVisuals(private val s: DuelScene) {
                 fx.addBolt(cx, cy, cx + cos(a) * w * 0.7f, cy + sin(a) * w * 0.7f, RAINBOW[i], 0.6f, dp(4f), dp(2f))
             }
             Combo.ANCIENT_FOREST, Combo.PLAGUE -> ps.burst(tx, ty + dp(40f), 160, dp(500f), c.color, dp(16f), 1.2f, PK.GLOW, c.glow, -dp(80f))
-            Combo.SKY_SPEAR -> fx.addBolt(sx, sy, tx, ty, 0xFFFFFFFF.toInt(), 0.5f, dp(6f), dp(10f))
             else -> Unit
         }
         // The Blink family is an ambush: a flicker on both flanks.
@@ -241,24 +226,6 @@ class ComboVisuals(private val s: DuelScene) {
                 }
                 return true
             }
-            ShotKind.WAVE -> {
-                // A curling crest of water.
-                val r = dp(90f)
-                addStroke.strokeWidth = dp(10f)
-                for (i in 0 until 3) {
-                    addStroke.color = ParticleSystem.withAlpha(if (i == 1) 0xFFFFFFFF.toInt() else Spell.WATER_WAVE.color, 0.8f - i * 0.2f)
-                    path.reset()
-                    val yy = y + i * dp(14f)
-                    path.moveTo(x - r, yy)
-                    for (j in 0..12) {
-                        val f = j / 12f
-                        path.lineTo(x - r + f * 2 * r, yy - sin(f * 3.14f + t * 8f + i) * dp(18f))
-                    }
-                    canvas.drawPath(path, addStroke)
-                }
-                WizardArt.glowSprite(canvas, x, y, dp(110f), Spell.WATER_WAVE.color, 0.45f)
-                return true
-            }
             ShotKind.SHARD -> if (!p.spell.isProjectile) {
                 // Glass: a spinning bright sliver.
                 canvas.save()
@@ -287,13 +254,6 @@ class ComboVisuals(private val s: DuelScene) {
                 }
                 return true
             }
-            ShotKind.WAVE -> {
-                repeat(n) {
-                    ps.spawn(PK.GLOW, x + rnd(dp(90f)), y + rnd(dp(10f)), rnd(dp(80f)), -dp(60f), 0.5f, dp(10f), dp(2f),
-                        0xFFFFFFFF.toInt(), Spell.WATER_WAVE.color, 1f, dp(300f))
-                }
-                return true
-            }
             ShotKind.SHARD -> if (!p.spell.isProjectile) {
                 if (Random.nextFloat() < 0.5f) ps.spawn(PK.SPARK, x, y, rnd(dp(40f)), rnd(dp(40f)), 0.25f, dp(2f), dp(1f), 0xFFFFF4E0.toInt(), c.color, 0f, 0f)
                 return true
@@ -317,10 +277,6 @@ class ComboVisuals(private val s: DuelScene) {
                 clock(x, y, 0xFFFFC85A.toInt())
                 s.screen.shake(dp(26f))
                 SoundEngine.play(Sfx.BIG_BOOM, 0.8f)
-            }
-            ShotKind.WAVE -> {
-                ps.burst(x, y, 220, dp(800f), Spell.WATER_WAVE.color, dp(18f), 1.0f, PK.GLOW, 0xFFFFFFFF.toInt(), dp(500f))
-                s.screen.shake(dp(16f))
             }
             ShotKind.AMBUSH -> {
                 fx.addText(x, y - dp(110f), "מארב!", Spell.BLINK.glow, dp(26f), 1.0f)

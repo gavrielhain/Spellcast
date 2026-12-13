@@ -33,9 +33,6 @@ class SpellVisuals(private val s: DuelScene) {
     /** Seconds left of the Time Stop overlay. */
     private var timeStop = 0f
     private var timeStopTotal = 1f
-    /** A water wave rolling from [waveFrom]'s side (seconds left). */
-    private var wave = 0f
-    private var waveFrom = Side.ME
 
     private fun dp(v: Float) = s.dp(v)
     private fun rnd(v: Float) = (Random.nextFloat() - 0.5f) * 2f * v
@@ -48,7 +45,6 @@ class SpellVisuals(private val s: DuelScene) {
 
     fun update(dt: Float) {
         timeStop = max(0f, timeStop - dt)
-        wave = max(0f, wave - dt)
     }
 
     // ------------------------------------------------------------------
@@ -66,7 +62,6 @@ class SpellVisuals(private val s: DuelScene) {
                 ps.smoke(cx, cy - dp(40f), 14, dp(40f), 0xFF4A3A2A.toInt(), 1.2f)
                 s.screen.shake(dp(8f))
             }
-            Spell.WATER_WAVE -> { wave = 0.9f; waveFrom = side; s.screen.flash(0xFF3FA8FF.toInt(), 0.25f) }
             Spell.DECOY -> {
                 ps.burst(cx + dp(70f), cy - dp(30f), 60, dp(300f), spell.color, dp(10f), 0.6f)
                 fx.addRing(cx + dp(70f), cy - dp(30f), dp(10f), dp(110f), spell.glow, 0.5f, dp(4f))
@@ -137,18 +132,6 @@ class SpellVisuals(private val s: DuelScene) {
                     WizardArt.glowSprite(canvas, x + cos(a) * r, y + sin(a) * r * 0.7f, dp(26f) * k, if (i % 2 == 0) spell.color else 0xFF3A8A2A.toInt(), 0.6f)
                 }
                 WizardArt.glowSprite(canvas, x, y, dp(18f) * k, spell.glow, 0.8f)
-            }
-            Spell.WIND_BLADE -> {
-                // A thin crescent turned along its flight.
-                val back = p.from == Side.ME
-                val ang = if (back) -90f else 90f
-                rect.set(x - dp(34f) * k, y - dp(16f) * k, x + dp(34f) * k, y + dp(16f) * k)
-                addStroke.strokeWidth = dp(6f) * k
-                addStroke.color = ParticleSystem.withAlpha(spell.color, 0.5f)
-                canvas.drawArc(rect, ang - 70f, 140f, false, addStroke)
-                addStroke.strokeWidth = dp(2.2f) * k
-                addStroke.color = ParticleSystem.withAlpha(spell.glow, 1f)
-                canvas.drawArc(rect, ang - 70f, 140f, false, addStroke)
             }
             Spell.SHADOW_BOLT -> {
                 WizardArt.glowSprite(canvas, x, y, dp(60f) * k, spell.color, 0.6f)
@@ -246,7 +229,6 @@ class SpellVisuals(private val s: DuelScene) {
             Spell.POISON_CLOUD -> repeat(max(1, n / 2)) {
                 ps.spawn(PK.GLOW, x + rnd(dp(18f) * k), y + rnd(dp(18f) * k), rnd(dp(30f)), rnd(dp(30f)), 0.9f, dp(16f) * k, dp(6f), 0xFF8CE04A.toInt(), 0xFF2A6A1A.toInt(), 0.8f, 0f)
             }
-            Spell.WIND_BLADE -> if (Random.nextFloat() < 0.7f) ps.sparks(x, y, 2, dp(300f), 0xFFE8FFF8.toInt(), dp(1.5f), 0.2f, 0f)
             Spell.SHADOW_BOLT -> repeat(n) {
                 ps.spawn(PK.SMOKE, x + rnd(dp(8f)), y + rnd(dp(8f)), rnd(dp(20f)), rnd(dp(20f)), 0.5f, dp(8f) * k, dp(18f) * k, 0xFF1A0A2A.toInt(), 0xFF1A0A2A.toInt(), 1f, 0f)
             }
@@ -285,10 +267,6 @@ class SpellVisuals(private val s: DuelScene) {
             Spell.POISON_CLOUD -> {
                 ps.burst(x, y, (90 * k).toInt(), dp(260f), 0xFF8CE04A.toInt(), dp(18f), 1.2f, PK.GLOW, 0xFF2A6A1A.toInt())
                 ps.smoke(x, y, 10, dp(40f), 0xFF2A4A1A.toInt(), 1.5f)
-            }
-            Spell.WIND_BLADE -> {
-                ps.sparks(x, y, (50 * k).toInt(), dp(900f), 0xFFE8FFF8.toInt(), dp(2f), 0.35f, 0f)
-                repeat(2) { val a = Random.nextFloat() * 3.14f; fx.addBolt(x - cos(a) * dp(60f), y - sin(a) * dp(30f), x + cos(a) * dp(60f), y + sin(a) * dp(30f), 0xFFFFFFFF.toInt(), 0.18f, dp(2f), dp(4f)) }
             }
             Spell.SHADOW_BOLT -> {
                 ps.burst(x, y, (90 * k).toInt(), dp(400f), 0xFF8A5CC8.toInt(), dp(14f), 0.7f)
@@ -496,7 +474,7 @@ class SpellVisuals(private val s: DuelScene) {
         }
     }
 
-    /** Screen-wide moments: the frozen clock of Time Stop and a rolling water wave. */
+    /** Screen-wide moments: the frozen clock of Time Stop. */
     fun drawOverlays(canvas: Canvas) {
         if (timeStop > 0f) {
             val a = min(1f, timeStop / 0.3f) * min(1f, (timeStopTotal - timeStop + 0.05f) / 0.15f)
@@ -513,25 +491,6 @@ class SpellVisuals(private val s: DuelScene) {
             addStroke.strokeWidth = dp(5f)
             canvas.drawLine(cx, cy, cx, cy - r * 0.7f, addStroke)
             canvas.drawLine(cx, cy, cx + r * 0.45f, cy, addStroke)
-        }
-        if (wave > 0f) {
-            val p = 1f - wave / 0.9f
-            val y = if (waveFrom == Side.ME) s.meY - (s.meY - s.foeY) * p * 0.8f else s.foeY + (s.meY - s.foeY) * p * 0.8f
-            val a = sin(p * PI.toFloat())
-            add.color = ParticleSystem.withAlpha(0xFF3FA8FF.toInt(), 0.35f * a)
-            path.rewind()
-            path.moveTo(0f, y)
-            var xx = 0f
-            while (xx <= s.w) {
-                path.lineTo(xx, y + dp(14f) * sin(xx / dp(40f) + s.time * 8f))
-                xx += dp(12f)
-            }
-            val dir = if (waveFrom == Side.ME) 1f else -1f
-            path.lineTo(s.w.toFloat(), y + dir * dp(70f))
-            path.lineTo(0f, y + dir * dp(70f))
-            path.close()
-            canvas.drawPath(path, add)
-            if (Random.nextFloat() < 0.8f) ps.spawn(PK.GLOW, Random.nextFloat() * s.w, y, rnd(dp(80f)), -dir * dp(120f), 0.5f, dp(8f), dp(2f), 0xFFB8E4FF.toInt(), 0xFF3FA8FF.toInt(), 0.5f, dp(400f))
         }
     }
 
@@ -599,17 +558,10 @@ class SpellVisuals(private val s: DuelScene) {
                 if (e.amount >= 1f) fx.addText(x, ty, "\u2066-${e.amount.toInt()}\u2069 מאנה", 0xFF8FA8FF.toInt(), dp(24f), 1.2f)
             }
             Fx.TIME_STOP -> Unit // the cast shows it
-            Fx.WAVE -> Unit
             Fx.CRUSHED -> e.p?.let { p ->
                 s.projectilePos(p, pos)
                 ps.burst(pos[0], pos[1], 40, dp(250f), Spell.GRAVITY_WELL.glow, dp(10f), 0.4f)
                 fx.addText(pos[0], pos[1] - dp(30f), "נמחץ!", Spell.GRAVITY_WELL.glow, dp(20f), 0.8f, pop = false)
-            }
-            Fx.CUT -> e.p?.let { p ->
-                s.projectilePos(p, pos)
-                ps.sparks(pos[0], pos[1], 30, dp(700f), 0xFFFFFFFF.toInt(), dp(2f), 0.3f, 0f)
-                fx.addText(pos[0], pos[1] - dp(30f), "נחתך!", Spell.WIND_BLADE.glow, dp(20f), 0.8f, pop = false)
-                SoundEngine.playImpact(Spell.WIND_BLADE, 0.8f)
             }
             Fx.PACT -> {
                 ps.burst(x, y - dp(20f), 90, dp(400f), Spell.BLOOD_PACT.color, dp(12f), 0.8f, PK.GLOW, 0xFF3A0A10.toInt())

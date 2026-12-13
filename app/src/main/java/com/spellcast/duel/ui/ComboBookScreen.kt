@@ -50,7 +50,7 @@ private enum class BookFilter(val label: String) {
 }
 
 /**
- * The Combo Book: all 378 pairs and 18 triples, with a search box and filters by spell,
+ * The Combo Book: all 325 pairs and 16 triples, with a search box and filters by spell,
  * element, discovered / not yet and signature combos. Undiscovered combos show "???".
  */
 @Composable
