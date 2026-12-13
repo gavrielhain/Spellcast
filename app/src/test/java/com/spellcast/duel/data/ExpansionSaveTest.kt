@@ -32,12 +32,12 @@ class ExpansionSaveTest {
 
     @Test
     fun theVoidGivesTheMasterTitle() {
-        val all = Profile(campaignProgress = Boss.entries.size)
+        val all = Profile(campaignProgress = Boss.campaign.size)
         assertTrue(all.campaignAllComplete)
         assertEquals("שליט הקסם", all.title)
-        assertEquals(Boss.entries.size, all.rushBosses.size)
+        assertEquals(Boss.campaign.size, all.rushBosses.size)
         assertEquals(Chapter.entries.size, all.rushShortBosses.size)
-        val legend = all.copy(hardProgress = Boss.entries.size)
+        val legend = all.copy(hardProgress = Boss.campaign.size)
         assertEquals(HARD_FULL_TITLE, legend.title)
         assertTrue(legend.hardUnlocked(Boss.THE_VOID))
     }
@@ -52,7 +52,7 @@ class ExpansionSaveTest {
 
     @Test
     fun everyBossHasLinesArtHintsAndPhases() {
-        for (b in Boss.entries) {
+        for (b in Boss.campaign) {
             for (m in com.spellcast.duel.game.AiLines.Moment.entries) {
                 if (m.name in setOf("START", "HIT_YOU", "GOT_HIT", "BLOCKED", "LOW_HP", "WIN", "LOSE")) {
                     assertTrue("$b $m", com.spellcast.duel.game.BossLines.pick(b, m).isNotBlank())

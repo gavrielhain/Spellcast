@@ -59,6 +59,8 @@ abstract class BossMech(val brain: BossBrain) {
     open fun avoid(): Set<Spell> = emptySet()
     /** Where a smart player aims (a moving or gated boss), or null. */
     open fun bestLane(): Float? = null
+    /** A smart player chains spells into combos now (armor that only combos pierce). */
+    open fun wantsCombos(): Boolean = false
 
     /** A player's spell reaching a boss that is split into copies: fakes shatter. */
     protected fun hitFigures(p: Projectile): Outcome? {
@@ -129,7 +131,7 @@ abstract class BossMech(val brain: BossBrain) {
             Boss.CHRONOMANCER -> ChronomancerMech(b)
             Boss.NEWBORN_STAR -> NewbornStarMech(b)
             Boss.THE_VOID -> VoidMech(b)
-            else -> null
+            else -> if (b.boss.isMega) MegaMech(b) else null
         }
     }
 }

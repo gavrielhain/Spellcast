@@ -37,7 +37,7 @@ class GearTest {
         assertEquals(Gear.DEFAULT, fresh.gear)
         assertTrue(fresh.newGear.isEmpty())
         val done = fresh.copy(
-            campaignProgress = Boss.entries.size, dailyBestStreak = 30, xp = 10_000_000,
+            campaignProgress = Boss.campaign.size, dailyBestStreak = 30, xp = 10_000_000,
             survivalScores = listOf(SurvivalScore("x", 9999, 40, 1)),
         )
         assertEquals(Gear(Hat.VOID_CROWN, RobeStyle.COSMIC, Staff.STAR), done.gear)

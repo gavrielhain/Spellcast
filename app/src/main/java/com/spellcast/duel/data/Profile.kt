@@ -259,17 +259,17 @@ data class Profile(
     /** The first 30 bosses beaten: Hard Mode and the Boss Rush open (the new chapters too). */
     val campaignComplete: Boolean get() = campaignProgress >= Boss.CLASSIC_COUNT
     /** Every boss of every chapter beaten. */
-    val campaignAllComplete: Boolean get() = campaignProgress >= Boss.entries.size
+    val campaignAllComplete: Boolean get() = campaignProgress >= Boss.campaign.size
     /** The classic 30 in Hard Mode (the original title), and all of them. */
     val hardComplete: Boolean get() = hardProgress >= Boss.CLASSIC_COUNT
-    val hardFullComplete: Boolean get() = hardProgress >= Boss.entries.size
+    val hardFullComplete: Boolean get() = hardProgress >= Boss.campaign.size
     /** A full Boss Rush of the classic 30 (saves from before the new chapters count), and of all 54. */
     val rushComplete: Boolean get() = rushBest >= Boss.CLASSIC_COUNT
-    val rushFullComplete: Boolean get() = rushBest >= Boss.entries.size
+    val rushFullComplete: Boolean get() = rushBest >= Boss.campaign.size
     /** Hard Mode follows the campaign: a new-chapter boss needs its normal victory first. */
     fun hardUnlocked(b: Boss) = campaignComplete && b.ordinal <= hardProgress && (b.ordinal < Boss.CLASSIC_COUNT || bossDefeated(b))
     /** The bosses of a full Boss Rush: every boss beaten in the campaign. */
-    val rushBosses: List<Boss> get() = Boss.entries.filter { bossDefeated(it) }
+    val rushBosses: List<Boss> get() = Boss.campaign.filter { bossDefeated(it) }
     /** The short Boss Rush: the final boss of every chapter done. */
     val rushShortBosses: List<Boss> get() = Boss.finals.filter { bossDefeated(it) }
     fun hardDefeated(b: Boss) = b.ordinal < hardProgress
@@ -279,7 +279,7 @@ data class Profile(
     fun chapterUnlocked(c: Chapter): Boolean = c.bosses.isNotEmpty() && bossUnlocked(c.bosses.first())
     /** Stars for [b] (bosses beaten before stars existed count as 1). */
     fun stars(b: Boss): Int = if (!bossDefeated(b)) 0 else (bossStars[b] ?: 1).coerceIn(1, 3)
-    val totalStars: Int get() = Boss.entries.sumOf { stars(it) }
+    val totalStars: Int get() = Boss.campaign.sumOf { stars(it) }
     fun lossStreak(b: Boss): Int = bossLossStreak[b] ?: 0
     /** Easy mode is offered after three losses in a row. */
     fun easyOffered(b: Boss): Boolean = lossStreak(b) >= Boss.EASY_AFTER_LOSSES
@@ -507,12 +507,12 @@ class ProfileRepository(private val context: Context) {
             created = p[K.CREATED] ?: false,
             discoveredCombos = decodeCombos(p[K.COMBOS]),
             comboCounts = comboCountsOf(decodeCombos(p[K.COMBOS]), p[K.COMBO_COUNTS]),
-            campaignProgress = (p[K.CAMPAIGN] ?: 0).coerceIn(0, Boss.entries.size),
+            campaignProgress = (p[K.CAMPAIGN] ?: 0).coerceIn(0, Boss.campaign.size),
             bossWins = p[K.BOSS_WINS] ?: 0,
             bossStars = decodeBossMap(p[K.BOSS_STARS]),
             bossLossStreak = decodeBossMap(p[K.BOSS_LOSSES]),
-            hardProgress = (p[K.HARD] ?: 0).coerceIn(0, Boss.entries.size),
-            rushBest = (p[K.RUSH_BEST] ?: 0).coerceIn(0, Boss.entries.size),
+            hardProgress = (p[K.HARD] ?: 0).coerceIn(0, Boss.campaign.size),
+            rushBest = (p[K.RUSH_BEST] ?: 0).coerceIn(0, Boss.campaign.size),
             rushBestSeconds = p[K.RUSH_TIME] ?: 0,
             rushShortBest = (p[K.RUSH_SHORT_BEST] ?: 0).coerceIn(0, Boss.finals.size),
             rushShortSeconds = p[K.RUSH_SHORT_TIME] ?: 0,
@@ -831,7 +831,7 @@ class ProfileRepository(private val context: Context) {
                 if (!won) { rec = BossRecord(false, 0, false, null); return@edit }
                 val hp = it[K.HARD] ?: 0
                 val first = b.ordinal >= hp
-                if (first) it[K.HARD] = (b.ordinal + 1).coerceAtMost(Boss.entries.size)
+                if (first) it[K.HARD] = (b.ordinal + 1).coerceAtMost(Boss.campaign.size)
                 it[K.BOSS_WINS] = (it[K.BOSS_WINS] ?: 0) + 1
                 val starMap = decodeBossMap(it[K.BOSS_STARS]).toMutableMap()
                 val old = starMap[b] ?: 1
@@ -840,7 +840,7 @@ class ProfileRepository(private val context: Context) {
                 rec = BossRecord(
                     firstClear = false, stars = stars, newThreeStars = false, chapterDone = null,
                     hardFirst = first,
-                    hardDone = first && (b.ordinal == Boss.entries.lastIndex || b.ordinal == Boss.CLASSIC_COUNT - 1),
+                    hardDone = first && (b.ordinal == Boss.campaign.lastIndex || b.ordinal == Boss.CLASSIC_COUNT - 1),
                 )
                 return@edit
             }
@@ -855,7 +855,7 @@ class ProfileRepository(private val context: Context) {
             it[K.BOSS_LOSSES] = encodeBossMap(losses)
             val progress = it[K.CAMPAIGN] ?: 0
             val first = b.ordinal >= progress
-            if (first) it[K.CAMPAIGN] = (b.ordinal + 1).coerceAtMost(Boss.entries.size)
+            if (first) it[K.CAMPAIGN] = (b.ordinal + 1).coerceAtMost(Boss.campaign.size)
             it[K.BOSS_WINS] = (it[K.BOSS_WINS] ?: 0) + 1
             val starMap = decodeBossMap(it[K.BOSS_STARS]).toMutableMap()
             // Bosses beaten before stars existed have 1 star.

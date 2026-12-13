@@ -50,7 +50,7 @@ object BossArt {
             Boss.MIRROR_SPIRIT -> mirrorSpirit(canvas, cx, cy, s, time, hitFlash, casting, pose)
             Boss.NECROMANCER -> necromancer(canvas, cx, cy, s, time, hitFlash, casting, pose)
             Boss.DRAGON -> dragon(canvas, cx, cy, s, time, hitFlash, pose)
-            else -> if (!ShadowBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
+            else -> if (!MegaBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) && !ShadowBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
                 !FrozenBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
                 !DesertBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
                 !ChaosBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
@@ -70,7 +70,7 @@ object BossArt {
         Boss.LAVA_DEMON, Boss.DEATH_KNIGHT -> 1.25f
         Boss.TWINS -> 1.35f
         Boss.CHAOS_GOD -> 1.35f
-        else -> ExpansionBossArt.widthFactor(boss) ?: 1f
+        else -> MegaBossArt.widthFactor(boss) ?: ExpansionBossArt.widthFactor(boss) ?: 1f
     }
 
     /** Wizard bob, matching [WizardArt.draw]. */

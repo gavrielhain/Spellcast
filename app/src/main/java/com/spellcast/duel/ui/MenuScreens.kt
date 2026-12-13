@@ -126,7 +126,7 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
             VerticalSpace(12.dp)
             MagicButton("אימון", sub = "תרגל כל לחש עם הדגמה ודיוק", color = Palette.green) { nav.push(Screen.Training()) }
             VerticalSpace(12.dp)
-            MagicButton("מסע הקוסם", sub = "מסע של " + ltr("${com.spellcast.duel.game.Boss.entries.size}") + " בוסים ב־" + ltr("${com.spellcast.duel.game.Chapter.entries.size}") + " פרקים – מהשוליה ועד הריק", color = Palette.gold) { nav.push(Screen.Campaign) }
+            MagicButton("מסע הקוסם", sub = "מסע של " + ltr("${com.spellcast.duel.game.Boss.campaign.size}") + " בוסים ב־" + ltr("${com.spellcast.duel.game.Chapter.entries.size}") + " פרקים – מהשוליה ועד הריק", color = Palette.gold) { nav.push(Screen.Campaign) }
             VerticalSpace(12.dp)
             MagicButton(
                 "הישרדות",
@@ -372,11 +372,11 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onWardrobe: (() -> Unit)
                         StatLine("הפסדים", "${profile.losses}")
                         StatLine("דיוק הטלה", "${profile.accuracy}%  " + ltr("(${profile.castsRecognized}/${profile.castsAttempted})"))
                         StatLine("לחש אהוב", profile.favoriteSpell?.hebrewName ?: "—")
-                        StatLine("מסע הקוסם", ltr("${profile.campaignProgress} / ${com.spellcast.duel.game.Boss.entries.size}"))
-                        StatLine("כוכבי בוסים", ltr("${profile.totalStars} / ${com.spellcast.duel.game.Boss.entries.size * 3}"))
+                        StatLine("מסע הקוסם", ltr("${profile.campaignProgress} / ${com.spellcast.duel.game.Boss.campaign.size}"))
+                        StatLine("כוכבי בוסים", ltr("${profile.totalStars} / ${com.spellcast.duel.game.Boss.campaign.size * 3}"))
                         if (profile.campaignComplete) {
-                            StatLine("מצב קשה", ltr("${profile.hardProgress} / ${com.spellcast.duel.game.Boss.entries.size}"))
-                            StatLine("שיא קרב בוסים", ltr("${profile.rushBest} / ${com.spellcast.duel.game.Boss.entries.size}") +
+                            StatLine("מצב קשה", ltr("${profile.hardProgress} / ${com.spellcast.duel.game.Boss.campaign.size}"))
+                            StatLine("שיא קרב בוסים", ltr("${profile.rushBest} / ${com.spellcast.duel.game.Boss.campaign.size}") +
                                 (if (profile.rushBestSeconds > 0) "  · " + rushTime(profile.rushBestSeconds) else ""))
                         }
                         StatLine("תארים", profile.allTitles.joinToString(" · ").ifEmpty { "—" })

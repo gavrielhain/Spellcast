@@ -42,7 +42,7 @@ class SpellColorsTest {
         assertEquals(ColorEffect.NONE, p.spellPalette.effect(Spell.ICE))
         assertEquals(null, p.spellPalette.looks[Spell.ICE]) // gold without a color: nothing left
         assertEquals(SpellLook(0xFFFF6AD8.toInt()), p.spellPalette.looks[Spell.LIGHTNING])
-        val all = p.copy(campaignProgress = Boss.entries.size, dailyBestStreak = 7)
+        val all = p.copy(campaignProgress = Boss.campaign.size, dailyBestStreak = 7)
         assertEquals(mine, all.spellPalette)
     }
 

@@ -27,7 +27,9 @@ enum class Chapter(
     STARS("מעבר לכוכבים", "הריק שמעבר לעולם – והסוף של הכול", 0xFFB08CFF.toInt(), 0xFF040210.toInt(), 0xFF180A30.toInt(), "שליט הקסם", "✨");
 
     val number: Int get() = ordinal + 1
-    val bosses: List<Boss> get() = Boss.entries.filter { it.chapter == this }
+    val bosses: List<Boss> get() = Boss.campaign.filter { it.chapter == this }
+    /** The chapter's optional mega boss. */
+    val mega: Boss get() = Boss.megaOf(this)
     /** The chapter's last boss, or null while the chapter isn't written yet. */
     val finalBoss: Boss? get() = bosses.lastOrNull()?.takeIf { it.isFinal }
 }
@@ -405,12 +407,70 @@ enum class Boss(
         "לפני הקסם היה הריק. אחרי הקסם... יהיה רק אני.",
         "5 שלבים: 1. הריק בולע לחשים רגילים – רק קומבו פוגע במלואו. 2. חושך ושלוש דמויות – כוון למנצנצת. 3. הוא נועל את הלחש האהוב עליך – גוון. 4. הוא מושך לחשים בחזרה – אל תתקוף כשהוא מושך. 5. הסוף: שניכם נמסים – היה מהיר!",
         600f, 0xFF06040E.toInt(), 0xFFD0B0FF.toInt(), 0xFFB08CFF.toInt(), 5000, 800
+    ),
+
+    // ---------------- Mega bosses: one optional giant per chapter (after its final) ----------------
+    MEGA_TITAN(
+        "טיטאן היסודות", "הענק שנולד מהאש, הקרח והברק",
+        "שלושה יסודות. גוף אחד. ואתה – קטן כל כך.",
+        "4 שלבים. הטיטאן מחליף יסוד: בשלב האש התקף בקרח, בשלב הקרח – באש, בשלב הברק – אל תטיל ברק. כשהוא טוען קרן יסודות – מגן! בסוף הוא מטיל מטאורים – מגן ורפא.",
+        1060f, 0xFF4A1A0A.toInt(), 0xFFFFB050.toInt(), 0xFFFF8A2A.toInt(), 3000, 600
+    ),
+    MEGA_NIGHT(
+        "אם הלילה", "הצל שממנו נולדו כל הצללים",
+        "כל צל שפגשת היה ילד שלי. עכשיו – תפגוש את אמא.",
+        "4 שלבים. חושך – ברק מאיר את הזירה. היא מתפצלת לשלוש – כוון למנצנצת. משרתי צל בצדדים מרפאים אותה – השמד אותם. כשהיא שואבת מאנה – הרם מגן.",
+        900f, 0xFF120822.toInt(), 0xFFC08CFF.toInt(), 0xFFA05CFF.toInt(), 3200, 640
+    ),
+    MEGA_WINTER(
+        "החורף הנצחי", "קולוסוס הכפור שמתחת לקרח",
+        "הקיץ מת. האביב מת. נשאר רק אני.",
+        "4 שלבים. סופת שלג נושבת – צייר בצד שממנו היא באה. שריון קרח – רק קומבו חודר. הוא חותם את הלחש האחרון שלך – גוון. מפולת ענק – מגן!",
+        940f, 0xFF0C2A48.toInt(), 0xFFB8F4FF.toInt(), 0xFF7FE0FF.toInt(), 3400, 680
+    ),
+    MEGA_SPHINX(
+        "ספינקס הזמן", "שומרת החידה האחרונה",
+        "שאלה אחת, קוסם: כמה זמן נשאר לך?",
+        "4 שלבים. היא מאטה את הזמן שלך – חוד קרח משחרר. נבואה: הטל את הלחש שהיא מבקשת בזמן. הד הזמן חוזר על כל התקפה. סופת חול מסתירה לחשים – מגן כשהם מופיעים.",
+        1120f, 0xFF3A2808.toInt(), 0xFFFFE08A.toInt(), 0xFFFFC85A.toInt(), 3600, 720
+    ),
+    MEGA_HEART(
+        "לב הכאוס", "מה שנשאר כשהאל נפל",
+        "האל שהבסת? הוא היה רק הקליפה. אני – הלב.",
+        "5 שלבים, כל אחד כאוס אחר: מראה (אל תטיל כשהיא זוהרת), גשם לבה וטקס (שבור אותו), שריון (קומבו), שברי אל מרפאים, וזעם אחרון. קרן הכאוס – מגן!",
+        880f, 0xFF3A0618.toInt(), 0xFFFF6A9A.toInt(), 0xFFFF2A6A.toInt(), 4000, 800
+    ),
+    MEGA_WORLD_TREE(
+        "עץ העולם המושחת", "השורש שהרעיל את היער",
+        "אלף שנה שתיתי את האור. עכשיו אשתה אותך.",
+        "4 שלבים. פרחים מרפאים בצדדים – השמד אותם. גשם רעל – ריפוי מנקה. שורשים לופתים את הלחש האהוב עליך – גוון. כשהוא שותה אור – פגע בו חזק.",
+        850f, 0xFF0C2A14.toInt(), 0xFF9AFF8A.toInt(), 0xFF5CE08A.toInt(), 3800, 760
+    ),
+    MEGA_SERPENT(
+        "נחש המעמקים", "הגל שאין לו סוף",
+        "הים זוכר כל ספינה שבלע. את השם שלך הוא ישכח.",
+        "4 שלבים. הוא צולל – שמור מאנה. גל ענק – מגן! מערבולת שואבת מאנה – מגן! ביצים בצדדים מרפאות אותו – השמד אותן.",
+        860f, 0xFF06203A.toInt(), 0xFF8AD8FF.toInt(), 0xFF3AA8FF.toInt(), 4000, 800
+    ),
+    MEGA_COLOSSUS(
+        "קולוסוס השמיים", "המכונה שבנתה את העיר",
+        "חישבתי כל לחש שתטיל. ההסתברות שלך: אפס.",
+        "4 שלבים. צריחים בצדדים – הרוס אותם. רונות: הטל את הלחש של הרונה הדולקת. שריון מתכת – רק קומבו. קרן השמיים – מגן!",
+        960f, 0xFF2A2440.toInt(), 0xFFFFF0B0.toInt(), 0xFFFFE08A.toInt(), 4200, 840
+    ),
+    MEGA_TWILIGHT(
+        "הדמדומים האחרונים", "מה שבא אחרי הסוף",
+        "הריק היה רק הדלת. אני – מה שמחכה מאחוריה.",
+        "5 שלבים. כל היכולות של מסע הקוסם, ביחד: חושך, פיצול, חותם, האטת זמן, מראה, וזעם אחרון. גוון, שמור מאנה למגן, ואל תוותר!",
+        930f, 0xFF0A0418.toInt(), 0xFFE0C8FF.toInt(), 0xFFB08CFF.toInt(), 5000, 1000
     );
 
     val number: Int get() = ordinal + 1
-    val chapter: Chapter get() = Chapter.entries[ordinal / BOSSES_PER_CHAPTER]
-    /** 1..6 inside its chapter. */
-    val numberInChapter: Int get() = ordinal % BOSSES_PER_CHAPTER + 1
+    /** An optional giant after a chapter's final (not part of the campaign's order). */
+    val isMega: Boolean get() = ordinal >= CAMPAIGN_COUNT
+    val chapter: Chapter get() = if (isMega) Chapter.entries[ordinal - CAMPAIGN_COUNT] else Chapter.entries[ordinal / BOSSES_PER_CHAPTER]
+    /** 1..6 inside its chapter (a mega boss is the seventh). */
+    val numberInChapter: Int get() = if (isMega) BOSSES_PER_CHAPTER + 1 else ordinal % BOSSES_PER_CHAPTER + 1
 
     /**
      * Spells up to this unlock level are available in this fight even for a lower-level
@@ -423,10 +483,11 @@ enum class Boss(
     }
 
     /** The last boss of its chapter (multi-phase, gives the chapter's title). */
-    val isFinal: Boolean get() = numberInChapter == BOSSES_PER_CHAPTER
+    val isFinal: Boolean get() = !isMega && numberInChapter == BOSSES_PER_CHAPTER
 
     /** Number of phases (shown on the HP bar). */
     val phases: Int get() = when {
+        isMega -> MegaSpec.of(this).phases
         this == THE_VOID -> 5
         this == CHAOS_GOD -> 4
         isFinal -> 3
@@ -455,6 +516,13 @@ enum class Boss(
         PHARAOH -> listOf(Spell.SHIELD, Spell.HEAL, Spell.ICE)
         SPIDER_QUEEN -> listOf(Spell.FIREBALL, Spell.LIGHTNING)
         ALCHEMIST -> listOf(Spell.HEAL)
+        MEGA_TITAN -> listOf(Spell.SHIELD, Spell.ICE, Spell.FIREBALL)
+        MEGA_NIGHT -> listOf(Spell.SHIELD, Spell.LIGHTNING)
+        MEGA_WINTER -> listOf(Spell.SHIELD, Spell.FIREBALL)
+        MEGA_SPHINX -> listOf(Spell.SHIELD, Spell.ICE)
+        MEGA_HEART, MEGA_COLOSSUS, MEGA_TWILIGHT -> listOf(Spell.SHIELD, Spell.HEAL)
+        MEGA_WORLD_TREE -> listOf(Spell.FIREBALL, Spell.HEAL)
+        MEGA_SERPENT -> listOf(Spell.SHIELD, Spell.LIGHTNING)
         else -> emptyList()
     }
 
@@ -513,6 +581,15 @@ enum class Boss(
         CHRONOMANCER -> "רמז: המאנה שלך מתכווצת? חוד קרח (V) עליו מקפיא את השעון ומחזיר אותה."
         NEWBORN_STAR -> "רמז: חוד קרח מקרר את הכוכב. לפני הסופרנובה – מגן, והוא יקרוס."
         THE_VOID -> "רמז: שלב 1 – קומבו. שלב 2 – המנצנצת. שלב 3 – גוון. שלב 4 – אל תתקוף כשהוא מושך. שלב 5 – תקוף בלי הפסקה!"
+        MEGA_TITAN -> "רמז: הטל את היסוד הנגדי: נגד אש – קרח, נגד קרח – אש. בשלב הברק – אש וקרח בלבד."
+        MEGA_NIGHT -> "רמז: בחושך – ברק (זיגזג) מאיר. משרתי צל בצדדים? צייר עליהם. שאיבת מאנה – מגן!"
+        MEGA_WINTER -> "רמז: בסופה – צייר בצד שממנו נושבת הרוח. בשריון הקרח – רק קומבו. גוון לחשים נגד החותם."
+        MEGA_SPHINX -> "רמז: הזמן מואט? חוד קרח (V) עליה. נבואה? הטל בדיוק את הלחש המבוקש."
+        MEGA_HEART -> "רמז: בזמן המראה – אל תטיל. בטקס – פגע חזק. בשריון – קומבו בלבד."
+        MEGA_WORLD_TREE -> "רמז: השמד את הפרחים המרפאים קודם. מורעל – ריפוי. שורשים לופתים לחש – השתמש באחרים."
+        MEGA_SERPENT -> "רמז: כשהוא צולל – אל תבזבז מאנה. מערבולת וגל ענק – מגן!"
+        MEGA_COLOSSUS -> "רמז: הרוס את הצריחים. ברונות – הטל את הלחש של הרונה הדולקת. בשריון – קומבו."
+        MEGA_TWILIGHT -> "רמז: גוון לחשים, שמור מאנה למגן לפני כל קרן, ובשלב האחרון – תקוף בלי הפסקה!"
     }
 
     /** XP for a victory: Hard Mode pays more. */
@@ -537,6 +614,15 @@ enum class Boss(
         const val CLASSIC_COUNT = 30
         /** The chapter finals: the short Boss Rush. */
         val finals: List<Boss> get() = entries.filter { it.isFinal }
+        /** The campaign's bosses, in order (the mega bosses come after them in the enum). */
+        const val CAMPAIGN_COUNT = 54
+        val campaign: List<Boss> by lazy { entries.take(CAMPAIGN_COUNT) }
+        /** The optional mega bosses, one per chapter. */
+        val megas: List<Boss> by lazy { entries.drop(CAMPAIGN_COUNT) }
+        /** The mega boss of [c]. */
+        fun megaOf(c: Chapter): Boss = megas[c.ordinal]
+        /** Title for beating every mega boss. */
+        const val MEGA_SLAYER_TITLE = "קוטל הענקים"
         const val DRAGON_SLAYER_TITLE = "קוטל הדרקון"
         const val XP_LOSS = 30
         /** Extra XP the first time a boss is beaten with 3 stars. */

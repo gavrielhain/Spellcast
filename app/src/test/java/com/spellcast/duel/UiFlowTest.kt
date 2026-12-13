@@ -226,7 +226,7 @@ class UiFlowTest {
         waitText("מסע הקוסם")
         // Progress is saved: beat a few bosses and the map opens up.
         kotlinx.coroutines.runBlocking {
-            for (b in com.spellcast.duel.game.Boss.entries.take(5)) com.spellcast.duel.ui.AppGraph.repo.recordBossWin(b)
+            for (b in com.spellcast.duel.game.Boss.campaign.take(5)) com.spellcast.duel.ui.AppGraph.repo.recordBossWin(b)
         }
         waitText("הדרקון הקדום")
         runFrames(1)
@@ -261,7 +261,7 @@ class UiFlowTest {
 
         // All 54 bosses beaten: Hard Mode and the Boss Rush open on the map.
         kotlinx.coroutines.runBlocking {
-            for (b in com.spellcast.duel.game.Boss.entries) com.spellcast.duel.ui.AppGraph.repo.recordBossWin(b)
+            for (b in com.spellcast.duel.game.Boss.campaign) com.spellcast.duel.ui.AppGraph.repo.recordBossWin(b)
         }
         click("מסע הקוסם")
         waitText("⚔ קרב בוסים מלא")

@@ -59,7 +59,7 @@ fun BossRushScreen(profile: Profile, short: Boolean, onExit: () -> Unit) {
     val casting = remember { CastingSetup(HandTracker(context), profile.inputMode) }
     casting.mode = profile.inputMode
     // Fixed for the whole visit, so a profile update mid-run can't change the list.
-    val bosses = remember { (if (short) profile.rushShortBosses else profile.rushBosses).ifEmpty { listOf(Boss.entries.first()) } }
+    val bosses = remember { (if (short) profile.rushShortBosses else profile.rushBosses).ifEmpty { listOf(Boss.campaign.first()) } }
     var run by remember { mutableIntStateOf(0) }
     var index by remember { mutableIntStateOf(0) }
     var carriedHp by remember { mutableFloatStateOf(DuelEngine.MAX_HP) }
@@ -206,7 +206,7 @@ private fun RushResults(
                 if (newRecord) Text("🏆 שיא חדש!", style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
                 val newTitle = when {
                     short || !full -> null
-                    total >= Boss.entries.size && !profile.rushFullComplete -> RUSH_FULL_TITLE
+                    total >= Boss.campaign.size && !profile.rushFullComplete -> RUSH_FULL_TITLE
                     total >= Boss.CLASSIC_COUNT && !profile.rushComplete -> RUSH_TITLE
                     else -> null
                 }

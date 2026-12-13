@@ -495,7 +495,7 @@ class SnapshotTest {
                     run(30); shot("idle")
                     if (until(2400) { brain.special != null && brain.charge > 0.6f }) shot("special")
                     if (until(1200) { engine.projectiles.any { it.from == Side.FOE && it.progress > 0.45f } }) shot("attack")
-                    if (boss.isFinal) {
+                    if (boss.isFinal || boss.isMega) {
                         for ((i, m) in brain.phaseMarkers.withIndex()) {
                             engine.foe.hp = engine.foe.maxHp * (m - 0.05f)
                             run(240); shot("phase${i + 2}")

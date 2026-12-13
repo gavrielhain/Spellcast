@@ -15,7 +15,7 @@ import kotlin.random.Random
 class BossBalanceTest {
     @org.junit.After fun resetRandom() { GameRandom.source = Random.Default }
 
-    data class Result(val won: Boolean, val seconds: Float)
+    data class Result(val won: Boolean, val seconds: Float, val bossLeft: Float = 0f, val phase: Int = 1)
 
     private fun fight(
         boss: Boss, seed: Int, skill: Float = 1f, difficulty: BossDifficulty = BossDifficulty.NORMAL,
@@ -27,7 +27,7 @@ class BossBalanceTest {
         engine.me.upgrades = upgrades
         val brain = BossBrain(engine, boss, difficulty)
         val rnd = Random(seed)
-        val trace = System.getProperty("bossBalance.trace") == boss.name && seed == 17 + boss.ordinal
+        val trace = System.getProperty("bossBalance.trace") == boss.name && (seed == 17 + boss.ordinal || seed == boss.ordinal)
         var t = 0f
         var fightT = 0f
         var next = 1.5f
@@ -144,19 +144,19 @@ class BossBalanceTest {
                         else -> {
                             val s = usable[rnd.nextInt(usable.size)]
                             cast(s)
-                            val combos = boss == Boss.DEATH_KNIGHT || (boss == Boss.THE_VOID && brain.phase == 1)
+                            val combos = boss == Boss.DEATH_KNIGHT || (boss == Boss.THE_VOID && brain.phase == 1) || brain.mech?.wantsCombos() == true
                             if (combos && rnd.nextFloat() < 0.7f * skill) { chain = s; next = t + 0.6f + rnd.nextFloat() * 0.6f }
                         }
                     }
                     }
                 }
             }
-            if (trace && (t * 30).toInt() % 150 == 0) println("TRACE t=${t.toInt()} me=${engine.me.hp.toInt()} mana=${engine.me.mana.toInt()} slow=${engine.me.slow} boss=${engine.foe.hp.toInt()} phase=${brain.phase} tent=${brain.visuals.tentacles.map { it.hp.toInt() }} poison=${engine.me.poison > 0f}")
+            if (trace && (t * 30).toInt() % 150 == 0) println("TRACE t=${t.toInt()} sp=${brain.special} cur=${(brain.mech as? MegaMech)?.current} me=${engine.me.hp.toInt()} mana=${engine.me.mana.toInt()} slow=${engine.me.slow} boss=${engine.foe.hp.toInt()} phase=${brain.phase} tent=${brain.visuals.tentacles.map { it.hp.toInt() }} tg=${brain.mech?.laneTargets?.map { it.hp.toInt() }} fig=${brain.figures.size} poison=${engine.me.poison > 0f}")
             engine.update(dt); brain.update(dt)
             for (e in engine.events) if (trace && e is GameEvent.Impact && e.target == Side.ME && e.damage > 0f) println("TRACE   hit ${e.p.kind} ${e.p.spell} ${e.outcome} ${e.damage}")
             engine.events.clear()
         }
-        return Result(engine.winner.value == Side.ME, fightT)
+        return Result(engine.winner.value == Side.ME, fightT, engine.foe.hp / engine.foe.maxHp, brain.phase)
     }
 
     @Test
@@ -164,7 +164,7 @@ class BossBalanceTest {
         val rates = ArrayList<Float>()
         val checks = ArrayList<() -> Unit>()
         val only = System.getProperty("bossBalance.only")?.split(",")?.toSet()
-        for (boss in Boss.entries) {
+        for (boss in Boss.campaign) {
             if (only != null && boss.name !in only) { rates.add(rates.lastOrNull() ?: 1f); continue }
             val games = 40
             val results = (0 until games).map { fight(boss, it * 17 + boss.ordinal) }
@@ -223,5 +223,30 @@ class BossBalanceTest {
         val finalUp = (0 until 20).count { fight(Boss.SHADOW_LORD, it * 37, upgrades = some).won }
         println("UPGRADES SHADOW_LORD: $finalBare/20 -> $finalUp/20")
         assertTrue("upgrades should help against a final", finalUp > finalBare)
+    }
+
+    /** Mega bosses: 15-25% wins without upgrades, 3-6 minute fights (a margin for the 20-game wobble). */
+    @Test
+    fun megaBossesAreHardButWinnable() {
+        val only = System.getProperty("bossBalance.only")?.split(",")?.toSet()
+        val checks = ArrayList<() -> Unit>()
+        for (boss in Boss.megas) {
+            if (only != null && boss.name !in only) continue
+            val games = 30
+            val results = (0 until games).map { fight(boss, it * 13 + boss.ordinal) }
+            val wins = results.count { it.won }
+            val median = results.map { it.seconds }.sorted()[games / 2]
+            val winMedian = results.filter { it.won }.map { it.seconds }.sorted().let { if (it.isEmpty()) 0f else it[it.size / 2] }
+            val left = results.filter { !it.won }.map { it.bossLeft }.average()
+            val phases = results.groupingBy { it.phase }.eachCount().toSortedMap()
+            println("MEGA ${boss.name}: player wins $wins/$games, median fight ${median.toInt()} s, median win ${winMedian.toInt()} s, boss left ${"%.2f".format(left)}, phases $phases")
+            checks.add {
+                assertTrue("${boss.name} too easy: $wins/$games", wins <= games * 0.32f)
+                assertTrue("${boss.name} too hard: $wins/$games", wins >= games * 0.1f)
+                assertTrue("${boss.name} fight too short: $median", median >= 150f)
+                assertTrue("${boss.name} fight too long: $median", median <= 400f)
+            }
+        }
+        checks.forEach { it() }
     }
 }

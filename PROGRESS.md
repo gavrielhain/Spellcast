@@ -33,6 +33,8 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 
 ## Part 3 – Mega bosses
 - [ ] 3a. Framework: mega boss per chapter, optional, map gate, phases (4-5), giant HP bar with phase markers, intro cinematic, music intensity
+  - [x] 3a-1. Engine: 9 mega bosses appended to `Boss` (after the 54 campaign bosses; `Boss.campaign`, `Boss.megas`), `MegaMech` with 18 abilities (each with a warning), `MegaSpecs` (phases, ability names, lines), art (`MegaBossArt`), taunts; first balance pass
+  - [ ] 3a-2. Save + map gate + intro + giant HP bar + music intensity
 - [ ] 3b. Mega bosses chapters 1-3 (6+ abilities each, art, warnings)
 - [ ] 3c. Mega bosses chapters 4-6
 - [ ] 3d. Mega bosses chapters 7-9
