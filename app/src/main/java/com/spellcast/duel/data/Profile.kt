@@ -1,5 +1,7 @@
 package com.spellcast.duel.data
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -31,7 +33,7 @@ import com.spellcast.duel.recognition.Pt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-enum class InputMode(val hebrew: String) { AUTO("אוטומטי"), AIR("אוויר"), TOUCH("מגע") }
+enum class InputMode(val hebrew: String) { AUTO(tr(R.string.profile_automatic)), AIR(tr(R.string.profile_air)), TOUCH(tr(R.string.profile_touch)) }
 
 /** Robe and staff glow palettes (ARGB). */
 object WizardColors {
@@ -39,26 +41,26 @@ object WizardColors {
         0xFF5B2A9E.toInt(), 0xFF1E4FA8.toInt(), 0xFF9E1F3A.toInt(), 0xFF1F7A4F.toInt(),
         0xFF2B2B38.toInt(), 0xFFB5651D.toInt(), 0xFF7A1F7A.toInt(), 0xFF0F6E78.toInt(),
     )
-    val robeNames = listOf("סגול מלכותי", "כחול לילה", "ארגמן", "ירוק יער", "צל", "ענבר", "שזיף", "טורקיז")
+    val robeNames = listOf(tr(R.string.profile_royal_purple), tr(R.string.profile_night_blue), tr(R.string.profile_crimson), tr(R.string.profile_forest_green), tr(R.string.spell_shadow), tr(R.string.profile_amber), tr(R.string.profile_plum), tr(R.string.spellcolors_turquoise))
     val glows = listOf(
         0xFF7FF3FF.toInt(), 0xFFFFC040.toInt(), 0xFFB46CFF.toInt(), 0xFF5CFF9A.toInt(),
         0xFFFF5C8A.toInt(), 0xFFFFFFFF.toInt(), 0xFFFF7A1A.toInt(), 0xFF8FA8FF.toInt(),
     )
-    val glowNames = listOf("טורקיז", "זהב", "סגול", "ירוק", "ורוד", "לבן", "אש", "תכלת")
+    val glowNames = listOf(tr(R.string.spellcolors_turquoise), tr(R.string.spellcolors_gold), tr(R.string.spellcolors_purple), tr(R.string.spellcolors_green), tr(R.string.spellcolors_pink), tr(R.string.spellcolors_white), tr(R.string.spell_fire), tr(R.string.spellcolors_sky_blue))
 
     /** The first colors are free; the rest are unlocked by daily challenges and streaks. */
     const val FREE = 8
     val specialRobes = listOf(0xFFC8962A.toInt(), 0xFF0B1F4A.toInt(), 0xFF5A0A0A.toInt(), 0xFFE8E8F4.toInt())
-    val specialRobeNames = listOf("גלימת השמש", "גלימת הכוכבים", "גלימת הדרקון", "גלימת השלג")
+    val specialRobeNames = listOf(tr(R.string.profile_sun_robe), tr(R.string.profile_star_robe), tr(R.string.profile_dragon_robe), tr(R.string.profile_snow_robe))
     val specialGlows = listOf(0xFFFF2AD4.toInt(), 0xFF00FFB2.toInt(), 0xFFFFE600.toInt(), 0xFFFF2A2A.toInt())
-    val specialGlowNames = listOf("להבת הנצח", "זוהר צפוני", "ברק זהוב", "אש הדם")
+    val specialGlowNames = listOf(tr(R.string.profile_eternal_flame), tr(R.string.profile_northern_lights), tr(R.string.profile_golden_lightning), tr(R.string.profile_blood_fire))
     /** One glow color per mega boss (in [Boss.megas] order), earned by defeating it. */
     val megaGlows = listOf(
         0xFFFF5A1A.toInt(), 0xFF9A4AFF.toInt(), 0xFFA8F4FF.toInt(), 0xFFFFD84A.toInt(), 0xFFFF1A5A.toInt(),
         0xFF8AFF4A.toInt(), 0xFF2AFFC8.toInt(), 0xFFFFA860.toInt(), 0xFFFF8AE0.toInt(),
     )
     val megaGlowNames = listOf(
-        "אש הטיטאן", "סגול הלילה", "קרח החורף", "זהב הספינקס", "דם הלב", "ירוק העץ", "ארס הנחש", "אבן לוהטת", "ורוד הדמדומים",
+        tr(R.string.profile_titan_fire), tr(R.string.profile_night_purple), tr(R.string.profile_winter_ice), tr(R.string.profile_sphinx_gold), tr(R.string.profile_heart_s_blood), tr(R.string.profile_tree_green), tr(R.string.profile_serpent_venom), tr(R.string.profile_burning_stone), tr(R.string.profile_twilight_pink),
     )
     val allRobes get() = robes + specialRobes
     val allRobeNames get() = robeNames + specialRobeNames
@@ -73,12 +75,12 @@ object WizardColors {
 
     fun cosmeticName(id: String): String {
         val i = id.filter { it.isDigit() }.toInt() - FREE
-        return if (id.startsWith("robe")) specialRobeNames[i] else "זוהר: " + specialGlowNames[i]
+        return if (id.startsWith("robe")) specialRobeNames[i] else tr(R.string.profile_glow) + specialGlowNames[i]
     }
 }
 
 data class Profile(
-    val name: String = "קוסם",
+    val name: String = tr(R.string.groupbattlescreen_wizard),
     val robe: Int = 0,
     val glow: Int = 0,
     val xp: Int = 0,
@@ -311,9 +313,9 @@ data class Profile(
     fun easyOffered(b: Boss): Boolean = lossStreak(b) >= Boss.EASY_AFTER_LOSSES
 }
 
-const val HARD_TITLE = "אגדת הכאוס"
+val HARD_TITLE = tr(R.string.profile_legend_of_chaos)
 /** All 54 bosses in Hard Mode. */
-const val HARD_FULL_TITLE = "אגדת הנצח"
+val HARD_FULL_TITLE = tr(R.string.profile_legend_of_eternity)
 
 /** The player's own drawings of spells, stored as text ("id:x,y x,y;x,y ...", one spell a line). */
 object PersonalShapes {
@@ -359,7 +361,7 @@ object PersonalShapes {
 /** The player's spell loadouts ("ספר הלחשים שלי"). */
 object Loadouts {
     const val COUNT = 3
-    fun defaultName(i: Int) = "ערכה ${i + 1}"
+    fun defaultName(i: Int) = tr(R.string.profile_loadout_x, i + 1)
 
     /**
      * The saved ids that are real, unlocked and distinct (at most seven), topped up so there are
@@ -409,9 +411,9 @@ data class SurvivalScore(val name: String, val score: Int, val wave: Int, val da
         }
     }
 }
-const val RUSH_TITLE = "שורד הקרבות"
+val RUSH_TITLE = tr(R.string.profile_battle_survivor)
 /** All 54 bosses in one Boss Rush. */
-const val RUSH_FULL_TITLE = "אלוף כל הזמנים"
+val RUSH_FULL_TITLE = tr(R.string.profile_all_time_champion)
 
 object Progression {
     const val MAX_LEVEL = 60
@@ -516,7 +518,7 @@ class ProfileRepository(private val context: Context) {
 
     private fun read(p: Preferences): Profile =
         Profile(
-            name = p[K.NAME] ?: "קוסם",
+            name = p[K.NAME] ?: tr(R.string.groupbattlescreen_wizard),
             robe = p[K.ROBE] ?: 0,
             glow = p[K.GLOW] ?: 0,
             xp = p[K.XP] ?: 0,
@@ -575,7 +577,7 @@ class ProfileRepository(private val context: Context) {
         )
 
     suspend fun saveIdentity(name: String, robe: Int, glow: Int) = context.dataStore.edit {
-        it[K.NAME] = name.trim().ifEmpty { "קוסם" }.take(16)
+        it[K.NAME] = name.trim().ifEmpty { tr(R.string.groupbattlescreen_wizard) }.take(16)
         it[K.ROBE] = robe
         it[K.GLOW] = glow
         it[K.CREATED] = true

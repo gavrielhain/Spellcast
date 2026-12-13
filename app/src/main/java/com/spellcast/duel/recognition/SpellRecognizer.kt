@@ -1,5 +1,7 @@
 package com.spellcast.duel.recognition
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import com.spellcast.duel.game.Spell
 import kotlin.math.abs
 import kotlin.math.max
@@ -10,9 +12,9 @@ import kotlin.math.min
  * least [floor] and beats the second-best equipped spell by at least [margin].
  */
 enum class Precision(val hebrew: String, val floor: Float, val margin: Float) {
-    EASY("קל", 0.68f, 0.03f),
-    NORMAL("רגיל", 0.73f, 0.04f),
-    PRECISE("מדויק", 0.79f, 0.055f);
+    EASY(tr(R.string.aiwizard_easy), 0.68f, 0.03f),
+    NORMAL(tr(R.string.combo_regular), 0.73f, 0.04f),
+    PRECISE(tr(R.string.spellrecognizer_precise), 0.79f, 0.055f);
 
     companion object {
         fun byId(i: Int): Precision = entries.getOrElse(i) { EASY }
@@ -163,13 +165,13 @@ object SpellRecognizer {
      * so personal shapes can't make two spells collide.
      */
     fun checkTeaching(points: List<Pt>, minSize: Float, target: Spell, spells: Collection<Spell>, air: Boolean): TeachVerdict {
-        if (target in SpellTemplates.lineSpells) return TeachVerdict(false, "קווים ישרים מזוהים תמיד – אין צורך ללמד אותם")
-        val a = analyze(points, minSize, spells + target, air) ?: return TeachVerdict(false, "הציור קטן מדי – צייר גדול יותר")
-        if (a.isLine) return TeachVerdict(false, "זה קו ישר – צייר ${target.hebrewName} (${target.shapeName})")
+        if (target in SpellTemplates.lineSpells) return TeachVerdict(false, tr(R.string.spellrecognizer_straight_lines_are_always_recognized))
+        val a = analyze(points, minSize, spells + target, air) ?: return TeachVerdict(false, tr(R.string.spellrecognizer_the_drawing_is_too_small_draw_bigger))
+        if (a.isLine) return TeachVerdict(false, tr(R.string.spellrecognizer_that_s_a_straight_line_draw_x_x, target.hebrewName, target.shapeName))
         val own = a.scores[target.ordinal]
         val rival = spells.filter { it != target && a.scores[it.ordinal] >= 0f }.maxByOrNull { a.scores[it.ordinal] }
-        if (rival != null && a.scores[rival.ordinal] > own + 0.02f) return TeachVerdict(false, "זה נראה יותר כמו ${rival.hebrewName} – נסה שוב")
-        if (own < 0.5f) return TeachVerdict(false, "רחוק מדי מ${target.shapeName} – נסה שוב")
+        if (rival != null && a.scores[rival.ordinal] > own + 0.02f) return TeachVerdict(false, tr(R.string.spellrecognizer_that_looks_more_like_x_try_again, rival.hebrewName))
+        if (own < 0.5f) return TeachVerdict(false, tr(R.string.spellrecognizer_too_far_from_x_try_again, target.shapeName))
         return TeachVerdict(true, "")
     }
 
@@ -185,9 +187,9 @@ object SpellRecognizer {
         val c = r.closest ?: return null
         if (r.spell != null) return null
         return when {
-            c !in equipped -> "${c.hebrewName} לא בערכה שלך"
-            r.ambiguous && r.second != null -> "בין ${c.hebrewName} ל${r.second.hebrewName} – צייר ברור יותר"
-            r.percent >= 30 -> "כמעט! ${r.percent}% ${c.hebrewName}"
+            c !in equipped -> tr(R.string.spellrecognizer_x_isn_t_in_your_loadout, c.hebrewName)
+            r.ambiguous && r.second != null -> tr(R.string.spellrecognizer_between_x_and_x_draw_more_clearly, c.hebrewName, r.second.hebrewName)
+            r.percent >= 30 -> tr(R.string.spellrecognizer_almost_x_x, r.percent, c.hebrewName)
             else -> null
         }
     }

@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -287,9 +289,9 @@ class DuelScene(
             return
         }
         val msg = when (fail) {
-            CastFail.NO_MANA -> "אין מספיק מאנה לכישוף כפול"
-            CastFail.DUAL_COOLDOWN -> "כישוף כפול עוד נטען..."
-            CastFail.DUAL_METEOR -> "מטאור לא נכנס לכישוף כפול"
+            CastFail.NO_MANA -> tr(R.string.duelscene_not_enough_mana_for_a_dual_cast)
+            CastFail.DUAL_COOLDOWN -> tr(R.string.duelscene_dual_cast_is_still_recharging)
+            CastFail.DUAL_METEOR -> tr(R.string.duelscene_meteor_can_t_be_used_in_a_dual_cast)
             else -> null
         }
         if (msg != null) fx.addText(w / 2f, h * 0.64f, msg, 0xFFFFC26A.toInt(), dp(20f), 1.3f, vy = -30f, pop = false)
@@ -301,7 +303,7 @@ class DuelScene(
     private fun fizzle(x: Float, y: Float) {
         fx.particles.smoke(x, y, 10, dp(22f), 0xFF4A4458.toInt(), 1.0f)
         fx.particles.burst(x, y, 12, dp(60f), 0xFF9A8FB0.toInt(), dp(6f), 0.5f)
-        fx.addText(x, y - dp(30f), "פוף...", 0xFFB8A8D0.toInt(), dp(20f), 0.9f)
+        fx.addText(x, y - dp(30f), tr(R.string.trainingscene_poof), 0xFFB8A8D0.toInt(), dp(20f), 0.9f)
         SoundEngine.play(Sfx.FIZZLE, 0.8f)
         Haptics.fizzle()
     }
@@ -330,7 +332,7 @@ class DuelScene(
             hand.renderFps = fpsProvider()
             if (!announcedDowngrade && hand.downgraded.value) {
                 announcedDowngrade = true
-                fx.addText(w / 2f, h * 0.66f, "המכשיר עמוס – עוברים למעקב אחרי יד אחת", 0xFFB8C4FF.toInt(), dp(16f), 2.5f, vy = -10f, pop = false)
+                fx.addText(w / 2f, h * 0.66f, tr(R.string.duelscene_the_device_is_busy_switching_to_trac), 0xFFB8C4FF.toInt(), dp(16f), 2.5f, vy = -10f, pop = false)
             }
         }
         if (engine.phase.value == Phase.FIGHT && !engine.paused) perform(dualCaster.update(dt, input::isDrawing))
@@ -392,7 +394,7 @@ class DuelScene(
                 Haptics.tick()
             }
             is GameEvent.Fight -> {
-                fx.addText(w / 2f, h * 0.5f, "הילחמו!", 0xFFFF8A3D.toInt(), dp(72f), 1.2f, vy = -20f)
+                fx.addText(w / 2f, h * 0.5f, tr(R.string.duelscene_fight), 0xFFFF8A3D.toInt(), dp(72f), 1.2f, vy = -20f)
                 fx.addRing(w / 2f, h * 0.48f, dp(30f), w * 0.7f, 0xFFFF8A3D.toInt(), 0.8f, dp(8f))
                 fx.particles.burst(w / 2f, h * 0.48f, 120, dp(700f), 0xFFFFB050.toInt(), dp(10f), 1f, PK.FIRE, 0xFFFF3020.toInt())
                 screen.shake(dp(8f))
@@ -415,7 +417,7 @@ class DuelScene(
         ps.smoke(x, y, 10, dp(26f), 0xFF1A2A1A.toInt(), 1.0f)
         hitBurst(e.by.spell, x, y, 0.5f)
         fx.addRing(x, y, dp(10f), dp(130f), 0xFF6CFF8A.toInt(), 0.45f, dp(5f))
-        fx.addText(x, y - dp(50f), "נופץ!", 0xFFB8FFC8.toInt(), dp(30f), 1.0f)
+        fx.addText(x, y - dp(50f), tr(R.string.duelscene_shattered), 0xFFB8FFC8.toInt(), dp(30f), 1.0f)
         screen.shake(dp(6f))
         Haptics.hitDealt()
     }
@@ -439,11 +441,11 @@ class DuelScene(
             BossBrain.Special.MIRROR -> if (released) {
                 fx.addRing(foeX, foeY, dp(20f), dp(220f), b.boss.theme, 0.6f, dp(6f))
                 fx.particles.sparks(foeX, foeY, 80, dp(900f), 0xFFFFFFFF.toInt(), dp(2.5f), 0.6f, 0f)
-                fx.addText(foeX, foeY + dp(165f), "מצב מראה – אל תטיל!", 0xFFE6E0FF.toInt(), dp(24f), 1.6f, vy = -10f)
+                fx.addText(foeX, foeY + dp(165f), tr(R.string.duelscene_mirror_mode_don_t_cast), 0xFFE6E0FF.toInt(), dp(24f), 1.6f, vy = -10f)
                 SoundEngine.play(Sfx.COMBO_MIRROR, 0.8f)
             } else SoundEngine.play(Sfx.SHIELD_HUM, 0.6f, 1.5f)
             BossBrain.Special.HEAL -> if (released) {
-                fx.addText(foeX, foeY + dp(110f), "הנקרומנסר מתרפא", 0xFF6CFF8A.toInt(), dp(20f), 1.4f, pop = false)
+                fx.addText(foeX, foeY + dp(110f), tr(R.string.duelscene_the_necromancer_is_healing), 0xFF6CFF8A.toInt(), dp(20f), 1.4f, pop = false)
             } else SoundEngine.play(Sfx.COMBO_SANCTUARY, 0.5f, 0.6f)
             BossBrain.Special.BREATH -> if (released) {
                 SoundEngine.play(Sfx.COMBO_FIRESTORM)
@@ -454,7 +456,7 @@ class DuelScene(
                     screen.flash(0xFFFF2010.toInt(), 0.6f)
                     screen.shake(dp(20f))
                     Haptics.knockout()
-                    fx.addText(w / 2f, h * 0.45f, "זעם הדרקון!", 0xFFFF3D1F.toInt(), dp(54f), 1.8f, vy = -20f)
+                    fx.addText(w / 2f, h * 0.45f, tr(R.string.duelscene_dragon_s_fury), 0xFFFF3D1F.toInt(), dp(54f), 1.8f, vy = -20f)
                 }
             }
             BossBrain.Special.DIVE -> if (!released) SoundEngine.play(Sfx.WHOOSH, 1f, 0.7f)
@@ -500,7 +502,7 @@ class DuelScene(
         fx.addRing(cx, cy, dp(20f), w * 0.6f, a.color, 0.7f, dp(8f))
         fx.addRing(cx, cy, dp(10f), w * 0.45f, b.color, 0.6f, dp(6f))
         fx.addText(cx, cy - dp(10f), "DUAL CAST!", 0xFFFFFFFF.toInt(), dp(52f), 1.6f, vy = -30f)
-        fx.addText(cx, cy + dp(34f), "כישוף כפול", 0xFFFFE08A.toInt(), dp(26f), 1.6f, vy = -30f)
+        fx.addText(cx, cy + dp(34f), tr(R.string.duelscreens_dual_casting), 0xFFFFE08A.toInt(), dp(26f), 1.6f, vy = -30f)
         screen.flash(ParticleSystem.lerpColor(a.color, b.color, 0.5f), 0.4f)
         screen.shake(dp(12f))
         SoundEngine.play(Sfx.DUAL_CAST)
@@ -539,7 +541,7 @@ class DuelScene(
                 SoundEngine.play(Sfx.WHOOSH, 1f, 0.6f)
                 screen.shake(dp(6f))
                 screen.flash(0xFFFF6A20.toInt(), 0.35f)
-                fx.addText(w / 2f, h * 0.45f, "מטאור!", 0xFFFF6A20.toInt(), dp(56f), 1.2f)
+                fx.addText(w / 2f, h * 0.45f, tr(R.string.duelscene_meteor), 0xFFFF6A20.toInt(), dp(56f), 1.2f)
             }
             else -> spellFx.cast(e.side, spell, x, y)
         }
@@ -708,7 +710,7 @@ class DuelScene(
         screen.shake(dp(26f))
         SoundEngine.playCombo(c)
         SoundEngine.play(Sfx.GONG, 0.7f)
-        fx.addText(cx, cy - dp(70f), "שילוב אגדי!", 0xFFFFD54A.toInt(), dp(30f), 2.4f, vy = -15f)
+        fx.addText(cx, cy - dp(70f), tr(R.string.duelscene_legendary_combo), 0xFFFFD54A.toInt(), dp(30f), 2.4f, vy = -15f)
         comboTitle(cx, cy, c, k, dp(62f), life = 2.6f)
         for (i in 0 until 4) fx.addRing(cx, cy, dp(10f + i * 20f), w * (0.6f + i * 0.25f), if (i % 2 == 0) c.color else c.glow, 0.9f + i * 0.2f, dp(12f - i * 2f))
         ring(cx, cy, 200, dp(30f), dp(1400f), PK.SPARK, 0xFFFFFFFF.toInt(), c.color, dp(4f))
@@ -735,7 +737,7 @@ class DuelScene(
 
     /** The glowing Hebrew name of a combo. */
     private fun comboTitle(cx: Float, cy: Float, c: Combo, k: Float, size: Float, life: Float = 1.7f) {
-        val title = c.hebrewName + (if (k > 1f) " מוגבר!" else "!")
+        val title = c.hebrewName + (if (k > 1f) tr(R.string.duelscene_empowered) else "!")
         fx.addText(cx, cy, title, c.color, fx.fitSize(title, size, w * 0.92f), life, vy = -40f)
     }
 
@@ -743,7 +745,7 @@ class DuelScene(
         Haptics.combo(c)
         onComboPerformed?.invoke(c)
         if (knownCombos.add(c)) {
-            fx.addText(cx, cy + dp(44f), if (c.isTriple) "שילוב סודי נחשף בספר השילובים!" else "שילוב חדש נחשף בספר השילובים!",
+            fx.addText(cx, cy + dp(44f), if (c.isTriple) tr(R.string.duelscene_a_secret_combo_was_revealed_in_the_c) else tr(R.string.duelscene_a_new_combo_was_revealed_in_the_comb),
                 0xFFFFD54A.toInt(), dp(18f), 2.2f, vy = -20f, pop = false)
             onComboDiscovered?.invoke(c)
         }
@@ -776,37 +778,37 @@ class DuelScene(
         if (comboFx.effect(e)) return
         when (e.fx) {
             Fx.STUN -> {
-                fx.addText(x, y + (if (onMe) -dp(120f) else dp(70f)), "מהומם!", 0xFFFFE04A.toInt(), dp(30f), 1.2f)
+                fx.addText(x, y + (if (onMe) -dp(120f) else dp(70f)), tr(R.string.duelscene_stunned), 0xFFFFE04A.toInt(), dp(30f), 1.2f)
                 ps.sparks(x, y - dp(40f), 50, dp(700f), 0xFFFFF0A0.toInt(), dp(3f), 0.5f, 0f)
                 SoundEngine.play(Sfx.LIGHTNING, 0.5f, 1.4f)
                 if (onMe) Haptics.hitTaken(false)
             }
             Fx.FREEZE -> if (e.amount > 0f) {
-                fx.addText(x, y + (if (onMe) -dp(120f) else dp(70f)), "קפוא!", Spell.ICE.color, dp(32f), 1.2f)
+                fx.addText(x, y + (if (onMe) -dp(120f) else dp(70f)), tr(R.string.duelscene_frozen), Spell.ICE.color, dp(32f), 1.2f)
                 ps.sparks(x, y, 80, dp(800f), 0xFFE0FFFF.toInt(), dp(3f), 0.6f, dp(500f))
                 SoundEngine.play(Sfx.ICE, 1f, 0.7f)
             } else {
-                fx.addText(x, y + (if (onMe) -dp(120f) else dp(70f)), "המאנה הואטה!", Combo.FROST_ARMOR.color, dp(20f), 1.2f, pop = false)
+                fx.addText(x, y + (if (onMe) -dp(120f) else dp(70f)), tr(R.string.duelscene_mana_slowed), Combo.FROST_ARMOR.color, dp(20f), 1.2f, pop = false)
             }
-            Fx.BURN -> fx.addText(x, y + (if (onMe) -dp(120f) else dp(70f)), "נשרף!", 0xFFFF8A3D.toInt(), dp(24f), 1.0f, pop = false)
-            Fx.POISON -> fx.addText(x, y + (if (onMe) -dp(120f) else dp(70f)), "מורעל! ריפוי מנקה את הרעל", 0xFF9CFF5A.toInt(), dp(20f), 1.6f, pop = false)
+            Fx.BURN -> fx.addText(x, y + (if (onMe) -dp(120f) else dp(70f)), tr(R.string.duelscene_burning), 0xFFFF8A3D.toInt(), dp(24f), 1.0f, pop = false)
+            Fx.POISON -> fx.addText(x, y + (if (onMe) -dp(120f) else dp(70f)), tr(R.string.duelscene_poisoned_heal_clears_the_poison), 0xFF9CFF5A.toInt(), dp(20f), 1.6f, pop = false)
             Fx.CLEANSE -> {
                 rise(x, y, dp(70f), 60, 0xFFE0FFFF.toInt(), 0xFFFFFFFF.toInt())
-                fx.addText(x, y - dp(90f), "נוקה!", 0xFFE0FFFF.toInt(), dp(24f), 1.0f, pop = false)
+                fx.addText(x, y - dp(90f), tr(R.string.duelscene_cleansed), 0xFFE0FFFF.toInt(), dp(24f), 1.0f, pop = false)
             }
             Fx.DRAIN_BROKEN -> {
-                fx.addText(w / 2f, h * 0.5f, "הקרן נקטעה במגן!", Combo.LIFE_DRAIN.color, dp(22f), 1.2f, pop = false)
+                fx.addText(w / 2f, h * 0.5f, tr(R.string.duelscene_the_beam_was_cut_off_by_a_shield), Combo.LIFE_DRAIN.color, dp(22f), 1.2f, pop = false)
                 SoundEngine.play(Sfx.BLOCK, 0.6f)
             }
             Fx.SWALLOWED -> e.p?.let { p ->
                 projectilePos(p, pos)
                 ps.burst(pos[0], pos[1], 30, dp(200f), Combo.BLACK_HOLE.color, dp(10f), 0.4f)
-                fx.addText(pos[0], pos[1] - dp(30f), "נבלע!", Combo.BLACK_HOLE.glow, dp(20f), 0.8f, pop = false)
+                fx.addText(pos[0], pos[1] - dp(30f), tr(R.string.duelscene_swallowed), Combo.BLACK_HOLE.glow, dp(20f), 0.8f, pop = false)
             }
             Fx.DESTROYED -> e.p?.let { p ->
                 projectilePos(p, pos)
                 ps.burst(pos[0], pos[1], 50, dp(300f), 0xFFFFE070.toInt(), dp(12f), 0.5f, PK.FIRE, 0xFFFF2A10.toInt())
-                fx.addText(pos[0], pos[1] - dp(30f), "הושמד!", 0xFFFFB050.toInt(), dp(20f), 0.8f, pop = false)
+                fx.addText(pos[0], pos[1] - dp(30f), tr(R.string.duelscene_destroyed), 0xFFFFB050.toInt(), dp(20f), 0.8f, pop = false)
                 SoundEngine.play(Sfx.BOOM, 0.4f, 1.4f)
             }
             Fx.CHAIN_HIT -> {
@@ -832,7 +834,7 @@ class DuelScene(
             }
             Fx.REBIRTH -> {
                 ps.burst(x, y, 260, dp(800f), 0xFFFFE070.toInt(), dp(20f), 1.2f, PK.FIRE, 0xFFFF6A10.toInt(), -dp(200f))
-                fx.addText(x, y - dp(140f), "קם מן האפר!", 0xFFFFB040.toInt(), dp(30f), 1.6f)
+                fx.addText(x, y - dp(140f), tr(R.string.duelscene_rises_from_the_ashes), 0xFFFFB040.toInt(), dp(30f), 1.6f)
             }
             Fx.ICE_AGE -> iceAge = Combo.ICE_AGE_TIME
             Fx.BLIZZARD -> blizzard = max(blizzard, e.amount)
@@ -849,9 +851,9 @@ class DuelScene(
 
     private fun onComboFailed(e: GameEvent.ComboFailed) {
         val msg = when (e.reason) {
-            ComboFail.NO_MANA -> "אין מספיק מאנה לשילוב"
-            ComboFail.COOLDOWN -> "${e.combo.hebrewName} עוד נטען..."
-            ComboFail.REPEAT -> "אי אפשר ${e.combo.hebrewName} פעמיים ברצף"
+            ComboFail.NO_MANA -> tr(R.string.duelscene_not_enough_mana_for_the_combo)
+            ComboFail.COOLDOWN -> tr(R.string.duelscene_x_is_still_recharging, e.combo.hebrewName)
+            ComboFail.REPEAT -> tr(R.string.duelscene_you_can_t_use_x_twice_in_a_row, e.combo.hebrewName)
         }
         fx.addText(w / 2f, h * 0.6f, msg, ParticleSystem.lerpColor(e.combo.color, 0xFFFFFFFF.toInt(), 0.3f), dp(19f), 1.3f, vy = -25f, pop = false)
     }
@@ -891,7 +893,7 @@ class DuelScene(
             fx.addBolt(x, y, x + cos(a) * r, y + sin(a) * r, 0xFFFFFFFF.toInt(), 0.45f, dp(1.6f), dp(18f))
         }
         fx.addRing(x, y, dp(10f), dp(200f), Combo.SHATTER.color, 0.5f, dp(6f))
-        fx.addText(x, y - dp(100f), "ניפוץ!", Combo.SHATTER.color, dp(40f), 1.2f)
+        fx.addText(x, y - dp(100f), tr(R.string.duelscene_shatter), Combo.SHATTER.color, dp(40f), 1.2f)
         screen.flash(0xFFDFFBFF.toInt(), 0.55f)
         screen.shake(dp(14f))
         SoundEngine.play(Sfx.COMBO_SHATTER)
@@ -913,12 +915,12 @@ class DuelScene(
 
     private fun onRejected(e: GameEvent.Rejected) {
         val msg = when (e.reason) {
-            CastFail.NO_MANA -> "אין מספיק מאנה"
-            CastFail.STUNNED -> "אתה מהומם – אי אפשר להטיל!"
-            CastFail.COOLDOWN -> "${e.spell.hebrewName} עוד נטען..."
-            CastFail.LOCKED -> "${e.spell.hebrewName} נפתח ברמה ${e.spell.unlockLevel}"
-            CastFail.SEALED -> "${e.spell.hebrewName} קפוא! עוד ⁦${engine.me.sealed.toInt() + 1}⁩ שניות"
-            CastFail.NOT_FULL -> "נובה דורשת מאנה מלאה"
+            CastFail.NO_MANA -> tr(R.string.duelscene_not_enough_mana)
+            CastFail.STUNNED -> tr(R.string.duelscene_you_re_stunned_you_can_t_cast)
+            CastFail.COOLDOWN -> tr(R.string.duelscene_x_is_still_recharging, e.spell.hebrewName)
+            CastFail.LOCKED -> tr(R.string.duelscene_x_unlocks_at_level_x, e.spell.hebrewName, e.spell.unlockLevel)
+            CastFail.SEALED -> tr(R.string.duelscene_x_is_frozen_x_more_seconds, e.spell.hebrewName, engine.me.sealed.toInt() + 1)
+            CastFail.NOT_FULL -> tr(R.string.duelscene_nova_needs_full_mana)
             CastFail.NOT_NOW, CastFail.DUAL_COOLDOWN, CastFail.DUAL_METEOR -> return
         }
         fx.addText(w / 2f, h * 0.68f, msg, 0xFFB8C4FF.toInt(), dp(22f), 1.2f, vy = -30f, pop = false)
@@ -941,10 +943,10 @@ class DuelScene(
                 val b = boss
                 val msg = when {
                     survival != null -> null // the Survival layer says why
-                    b == null || b.boss == Boss.DRAGON -> "פספוס! רק ברק פוגע באוויר"
-                    b.visuals.vanish > 0.4f -> "עבר דרך העשן!"
+                    b == null || b.boss == Boss.DRAGON -> tr(R.string.duelscene_miss_only_lightning_hits_in_the_air)
+                    b.visuals.vanish > 0.4f -> tr(R.string.duelscene_went_through_the_smoke)
                     e.p.lane != 0f || b.figures.isNotEmpty() -> null // the copy's own shatter shows it
-                    else -> "פספוס!"
+                    else -> tr(R.string.duelscene_miss)
                 }
                 if (msg != null) fx.addText(x, y + dp(150f), msg, 0xFFFFC26A.toInt(), dp(22f), 1.4f, vy = -20f, pop = false)
                 SoundEngine.play(Sfx.FIZZLE, 0.8f)
@@ -952,7 +954,7 @@ class DuelScene(
             Outcome.REFLECT -> {
                 swirl(x, y, Spell.VORTEX.color, 120)
                 fx.addRing(x, y, dp(20f), dp(140f), Spell.VORTEX.color, 0.5f, dp(6f))
-                fx.addText(x, y - dp(70f), "הוחזר!", Spell.VORTEX.glow, dp(34f), 1.1f)
+                fx.addText(x, y - dp(70f), tr(R.string.duelscene_reflected), Spell.VORTEX.glow, dp(34f), 1.1f)
                 SoundEngine.play(Sfx.REFLECT)
                 screen.shake(dp(6f))
                 if (!onMe) ai?.say(AiLines.Moment.BLOCKED)
@@ -966,11 +968,11 @@ class DuelScene(
                 if (onMe) Haptics.block()
                 screen.shake(dp(5f))
                 if (e.outcome == Outcome.BLOCK) {
-                    fx.addText(x, y - dp(70f), "נחסם!", Spell.SHIELD.glow, dp(32f), 1.0f)
+                    fx.addText(x, y - dp(70f), tr(R.string.duelscene_blocked), Spell.SHIELD.glow, dp(32f), 1.0f)
                     if (!onMe) ai?.say(AiLines.Moment.BLOCKED)
                 } else {
                     hitBurst(spell, x, y, 0.5f)
-                    damageText(x, y, e.damage, "חודר! ")
+                    damageText(x, y, e.damage, tr(R.string.duelscene_pierces))
                     hitFeedback(onMe, e.damage, spell)
                 }
             }
@@ -1074,7 +1076,7 @@ class DuelScene(
             ai?.say(AiLines.Moment.GOT_HIT)
         }
         if (spell == Spell.ICE) {
-            fx.addText(if (onMe) meX else foeX, (if (onMe) meY else foeY) + dp(40f), "המאנה קפואה!", Spell.ICE.color, dp(20f), 1.3f, pop = false)
+            fx.addText(if (onMe) meX else foeX, (if (onMe) meY else foeY) + dp(40f), tr(R.string.duelscene_mana_frozen), Spell.ICE.color, dp(20f), 1.3f, pop = false)
         }
     }
 
@@ -1152,7 +1154,7 @@ class DuelScene(
         ps.burst(pos[0], pos[1], 400, dp(1300f), c, dp(18f), 1.6f)
         ps.sparks(pos[0], pos[1], 150, dp(2000f), 0xFFFFFFFF.toInt(), dp(3f), 1.2f)
         fx.addRing(pos[0], pos[1], dp(20f), dp(600f), c, 1.2f, dp(12f))
-        fx.addText(w / 2f, h * 0.5f, "נוקאאוט!", 0xFFFFD54A.toInt(), dp(70f), 2.2f, vy = -15f)
+        fx.addText(w / 2f, h * 0.5f, tr(R.string.duelscene_knockout), 0xFFFFD54A.toInt(), dp(70f), 2.2f, vy = -15f)
         if (e.loser == Side.FOE) {
             ai?.say(AiLines.Moment.LOSE, force = true)
             SoundEngine.play(Sfx.VICTORY)
@@ -1411,14 +1413,14 @@ class DuelScene(
         if (bg.takeRumble()) {
             screen.shake(dp(7f))
             SoundEngine.play(Sfx.RUMBLE, 0.9f)
-            if (engine.phase.value == Phase.FIGHT) fx.addText(w / 2f, h * 0.6f, "האדמה רועדת!", 0xFFFF8A3A.toInt(), dp(20f), 1.2f, vy = -20f, pop = false)
+            if (engine.phase.value == Phase.FIGHT) fx.addText(w / 2f, h * 0.6f, tr(R.string.duelscene_the_ground_shakes), 0xFFFF8A3A.toInt(), dp(20f), 1.2f, vy = -20f, pop = false)
         }
         val sv = survival
         if (sv != null && sv.wave > 0) {
             val next = Arena.forWave(sv.wave)
             if (next != arena) {
                 arena = next
-                fx.addText(w / 2f, h * 0.5f, "זירה חדשה: ${next.hebrewName}", next.accent, dp(24f), 2.2f, vy = -12f, pop = true)
+                fx.addText(w / 2f, h * 0.5f, tr(R.string.duelscene_new_arena_x, next.hebrewName), next.accent, dp(24f), 2.2f, vy = -12f, pop = true)
             }
         }
     }
@@ -2188,14 +2190,14 @@ class DuelScene(
         if (me.steam > 0f) {
             text.textSize = dp(15f)
             text.color = 0xCCFFFFFF.toInt()
-            canvas.drawText("ענן קיטור! אי אפשר לראות את הלחשים של היריב", w / 2f, h * 0.7f, text)
+            canvas.drawText(tr(R.string.duelscene_steam_cloud_you_can_t_see_the_oppone), w / 2f, h * 0.7f, text)
         }
 
         // Input hint.
         if (engine.phase.value == Phase.FIGHT && airEnabled && !input.anyHandVisible && casting.mode == InputMode.AIR) {
             text.textSize = dp(14f)
             text.color = 0xAAFFFFFF.toInt()
-            canvas.drawText("הראה את היד למצלמה וצבוט כדי לצייר", w / 2f, h * 0.6f, text)
+            canvas.drawText(tr(R.string.duelscene_show_your_hand_to_the_camera_and_pin), w / 2f, h * 0.6f, text)
         }
 
         if (debug) drawDebug(canvas)
@@ -2227,7 +2229,7 @@ class DuelScene(
         }
         text.textSize = dp(10f)
         text.color = ParticleSystem.withAlpha(0xFFFFE08A.toInt(), 0.9f)
-        canvas.drawText("שילוב: \u2066+" + (if (maxExtra > extra) "${extra.toInt()}–${maxExtra.toInt()}" else "${extra.toInt()}") + "\u2069 מאנה",
+        canvas.drawText(tr(R.string.duelscene_combo) + (if (maxExtra > extra) "${extra.toInt()}–${maxExtra.toInt()}" else "${extra.toInt()}") + tr(R.string.duelscene_mana),
             w / 2f, y + bh + dp(12f), text)
     }
 
@@ -2262,7 +2264,7 @@ class DuelScene(
         if (b.boss.phases > 1) {
             text.textSize = dp(11f)
             text.color = ParticleSystem.withAlpha(theme, 0.9f)
-            canvas.drawText("שלב ${b.phase} מתוך ${b.boss.phases}", w / 2f, y + bh + dp(19f), text)
+            canvas.drawText(tr(R.string.duelscene_phase_x_of_x, b.phase, b.boss.phases), w / 2f, y + bh + dp(19f), text)
         }
     }
 
@@ -2310,7 +2312,7 @@ class DuelScene(
             0xFF3A4BCF.toInt(), 0xFF8FA8FF.toInt(), time)
         text.textSize = dp(11.5f)
         text.color = ParticleSystem.withAlpha(0xFFFF8A7A.toInt(), 0.95f)
-        canvas.drawText("שלב ${b.phase} מתוך ${b.boss.phases}", w / 2f, y + bh + dp(22f), text)
+        canvas.drawText(tr(R.string.duelscene_phase_x_of_x, b.phase, b.boss.phases), w / 2f, y + bh + dp(22f), text)
     }
 
     /** A small skull: cranium, jaw and two glowing eyes. */

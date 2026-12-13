@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -26,8 +28,8 @@ class SnowGiantMech(b: BossBrain) : BossMech(b) {
 
     override fun startSpecial(): Boolean {
         if (v.stagger > 0f) { brain.specialWithin(v.stagger + 1f); return false }
-        brain.beginSpecial(BossBrain.Special.AVALANCHE, AVALANCHE_CHARGE, "הענק מרים גוש שלג ענק! הרם מגן ברגע האחרון")
-        brain.bark(listOf("אני אקבור אותך בשלג!", "מפולת!", "הוֹ... הוֹ... הוֹוֹ!").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.AVALANCHE, AVALANCHE_CHARGE, tr(R.string.bossmechfrozen_the_giant_lifts_a_huge_snowball_rais))
+        brain.bark(listOf(tr(R.string.bossmechfrozen_i_ll_bury_you_in_snow), tr(R.string.bossmechfrozen_avalanche), tr(R.string.bossmechfrozen_ho_ho_hooo)).random(GameRandom))
         return true
     }
 
@@ -49,7 +51,7 @@ class SnowGiantMech(b: BossBrain) : BossMech(b) {
             v.stagger = STAGGER_TIME
             brain.delayAttack(STAGGER_TIME + 0.6f)
             brain.cue(BossBrain.Cue.STAGGER)
-            brain.bark(listOf("אוּף! הראש שלי...", "איך... עשית את זה?").random(GameRandom))
+            brain.bark(listOf(tr(R.string.bossmechfrozen_oof_my_head), tr(R.string.bossmechfrozen_how_did_you_do_that)).random(GameRandom))
         } else if (p.kind == ShotKind.AVALANCHE) {
             // Too early: the shield cracks and half of the snow gets through.
             val through = AVALANCHE_DAMAGE * brain.difficulty.damageK * EARLY_PIERCE
@@ -97,10 +99,10 @@ class StormSpiritMech(b: BossBrain) : BossMech(b) {
     override fun startSpecial(): Boolean {
         dir = if (GameRandom.nextBoolean()) 1f else -1f
         v.windComing = dir
-        val text = if (dir < 0f) "הרוח נושבת שמאלה! צייר בצד ימין – או השתמש בברק המהיר"
-        else "הרוח נושבת ימינה! צייר בצד שמאל – או השתמש בברק המהיר"
+        val text = if (dir < 0f) tr(R.string.bossmechfrozen_the_wind_blows_left_draw_on_the_righ)
+        else tr(R.string.bossmechfrozen_the_wind_blows_right_draw_on_the_lef)
         brain.beginSpecial(BossBrain.Special.GUST, GUST_WARN, text)
-        brain.bark(listOf("הרוח שלי, לא שלך!", "עוף עם הרוח!", "שששש... שומע אותה?").random(GameRandom))
+        brain.bark(listOf(tr(R.string.bossmechfrozen_my_wind_not_yours), tr(R.string.bossmechfrozen_fly_with_the_wind), tr(R.string.bossmechfrozen_shhhh_do_you_hear_it)).random(GameRandom))
         return true
     }
 
@@ -156,13 +158,13 @@ class FrostWolfMech(b: BossBrain) : BossMech(b) {
 
     override fun startSpecial(): Boolean {
         if (v.chill > 0f) { brain.specialWithin(v.chill + 0.5f); return false }
-        brain.beginSpecial(BossBrain.Special.HOWL, 1.2f, "הזאב מיילל – הוא עומד להשתולל! חוד קרח יאט אותו")
+        brain.beginSpecial(BossBrain.Special.HOWL, 1.2f, tr(R.string.bossmechfrozen_the_wolf_howls_he_s_about_to_go_wild))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         v.frenzy = FRENZY_TIME
-        brain.bark("אווווווּ!")
+        brain.bark(tr(R.string.bossmechfrozen_awoooooo))
         brain.nextSpecialIn(14f + GameRandom.nextFloat() * 3f)
     }
 
@@ -212,8 +214,8 @@ class IceQueenMech(b: BossBrain) : BossMech(b) {
 
     override fun startSpecial(): Boolean {
         aiming = pickTarget()
-        brain.beginSpecial(BossBrain.Special.SEAL, SEAL_CHARGE, "מלכת הקרח מכוונת אל ה${aiming.hebrewName} שלך! הרם מגן")
-        brain.bark(listOf("את זה – אתה לא צריך יותר.", "הכישוף הזה שלי עכשיו.", "קפא!").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.SEAL, SEAL_CHARGE, tr(R.string.bossmechfrozen_the_ice_queen_is_aiming_at_your_x_ra, aiming.hebrewName))
+        brain.bark(listOf(tr(R.string.bossmechfrozen_this_you_won_t_need_anymore), tr(R.string.bossmechfrozen_this_spell_is_mine_now), tr(R.string.bossmechfrozen_freeze)).random(GameRandom))
         return true
     }
 
@@ -257,8 +259,8 @@ class IceGolemMech(b: BossBrain) : BossMech(b) {
     override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, PUNCH_DAMAGE, 1.5f, ShotKind.BOULDER, mana = 20f) }
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.THAW, REGROW_CHARGE, "הגולם מקפיא את עצמו מחדש – פגע בו באש כדי לעצור!")
-        brain.bark(listOf("הקרח... מתחדש.", "אני... בלתי שביר.").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.THAW, REGROW_CHARGE, tr(R.string.bossmechfrozen_the_golem_refreezes_itself_hit_it_wi))
+        brain.bark(listOf(tr(R.string.bossmechfrozen_the_ice_renews), tr(R.string.bossmechfrozen_i_am_unbreakable)).random(GameRandom))
         return true
     }
 
@@ -277,7 +279,7 @@ class IceGolemMech(b: BossBrain) : BossMech(b) {
             brain.cancelSpecial()
             brain.nextSpecialIn(12f + GameRandom.nextFloat() * 3f)
             brain.cue(BossBrain.Cue.ARMOR_BROKEN, p.lane)
-            brain.bark("לא! האש... ממיסה אותי!")
+            brain.bark(tr(R.string.bossmechfrozen_no_the_fire_is_melting_me))
         }
         return damage * FIRE_K
     }
@@ -351,16 +353,16 @@ class KrakenMech(b: BossBrain) : BossMech(b) {
             stage = 2
             brain.cancelSpecial()
             brain.cue(BossBrain.Cue.PHASE, 0f, 2f)
-            brain.bark("הזרועות שלי! ...עכשיו תכיר את הלב של הקרח.")
-            brain.warn("הגוף חשוף – תקוף אותו! היזהר מהגלים הקפואים", 2.5f)
+            brain.bark(tr(R.string.bossmechfrozen_my_tentacles_now_meet_the_heart_of_t))
+            brain.warn(tr(R.string.bossmechfrozen_the_body_is_exposed_attack_it_watch), 2.5f)
             brain.nextSpecialIn(5f)
         } else if (stage == 2 && hpFrac < P3) {
             stage = 3
             brain.cancelSpecial()
             grow(TENTACLE_HP_3)
             brain.cue(BossBrain.Cue.PHASE, 0f, 3f)
-            brain.bark("ממעמקי הקרח – קומו שוב!")
-            brain.warn("זרועות חדשות! השמד אותן לפני הגוף", 2.5f)
+            brain.bark(tr(R.string.bossmechfrozen_from_the_depths_of_the_ice_rise_agai))
+            brain.warn(tr(R.string.bossmechfrozen_new_tentacles_destroy_them_before_th), 2.5f)
             brain.nextSpecialIn(8f)
         }
     }
@@ -370,8 +372,8 @@ class KrakenMech(b: BossBrain) : BossMech(b) {
 
     override fun startSpecial(): Boolean {
         if (stage == 1) return false
-        brain.beginSpecial(BossBrain.Special.SLAM, 2f, "הקרקן מרים גל קפוא – הרם מגן!")
-        brain.bark(listOf("טבע בקרח!", "הים הקפוא בא אליך!").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.SLAM, 2f, tr(R.string.bossmechfrozen_the_kraken_raises_a_frozen_wave_rais))
+        brain.bark(listOf(tr(R.string.bossmechfrozen_drown_in_ice), tr(R.string.bossmechfrozen_the_frozen_sea_is_coming_for_you)).random(GameRandom))
         return true
     }
 
@@ -397,7 +399,7 @@ class KrakenMech(b: BossBrain) : BossMech(b) {
         if (!t.alive) {
             t.hp = 0f
             brain.cue(BossBrain.Cue.TENTACLE_DOWN, t.lane)
-            brain.bark(listOf("זרוע אחת פחות... יש לי עוד!", "ארררר!").random(GameRandom))
+            brain.bark(listOf(tr(R.string.bossmechfrozen_one_tentacle_down_i_have_more), tr(R.string.bossmechfrozen_arrrrr)).random(GameRandom))
         } else brain.cue(BossBrain.Cue.TENTACLE_HIT, t.lane, dealt)
         return dealt
     }

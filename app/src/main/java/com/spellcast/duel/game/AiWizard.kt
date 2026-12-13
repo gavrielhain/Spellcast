@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import kotlin.random.Random
 
 enum class Difficulty(
@@ -20,9 +22,9 @@ enum class Difficulty(
     /** Chance to chain a second, different attack right away for a COMBO. */
     val comboChance: Float,
 ) {
-    EASY("קל", "נוני השוליה", "שוליה מגמגם", 0xFF3D6B4F.toInt(), 0xFF9CFFB0.toInt(), 1.5f, 2.3f, 0.9f, 0.3f, 0.5f, 0.75f, 2, 100, 30, 0.1f),
-    MEDIUM("בינוני", "אלדרה", "מכשפת הסערה", 0xFF1E3F7A.toInt(), 0xFF8FD8FF.toInt(), 1.0f, 1.6f, 1.2f, 0.55f, 0.3f, 0.48f, 8, 160, 40, 0.3f),
-    HARD("קשה", "מורבק", "אדון הצללים", 0xFF2A0F2E.toInt(), 0xFFFF3D5A.toInt(), 0.6f, 1.1f, 1.5f, 0.8f, 0.2f, 0.34f, 20, 250, 50, 0.5f);
+    EASY(tr(R.string.aiwizard_easy), tr(R.string.aiwizard_noni_the_apprentice), tr(R.string.aiwizard_a_stammering_apprentice), 0xFF3D6B4F.toInt(), 0xFF9CFFB0.toInt(), 1.5f, 2.3f, 0.9f, 0.3f, 0.5f, 0.75f, 2, 100, 30, 0.1f),
+    MEDIUM(tr(R.string.aiwizard_medium), tr(R.string.aiwizard_aldra), tr(R.string.aiwizard_storm_witch), 0xFF1E3F7A.toInt(), 0xFF8FD8FF.toInt(), 1.0f, 1.6f, 1.2f, 0.55f, 0.3f, 0.48f, 8, 160, 40, 0.3f),
+    HARD(tr(R.string.aiwizard_hard), tr(R.string.aiwizard_morbek), tr(R.string.boss_shadow_lord), 0xFF2A0F2E.toInt(), 0xFFFF3D5A.toInt(), 0.6f, 1.1f, 1.5f, 0.8f, 0.2f, 0.34f, 20, 250, 50, 0.5f);
 
     /** The AI's spells: the classic ones of its level plus a few expansion spells. */
     val spells: List<Spell>
@@ -55,31 +57,31 @@ object AiLines {
 
     private val lines: Map<Difficulty, Map<Moment, List<String>>> = mapOf(
         Difficulty.EASY to mapOf(
-            Moment.START to listOf("אה... שלום! אני עדיין לומד, תהיה עדין?", "קראתי את כל ספר הלחשים! טוב... את רובו."),
-            Moment.HIT_YOU to listOf("וואו! זה עבד?!", "יש! ראית את זה?", "אופס, סליחה! בעצם... לא סליחה!"),
-            Moment.GOT_HIT to listOf("איי! זה כואב!", "רגע, לא הייתי מוכן!", "המורה לא לימד אותנו את זה!"),
-            Moment.BLOCKED to listOf("המגן עבד! אמא תהיה גאה!", "הא! חסמתי!"),
-            Moment.LOW_HP to listOf("אולי נעשה הפסקה קצרה?...", "אני חושב ששכחתי לחש חשוב..."),
-            Moment.WIN to listOf("ניצחתי?! אני הולך לספר לכולם!"),
-            Moment.LOSE to listOf("טוב... אחזור לספרייה ללמוד עוד."),
+            Moment.START to listOf(tr(R.string.aiwizard_uh_hello_i_m_still_learning_will_you), tr(R.string.aiwizard_i_ve_read_the_whole_spellbook_well_m)),
+            Moment.HIT_YOU to listOf(tr(R.string.aiwizard_wow_did_that_work), tr(R.string.aiwizard_yes_did_you_see_that), tr(R.string.aiwizard_oops_sorry_actually_not_sorry)),
+            Moment.GOT_HIT to listOf(tr(R.string.aiwizard_ow_that_hurts), tr(R.string.aiwizard_wait_i_wasn_t_ready), tr(R.string.aiwizard_the_teacher_didn_t_teach_us_that)),
+            Moment.BLOCKED to listOf(tr(R.string.aiwizard_the_shield_worked_mom_will_be_proud), tr(R.string.aiwizard_ha_i_blocked_it)),
+            Moment.LOW_HP to listOf(tr(R.string.aiwizard_maybe_we_take_a_short_break), tr(R.string.aiwizard_i_think_i_forgot_an_important_spell)),
+            Moment.WIN to listOf(tr(R.string.aiwizard_i_won_i_m_going_to_tell_everyone)),
+            Moment.LOSE to listOf(tr(R.string.aiwizard_well_back_to_the_library_to_study_mo)),
         ),
         Difficulty.MEDIUM to mapOf(
-            Moment.START to listOf("הסערה כבר מחכה לך.", "תראה לי מה למדת, קוסם צעיר."),
-            Moment.HIT_YOU to listOf("הרגשת את הרוח?", "צפוי מדי.", "הברק לא מחכה לאף אחד."),
-            Moment.GOT_HIT to listOf("מכה לא רעה... בשביל מתחיל.", "עכשיו הכעסת את הסערה!"),
-            Moment.BLOCKED to listOf("חשבת שלא אראה את זה מגיע?", "שקוף מדי."),
-            Moment.LOW_HP to listOf("אתה חזק ממה שחשבתי...", "הסערה... נחלשת?"),
-            Moment.WIN to listOf("הסערה תמיד מנצחת."),
-            Moment.LOSE to listOf("כבוד. הרווחת את הניצחון הזה."),
+            Moment.START to listOf(tr(R.string.aiwizard_the_storm_is_already_waiting_for_you), tr(R.string.aiwizard_show_me_what_you_ve_learned_young_wi)),
+            Moment.HIT_YOU to listOf(tr(R.string.aiwizard_did_you_feel_the_wind), tr(R.string.aiwizard_too_predictable), tr(R.string.aiwizard_lightning_waits_for_no_one)),
+            Moment.GOT_HIT to listOf(tr(R.string.aiwizard_not_a_bad_hit_for_a_beginner), tr(R.string.aiwizard_now_you_ve_angered_the_storm)),
+            Moment.BLOCKED to listOf(tr(R.string.aiwizard_you_thought_i_wouldn_t_see_that_comi), tr(R.string.aiwizard_too_transparent)),
+            Moment.LOW_HP to listOf(tr(R.string.aiwizard_you_re_stronger_than_i_thought), tr(R.string.aiwizard_the_storm_weakening)),
+            Moment.WIN to listOf(tr(R.string.aiwizard_the_storm_always_wins)),
+            Moment.LOSE to listOf(tr(R.string.aiwizard_respect_you_earned_this_victory)),
         ),
         Difficulty.HARD to mapOf(
-            Moment.START to listOf("עוד נשמה שבאה למות בזירה שלי.", "הצללים לוחשים את שמך... בבוז."),
-            Moment.HIT_YOU to listOf("חלש.", "זה כל מה שיש לך?", "כרע ברך."),
-            Moment.GOT_HIT to listOf("שריטה. לא יותר.", "אתה תשלם על זה!"),
-            Moment.BLOCKED to listOf("הקסם שלך שקוף כמו זכוכית.", "צפיתי בזה לפני שנולדת."),
-            Moment.LOW_HP to listOf("לא... זה לא ייתכן!", "הצללים... עזבו אותי?"),
-            Moment.WIN to listOf("הצללים בולעים עוד קוסם."),
-            Moment.LOSE to listOf("הפעם... ניצחת. אבל הצללים זוכרים."),
+            Moment.START to listOf(tr(R.string.aiwizard_another_soul_who_came_to_die_in_my_a), tr(R.string.aiwizard_the_shadows_whisper_your_name_with_c)),
+            Moment.HIT_YOU to listOf(tr(R.string.aiwizard_weak), tr(R.string.bosslines_is_that_all_you_ve_got), tr(R.string.aiwizard_kneel)),
+            Moment.GOT_HIT to listOf(tr(R.string.aiwizard_a_scratch_nothing_more), tr(R.string.aiwizard_you_ll_pay_for_that)),
+            Moment.BLOCKED to listOf(tr(R.string.aiwizard_your_magic_is_as_transparent_as_glas), tr(R.string.aiwizard_i_foresaw_this_before_you_were_born)),
+            Moment.LOW_HP to listOf(tr(R.string.aiwizard_no_this_can_t_be), tr(R.string.aiwizard_the_shadows_have_left_me)),
+            Moment.WIN to listOf(tr(R.string.aiwizard_the_shadows_swallow_another_wizard)),
+            Moment.LOSE to listOf(tr(R.string.aiwizard_this_time_you_won_but_the_shadows_re)),
         ),
     )
 

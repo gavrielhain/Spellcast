@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -181,25 +183,25 @@ class MegaMech(b: BossBrain) : PhasedMech(b, MegaSpec.of(b.boss).markers) {
         current = a
         val n = spec.name(a)
         when (a) {
-            MegaAbility.BARRAGE -> brain.beginSpecial(BossBrain.Special.SOUL_STORM, 1.5f, "$n – הרם מגן!")
-            MegaAbility.BEAM -> brain.beginSpecial(BossBrain.Special.STAR_BEAM, BEAM_CHARGE, "$n נטענת – הרם מגן!")
-            MegaAbility.METEORS -> brain.beginSpecial(BossBrain.Special.DEBRIS, 1.6f, "$n! הרם מגן")
-            MegaAbility.SUMMON -> brain.beginSpecial(BossBrain.Special.BUILD, 1.1f, "$n! צייר לחש מעל משרת כדי להשמיד אותו")
+            MegaAbility.BARRAGE -> brain.beginSpecial(BossBrain.Special.SOUL_STORM, 1.5f, tr(R.string.megamech_x_raise_a_shield, n))
+            MegaAbility.BEAM -> brain.beginSpecial(BossBrain.Special.STAR_BEAM, BEAM_CHARGE, tr(R.string.megamech_x_is_charging_raise_a_shield, n))
+            MegaAbility.METEORS -> brain.beginSpecial(BossBrain.Special.DEBRIS, 1.6f, tr(R.string.megamech_x_raise_a_shield_2, n))
+            MegaAbility.SUMMON -> brain.beginSpecial(BossBrain.Special.BUILD, 1.1f, tr(R.string.megamech_x_draw_a_spell_above_a_servant_to_de, n))
             MegaAbility.RITUAL -> {
                 ritualFrom = foe.hp
-                brain.beginSpecial(BossBrain.Special.ELIXIR, RITUAL_TIME, "$n! פגע בו חזק כדי לשבור את הטקס")
+                brain.beginSpecial(BossBrain.Special.ELIXIR, RITUAL_TIME, tr(R.string.megamech_x_hit_hard_to_break_the_ritual, n))
             }
             MegaAbility.GALE -> {
                 galeDir = if (GameRandom.nextBoolean()) 1f else -1f
                 v.windComing = galeDir
-                val side = if (galeDir < 0f) "צייר בצד ימין" else "צייר בצד שמאל"
-                brain.beginSpecial(BossBrain.Special.GUST, 1.4f, "$n! $side – או השתמש בברק המהיר")
+                val side = if (galeDir < 0f) tr(R.string.megamech_draw_on_the_right_side) else tr(R.string.megamech_draw_on_the_left_side)
+                brain.beginSpecial(BossBrain.Special.GUST, 1.4f, tr(R.string.megamech_x_x_or_use_fast_lightning, n, side))
             }
-            MegaAbility.SPLIT -> brain.beginSpecial(BossBrain.Special.SPLIT, 0.9f, "$n! כוון לדמות המנצנצת")
-            MegaAbility.DRAIN -> brain.beginSpecial(BossBrain.Special.PULSE, 2.0f, "$n – הרם מגן, או שהמאנה שלך תישאב!")
-            MegaAbility.POISON -> brain.beginSpecial(BossBrain.Special.STING, 1.3f, "$n! מורעל? רפא את עצמך")
-            MegaAbility.MIRROR -> brain.beginSpecial(BossBrain.Special.DECREE, 1.1f, "$n! אל תטיל – הכול יחזור אליך")
-            MegaAbility.SEAL -> brain.beginSpecial(BossBrain.Special.SEAL, 1.2f, "$n! הלחש שאתה הכי אוהב ייחתם")
+            MegaAbility.SPLIT -> brain.beginSpecial(BossBrain.Special.SPLIT, 0.9f, tr(R.string.megamech_x_aim_at_the_shimmering_figure, n))
+            MegaAbility.DRAIN -> brain.beginSpecial(BossBrain.Special.PULSE, 2.0f, tr(R.string.megamech_x_raise_a_shield_or_your_mana_will_b, n))
+            MegaAbility.POISON -> brain.beginSpecial(BossBrain.Special.STING, 1.3f, tr(R.string.megamech_x_poisoned_heal_yourself, n))
+            MegaAbility.MIRROR -> brain.beginSpecial(BossBrain.Special.DECREE, 1.1f, tr(R.string.megamech_x_don_t_cast_everything_will_come_ba, n))
+            MegaAbility.SEAL -> brain.beginSpecial(BossBrain.Special.SEAL, 1.2f, tr(R.string.megamech_x_your_favorite_spell_will_be_sealed, n))
             MegaAbility.PROPHECY -> {
                 val have = engine.playerSpells
                 val pool = ExpansionMech.BASIC.filter { c -> have.any { it == c || ExpansionMech.basicOf(it) == c } }.ifEmpty { ExpansionMech.BASIC }
@@ -208,35 +210,35 @@ class MegaMech(b: BossBrain) : PhasedMech(b, MegaSpec.of(b.boss).markers) {
             }
             MegaAbility.DARKNESS -> {
                 darkLeft = DARK_TIME
-                brain.warn("$n! ברק (זיגזג) יאיר את הזירה", 2.6f)
+                brain.warn(tr(R.string.megamech_x_lightning_zigzag_will_light_up_the, n), 2.6f)
                 brain.nextSpecialIn(DARK_TIME * 0.6f + gap())
             }
             MegaAbility.ARMOR -> {
                 armorLeft = ARMOR_TIME
                 brain.cue(BossBrain.Cue.ARMOR)
-                brain.warn("$n! רק קומבו חודר את השריון", 2.6f)
+                brain.warn(tr(R.string.megamech_x_only_a_combo_gets_through_the_armo, n), 2.6f)
                 brain.nextSpecialIn(ARMOR_TIME + gap())
             }
             MegaAbility.TIME_SLOW -> {
                 slowLeft = SLOW_TIME
                 brain.cue(BossBrain.Cue.TIME_SLOWED)
-                brain.warn("$n! הזמן שלך מואט – חוד קרח (V) עליו ישבור את הכישוף", 2.8f)
+                brain.warn(tr(R.string.megamech_x_your_time_is_slowed_an_ice_shard_v, n), 2.8f)
                 brain.nextSpecialIn(SLOW_TIME + gap())
             }
             MegaAbility.ECHO -> {
                 echoLeft = ECHO_TIME
-                brain.warn("$n! כל התקפה תחזור פעמיים", 2.4f)
+                brain.warn(tr(R.string.megamech_x_every_attack_will_come_back_twice, n), 2.4f)
                 brain.nextSpecialIn(ECHO_TIME * 0.7f + gap())
             }
             MegaAbility.SANDSTORM -> {
                 sandLeft = SAND_TIME
-                brain.warn("$n! הלחשים שלו מוסתרים – הרם מגן כשהם מופיעים", 2.6f)
+                brain.warn(tr(R.string.megamech_x_his_spells_are_hidden_raise_a_shie, n), 2.6f)
                 brain.nextSpecialIn(SAND_TIME + gap())
             }
             MegaAbility.SUBMERGE -> {
                 submergedLeft = SUBMERGE_TIME
                 brain.cue(BossBrain.Cue.SUBMERGED)
-                brain.warn("$n! שמור מאנה – הוא יחזור עם גל ענק", 2.6f)
+                brain.warn(tr(R.string.megamech_x_save_mana_he_ll_come_back_with_a_g, n), 2.6f)
                 brain.nextSpecialIn(999f)
             }
         }
@@ -286,7 +288,7 @@ class MegaMech(b: BossBrain) : PhasedMech(b, MegaSpec.of(b.boss).markers) {
             }
             BossBrain.Special.ELIXIR -> {
                 engine.healFoe(foe.maxHp * RITUAL_HEAL)
-                pop("הטקס הושלם", spec.boss.glow)
+                pop(tr(R.string.megamech_the_ritual_is_complete), spec.boss.glow)
             }
             BossBrain.Special.GUST -> galeLeft = GALE_TIME
             BossBrain.Special.SPLIT -> { brain.split(3); splitLeft = SPLIT_TIME }
@@ -300,13 +302,13 @@ class MegaMech(b: BossBrain) : PhasedMech(b, MegaSpec.of(b.boss).markers) {
                     ?: Spell.FIREBALL
                 engine.sealSpell(Side.ME, target, SEAL_TIME)
                 brain.cue(BossBrain.Cue.SEALED)
-                brain.warn(target.hebrewName + " נחתם – השתמש בלחשים אחרים!", 2.4f)
+                brain.warn(target.hebrewName + tr(R.string.megamech_is_sealed_use_other_spells), 2.4f)
             }
             BossBrain.Special.PROPHECY -> {
                 val want = prophecy ?: return
                 prophecyLeft = PROPHECY_WINDOW
                 brain.nextSpecialIn(999f)
-                brain.warn("הנבואה: " + ExpansionMech.spellCall(want) + "! הטל אותו עכשיו", PROPHECY_WINDOW)
+                brain.warn(tr(R.string.bossmechstars_the_prophecy) + ExpansionMech.spellCall(want) + tr(R.string.bossmechstars_cast_it_now), PROPHECY_WINDOW)
                 return
             }
             BossBrain.Special.DOOM -> brain.cast(Spell.FIREBALL, DOOM_DAMAGE * dmgK, 0.9f, ShotKind.DOOM, curve = 0f, mana = 0f)
@@ -375,7 +377,7 @@ class MegaMech(b: BossBrain) : PhasedMech(b, MegaSpec.of(b.boss).markers) {
             current = null
             stunned = STUN_TIME
             brain.cue(BossBrain.Cue.SUCCESS)
-            brain.warn("שברת את הטקס! הוא המום – תקוף!", 2f)
+            brain.warn(tr(R.string.megamech_you_broke_the_ritual_he_s_stunned_at), 2f)
             brain.nextSpecialIn(STUN_TIME + gap())
         }
 
@@ -398,7 +400,7 @@ class MegaMech(b: BossBrain) : PhasedMech(b, MegaSpec.of(b.boss).markers) {
                 prophecy = null
                 brain.cue(BossBrain.Cue.FAILED)
                 current = MegaAbility.PROPHECY
-                brain.beginSpecial(BossBrain.Special.DOOM, 1.3f, "הנבואה לא התגשמה – הרם מגן!")
+                brain.beginSpecial(BossBrain.Special.DOOM, 1.3f, tr(R.string.megamech_the_prophecy_wasn_t_fulfilled_raise))
             }
         }
 
@@ -408,7 +410,7 @@ class MegaMech(b: BossBrain) : PhasedMech(b, MegaSpec.of(b.boss).markers) {
             if (submergedLeft <= 0f) {
                 submergedLeft = 0f
                 current = MegaAbility.SUBMERGE
-                brain.beginSpecial(BossBrain.Special.TIDAL, 1.4f, "גל ענק – הרם מגן!")
+                brain.beginSpecial(BossBrain.Special.TIDAL, 1.4f, tr(R.string.megamech_giant_wave_raise_a_shield))
             }
         }
 
@@ -458,12 +460,12 @@ class MegaMech(b: BossBrain) : PhasedMech(b, MegaSpec.of(b.boss).markers) {
         }
         if (darkLeft > 0f && p.has(Spell.LIGHTNING)) {
             darkLeft = 0f
-            pop("האור חזר!", 0xFFFFF0A0.toInt())
+            pop(tr(R.string.megamech_the_light_is_back), 0xFFFFF0A0.toInt())
         }
         if (slowLeft > 0f && p.has(Spell.ICE)) {
             slowLeft = 0f
             brain.cue(BossBrain.Cue.TIME_FREED)
-            pop("הזמן משתחרר!", 0xFF9FF4FF.toInt())
+            pop(tr(R.string.megamech_time_is_released), 0xFF9FF4FF.toInt())
         }
         return null
     }
@@ -518,7 +520,7 @@ class MegaMech(b: BossBrain) : PhasedMech(b, MegaSpec.of(b.boss).markers) {
         stunned = STUN_TIME
         engine.damageBoss(PROPHECY_DAMAGE)
         brain.cue(BossBrain.Cue.SUCCESS, 0f, PROPHECY_DAMAGE)
-        pop("הנבואה התגשמה – נגדו!", 0xFFC8D0FF.toInt())
+        pop(tr(R.string.megamech_the_prophecy_came_true_against_him), 0xFFC8D0FF.toInt())
         brain.nextSpecialIn(STUN_TIME + gap())
     }
 

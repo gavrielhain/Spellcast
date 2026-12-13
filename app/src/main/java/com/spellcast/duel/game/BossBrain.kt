@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -390,8 +392,8 @@ class BossBrain(
             charge = (specialTime / specialTotal).coerceIn(0f, 1f)
             if (special == Special.HEAL && foe.hp < ritualHp - 0.5f) {
                 special = null; charge = 0f
-                bark("לא! הטקס נשבר!")
-                warn("שברת את טקס הריפוי!", 1.6f)
+                bark(tr(R.string.bossbrain_no_the_ritual_is_broken))
+                warn(tr(R.string.bossbrain_you_broke_the_healing_ritual), 1.6f)
                 return
             }
             if (specialTime >= specialTotal) releaseSpecial()
@@ -535,7 +537,7 @@ class BossBrain(
             Boss.ICE_WITCH -> {
                 if (GameRandom.nextFloat() < 0.4f) {
                     // A burst of three ice spikes.
-                    bark(listOf("שלושה חודים, שלושה חורפים!", "רקדו, רסיסים!").random(GameRandom))
+                    bark(listOf(tr(R.string.bossbrain_three_shards_three_winters), tr(R.string.bossbrain_dance_splinters)).random(GameRandom))
                     for (i in 0 until 3) {
                         val curve = (i - 1) * 0.5f
                         queued.add(i * 0.3f to { cast(Spell.ICE, 3.5f, 1.5f, curve = curve, mana = 8f) })
@@ -584,19 +586,19 @@ class BossBrain(
         }
         if (sp == Special.HEAL) ritualHp = foe.hp
         when (sp) {
-            Special.BIG_STRIKE -> bark(listOf("השמיים, תנו לי כוח!", "הרגש את הסערה!").random(GameRandom))
-            Special.HEAL -> bark("נשמות, החזירו לי את כוחי...")
-            Special.BREATH -> bark(listOf("בער!", "האש העתיקה תאכל אותך!").random(GameRandom))
-            Special.TAKEOFF -> bark("השמיים שייכים לי!")
+            Special.BIG_STRIKE -> bark(listOf(tr(R.string.bossbrain_skies_give_me_strength), tr(R.string.bossbrain_feel_the_storm)).random(GameRandom))
+            Special.HEAL -> bark(tr(R.string.bossbrain_souls_give_me_back_my_power))
+            Special.BREATH -> bark(listOf(tr(R.string.bossmechchaos_burn), tr(R.string.bossbrain_the_ancient_fire_will_devour_you)).random(GameRandom))
+            Special.TAKEOFF -> bark(tr(R.string.bossbrain_the_sky_belongs_to_me))
             else -> Unit
         }
         beginSpecial(sp, total, when (sp) {
-            Special.BIG_STRIKE -> "ברק ענק נטען – הרם מגן!"
-            Special.MIRROR -> "הרוח מתחילה לנצנץ..."
-            Special.HEAL -> "טקס ריפוי! פגע בו כדי לשבור אותו!"
-            Special.BREATH -> "הדרקון שואף אוויר – הרם מגן!"
-            Special.DIVE -> "הדרקון צולל – הרם מגן!"
-            Special.TAKEOFF -> "הדרקון ממריא! באוויר רק ברק פוגע בו!"
+            Special.BIG_STRIKE -> tr(R.string.bossbrain_a_giant_bolt_is_charging_raise_a_shi)
+            Special.MIRROR -> tr(R.string.bossbrain_the_spirit_starts_to_shimmer)
+            Special.HEAL -> tr(R.string.bossbrain_a_healing_ritual_hit_him_to_break_it)
+            Special.BREATH -> tr(R.string.bossbrain_the_dragon_breathes_in_raise_a_shiel)
+            Special.DIVE -> tr(R.string.bossbrain_the_dragon_dives_raise_a_shield)
+            Special.TAKEOFF -> tr(R.string.bossbrain_the_dragon_takes_off_in_the_air_only)
             else -> null
         })
         if (sp == Special.TAKEOFF) warningLife = 2.5f
@@ -620,7 +622,7 @@ class BossBrain(
             }
             Special.MIRROR -> {
                 mirrored = MIRROR_TIME
-                bark(listOf("עכשיו – הכול חוזר.", "הבט בעצמך.").random(GameRandom))
+                bark(listOf(tr(R.string.bossbrain_now_everything_comes_back), tr(R.string.bossbrain_look_at_yourself)).random(GameRandom))
                 specialTimer = MIRROR_TIME + 3.5f + GameRandom.nextFloat() * 1.5f
             }
             Special.HEAL -> {
@@ -635,7 +637,7 @@ class BossBrain(
                 cast(Spell.FIREBALL, DIVE_DAMAGE, 0.8f, ShotKind.DIVE, curve = 0f, mana = 25f)
                 landedTimer = LANDED_TIME
                 specialTimer = 999f
-                queued.add(0.8f to { warn("הוא על הקרקע – תקוף עכשיו!", 2f) })
+                queued.add(0.8f to { warn(tr(R.string.bossmechchaos_he_s_on_the_ground_attack_now), 2f) })
             }
             Special.TAKEOFF -> {
                 flyTimer = 0f
@@ -648,8 +650,8 @@ class BossBrain(
 
     private fun summonSkulls() {
         val n = if (foe.hp < foe.maxHp * 0.5f) 3 else 2
-        bark(listOf("קומו, גולגולות!", "העצמות רעבות.", "לכו אליו, ילדיי.").random(GameRandom))
-        warn("גולגולות! צייר לחש תוקף על גולגולת כדי לנפץ אותה", 2.2f)
+        bark(listOf(tr(R.string.bossbrain_rise_skulls), tr(R.string.bossbrain_the_bones_are_hungry), tr(R.string.bossbrain_go_to_him_my_children)).random(GameRandom))
+        warn(tr(R.string.bossbrain_skulls_draw_an_attack_spell_on_a_sku), 2.2f)
         for (i in 0 until n) {
             val curve = (i - (n - 1) / 2f) * 0.9f + (GameRandom.nextFloat() - 0.5f) * 0.2f
             queued.add(i * 0.6f to { cast(Spell.FIREBALL, SKULL_DAMAGE, SKULL_TRAVEL, ShotKind.SKULL, curve, mana = 8f) })
@@ -676,14 +678,14 @@ class BossBrain(
             dragonPhase = 2
             cancelSpecial()
             specialTimer = 0.5f // take off right away
-            bark("אתה... מעצבן אותי.")
+            bark(tr(R.string.bossbrain_you_annoy_me))
         } else if (dragonPhase == 2 && frac < PHASE3) {
             dragonPhase = 3
             cancelSpecial()
             specialTimer = 3f
             landedTimer = 0f
-            warn("הדרקון זועם!", 2.5f)
-            bark("די! עכשיו תראה זעם של אלף שנה!")
+            warn(tr(R.string.bossbrain_the_dragon_is_furious), 2.5f)
+            bark(tr(R.string.bossbrain_enough_now_you_ll_see_the_fury_of_a))
             onSpecial?.invoke(Special.BREATH, false)
         }
         // Altitude follows the state: flying in phase 2 except while landed after a dive.

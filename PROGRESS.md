@@ -56,7 +56,7 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 - [x] 6a. Infrastructure: locales_config, AppCompat per-app locales, language option in Settings, layout direction from locale (`Lang`, `tr()`, `tools/l10n.py` moves Hebrew literals into strings.xml; Hebrew stays the default)
 - [x] 6b. Move menu/settings/shop/guide text to strings.xml (en + iw)
 - [x] 6c. Spells, combos, bosses, lines, gear to resources
-- [ ] 6d. HUD, multiplayer, remaining screens; each player sees own language; CI green
+- [x] 6d. HUD, multiplayer, remaining screens; each player sees own language (boss lines, mechanics, scenes, AI, recognizer: 3061 strings); full test run green. Balance fix found on the way: the Snow Giant and Lava Demon (chapter openers) hit too hard since Part 4 — damage ×0.7 / ×0.6
 
 ## Part 7 – Local multiplayer reliability
 - [ ] 7a. Handshake (versionCode + protocol version) with a clear Hebrew "update" message

@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
@@ -20,14 +22,14 @@ class SirenMech(b: BossBrain) : ExpansionMech(b) {
     override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 10.4f, 1.5f, ShotKind.NOTE, curve = (GameRandom.nextFloat() - 0.5f) * 2f) }
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.SONG, 1.0f, "הסירנה מתחילה לשיר – ברק יקטע את השיר!")
+        brain.beginSpecial(BossBrain.Special.SONG, 1.0f, tr(R.string.bossmechdepths_the_siren_starts_to_sing_lightning_w))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         song = SONG_TIME
-        brain.bark(listOf("לה-לה-לההה...", "הקשב... רק הקשב...").random(GameRandom))
-        brain.warn("השיר מרדים את המאנה שלך!", 2f)
+        brain.bark(listOf(tr(R.string.bossmechdepths_la_la_laaa), tr(R.string.bossmechdepths_listen_just_listen)).random(GameRandom))
+        brain.warn(tr(R.string.bossmechdepths_the_song_lulls_your_mana_to_sleep), 2f)
         brain.nextSpecialIn(SONG_TIME + 8f + GameRandom.nextFloat() * 2f)
     }
 
@@ -42,8 +44,8 @@ class SirenMech(b: BossBrain) : ExpansionMech(b) {
         if (song > 0f && (p.has(Spell.LIGHTNING) || p.spell.element == Element.LIGHTNING)) {
             song = 0f
             brain.cue(BossBrain.Cue.SUCCESS, p.lane)
-            pop("השיר נקטע!", 0xFFE6F6FF.toInt())
-            brain.bark(listOf("אאאה! הקול שלי!", "איך העזת להפריע?!").random(GameRandom))
+            pop(tr(R.string.bossmechdepths_the_song_was_cut_off), 0xFFE6F6FF.toInt())
+            brain.bark(listOf(tr(R.string.bossmechdepths_aaah_my_voice), tr(R.string.bossmechdepths_how_dare_you_interrupt)).random(GameRandom))
         }
         return damage
     }
@@ -74,10 +76,10 @@ class GhostPirateMech(b: BossBrain) : ExpansionMech(b) {
     override fun startSpecial(): Boolean {
         specials++
         if (specials % 3 == 0) {
-            brain.beginSpecial(BossBrain.Special.BROADSIDE, 1.6f, "התותח הגדול מכוון אליך – הרם מגן!")
-            brain.bark(listOf("אש מכל התותחים!", "יו-הו-הו!").random(GameRandom))
+            brain.beginSpecial(BossBrain.Special.BROADSIDE, 1.6f, tr(R.string.bossmechdepths_the_big_cannon_is_aimed_at_you_raise))
+            brain.bark(listOf(tr(R.string.bossmechdepths_fire_all_cannons), tr(R.string.bossmechdepths_yo_ho_ho)).random(GameRandom))
         } else {
-            brain.beginSpecial(BossBrain.Special.GHOST, 0.8f, "הפיראט הופך לרוח – רק ריפוי פוגע בו!")
+            brain.beginSpecial(BossBrain.Special.GHOST, 0.8f, tr(R.string.bossmechdepths_the_pirate_turns_into_a_ghost_only_h))
         }
         return true
     }
@@ -87,7 +89,7 @@ class GhostPirateMech(b: BossBrain) : ExpansionMech(b) {
             brain.cast(Spell.FIREBALL, BROADSIDE_DAMAGE, 0.9f, ShotKind.CANNON, curve = 0f, mana = 25f)
         } else {
             ghost = GHOST_TIME
-            brain.bark(listOf("הלחשים שלך עוברים דרכי, יבשתי!", "אתה לא יכול לפגוע ברוח.").random(GameRandom))
+            brain.bark(listOf(tr(R.string.bossmechdepths_your_spells_go_right_through_me_land), tr(R.string.bossmechdepths_you_can_t_hit_a_ghost)).random(GameRandom))
         }
         brain.nextSpecialIn(7f + GameRandom.nextFloat() * 2f)
     }
@@ -105,8 +107,8 @@ class GhostPirateMech(b: BossBrain) : ExpansionMech(b) {
         val dmg = HOLY_DAMAGE * (if (spell == Spell.LIGHT_BEAM) 1.3f else 1f)
         engine.damageBoss(dmg)
         brain.cue(BossBrain.Cue.WEAK_HIT, 0f, dmg)
-        pop("האור שורף את הרוח!", 0xFFFFF0A0.toInt())
-        brain.bark(listOf("ארגגגה! האור!", "זה שורף!").random(GameRandom))
+        pop(tr(R.string.bossmechdepths_the_light_burns_the_ghost), 0xFFFFF0A0.toInt())
+        brain.bark(listOf(tr(R.string.bossmechdepths_arrrgh_the_light), tr(R.string.bossmechdepths_it_burns)).random(GameRandom))
     }
 
     override fun holdFire() = ghost > 0f
@@ -130,8 +132,8 @@ class JellyfishMech(b: BossBrain) : ExpansionMech(b) {
     override fun fire(s: Spell) { brain.cast(Spell.LIGHTNING, 7f, 1.2f, ShotKind.JOLT, curve = (GameRandom.nextFloat() - 0.5f) * 1.6f) }
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.PULSE, 1.4f, "המדוזה פועמת – הרם מגן!")
-        brain.bark(listOf("זזזזאפ!", "הרגש את הזרם!").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.PULSE, 1.4f, tr(R.string.bossmechdepths_the_jellyfish_pulses_raise_a_shield))
+        brain.bark(listOf(tr(R.string.bossmechdepths_zzzzap), tr(R.string.bossmechdepths_feel_the_current)).random(GameRandom))
         return true
     }
 
@@ -145,7 +147,7 @@ class JellyfishMech(b: BossBrain) : ExpansionMech(b) {
         val heal = damage * ABSORB
         engine.healFoe(heal)
         brain.cue(BossBrain.Cue.ABSORBED, p.lane, heal)
-        pop("הברק מטעין אותה!", 0xFFE08AFF.toInt())
+        pop(tr(R.string.bossmechdepths_lightning_charges_her), 0xFFE08AFF.toInt())
         return 0f
     }
 
@@ -182,8 +184,8 @@ class CrabKingMech(b: BossBrain) : ExpansionMech(b) {
     }
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.CLAW_SMASH, 1.5f, "מכת צבת! חסום במגן כדי לסדוק את השריון")
-        brain.bark(listOf("הצבת שלי תמחץ אותך!", "קראק!").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.CLAW_SMASH, 1.5f, tr(R.string.bossmechdepths_pincer_strike_block_it_with_a_shield))
+        brain.bark(listOf(tr(R.string.bossmechdepths_my_pincer_will_crush_you), tr(R.string.bossmechdepths_crack)).random(GameRandom))
         return true
     }
 
@@ -208,8 +210,8 @@ class CrabKingMech(b: BossBrain) : ExpansionMech(b) {
         if (p.kind != ShotKind.CLAW || outcome != Outcome.BLOCK) return
         cracked = CRACK_TIME
         brain.cue(BossBrain.Cue.DAZED)
-        pop("השריון נסדק – תקוף!", 0xFFFFC0A0.toInt())
-        brain.bark(listOf("הקליפה שלי!", "לא! לא עכשיו!").random(GameRandom))
+        pop(tr(R.string.bossmechdepths_the_armor_cracked_attack), 0xFFFFC0A0.toInt())
+        brain.bark(listOf(tr(R.string.bossmechdepths_my_shell), tr(R.string.bossmechdepths_no_not_now)).random(GameRandom))
     }
 
     override fun holdFire() = !open
@@ -240,12 +242,12 @@ class MaelstromMech(b: BossBrain) : ExpansionMech(b) {
         tide = min(1f, tide + TIDE_RISE * dt * (if (hpFrac < 0.5f) 1.2f else 1f))
         if (!warned && tide > 0.6f) {
             warned = true
-            brain.warn("הגאות עולה! חוד קרח יקפיא אותה", 2.2f)
+            brain.warn(tr(R.string.bossmechdepths_the_tide_is_rising_an_ice_shard_will), 2.2f)
         }
         if (tide < 0.4f) warned = false
         if (tide >= 1f && brain.special == null) {
-            brain.beginSpecial(BossBrain.Special.WHIRL, 1.2f, "המערבולת שואבת את הלחשים שלך!")
-            brain.bark(listOf("הכול נבלע!", "סחררררר!").random(GameRandom))
+            brain.beginSpecial(BossBrain.Special.WHIRL, 1.2f, tr(R.string.bossmechdepths_the_maelstrom_sucks_in_your_spells))
+            brain.bark(listOf(tr(R.string.bossmechdepths_everything_is_swallowed), tr(R.string.bossmechdepths_swirrrrl)).random(GameRandom))
         }
     }
 
@@ -270,7 +272,7 @@ class MaelstromMech(b: BossBrain) : ExpansionMech(b) {
         tide = max(0f, tide - ICE_FREEZE)
         if (before > 0.3f) {
             brain.cue(BossBrain.Cue.SUCCESS)
-            pop("הגאות קפאה!", 0xFFB8F8FF.toInt())
+            pop(tr(R.string.bossmechdepths_the_tide_froze), 0xFFB8F8FF.toInt())
         }
     }
 
@@ -317,12 +319,12 @@ class LeviathanMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3)) {
     override fun onPhase(n: Int) {
         submerged = 0f
         if (n == 2) {
-            brain.bark("הים עצמו יקום נגדך!")
-            brain.warn("שלב 2: גלי ענק – חסום אותם!", 2.5f)
+            brain.bark(tr(R.string.bossmechdepths_the_sea_itself_will_rise_against_you))
+            brain.warn(tr(R.string.bossmechdepths_phase_2_giant_waves_block_them), 2.5f)
             brain.nextSpecialIn(4f)
         } else {
-            brain.bark("די! המצולות יבלעו אותך!")
-            brain.warn("שלב אחרון: צלילות וגלים!", 2.5f)
+            brain.bark(tr(R.string.bossmechdepths_enough_the_depths_will_swallow_you))
+            brain.warn(tr(R.string.bossmechdepths_final_phase_dives_and_waves), 2.5f)
             brain.nextSpecialIn(4f)
         }
     }
@@ -334,10 +336,10 @@ class LeviathanMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3)) {
             else -> { flip = !flip; flip }
         }
         if (dive) {
-            brain.beginSpecial(BossBrain.Special.SUBMERGE, 0.8f, "הלוויתן צולל למעמקים!")
+            brain.beginSpecial(BossBrain.Special.SUBMERGE, 0.8f, tr(R.string.bossmechdepths_the_leviathan_dives_into_the_deep))
         } else {
-            brain.beginSpecial(BossBrain.Special.TIDAL, 1.7f, "גל ענק מתקרב – הרם מגן!")
-            brain.bark(listOf("הגל יקבור אותך!", "רררוווווםםם!").random(GameRandom))
+            brain.beginSpecial(BossBrain.Special.TIDAL, 1.7f, tr(R.string.bossmechdepths_a_giant_wave_is_coming_raise_a_shiel))
+            brain.bark(listOf(tr(R.string.bossmechdepths_the_wave_will_bury_you), tr(R.string.bossmechdepths_rrrrooooaaar)).random(GameRandom))
         }
         return true
     }
@@ -367,7 +369,7 @@ class LeviathanMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3)) {
             if (submerged <= 0f) {
                 submerged = 0f
                 brain.cue(BossBrain.Cue.SURFACED)
-                brain.beginSpecial(BossBrain.Special.DEEP_BITE, 1.2f, "הלוויתן עולה מתחתיך – מגן!")
+                brain.beginSpecial(BossBrain.Special.DEEP_BITE, 1.2f, tr(R.string.bossmechdepths_the_leviathan_rises_beneath_you_shie))
             }
             return
         }
@@ -390,7 +392,7 @@ class LeviathanMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3)) {
         if (p.id == waveId && outcome == Outcome.BLOCK) {
             dazed = DAZE_TIME
             brain.cue(BossBrain.Cue.DAZED)
-            pop("הלוויתן המום – תקוף!", 0xFFB8F0FF.toInt())
+            pop(tr(R.string.bossmechdepths_the_leviathan_is_stunned_attack), 0xFFB8F0FF.toInt())
         }
     }
 

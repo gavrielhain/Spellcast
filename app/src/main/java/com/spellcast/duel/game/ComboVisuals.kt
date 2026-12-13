@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -412,7 +414,7 @@ class ComboVisuals(private val s: DuelScene) {
                 SoundEngine.play(Sfx.BIG_BOOM, 0.8f)
             }
             ShotKind.AMBUSH -> {
-                fx.addText(x, y - dp(110f), "מארב!", Spell.BLINK.glow, dp(26f), 1.0f)
+                fx.addText(x, y - dp(110f), tr(R.string.combovisuals_ambush), Spell.BLINK.glow, dp(26f), 1.0f)
                 fx.addRing(x, y, dp(20f), dp(160f), c.color, 0.5f, dp(6f))
             }
             else -> fx.addRing(x, y, dp(16f), dp(130f), c.color, 0.45f, dp(5f))
@@ -442,12 +444,12 @@ class ComboVisuals(private val s: DuelScene) {
                 SoundEngine.play(Sfx.BOOM, 0.8f, 0.9f)
             }
             Fx.MANA_GAIN -> {
-                fx.addText(x, y + (if (onMe) -dp(150f) else dp(90f)), "+⁦${e.amount.toInt()}⁩ מאנה", 0xFF7FA8FF.toInt(), dp(22f), 1.2f, pop = false)
+                fx.addText(x, y + (if (onMe) -dp(150f) else dp(90f)), tr(R.string.combovisuals_x_mana, e.amount.toInt()), 0xFF7FA8FF.toInt(), dp(22f), 1.2f, pop = false)
                 rise(x, y, dp(60f), 40, 0xFF7FA8FF.toInt(), 0xFFE0E8FF.toInt())
             }
             Fx.TIME_LOOP -> {
                 clock(x, y - dp(60f), Spell.TIME_STOP.color)
-                fx.addText(x, y + (if (onMe) -dp(160f) else dp(90f)), "כל הלחשים מוכנים!", Spell.TIME_STOP.glow, dp(24f), 1.4f)
+                fx.addText(x, y + (if (onMe) -dp(160f) else dp(90f)), tr(R.string.combovisuals_all_spells_ready), Spell.TIME_STOP.glow, dp(24f), 1.4f)
             }
             else -> return false
         }

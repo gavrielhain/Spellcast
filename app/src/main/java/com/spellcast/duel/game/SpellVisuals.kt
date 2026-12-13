@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -69,12 +71,12 @@ class SpellVisuals(private val s: DuelScene) {
             Spell.TIME_STOP -> {
                 timeStop = Spell.TIME_STOP_TIME; timeStopTotal = Spell.TIME_STOP_TIME
                 s.screen.flash(0xFFFFE6A0.toInt(), 0.5f)
-                fx.addText(s.w / 2f, s.h * 0.45f, "הזמן נעצר!", spell.color, dp(44f), 1.3f, vy = 0f)
+                fx.addText(s.w / 2f, s.h * 0.45f, tr(R.string.spellvisuals_time_stopped), spell.color, dp(44f), 1.3f, vy = 0f)
             }
             Spell.CAGE -> fx.addRing(cx, cy, dp(30f), dp(130f), spell.color, 0.5f, dp(5f))
             Spell.FAMILIAR -> {
                 ps.burst(cx - dp(80f), cy - dp(70f), 80, dp(400f), spell.color, dp(10f), 0.7f)
-                fx.addText(cx, cy - dp(140f), "יצור זומן!", spell.glow, dp(24f), 1.1f, pop = false)
+                fx.addText(cx, cy - dp(140f), tr(R.string.spellvisuals_familiar_summoned), spell.glow, dp(24f), 1.1f, pop = false)
             }
             Spell.GRAVITY_WELL -> {
                 wellPos(side, pos)
@@ -93,7 +95,7 @@ class SpellVisuals(private val s: DuelScene) {
             Spell.NOVA -> {
                 s.screen.flash(0xFFFFF4C0.toInt(), 0.6f)
                 s.screen.shake(dp(8f))
-                fx.addText(s.w / 2f, s.h * 0.45f, "נובה!", spell.color, dp(60f), 1.2f)
+                fx.addText(s.w / 2f, s.h * 0.45f, tr(R.string.spellvisuals_nova), spell.color, dp(60f), 1.2f)
             }
             Spell.BLOOD_PACT, Spell.MANA_MAGNET -> Unit // shown by their effects
             else -> Unit
@@ -506,26 +508,26 @@ class SpellVisuals(private val s: DuelScene) {
                 ps.burst(x, y - dp(60f), 60, dp(400f), 0xFFB8875A.toInt(), dp(12f), 0.6f, PK.GLOW, 0xFF4A3420.toInt(), dp(1200f))
                 ps.smoke(x, y - dp(60f), 10, dp(30f), 0xFF5A4630.toInt(), 1f)
                 if (e.damage > 0f) {
-                    fx.addText(x, y - dp(90f), "החומה נופצה!", 0xFFE8D0A8.toInt(), dp(28f), 1.2f)
+                    fx.addText(x, y - dp(90f), tr(R.string.spellvisuals_the_wall_was_smashed), 0xFFE8D0A8.toInt(), dp(28f), 1.2f)
                     s.screen.shake(dp(16f))
-                } else fx.addText(x, y - dp(90f), "נעצר בחומה!", 0xFFE8D0A8.toInt(), dp(28f), 1.0f)
+                } else fx.addText(x, y - dp(90f), tr(R.string.spellvisuals_stopped_by_the_wall), 0xFFE8D0A8.toInt(), dp(28f), 1.0f)
                 SoundEngine.playSpell(Spell.STONE_WALL, 0.7f, 1.3f)
             }
             Outcome.DODGE -> {
                 ps.sparks(x, y, 40, dp(900f), 0xFFFFFFFF.toInt(), dp(2f), 0.35f, 0f)
-                fx.addText(x, y - dp(80f), "התחמקות!", Spell.BLINK.glow, dp(30f), 1.0f)
+                fx.addText(x, y - dp(80f), tr(R.string.spellvisuals_dodged), Spell.BLINK.glow, dp(30f), 1.0f)
                 SoundEngine.playSpell(Spell.BLINK, 0.7f)
             }
             Outcome.DECOY -> {
                 val dx = x + dp(80f)
                 ps.burst(dx, y - dp(30f), 90, dp(500f), Spell.DECOY.color, dp(12f), 0.7f)
                 fx.addRing(dx, y - dp(30f), dp(10f), dp(150f), Spell.DECOY.glow, 0.5f, dp(6f))
-                fx.addText(dx, y - dp(100f), "הכפיל ספג!", Spell.DECOY.glow, dp(28f), 1.1f)
+                fx.addText(dx, y - dp(100f), tr(R.string.spellvisuals_the_decoy_absorbed_it), Spell.DECOY.glow, dp(28f), 1.1f)
                 SoundEngine.playSpell(Spell.DECOY, 0.8f, 1.4f)
             }
             Outcome.CAUGHT -> {
                 fx.addRing(x, y - dp(40f), dp(60f), dp(10f), Spell.CAGE.color, 0.4f, dp(5f))
-                fx.addText(x, y - dp(110f), if (onMe) "נלכד! הטל כלוב שוב כדי לזרוק" else "נלכד בכלוב!", Spell.CAGE.glow, dp(if (onMe) 20f else 26f), 1.4f, pop = !onMe)
+                fx.addText(x, y - dp(110f), if (onMe) tr(R.string.spellvisuals_trapped_cast_cage_again_to_throw_it) else tr(R.string.spellvisuals_caught_in_the_cage), Spell.CAGE.glow, dp(if (onMe) 20f else 26f), 1.4f, pop = !onMe)
                 SoundEngine.playSpell(Spell.CAGE, 0.8f)
             }
             else -> Unit
@@ -539,12 +541,12 @@ class SpellVisuals(private val s: DuelScene) {
         val onMe = e.side == Side.ME
         val ty = y + (if (onMe) -dp(120f) else dp(70f))
         when (e.fx) {
-            Fx.ROOT -> fx.addText(x, ty, "שורשים! ההטלה איטית", Spell.THORNS.glow, dp(22f), 1.4f, pop = false)
-            Fx.CURSE -> fx.addText(x, ty, "קללה! \u2066+20%\u2069 נזק", Spell.CURSE.glow, dp(24f), 1.4f)
-            Fx.VENOM -> fx.addText(x, ty, "מורעל!", Spell.POISON_CLOUD.glow, dp(24f), 1.1f, pop = false)
+            Fx.ROOT -> fx.addText(x, ty, tr(R.string.spellvisuals_roots_casting_is_slow), Spell.THORNS.glow, dp(22f), 1.4f, pop = false)
+            Fx.CURSE -> fx.addText(x, ty, tr(R.string.spellvisuals_curse_20_damage), Spell.CURSE.glow, dp(24f), 1.4f)
+            Fx.VENOM -> fx.addText(x, ty, tr(R.string.spellvisuals_poisoned), Spell.POISON_CLOUD.glow, dp(24f), 1.1f, pop = false)
             Fx.GUARDED -> {
                 fx.addRing(x, y - dp(30f), dp(70f), dp(140f), Spell.BUBBLE.glow, 0.5f, dp(4f))
-                fx.addText(x, ty, "הבועה הגנה!", Spell.BUBBLE.glow, dp(24f), 1.2f)
+                fx.addText(x, ty, tr(R.string.spellvisuals_the_bubble_protected_you), Spell.BUBBLE.glow, dp(24f), 1.2f)
                 SoundEngine.playSpell(Spell.BUBBLE, 0.7f, 1.3f)
             }
             Fx.MANA_STOLEN -> {
@@ -555,20 +557,20 @@ class SpellVisuals(private val s: DuelScene) {
                     val sx = x + rnd(dp(50f)); val sy = y + rnd(dp(30f))
                     ps.spawn(PK.GLOW, sx, sy, (tx - sx) / life, (tyy - sy) / life, life, dp(9f), dp(3f), Spell.MANA_MAGNET.glow, 0xFF3A4BCF.toInt(), 0f, 0f)
                 }
-                if (e.amount >= 1f) fx.addText(x, ty, "\u2066-${e.amount.toInt()}\u2069 מאנה", 0xFF8FA8FF.toInt(), dp(24f), 1.2f)
+                if (e.amount >= 1f) fx.addText(x, ty, tr(R.string.spellvisuals_x_mana, e.amount.toInt()), 0xFF8FA8FF.toInt(), dp(24f), 1.2f)
             }
             Fx.TIME_STOP -> Unit // the cast shows it
             Fx.CRUSHED -> e.p?.let { p ->
                 s.projectilePos(p, pos)
                 ps.burst(pos[0], pos[1], 40, dp(250f), Spell.GRAVITY_WELL.glow, dp(10f), 0.4f)
-                fx.addText(pos[0], pos[1] - dp(30f), "נמחץ!", Spell.GRAVITY_WELL.glow, dp(20f), 0.8f, pop = false)
+                fx.addText(pos[0], pos[1] - dp(30f), tr(R.string.spellvisuals_crushed), Spell.GRAVITY_WELL.glow, dp(20f), 0.8f, pop = false)
             }
             Fx.PACT -> {
                 ps.burst(x, y - dp(20f), 90, dp(400f), Spell.BLOOD_PACT.color, dp(12f), 0.8f, PK.GLOW, 0xFF3A0A10.toInt())
-                fx.addText(x, ty, "\u2066-${e.amount.toInt()}\u2069 ❤  \u2066+${Spell.PACT_MANA.toInt()}\u2069 מאנה", Spell.BLOOD_PACT.glow, dp(22f), 1.3f, pop = false)
+                fx.addText(x, ty, tr(R.string.spellvisuals_x_x_mana, e.amount.toInt(), Spell.PACT_MANA.toInt()), Spell.BLOOD_PACT.glow, dp(22f), 1.3f, pop = false)
                 if (onMe) s.screen.flash(0xFF8A0A1A.toInt(), 0.35f)
             }
-            Fx.CAGE_EMPTY -> fx.addText(x, ty, "הלחש הלכוד התפוגג", Spell.CAGE.glow, dp(18f), 1.0f, pop = false)
+            Fx.CAGE_EMPTY -> fx.addText(x, ty, tr(R.string.spellvisuals_the_trapped_spell_faded), Spell.CAGE.glow, dp(18f), 1.0f, pop = false)
             else -> return false
         }
         return true

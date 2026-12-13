@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import com.spellcast.duel.net.GroupMember
 import com.spellcast.duel.net.GroupMode
 import com.spellcast.duel.net.GroupMsg
@@ -111,9 +113,9 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
                 out.add(msg.id)
                 hp.getOrNull(msg.id)?.let { hp[msg.id] = 0f }
                 val line = when {
-                    msg.left -> "🔌 ${name(msg.id)} התנתק ויצא מהקרב"
-                    msg.by >= 0 -> "☠ ${name(msg.id)} הודח על ידי ${name(msg.by)}!"
-                    else -> "☠ ${name(msg.id)} הודח!"
+                    msg.left -> tr(R.string.groupclient_x_disconnected_and_left_the_fight, name(msg.id))
+                    msg.by >= 0 -> tr(R.string.groupclient_x_was_knocked_out_by_x, name(msg.id), name(msg.by))
+                    else -> tr(R.string.groupclient_x_is_out, name(msg.id))
                 }
                 add(line, 0xFFFF6A6A.toInt())
                 bridge?.onOut(msg.id)
@@ -131,8 +133,8 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
     }
 
     fun winnerLine(o: GroupMsg.Over): String =
-        if (mode == GroupMode.TEAMS && o.winnerTeam >= 0) "🏆 ${TEAM_NAMES[o.winnerTeam]} ניצח!"
-        else o.rows.firstOrNull()?.let { "🏆 ${name(it.id)} ניצח!" } ?: "הקרב הסתיים"
+        if (mode == GroupMode.TEAMS && o.winnerTeam >= 0) tr(R.string.groupclient_x_wins, TEAM_NAMES[o.winnerTeam])
+        else o.rows.firstOrNull()?.let { tr(R.string.groupclient_x_wins, name(it.id)) } ?: tr(R.string.groupbattlescreen_the_fight_is_over)
 
     /** Did this phone's player win? */
     fun iWon(o: GroupMsg.Over): Boolean =
@@ -148,11 +150,11 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
             attacks && c.target != c.from -> {
                 val travel = max(spell.travelTime, partner?.travelTime ?: 0f).coerceAtLeast(0.6f)
                 flights.add(Flight(c.projId, c.from, c.target, spell, partner, c.comboCode, time, travel))
-                add("${name(c.from)} הטיל ${spell.hebrewName}${partner?.let { " + " + it.hebrewName } ?: ""} על ${name(c.target)}", color, minor = true)
+                add(tr(R.string.groupclient_x_cast_x_x_at_x, name(c.from), spell.hebrewName, partner?.let { " + " + it.hebrewName } ?: "", name(c.target)), color, minor = true)
             }
             c.target != c.from && !enemies(c.from, c.target) && member(c.target) != null -> {
                 auras.add(c.target to (spell to time))
-                val verb = if (spell == Spell.HEAL || spell == Spell.BUBBLE) "💚 ${name(c.from)} ריפא את" else "🛡 ${name(c.from)} הגן על"
+                val verb = if (spell == Spell.HEAL || spell == Spell.BUBBLE) tr(R.string.groupclient_x_healed, name(c.from)) else tr(R.string.groupclient_x_protected, name(c.from))
                 add("$verb ${name(c.target)}", 0xFF7BE07A.toInt())
             }
             else -> auras.add(c.from to (spell to time))
@@ -168,16 +170,16 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
         val spell = f?.spell
         val color = if (spell != null) palette(i.attacker).color(spell) else 0xFFFFFFFF.toInt()
         bursts.add(Burst(i.defender, outcome, i.damage, color, time))
-        val what = spell?.hebrewName ?: "הלחש"
+        val what = spell?.hebrewName ?: tr(R.string.groupclient_the_spell)
         when (outcome) {
             Outcome.HIT, Outcome.PIERCE -> if (i.damage > 0f) add(
-                "${name(i.attacker)} פגע ב־${name(i.defender)} (${i.damage.toInt()} נזק)",
+                tr(R.string.groupclient_x_hit_x_x_damage, name(i.attacker), name(i.defender), i.damage.toInt()),
                 color, minor = i.damage < 15f,
             )
-            Outcome.REFLECT -> add("↩ ${name(i.defender)} החזיר את $what אל ${name(i.attacker)}", 0xFF9AD8FF.toInt())
+            Outcome.REFLECT -> add(tr(R.string.groupclient_x_sent_x_back_to_x, name(i.defender), what, name(i.attacker)), 0xFF9AD8FF.toInt())
             Outcome.MISS -> Unit
-            else -> if (i.damage <= 0f) add("🛡 ${name(i.defender)} חסם את $what של ${name(i.attacker)}", 0xFF9AD8FF.toInt(), minor = true)
-            else add("${name(i.attacker)} שבר את ההגנה של ${name(i.defender)} (${i.damage.toInt()} נזק)", color)
+            else -> if (i.damage <= 0f) add(tr(R.string.groupclient_x_blocked_x_s_x, name(i.defender), what, name(i.attacker)), 0xFF9AD8FF.toInt(), minor = true)
+            else add(tr(R.string.groupclient_x_broke_x_s_defense_x_damage, name(i.attacker), name(i.defender), i.damage.toInt()), color)
         }
         if (i.attacker == myId) bridge?.onImpact(i, outcome)
     }
@@ -201,7 +203,7 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
     fun touch() { _rev.value++ }
 
     companion object {
-        val TEAM_NAMES = listOf("הצוות האדום", "הצוות הכחול")
+        val TEAM_NAMES = listOf(tr(R.string.groupclient_red_team), tr(R.string.groupclient_blue_team))
         val TEAM_COLORS = listOf(0xFFFF5A5A.toInt(), 0xFF4AA8FF.toInt())
     }
 }

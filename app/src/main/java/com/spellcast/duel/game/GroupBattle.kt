@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import com.spellcast.duel.net.FinalBlow
 import com.spellcast.duel.net.GroupMember
 import com.spellcast.duel.net.GroupMode
@@ -195,10 +197,10 @@ class GroupHost(
     /** Why the battle can't start now (Hebrew), or null when it can. */
     fun startProblem(): String? {
         val f = fighters
-        if (f.size < 3) return "צריך לפחות 3 קוסמים (אפשר להוסיף בוטים)"
+        if (f.size < 3) return tr(R.string.groupbattle_you_need_at_least_3_wizards_you_can)
         if (mode == GroupMode.TEAMS) {
-            if (f.size != 4) return "במצב 2 נגד 2 צריך בדיוק 4 קוסמים"
-            if (f.count { it.team == 0 } != 2) return "בכל צוות צריכים להיות 2 קוסמים"
+            if (f.size != 4) return tr(R.string.groupbattle_2_vs_2_mode_needs_exactly_4_wizards)
+            if (f.count { it.team == 0 } != 2) return tr(R.string.groupbattle_each_team_needs_2_wizards)
         }
         return null
     }
@@ -472,7 +474,7 @@ class GroupHost(
     companion object {
         const val ALL = -1
         const val PROTOCOL_VERSION = 1
-        val BOT_NAMES = listOf("בוט הלהבה", "בוט הסערה", "בוט הכפור", "בוט הצל", "בוט האבן", "בוט הרוח")
+        val BOT_NAMES = listOf(tr(R.string.groupbattle_flame_bot), tr(R.string.groupbattle_storm_bot), tr(R.string.groupbattle_frost_bot), tr(R.string.groupbattle_shadow_bot), tr(R.string.groupbattle_stone_bot), tr(R.string.groupbattle_wind_bot))
         /** (robe index, glow index) into WizardColors. */
         private val BOT_LOOKS = listOf(2 to 4, 5 to 1, 3 to 2, 6 to 5)
         private val BOT_HATS = listOf(Hat.HOOD.id, Hat.WIDE.id, Hat.HORNS.id, Hat.STARRY.id)

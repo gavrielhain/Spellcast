@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -119,7 +121,7 @@ internal class ExpansionBossLayer(private val sc: DuelScene, private val b: Boss
                 RuneArt.draw(canvas, mm.weakness(), x + dp(78f), my, dp(30f), mm.weakness().color, dp(2.5f), alpha = 0.9f)
                 text.textSize = dp(11f)
                 text.color = 0xFFFFFFFF.toInt()
-                canvas.drawText("חולשה", x + dp(78f), my + dp(30f), text)
+                canvas.drawText(tr(R.string.expansionbosslayer_weakness), x + dp(78f), my + dp(30f), text)
             }
             is RuneGolemMech -> {
                 for ((i, s) in mm.runes.withIndex()) {
@@ -197,11 +199,11 @@ internal class ExpansionBossLayer(private val sc: DuelScene, private val b: Boss
     /** A small meter under the boss for tide, heat, hunger and seasons. */
     private fun drawMeter(canvas: Canvas) {
         val (label, value, color) = when (val mm = m) {
-            is MaelstromMech -> Triple("גאות", mm.tide, 0xFF3AA8FF.toInt())
-            is NewbornStarMech -> Triple("חום", mm.heat, 0xFFFFC040.toInt())
-            is DevourerMech -> Triple("רעב", mm.hunger, 0xFFE060D0.toInt())
+            is MaelstromMech -> Triple(tr(R.string.combo_tide), mm.tide, 0xFF3AA8FF.toInt())
+            is NewbornStarMech -> Triple(tr(R.string.expansionbosslayer_heat), mm.heat, 0xFFFFC040.toInt())
+            is DevourerMech -> Triple(tr(R.string.combo_hunger), mm.hunger, 0xFFE060D0.toInt())
             is TreantMech -> Triple(mm.season.hebrew, 1f - mm.seasonT, mm.season.color)
-            is SpiderQueenMech -> if (mm.web > 0f) Triple("רשת", mm.web / SpiderQueenMech.WEB_TIME, 0xFFE0D0FF.toInt()) else return
+            is SpiderQueenMech -> if (mm.web > 0f) Triple(tr(R.string.combo_net), mm.web / SpiderQueenMech.WEB_TIME, 0xFFE0D0FF.toInt()) else return
             else -> return
         }
         val w = dp(150f)
@@ -283,7 +285,7 @@ internal class ExpansionBossLayer(private val sc: DuelScene, private val b: Boss
             is ChronomancerMech -> if (mm.aged) {
                 text.textSize = dp(15f)
                 text.color = glow
-                canvas.drawText("⌛ המאנה מכווצת", sc.meX, sc.meY - dp(100f), text)
+                canvas.drawText(tr(R.string.expansionbosslayer_mana_shrinking), sc.meX, sc.meY - dp(100f), text)
             }
             is GriffinMech -> if (mm.hunting > 0f) {
                 // Its eye on your next spell.
@@ -293,12 +295,12 @@ internal class ExpansionBossLayer(private val sc: DuelScene, private val b: Boss
                 canvas.drawCircle(sc.meX, sc.meY - dp(40f), dp(60f), addStroke)
                 text.textSize = dp(15f)
                 text.color = glow
-                canvas.drawText("הגריפון צד!", sc.meX, sc.meY - dp(110f), text)
+                canvas.drawText(tr(R.string.expansionbosslayer_the_griffin_is_hunting), sc.meX, sc.meY - dp(110f), text)
             }
             is SirenMech -> if (mm.song > 0f) {
                 text.textSize = dp(15f)
                 text.color = glow
-                canvas.drawText("♪ המאנה נרדמת ♪", sc.meX, sc.meY - dp(100f), text)
+                canvas.drawText(tr(R.string.expansionbosslayer_your_mana_is_falling_asleep), sc.meX, sc.meY - dp(100f), text)
             }
             else -> Unit
         }
@@ -323,7 +325,7 @@ internal class ExpansionBossLayer(private val sc: DuelScene, private val b: Boss
                 canvas.drawRoundRect(rect, dp(26f), dp(26f), paint)
                 text.textSize = dp(13f)
                 text.color = 0xFFFFE6A0.toInt()
-                canvas.drawText("פתוח", x, y + gh / 2f + dp(18f), text)
+                canvas.drawText(tr(R.string.spellcolors_open), x, y + gh / 2f + dp(18f), text)
             } else {
                 paint.color = 0xFF14101C.toInt()
                 rect.set(x - gw / 2f, y - gh / 2f, x + gw / 2f, y + gh / 2f)
@@ -718,7 +720,7 @@ internal class ExpansionBossLayer(private val sc: DuelScene, private val b: Boss
                 SoundEngine.play(Sfx.BIG_BOOM, 0.8f, 0.7f)
             }
             BossBrain.Special.SCREECH -> if (released) {
-                fx.addText(sc.foeX, sc.foeY - dp(140f), "קררראא!", glow, dp(34f), 1.1f)
+                fx.addText(sc.foeX, sc.foeY - dp(140f), tr(R.string.expansionbosslayer_kreeeaa), glow, dp(34f), 1.1f)
                 sc.screen.shake(dp(6f))
                 SoundEngine.play(Sfx.WHOOSH, 1f, 2.2f)
             }
@@ -763,12 +765,12 @@ internal class ExpansionBossLayer(private val sc: DuelScene, private val b: Boss
                 Haptics.tick()
             }
             BossBrain.Cue.WEAK_HIT -> {
-                fx.addText(laneX(lane), sc.foeY + dp(110f), "פגיעה חזקה!", 0xFFFFE08A.toInt(), dp(22f), 0.9f)
+                fx.addText(laneX(lane), sc.foeY + dp(110f), tr(R.string.expansionbosslayer_strong_hit), 0xFFFFE08A.toInt(), dp(22f), 0.9f)
                 ps.sparks(laneX(lane), sc.foeY, 30, dp(700f), 0xFFFFE08A.toInt(), dp(3f), 0.5f, 0f)
             }
             BossBrain.Cue.RESISTED -> if (resistCooldown <= 0f) {
                 resistCooldown = 1.4f
-                fx.addText(laneX(lane), sc.foeY + dp(110f), "חסין!", 0xFFB0B0C0.toInt(), dp(22f), 0.9f)
+                fx.addText(laneX(lane), sc.foeY + dp(110f), tr(R.string.expansionbosslayer_immune), 0xFFB0B0C0.toInt(), dp(22f), 0.9f)
                 SoundEngine.play(Sfx.BLOCK, 0.5f, 1.3f)
             }
             BossBrain.Cue.CLEANSED -> {
@@ -777,7 +779,7 @@ internal class ExpansionBossLayer(private val sc: DuelScene, private val b: Boss
             }
             BossBrain.Cue.ABSORBED -> if (resistCooldown <= 0f) {
                 resistCooldown = 1.2f
-                fx.addText(laneX(lane), sc.foeY + dp(110f), if (amount > 0f) ExpansionMech.ltr("+${amount.toInt()}") + " נבלע!" else "עבר דרכו!", glow, dp(22f), 0.9f)
+                fx.addText(laneX(lane), sc.foeY + dp(110f), if (amount > 0f) ExpansionMech.ltr("+${amount.toInt()}") + tr(R.string.expansionbosslayer_swallowed) else tr(R.string.expansionbosslayer_went_right_through), glow, dp(22f), 0.9f)
                 SoundEngine.play(Sfx.FIZZLE, 0.6f, 1.2f)
             }
             BossBrain.Cue.SNATCHED -> {

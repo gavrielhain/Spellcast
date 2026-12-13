@@ -155,6 +155,10 @@ object BossSignatures {
     fun damageK(b: Boss): Float = when {
         b == Boss.FROZEN_KRAKEN -> 0.6f
         b == Boss.SKY_KING -> 1.1f
+        // The first boss of chapter 3: its boulders hit hard enough to make it harder than the next chapter's start.
+        b == Boss.SNOW_GIANT -> 0.7f
+        // The first boss of chapter 5, the same way (eruptions).
+        b == Boss.LAVA_DEMON -> 0.6f
         b.isFinal -> 0.85f
         else -> 1f
     }

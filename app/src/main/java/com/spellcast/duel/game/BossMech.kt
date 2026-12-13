@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -150,8 +152,8 @@ class ShadowThiefMech(b: BossBrain) : BossMech(b) {
     override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, DAGGER_DAMAGE, 1.05f, ShotKind.DAGGER, mana = 12f) }
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.VANISH, 1.2f, "הגנב נעלם בעשן – מטח פגיונות בדרך!")
-        brain.bark(listOf("תפוס אותי אם תוכל!", "פוף!").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.VANISH, 1.2f, tr(R.string.bossmech_the_thief_vanishes_in_smoke_a_volley))
+        brain.bark(listOf(tr(R.string.bossmech_catch_me_if_you_can), tr(R.string.bossmech_poof)).random(GameRandom))
         brain.cue(BossBrain.Cue.VANISHED)
         return true
     }
@@ -194,14 +196,14 @@ class PuppeteerMech(b: BossBrain) : BossMech(b) {
     override fun fire(s: Spell) { brain.cast(s, if (s == Spell.ICE) 8f else 10.5f, 1.4f) }
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.PUPPET, 1.3f, "חוטי בובנאי! מה שתצייר – הוא יעתיק")
-        brain.bark(listOf("בוא נראה איך אתה רוקד.", "החוטים מוכנים...").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.PUPPET, 1.3f, tr(R.string.bossmech_puppet_strings_whatever_you_draw_he))
+        brain.bark(listOf(tr(R.string.bossmech_let_s_see_how_you_dance), tr(R.string.bossmech_the_strings_are_ready)).random(GameRandom))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         v.strings = STRINGS_TIME
-        brain.warn("החוטים מחוברים – אל תתקוף!", STRINGS_TIME)
+        brain.warn(tr(R.string.bossmech_the_strings_are_attached_don_t_attac), STRINGS_TIME)
         brain.nextSpecialIn(STRINGS_TIME + 8f + GameRandom.nextFloat() * 3f)
     }
 
@@ -212,7 +214,7 @@ class PuppeteerMech(b: BossBrain) : BossMech(b) {
         val dmg = p.baseDamage * p.power * COPY_K
         brain.later(0.35f) { brain.cast(spell, dmg, spell.travelTime.coerceAtLeast(0.7f), mana = 0f) }
         brain.cue(BossBrain.Cue.SPELL_COPIED)
-        if (GameRandom.nextFloat() < 0.5f) brain.bark(listOf("תודה על הרעיון!", "אותו דבר – בחזרה אליך.", "בובה טובה.").random(GameRandom))
+        if (GameRandom.nextFloat() < 0.5f) brain.bark(listOf(tr(R.string.bossmech_thanks_for_the_idea), tr(R.string.bossmech_same_thing_right_back_at_you), tr(R.string.bossmech_good_puppet)).random(GameRandom))
     }
 
     override fun reset() { v.strings = 0f }
@@ -232,13 +234,13 @@ class IllusionistMech(b: BossBrain) : BossMech(b) {
     override fun fire(s: Spell) { brain.cast(s, 10f, 1.4f, lane = brain.randomLane()) }
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.SPLIT, 0.9f, if (brain.fightTime < 3f) null else "היא מתפצלת שוב!")
+        brain.beginSpecial(BossBrain.Special.SPLIT, 0.9f, if (brain.fightTime < 3f) null else tr(R.string.bossmech_she_splits_again))
         return true
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         brain.split(3)
-        brain.bark(listOf("מי מאיתנו?", "נסה לנחש!", "שלוש פעמים אני.").random(GameRandom))
+        brain.bark(listOf(tr(R.string.bossmech_which_one_of_us), tr(R.string.bossmech_try_to_guess), tr(R.string.bossmech_three_times_me)).random(GameRandom))
         brain.nextSpecialIn(RESPLIT)
     }
 
@@ -264,8 +266,8 @@ class VampireMech(b: BossBrain) : BossMech(b) {
     override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 10.5f, 1.3f, ShotKind.SHADOW) }
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.BITE, 1.4f, "הערפד מתכונן לנשיכה – הרם מגן!")
-        brain.bark(listOf("הגיע זמן לנשוך!", "רק טיפה אחת...").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.BITE, 1.4f, tr(R.string.bossmech_the_vampire_gets_ready_to_bite_raise))
+        brain.bark(listOf(tr(R.string.bossmech_time_to_bite), tr(R.string.bossmech_just_one_drop)).random(GameRandom))
         return true
     }
 
@@ -303,8 +305,8 @@ class BatKingMech(b: BossBrain) : BossMech(b) {
     override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 8.5f, 1.4f) }
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.SWARM, 1.2f, "להקת עטלפים! ברק או מערבולת יגרשו אותם")
-        brain.bark(listOf("ילדיי – לארוחה!", "עופו, יקיריי!").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.SWARM, 1.2f, tr(R.string.bossmech_a_swarm_of_bats_lightning_or_a_vorte))
+        brain.bark(listOf(tr(R.string.bossmech_my_children_dinner_time), tr(R.string.bossmech_fly_my_dears)).random(GameRandom))
         return true
     }
 
@@ -385,8 +387,8 @@ class ShadowLordMech(b: BossBrain) : BossMech(b) {
             stage = 2
             brain.cancelSpecial()
             brain.cue(BossBrain.Cue.PHASE, 0f, 2f)
-            brain.bark("אם אתה רואה אותי... תראה שלושה!")
-            brain.warn("אדון הצללים מתפצל! צייר מעל מי שמנצנץ", 2.5f)
+            brain.bark(tr(R.string.bossmech_if_you_can_see_me_you_ll_see_three))
+            brain.warn(tr(R.string.bossmech_the_shadow_lord_splits_draw_above_th), 2.5f)
             brain.split(3)
             brain.nextSpecialIn(14f)
         } else if (stage == 2 && hpFrac < P3) {
@@ -394,17 +396,17 @@ class ShadowLordMech(b: BossBrain) : BossMech(b) {
             brain.cancelSpecial()
             brain.figures.clear()
             brain.cue(BossBrain.Cue.PHASE, 0f, 3f)
-            brain.bark("די! הצללים יחטפו כל אור שתשלח!")
-            brain.warn("שלב אחרון: ידי הצל חוטפות לחשים!", 2.5f)
+            brain.bark(tr(R.string.bossmech_enough_the_shadows_will_snatch_every))
+            brain.warn(tr(R.string.bossmech_final_phase_shadow_hands_snatch_spel), 2.5f)
             brain.nextSpecialIn(4f)
         }
     }
 
     override fun startSpecial(): Boolean = when (stage) {
-        2 -> { brain.beginSpecial(BossBrain.Special.SPLIT, 0.9f, "הצללים מתפצלים שוב!"); true }
+        2 -> { brain.beginSpecial(BossBrain.Special.SPLIT, 0.9f, tr(R.string.bossmechchaos_the_shadows_split_again)); true }
         3 -> {
-            brain.beginSpecial(BossBrain.Special.GRAB, GRAB_CHARGE, "ידי הצל מתכוננות לחטוף! עצור את ההתקפות")
-            brain.bark(listOf("שלח לי עוד אור... אני אחזיר אותו.", "הידיים שלי רעבות.").random(GameRandom))
+            brain.beginSpecial(BossBrain.Special.GRAB, GRAB_CHARGE, tr(R.string.bossmech_the_shadow_hands_get_ready_to_snatch))
+            brain.bark(listOf(tr(R.string.bossmech_send_me_more_light_i_ll_send_it_back), tr(R.string.bossmech_my_hands_are_hungry)).random(GameRandom))
             true
         }
         else -> false

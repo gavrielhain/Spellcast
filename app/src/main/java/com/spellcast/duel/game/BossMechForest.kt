@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
@@ -19,8 +21,8 @@ class DryadMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun startSpecial(): Boolean {
         if (aliveTargets >= 2) { brain.nextSpecialIn(4f); return false }
-        brain.beginSpecial(BossBrain.Special.BLOOM, 1.1f, "הדריאדה מצמיחה פרח מרפא – צייר לחש מעל הפרח!")
-        brain.bark(listOf("פרחו, יקיריי!", "היער מרפא את שלו.").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.BLOOM, 1.1f, tr(R.string.bossmechforest_the_dryad_grows_a_healing_flower_dra))
+        brain.bark(listOf(tr(R.string.bossmechforest_bloom_my_dears), tr(R.string.bossmechforest_the_forest_heals_its_own)).random(GameRandom))
         return true
     }
 
@@ -46,8 +48,8 @@ class DryadMech(b: BossBrain) : ExpansionMech(b) {
     override fun onPlayerHit(p: Projectile): Outcome? = hitTarget(p, if (p.has(Spell.FIREBALL)) 1.4f else 1f)
 
     override fun onTargetDown(t: MechTarget) {
-        pop("הפרח נקטף!", 0xFFB8FF9A.toInt())
-        brain.bark(listOf("לא! הפרח שלי!", "עוד יצמחו אחרים.").random(GameRandom))
+        pop(tr(R.string.bossmechforest_the_flower_was_picked), 0xFFB8FF9A.toInt())
+        brain.bark(listOf(tr(R.string.bossmechforest_no_my_flower), tr(R.string.bossmechforest_others_will_grow)).random(GameRandom))
     }
 
     override fun counterSpell(): Spell? = null
@@ -73,8 +75,8 @@ class GhostHunterMech(b: BossBrain) : ExpansionMech(b) {
     override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 10.5f, 1.1f, ShotKind.ARROW, curve = (GameRandom.nextFloat() - 0.5f) * 0.6f) }
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.HUNT, 1.6f, "הצייד מכוון את חץ הציד – הרם מגן!")
-        brain.bark(listOf(if (marks > 0) "סימנתי אותך. עכשיו – הציד." else "חץ אחד. מטרה אחת.", "אל תזוז...").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.HUNT, 1.6f, tr(R.string.bossmechforest_the_hunter_aims_the_hunting_arrow_ra))
+        brain.bark(listOf(if (marks > 0) tr(R.string.bossmechforest_i_ve_marked_you_now_the_hunt) else tr(R.string.bossmechforest_one_arrow_one_target), tr(R.string.bossmechforest_don_t_move)).random(GameRandom))
         return true
     }
 
@@ -87,7 +89,7 @@ class GhostHunterMech(b: BossBrain) : ExpansionMech(b) {
         if (p.kind != ShotKind.ARROW || (outcome != Outcome.HIT && outcome != Outcome.PIERCE)) return
         if (marks < MAX_MARKS) {
             marks++
-            pop("סימן ציד " + ltr("$marks/$MAX_MARKS"), brain.boss.glow, onMe = true)
+            pop(tr(R.string.bossmechforest_hunter_s_mark) + ltr("$marks/$MAX_MARKS"), brain.boss.glow, onMe = true)
         }
     }
 
@@ -95,7 +97,7 @@ class GhostHunterMech(b: BossBrain) : ExpansionMech(b) {
         if (marks > 0 && (spell == Spell.HEAL || spell == Spell.LIGHT_BEAM || spell == Spell.BUBBLE)) {
             marks = 0
             brain.cue(BossBrain.Cue.CLEANSED)
-            pop("הסימנים נמחקו!", 0xFF9AFFB0.toInt(), onMe = true)
+            pop(tr(R.string.bossmechforest_the_marks_were_erased), 0xFF9AFFB0.toInt(), onMe = true)
         }
     }
 
@@ -130,8 +132,8 @@ class SpiderQueenMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun startSpecial(): Boolean {
         if (aliveTargets >= 2) { brain.nextSpecialIn(4f); return false }
-        brain.beginSpecial(BossBrain.Special.BROOD, 1.0f, "המלכה מטילה ביצה – נפץ אותה לפני שהיא בוקעת!")
-        brain.bark(listOf("ילדיי, הגיע הזמן לאכול.", "עוד מעט יהיו לך חברים...").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.BROOD, 1.0f, tr(R.string.bossmechforest_the_queen_lays_an_egg_smash_it_befor))
+        brain.bark(listOf(tr(R.string.bossmechforest_my_children_it_s_time_to_eat), tr(R.string.bossmechforest_soon_you_ll_have_company)).random(GameRandom))
         return true
     }
 
@@ -147,8 +149,8 @@ class SpiderQueenMech(b: BossBrain) : ExpansionMech(b) {
             t.hp = 0f
             spiders = min(MAX_SPIDERS, spiders + 2)
             brain.cue(BossBrain.Cue.TARGET_DOWN, t.lane)
-            pop("הביצה בקעה!", 0xFFC07AFF.toInt(), onMe = true)
-            brain.warn("עכבישים עליך! ברק יגרש אותם", 2f)
+            pop(tr(R.string.bossmechforest_the_egg_hatched), 0xFFC07AFF.toInt(), onMe = true)
+            brain.warn(tr(R.string.bossmechforest_spiders_on_you_lightning_will_drive), 2f)
         }
         if (spiders <= 0) { tick = 1f; return }
         tick -= dt
@@ -169,18 +171,18 @@ class SpiderQueenMech(b: BossBrain) : ExpansionMech(b) {
     override fun onPlayerDamaged(p: Projectile, damage: Float, outcome: Outcome) {
         if (p.kind != ShotKind.WEB || outcome != Outcome.HIT) return
         web = WEB_TIME
-        pop("נדבקת לרשת! הלחשים שלך חלשים", 0xFFE0D0FF.toInt(), onMe = true)
+        pop(tr(R.string.bossmechforest_you_re_stuck_in_the_web_your_spells), 0xFFE0D0FF.toInt(), onMe = true)
     }
 
     override fun onPlayerCast(spell: Spell, p: Projectile?, combo: Combo?) {
         if (web > 0f && spell.element == Element.FIRE) {
             web = 0f
             brain.cue(BossBrain.Cue.CLEANSED)
-            pop("הרשת נשרפה!", 0xFFFFA040.toInt(), onMe = true)
+            pop(tr(R.string.bossmechforest_the_web_burned), 0xFFFFA040.toInt(), onMe = true)
         }
         if (spiders > 0 && (spell.element == Element.LIGHTNING || spell == Spell.VORTEX)) {
             brain.cue(BossBrain.Cue.BATS_CLEARED, 0f, spiders.toFloat())
-            pop("העכבישים ברחו!", 0xFFE6F6FF.toInt(), onMe = true)
+            pop(tr(R.string.bossmechforest_the_spiders_fled), 0xFFE6F6FF.toInt(), onMe = true)
             spiders = 0
         }
     }
@@ -223,7 +225,7 @@ class ShamanMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun startSpecial(): Boolean {
         val next = (ExpansionMech.BASIC - mask).random(GameRandom)
-        brain.beginSpecial(BossBrain.Special.MASK, 0.9f, "השמאן מחליף מסכה – ${maskName(next)}! " + ExpansionMech.spellCall(weakness(next)) + " שובר אותה")
+        brain.beginSpecial(BossBrain.Special.MASK, 0.9f, tr(R.string.bossmechforest_the_shaman_switches_masks_x, maskName(next)) + ExpansionMech.spellCall(weakness(next)) + tr(R.string.bossmechforest_breaks_it))
         pending = next
         return true
     }
@@ -232,7 +234,7 @@ class ShamanMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun releaseSpecial(sp: BossBrain.Special) {
         mask = pending
-        brain.bark(listOf("האבות בחרו!", "פנים חדשות, כוח חדש.").random(GameRandom))
+        brain.bark(listOf(tr(R.string.bossmechforest_the_ancestors_have_chosen), tr(R.string.bossmechforest_a_new_face_a_new_power)).random(GameRandom))
         brain.nextSpecialIn(9f + GameRandom.nextFloat() * 2f)
     }
 
@@ -254,9 +256,9 @@ class ShamanMech(b: BossBrain) : ExpansionMech(b) {
         const val WEAK_K = 1.4f
         const val IMMUNE_K = 0.25f
         fun maskName(m: Spell) = when (m) {
-            Spell.FIREBALL -> "מסכת אש"
-            Spell.ICE -> "מסכת קרח"
-            else -> "מסכת סערה"
+            Spell.FIREBALL -> tr(R.string.bossmechforest_fire_mask)
+            Spell.ICE -> tr(R.string.bossmechforest_ice_mask)
+            else -> tr(R.string.bossmechforest_storm_mask)
         }
     }
 }
@@ -264,8 +266,8 @@ class ShamanMech(b: BossBrain) : ExpansionMech(b) {
 /** 35. Goes through the seasons: spring heals it, autumn rains leaves, winter hardens its bark (fire burns through). */
 class TreantMech(b: BossBrain) : ExpansionMech(b) {
     enum class Season(val hebrew: String, val color: Int) {
-        SPRING("אביב", 0xFF9AFF7A.toInt()), SUMMER("קיץ", 0xFFFFD050.toInt()),
-        AUTUMN("סתיו", 0xFFFF8A3A.toInt()), WINTER("חורף", 0xFFCFF4FF.toInt()),
+        SPRING(tr(R.string.bossmechforest_spring), 0xFF9AFF7A.toInt()), SUMMER(tr(R.string.bossmechforest_summer), 0xFFFFD050.toInt()),
+        AUTUMN(tr(R.string.bossmechforest_autumn), 0xFFFF8A3A.toInt()), WINTER(tr(R.string.bossmechforest_winter), 0xFFCFF4FF.toInt()),
     }
 
     var season = Season.SUMMER
@@ -293,16 +295,16 @@ class TreantMech(b: BossBrain) : ExpansionMech(b) {
             season = Season.entries[(season.ordinal + 1) % Season.entries.size]
             brain.cue(BossBrain.Cue.PHASE, 0f, 0f)
             when (season) {
-                Season.SPRING -> brain.warn("אביב: העץ מתחדש – תקוף חזק!", 2.2f)
-                Season.AUTUMN -> brain.warn("סתיו: מטר עלים בדרך!", 2.2f)
-                Season.WINTER -> brain.warn("חורף: הקליפה קשה – רק אש חודרת!", 2.2f)
-                Season.SUMMER -> brain.warn("קיץ", 1.2f)
+                Season.SPRING -> brain.warn(tr(R.string.bossmechforest_spring_the_tree_renews_attack_hard), 2.2f)
+                Season.AUTUMN -> brain.warn(tr(R.string.bossmechforest_autumn_a_shower_of_leaves_is_coming), 2.2f)
+                Season.WINTER -> brain.warn(tr(R.string.bossmechforest_winter_the_bark_is_hard_only_fire_ge), 2.2f)
+                Season.SUMMER -> brain.warn(tr(R.string.bossmechforest_summer), 1.2f)
             }
             brain.bark(when (season) {
-                Season.SPRING -> "אני פורח מחדש."
-                Season.AUTUMN -> "העלים נושרים... עליך."
-                Season.WINTER -> "הקליפה שלי קשה כמו קרח."
-                Season.SUMMER -> "השמש מחממת את השורשים."
+                Season.SPRING -> tr(R.string.bossmechforest_i_bloom_again)
+                Season.AUTUMN -> tr(R.string.bossmechforest_the_leaves_are_falling_on_you)
+                Season.WINTER -> tr(R.string.bossmechforest_my_bark_is_hard_as_ice)
+                Season.SUMMER -> tr(R.string.bossmechforest_the_sun_warms_the_roots)
             })
         }
         if (season != Season.SPRING) { tick = 1f; return }
@@ -363,28 +365,28 @@ class ForestSpiritMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3)) {
     override fun onPhase(n: Int) {
         if (n == 2) {
             brain.figures.clear()
-            brain.bark("נשמות היער – אליי!")
-            brain.warn("נשמות קטנות מרפאות אותה – פגע בהן!", 2.5f)
+            brain.bark(tr(R.string.bossmechforest_souls_of_the_forest_to_me))
+            brain.warn(tr(R.string.bossmechforest_small_souls_heal_her_hit_them), 2.5f)
             brain.nextSpecialIn(1.5f)
         } else {
             targets.forEach { it.hp = 0f }
-            brain.bark("היער כולו יסער עליך!")
-            brain.warn("שלב אחרון: סערת נשמות!", 2.5f)
+            brain.bark(tr(R.string.bossmechforest_the_whole_forest_will_storm_against))
+            brain.warn(tr(R.string.bossmechforest_final_phase_soul_storm), 2.5f)
             brain.nextSpecialIn(5f)
         }
     }
 
     override fun startSpecial(): Boolean = when (stage) {
-        1 -> { brain.beginSpecial(BossBrain.Special.SPLIT, 0.9f, if (brain.fightTime < 3f) null else "היא מתחבאת בין העצים!"); true }
+        1 -> { brain.beginSpecial(BossBrain.Special.SPLIT, 0.9f, if (brain.fightTime < 3f) null else tr(R.string.bossmechforest_she_hides_among_the_trees)); true }
         2 -> {
             if (aliveTargets >= 2) { brain.nextSpecialIn(3f); false } else {
-                brain.beginSpecial(BossBrain.Special.BLOOM, 1.0f, "נשמה חדשה מגיעה לרפא אותה!")
+                brain.beginSpecial(BossBrain.Special.BLOOM, 1.0f, tr(R.string.bossmechforest_a_new_soul_comes_to_heal_her))
                 true
             }
         }
         else -> {
-            brain.beginSpecial(BossBrain.Special.SOUL_STORM, 1.6f, "סערת נשמות – הרם מגן!")
-            brain.bark(listOf("הרוחות צועקות!", "שמע את קולות היער!").random(GameRandom))
+            brain.beginSpecial(BossBrain.Special.SOUL_STORM, 1.6f, tr(R.string.bossmechforest_soul_storm_raise_a_shield))
+            brain.bark(listOf(tr(R.string.bossmechforest_the_spirits_are_screaming), tr(R.string.bossmechforest_hear_the_voices_of_the_forest)).random(GameRandom))
             true
         }
     }

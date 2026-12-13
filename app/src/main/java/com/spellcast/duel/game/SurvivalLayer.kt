@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -94,12 +96,12 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
         val w = sc.w.toFloat(); val h = sc.h.toFloat()
         when (c) {
             SurvivalDirector.Cue.WAVE -> {
-                fx.addText(w / 2f, h * 0.44f, "גל $amount", 0xFFFFD27A.toInt(), dp(64f), 1.8f, vy = -10f)
+                fx.addText(w / 2f, h * 0.44f, tr(R.string.survivallayer_wave_x, amount), 0xFFFFD27A.toInt(), dp(64f), 1.8f, vy = -10f)
                 fx.addRing(w / 2f, h * 0.42f, dp(30f), w * 0.6f, 0xFFFFD27A.toInt(), 0.8f, dp(6f))
                 SoundEngine.play(Sfx.GONG, 0.7f)
             }
             SurvivalDirector.Cue.NEW_KIND -> {
-                if (t != null) fx.addText(w / 2f, h * 0.52f, "אויב חדש! $t", 0xFFFFB0B0.toInt(), dp(17f), 3.2f, vy = -6f, pop = false)
+                if (t != null) fx.addText(w / 2f, h * 0.52f, tr(R.string.survivallayer_new_enemy_x, t), 0xFFFFB0B0.toInt(), dp(17f), 3.2f, vy = -6f, pop = false)
                 if (e != null) fx.addRing(x(e), y(e), dp(20f), dp(120f), e.kind.glow, 1.2f, dp(5f))
             }
             SurvivalDirector.Cue.KILL -> if (e != null) {
@@ -115,7 +117,7 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
             }
             SurvivalDirector.Cue.IMMUNE -> if (e != null) {
                 fx.particles.sparks(x(e), y(e), 30, dp(500f), 0xFFB0A89A.toInt(), dp(3f), 0.4f)
-                fx.addText(sc.w / 2f, y(e) + dp(130f), "רק ברק פוגע בגולם!", 0xFF8FD8FF.toInt(), dp(19f), 1.4f, vy = -20f, pop = false)
+                fx.addText(sc.w / 2f, y(e) + dp(130f), tr(R.string.survivallayer_only_lightning_hurts_the_golem), 0xFF8FD8FF.toInt(), dp(19f), 1.4f, vy = -20f, pop = false)
                 SoundEngine.play(Sfx.BLOCK, 0.6f)
             }
             SurvivalDirector.Cue.HEAL -> if (e != null) {
@@ -126,11 +128,11 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
             }
             SurvivalDirector.Cue.CLEARED, SurvivalDirector.Cue.PERFECT -> {
                 val perfect = c == SurvivalDirector.Cue.PERFECT
-                fx.addText(w / 2f, h * 0.42f, if (perfect) "ללא פגע!" else "הגל הושלם!", 0xFF7AFFB0.toInt(), dp(44f), 1.7f, vy = -10f)
+                fx.addText(w / 2f, h * 0.42f, if (perfect) tr(R.string.survivallayer_flawless) else tr(R.string.survivallayer_wave_complete), 0xFF7AFFB0.toInt(), dp(44f), 1.7f, vy = -10f)
                 fx.addText(w / 2f, h * 0.49f, "+$amount", 0xFFFFE08A.toInt(), dp(30f), 1.7f, vy = -10f)
                 SoundEngine.play(Sfx.VICTORY, 0.6f)
             }
-            SurvivalDirector.Cue.COMBO -> fx.addText(w / 2f, h * 0.36f, "${t ?: "קומבו"}  +$amount", 0xFFFFC26A.toInt(), dp(20f), 1.2f, vy = -30f, pop = false)
+            SurvivalDirector.Cue.COMBO -> fx.addText(w / 2f, h * 0.36f, "${t ?: tr(R.string.survivallayer_combo)}  +$amount", 0xFFFFC26A.toInt(), dp(20f), 1.2f, vy = -30f, pop = false)
         }
     }
 
@@ -398,7 +400,7 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
         text.clearShadowLayer()
         text.textSize = dp(17f)
         text.color = 0xFFFFFFFF.toInt()
-        canvas.drawText("גל ${d.wave}", w - dp(52f), top + dp(24f), text)
+        canvas.drawText(tr(R.string.survivallayer_wave_x, d.wave), w - dp(52f), top + dp(24f), text)
         val m = d.multiplier
         text.color = when {
             m >= 3f -> 0xFFFF5AD8.toInt()
@@ -413,7 +415,7 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
         if (alive > 0) {
             text.textSize = dp(12f)
             text.color = 0xBBFFFFFF.toInt()
-            canvas.drawText("אויבים: $alive", w / 2f, top + dp(46f), text)
+            canvas.drawText(tr(R.string.survivallayer_enemies_x, alive), w / 2f, top + dp(46f), text)
         }
     }
 }

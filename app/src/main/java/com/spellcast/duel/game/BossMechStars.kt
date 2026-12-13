@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
@@ -28,8 +30,8 @@ class DevourerMech(b: BossBrain) : ExpansionMech(b) {
         val taken = engine.drainMana(Side.ME, DRAIN * dt)
         hunger = min(1f, hunger + taken / MANA_PER_HUNGER + HUNGER_RISE * dt)
         if (hunger >= 1f && brain.special == null) {
-            brain.beginSpecial(BossBrain.Special.STAR_BEAM, 1.8f, "בולע העולמות פולט קרן כוכבים – הרם מגן!")
-            brain.bark(listOf("הרעב... חייב לצאת!", "אכלתי מספיק. עכשיו – אתה!").random(GameRandom))
+            brain.beginSpecial(BossBrain.Special.STAR_BEAM, 1.8f, tr(R.string.bossmechstars_the_world_devourer_fires_a_star_beam))
+            brain.bark(listOf(tr(R.string.bossmechstars_the_hunger_must_come_out), tr(R.string.bossmechstars_i_ve_eaten_enough_now_you)).random(GameRandom))
         }
     }
 
@@ -42,7 +44,7 @@ class DevourerMech(b: BossBrain) : ExpansionMech(b) {
         if (spell.element != Element.LIGHTNING || hunger < 0.15f) return
         hunger = max(0f, hunger - LIGHTNING_SCATTER)
         brain.cue(BossBrain.Cue.SUCCESS)
-        pop("הרעב התפזר!", 0xFFE6F6FF.toInt())
+        pop(tr(R.string.bossmechstars_the_hunger_scattered), 0xFFE6F6FF.toInt())
     }
 
     override fun damageToBoss(p: Projectile, damage: Float): Float {
@@ -55,7 +57,7 @@ class DevourerMech(b: BossBrain) : ExpansionMech(b) {
         if (p.id != beamId || outcome != Outcome.BLOCK) return
         weak = WEAK_TIME
         brain.cue(BossBrain.Cue.DAZED)
-        pop("הקרן נחסמה – הוא חלש!", 0xFFFFB0F0.toInt())
+        pop(tr(R.string.bossmechstars_the_beam_was_blocked_he_s_weak), 0xFFFFB0F0.toInt())
     }
 
     override fun counterSpell(): Spell? = if (hunger > 0.5f) Spell.LIGHTNING else null
@@ -98,7 +100,7 @@ class OracleMech(b: BossBrain) : ExpansionMech(b) {
         val next = pool.filter { it != prophecy }.ifEmpty { pool }.random(GameRandom)
         prophecy = next
         brain.beginSpecial(BossBrain.Special.PROPHECY, 0.8f, null)
-        brain.bark(listOf("אני רואה... ${next.hebrewName}.", "העתיד כתוב. הקשב.").random(GameRandom))
+        brain.bark(listOf(tr(R.string.bossmechstars_i_see_x, next.hebrewName), tr(R.string.bossmechstars_the_future_is_written_listen)).random(GameRandom))
         return true
     }
 
@@ -109,7 +111,7 @@ class OracleMech(b: BossBrain) : ExpansionMech(b) {
                 window = WINDOW
                 // The next prophecy waits until this one is fulfilled or fails.
                 brain.nextSpecialIn(999f)
-                brain.warn("הנבואה: " + ExpansionMech.spellCall(want) + "! הטל אותו עכשיו", WINDOW)
+                brain.warn(tr(R.string.bossmechstars_the_prophecy) + ExpansionMech.spellCall(want) + tr(R.string.bossmechstars_cast_it_now), WINDOW)
             }
             BossBrain.Special.DOOM -> {
                 brain.cast(Spell.FIREBALL, DOOM_DAMAGE, 0.9f, ShotKind.DOOM, curve = 0f, mana = 0f)
@@ -127,8 +129,8 @@ class OracleMech(b: BossBrain) : ExpansionMech(b) {
             window = 0f
             prophecy = null
             brain.cue(BossBrain.Cue.FAILED)
-            brain.bark(listOf("הנבואה לא התגשמה. האבדון כן.", "חבל. ראיתי שזה יקרה.").random(GameRandom))
-            brain.beginSpecial(BossBrain.Special.DOOM, 1.3f, "קללת האבדון – הרם מגן!")
+            brain.bark(listOf(tr(R.string.bossmechstars_the_prophecy_wasn_t_fulfilled_doom_w), tr(R.string.bossmechstars_too_bad_i_saw_this_would_happen)).random(GameRandom))
+            brain.beginSpecial(BossBrain.Special.DOOM, 1.3f, tr(R.string.bossmechstars_curse_of_doom_raise_a_shield))
         }
     }
 
@@ -142,8 +144,8 @@ class OracleMech(b: BossBrain) : ExpansionMech(b) {
         stunned = STUN_TIME
         engine.damageBoss(PROPHECY_DAMAGE)
         brain.cue(BossBrain.Cue.SUCCESS, 0f, PROPHECY_DAMAGE)
-        pop("הנבואה התגשמה – נגדה!", 0xFFC8D0FF.toInt())
-        brain.bark(listOf("לא... זה לא היה אמור לקרות כך!", "ראיתי... אבל לא הבנתי.").random(GameRandom))
+        pop(tr(R.string.bossmechstars_the_prophecy_came_true_against_her), 0xFFC8D0FF.toInt())
+        brain.bark(listOf(tr(R.string.bossmechstars_no_this_wasn_t_supposed_to_happen), tr(R.string.bossmechstars_i_saw_but_i_didn_t_understand)).random(GameRandom))
         brain.nextSpecialIn(10f + GameRandom.nextFloat() * 2f)
     }
 
@@ -175,8 +177,8 @@ class DoppelgangerMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun startSpecial(): Boolean {
         hits = 0
-        brain.beginSpecial(BossBrain.Special.SWAP, SWAP_TIME, "הכפיל מנסה להחליף איתך גורל – פגע בו פעמיים מהר!")
-        brain.bark(listOf("החיים שלך... יתאימו לי.", "בוא נתחלף.").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.SWAP, SWAP_TIME, tr(R.string.bossmechstars_the_doppelganger_tries_to_swap_fates))
+        brain.bark(listOf(tr(R.string.bossmechstars_your_life_will_suit_me), tr(R.string.bossmechstars_let_s_swap)).random(GameRandom))
         return true
     }
 
@@ -185,7 +187,7 @@ class DoppelgangerMech(b: BossBrain) : ExpansionMech(b) {
         engine.bossDot(Side.ME, stolen)
         engine.healFoe(stolen)
         brain.cue(BossBrain.Cue.DRAIN, 0f, stolen)
-        pop("הכפיל גנב לך חיים!", 0xFFB0B0FF.toInt(), onMe = true)
+        pop(tr(R.string.bossmechstars_the_doppelganger_stole_your_hp), 0xFFB0B0FF.toInt(), onMe = true)
         brain.nextSpecialIn(11f + GameRandom.nextFloat() * 2f)
     }
 
@@ -196,8 +198,8 @@ class DoppelgangerMech(b: BossBrain) : ExpansionMech(b) {
                 brain.cancelSpecial()
                 brain.nextSpecialIn(11f + GameRandom.nextFloat() * 2f)
                 brain.cue(BossBrain.Cue.SUCCESS, p.lane)
-                pop("הכפיל נעצר!", 0xFFE0E0FF.toInt())
-                brain.bark(listOf("לא! אני הוא אתה!", "הגורל שלך... נשאר שלך. לבינתיים.").random(GameRandom))
+                pop(tr(R.string.bossmechstars_the_doppelganger_was_stopped), 0xFFE0E0FF.toInt())
+                brain.bark(listOf(tr(R.string.bossmechstars_no_i_am_you), tr(R.string.bossmechstars_your_fate_stays_yours_for_now)).random(GameRandom))
             }
         }
         return damage
@@ -235,7 +237,7 @@ class ChronomancerMech(b: BossBrain) : ExpansionMech(b) {
 
     override fun startSpecial(): Boolean {
         if (aged || frozen > 0f) { brain.nextSpecialIn(3f); return false }
-        brain.beginSpecial(BossBrain.Special.AGE, 1.0f, "הכרונומנסר מזקין את הזמן שלך!")
+        brain.beginSpecial(BossBrain.Special.AGE, 1.0f, tr(R.string.bossmechstars_the_chronomancer_ages_your_time))
         return true
     }
 
@@ -244,8 +246,8 @@ class ChronomancerMech(b: BossBrain) : ExpansionMech(b) {
         baseMax = me.maxMana
         me.maxMana = baseMax * AGED_K
         me.mana = min(me.mana, me.maxMana)
-        brain.warn("מאגר המאנה שלך התכווץ! חוד קרח יקפיא את השעון", 2.5f)
-        brain.bark(listOf("תק. תק. תק. הזמן שלך אוזל.", "כמה שנים עברו? אולי מאה?").random(GameRandom))
+        brain.warn(tr(R.string.bossmechstars_your_mana_pool_shrank_an_ice_shard_w), 2.5f)
+        brain.bark(listOf(tr(R.string.bossmechstars_tick_tick_tick_your_time_is_running), tr(R.string.bossmechstars_how_many_years_have_passed_a_hundred)).random(GameRandom))
         brain.nextSpecialIn(12f + GameRandom.nextFloat() * 2f)
     }
 
@@ -263,8 +265,8 @@ class ChronomancerMech(b: BossBrain) : ExpansionMech(b) {
             restore()
             frozen = FREEZE_TIME
             brain.cue(BossBrain.Cue.SUCCESS, p.lane)
-            pop("השעון קפא – המאנה חזרה!", 0xFFB8F8FF.toInt())
-            brain.bark("השעון... עצר?!")
+            pop(tr(R.string.bossmechstars_the_clock_froze_the_mana_is_back), 0xFFB8F8FF.toInt())
+            brain.bark(tr(R.string.bossmechstars_the_clock_stopped))
         }
         return damage
     }
@@ -296,8 +298,8 @@ class NewbornStarMech(b: BossBrain) : ExpansionMech(b) {
         if (engine.phase.value != Phase.FIGHT) return
         heat = min(1f, heat + HEAT_RISE * dt)
         if (heat >= 1f && brain.special == null) {
-            brain.beginSpecial(BossBrain.Special.SUPERNOVA, 1.6f, "הכוכב עומד להתפוצץ – הרם מגן!")
-            brain.bark(listOf("אני... זוהר... מדי!", "ראה את אור הבריאה!").random(GameRandom))
+            brain.beginSpecial(BossBrain.Special.SUPERNOVA, 1.6f, tr(R.string.bossmechstars_the_star_is_about_to_explode_raise_a))
+            brain.bark(listOf(tr(R.string.bossmechstars_i_m_glowing_too_much), tr(R.string.bossmechstars_behold_the_light_of_creation)).random(GameRandom))
         }
     }
 
@@ -310,7 +312,7 @@ class NewbornStarMech(b: BossBrain) : ExpansionMech(b) {
         if (spell.element != Element.ICE && spell.element2 != Element.ICE) return
         if (heat > 0.3f) {
             brain.cue(BossBrain.Cue.SUCCESS)
-            pop("הכוכב התקרר!", 0xFFB8F8FF.toInt())
+            pop(tr(R.string.bossmechstars_the_star_cooled_down), 0xFFB8F8FF.toInt())
         }
         heat = max(0f, heat - ICE_COOL)
     }
@@ -319,7 +321,7 @@ class NewbornStarMech(b: BossBrain) : ExpansionMech(b) {
         if (p.id != novaId || outcome != Outcome.BLOCK) return
         engine.damageBoss(COLLAPSE_DAMAGE)
         brain.cue(BossBrain.Cue.DAZED, 0f, COLLAPSE_DAMAGE)
-        pop("הכוכב קרס לתוך עצמו!", 0xFFFFF0A0.toInt())
+        pop(tr(R.string.bossmechstars_the_star_collapsed_into_itself), 0xFFFFF0A0.toInt())
     }
 
     override fun counterSpell(): Spell? = if (heat > 0.65f) Spell.ICE else null
@@ -365,43 +367,43 @@ class VoidMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3, P4, P5)) {
     override fun onPhase(n: Int) {
         when (n) {
             2 -> {
-                brain.bark("אור? אין דבר כזה. רק חושך.")
-                brain.warn("שלב 2: חושך ושלוש דמויות – כוון למנצנצת!", 2.5f)
+                brain.bark(tr(R.string.bossmechstars_light_there_s_no_such_thing_only_dar))
+                brain.warn(tr(R.string.bossmechstars_phase_2_darkness_and_three_figures_a), 2.5f)
                 brain.split(3)
                 brain.nextSpecialIn(13f)
             }
             3 -> {
                 brain.figures.clear()
-                brain.bark("הלחשים שלך? הם שלי עכשיו.")
-                brain.warn("שלב 3: הריק נועל את הלחש האהוב עליך – גוון!", 2.5f)
+                brain.bark(tr(R.string.bossmechstars_your_spells_they_re_mine_now))
+                brain.warn(tr(R.string.bossmechstars_phase_3_the_void_locks_your_favorite), 2.5f)
                 brain.nextSpecialIn(3f)
             }
             4 -> {
-                brain.bark("הכול נופל פנימה. הכול חוזר אליי.")
-                brain.warn("שלב 4: הריק מושך לחשים – אל תתקוף כשהוא מושך!", 2.5f)
+                brain.bark(tr(R.string.bossmechstars_everything_falls_inward_everything_r))
+                brain.warn(tr(R.string.bossmechstars_phase_4_the_void_pulls_spells_don_t), 2.5f)
                 brain.nextSpecialIn(4f)
             }
             else -> {
-                brain.bark("זה הסוף. של שנינו.")
-                brain.warn("שלב אחרון: שניכם נמסים – תקוף בלי הפסקה!", 3f)
+                brain.bark(tr(R.string.bossmechstars_this_is_the_end_for_both_of_us))
+                brain.warn(tr(R.string.bossmechstars_final_phase_you_re_both_melting_atta), 3f)
                 brain.nextSpecialIn(999f)
             }
         }
     }
 
     override fun startSpecial(): Boolean = when (stage) {
-        2 -> { brain.beginSpecial(BossBrain.Special.SPLIT, 0.9f, "הריק מתפצל שוב!"); true }
+        2 -> { brain.beginSpecial(BossBrain.Special.SPLIT, 0.9f, tr(R.string.bossmechstars_the_void_splits_again)); true }
         3 -> {
             val fav = recent.filter { it.isProjectile }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
             if (fav == null) { brain.nextSpecialIn(3f); false } else {
                 lockedSpell = fav
-                brain.beginSpecial(BossBrain.Special.DECREE, 1.0f, "הריק בולע את ה${fav.hebrewName} שלך!")
+                brain.beginSpecial(BossBrain.Special.DECREE, 1.0f, tr(R.string.bossmechstars_the_void_swallows_your_x, fav.hebrewName))
                 true
             }
         }
         4 -> {
-            brain.beginSpecial(BossBrain.Special.VOID_PULL, PULL_CHARGE, "הריק מושך את הלחשים בחזרה – עצור את ההתקפות!")
-            brain.bark(listOf("בוא אליי...", "שום דבר לא בורח מהריק.").random(GameRandom))
+            brain.beginSpecial(BossBrain.Special.VOID_PULL, PULL_CHARGE, tr(R.string.bossmechstars_the_void_pulls_the_spells_back_stop))
+            brain.bark(listOf(tr(R.string.bossmechstars_come_to_me), tr(R.string.bossmechstars_nothing_escapes_the_void)).random(GameRandom))
             true
         }
         else -> false

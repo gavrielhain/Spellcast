@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -141,12 +143,12 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 sc.screen.shake(dp(40f))
                 fx.addRing(sc.foeX, sc.foeY, dp(30f), w * 1.4f, 0xFFFFFFFF.toInt(), 1.4f, dp(18f))
                 ps.burst(sc.foeX, sc.foeY, 500, dp(1600f), b.boss.glow, dp(20f), 2f)
-                fx.addText(w / 2f, h * 0.36f, "הכאוס הובס!", 0xFFFFD54A.toInt(), dp(64f), 3f, vy = -8f)
+                fx.addText(w / 2f, h * 0.36f, tr(R.string.bosslayer_chaos_is_defeated), 0xFFFFD54A.toInt(), dp(64f), 3f, vy = -8f)
                 SoundEngine.play(Sfx.BIG_BOOM, 1f, 0.5f)
                 Haptics.knockout()
             }
             if (before < 3.8f && defeatT >= 3.8f) {
-                fx.addText(w / 2f, h * 0.5f, "העולם ניצל!", 0xFFFFFFFF.toInt(), dp(44f), 2.5f, vy = -6f)
+                fx.addText(w / 2f, h * 0.5f, tr(R.string.bosslayer_the_world_is_saved), 0xFFFFFFFF.toInt(), dp(44f), 2.5f, vy = -6f)
                 SoundEngine.play(Sfx.VICTORY, 1f, 0.8f)
             }
         }
@@ -1006,7 +1008,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 SoundEngine.play(Sfx.SHIELD_HUM, 0.6f, 0.7f)
             } else {
                 sc.screen.flash(c, 0.35f)
-                fx.addText(sc.w / 2f, sc.h * 0.62f, "החוטים מחוברים!", c, dp(30f), 1.4f, vy = -10f)
+                fx.addText(sc.w / 2f, sc.h * 0.62f, tr(R.string.bosslayer_the_strings_are_attached), c, dp(30f), 1.4f, vy = -10f)
                 SoundEngine.play(Sfx.COMBO_MIRROR, 0.8f, 0.8f)
                 Haptics.tick()
             }
@@ -1040,7 +1042,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
             }
             BossBrain.Special.GUST -> SoundEngine.play(Sfx.WHOOSH, if (released) 1f else 0.6f, 0.6f)
             BossBrain.Special.HOWL -> if (released) {
-                fx.addText(sc.foeX, sc.foeY - dp(140f), "אווווּ!", 0xFFFF6A6A.toInt(), dp(34f), 1.2f)
+                fx.addText(sc.foeX, sc.foeY - dp(140f), tr(R.string.bosslayer_awoooo), 0xFFFF6A6A.toInt(), dp(34f), 1.2f)
                 sc.screen.shake(dp(8f))
                 SoundEngine.play(Sfx.GONG, 0.8f, 1.6f)
             }
@@ -1049,7 +1051,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 SoundEngine.play(Sfx.ICE, 0.6f, 0.5f)
             } else {
                 fx.addRing(sc.foeX, sc.foeY, dp(20f), dp(160f), 0xFF9FF4FF.toInt(), 0.6f, dp(8f))
-                fx.addText(sc.foeX, sc.foeY + dp(120f), "הגולם קפא מחדש!", 0xFFB8F8FF.toInt(), dp(24f), 1.2f)
+                fx.addText(sc.foeX, sc.foeY + dp(120f), tr(R.string.bosslayer_the_golem_refroze), 0xFFB8F8FF.toInt(), dp(24f), 1.2f)
                 SoundEngine.play(Sfx.HEAL, 0.7f, 0.6f)
             }
             BossBrain.Special.SANDSTORM -> SoundEngine.play(Sfx.WHOOSH, 1f, 0.5f)
@@ -1092,7 +1094,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
         val theme = b.boss.theme
         when (c) {
             BossBrain.Cue.MANA_STOLEN -> {
-                fx.addText(sc.meX, sc.meY - dp(90f), "⁦-${amount.toInt()}⁩ מאנה נגנבה!", 0xFFB46CFF.toInt(), dp(22f), 1.2f)
+                fx.addText(sc.meX, sc.meY - dp(90f), tr(R.string.bosslayer_x_mana_stolen, amount.toInt()), 0xFFB46CFF.toInt(), dp(22f), 1.2f)
                 stream(sc.meX, sc.meY - dp(20f), sc.foeX, sc.foeY, 0xFF7FA8FF.toInt(), 30)
                 SoundEngine.play(Sfx.VORTEX, 0.6f, 1.5f)
             }
@@ -1100,40 +1102,40 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 val x = laneX(lane)
                 ps.sparks(x, sc.foeY, 70, dp(900f), 0xFFE6E0FF.toInt(), dp(3f), 0.7f, dp(500f))
                 fx.addRing(x, sc.foeY, dp(20f), dp(140f), theme, 0.5f, dp(5f))
-                fx.addText(x, sc.foeY + dp(110f), "אשליה!", 0xFFE6E0FF.toInt(), dp(26f), 1.0f)
+                fx.addText(x, sc.foeY + dp(110f), tr(R.string.bosslayer_illusion), 0xFFE6E0FF.toInt(), dp(26f), 1.0f)
                 SoundEngine.play(Sfx.REFLECT, 0.8f, 1.5f)
             }
             BossBrain.Cue.SPELL_COPIED -> {
                 fx.addRing(sc.foeX, sc.foeY, dp(20f), dp(150f), theme, 0.5f, dp(5f))
-                fx.addText(sc.foeX, sc.foeY + dp(120f), "הועתק!", theme, dp(24f), 1.0f)
+                fx.addText(sc.foeX, sc.foeY + dp(120f), tr(R.string.bosslayer_copied), theme, dp(24f), 1.0f)
                 SoundEngine.play(Sfx.COMBO_MIRROR, 0.6f, 1.2f)
             }
             BossBrain.Cue.BATS_CLEARED -> {
                 ps.burst(sc.meX, sc.meY - dp(20f), 80, dp(700f), 0xFFFFE6A0.toInt(), dp(12f), 0.6f)
                 ps.smoke(sc.meX, sc.meY - dp(20f), 14, dp(30f), 0xFF1A1420.toInt(), 1f)
-                fx.addText(sc.meX, sc.meY - dp(100f), "העטלפים ברחו!", 0xFFFFE08A.toInt(), dp(26f), 1.2f)
+                fx.addText(sc.meX, sc.meY - dp(100f), tr(R.string.bosslayer_the_bats_fled), 0xFFFFE08A.toInt(), dp(26f), 1.2f)
                 SoundEngine.play(Sfx.WHOOSH, 1f, 1.6f)
             }
             BossBrain.Cue.BAT_LATCHED -> {
-                fx.addText(sc.meX, sc.meY - dp(80f), "עטלף נצמד!", 0xFFFF8A8A.toInt(), dp(18f), 0.9f)
+                fx.addText(sc.meX, sc.meY - dp(80f), tr(R.string.bosslayer_a_bat_clings_on), 0xFFFF8A8A.toInt(), dp(18f), 0.9f)
                 Haptics.hitTaken(false)
             }
             BossBrain.Cue.SPELLS_GRABBED -> {
                 sc.screen.flash(theme, 0.4f)
-                fx.addText(sc.w / 2f, sc.h * 0.55f, "ידי הצל חטפו ⁦${amount.toInt()}⁩ לחשים!", theme, dp(26f), 1.5f, vy = -10f)
+                fx.addText(sc.w / 2f, sc.h * 0.55f, tr(R.string.bosslayer_the_shadow_hands_snatched_x_spells, amount.toInt()), theme, dp(26f), 1.5f, vy = -10f)
                 SoundEngine.play(Sfx.REFLECT, 1f, 0.7f)
             }
             BossBrain.Cue.PHASE -> {
                 sc.screen.flash(theme, 0.7f)
                 sc.screen.shake(dp(16f))
                 fx.addRing(sc.foeX, sc.foeY, dp(30f), sc.w * 0.8f, theme, 0.9f, dp(10f))
-                fx.addText(sc.w / 2f, sc.h * 0.42f, "שלב ${amount.toInt()}!", theme, dp(60f), 1.6f, vy = -15f)
+                fx.addText(sc.w / 2f, sc.h * 0.42f, tr(R.string.bosslayer_phase_x, amount.toInt()), theme, dp(60f), 1.6f, vy = -15f)
                 SoundEngine.play(Sfx.BIG_BOOM, 0.8f, 0.8f)
                 Haptics.knockout()
             }
             BossBrain.Cue.FIRE_WEAK -> if (fireWeakCooldown <= 0f) {
                 fireWeakCooldown = 2f
-                fx.addText(laneX(lane), sc.foeY + dp(130f), "חולשה לאש!", 0xFFFF9A3A.toInt(), dp(22f), 1.0f)
+                fx.addText(laneX(lane), sc.foeY + dp(130f), tr(R.string.bosslayer_weak_to_fire), 0xFFFF9A3A.toInt(), dp(22f), 1.0f)
             }
             BossBrain.Cue.LIFESTEAL -> {
                 stream(sc.meX, sc.meY - dp(20f), sc.foeX, sc.foeY, 0xFFFF2A4A.toInt(), 24)
@@ -1143,37 +1145,37 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
             BossBrain.Cue.VANISHED -> Unit
             BossBrain.Cue.STAGGER -> {
                 sc.screen.flash(0xFFFFFFFF.toInt(), 0.4f)
-                fx.addText(sc.w / 2f, sc.h * 0.5f, "חסימה מושלמת! הענק המום", 0xFFFFE08A.toInt(), dp(30f), 1.6f, vy = -12f)
+                fx.addText(sc.w / 2f, sc.h * 0.5f, tr(R.string.bosslayer_perfect_block_the_giant_is_stunned), 0xFFFFE08A.toInt(), dp(30f), 1.6f, vy = -12f)
                 ps.sparks(sc.meX, sc.meY - dp(40f), 60, dp(900f), 0xFFE6F6FF.toInt(), dp(3f), 0.6f, dp(400f))
                 SoundEngine.play(Sfx.BLOCK, 1f, 0.7f)
                 Haptics.tick()
             }
             BossBrain.Cue.EARLY_BLOCK -> {
-                fx.addText(sc.meX, sc.meY - dp(110f), "המגן נסדק – מוקדם מדי!", 0xFFB8E0FF.toInt(), dp(22f), 1.3f)
+                fx.addText(sc.meX, sc.meY - dp(110f), tr(R.string.bosslayer_the_shield_cracked_too_early), 0xFFB8E0FF.toInt(), dp(22f), 1.3f)
                 ps.sparks(sc.meX, sc.meY - dp(30f), 30, dp(600f), 0xFFB8E0FF.toInt(), dp(2.5f), 0.5f, dp(500f))
             }
             BossBrain.Cue.WIND_MISS -> {
                 val x = laneX(lane)
-                fx.addText(x.coerceIn(dp(80f), sc.w - dp(80f)), sc.foeY + dp(60f), "הרוח הסיטה!", 0xFFE6F6FF.toInt(), dp(22f), 1.0f)
+                fx.addText(x.coerceIn(dp(80f), sc.w - dp(80f)), sc.foeY + dp(60f), tr(R.string.bosslayer_the_wind_pushed_it_aside), 0xFFE6F6FF.toInt(), dp(22f), 1.0f)
             }
             BossBrain.Cue.CHILLED -> {
-                fx.addText(sc.foeX, sc.foeY + dp(120f), "צונן! הוא מואט", 0xFF9FF4FF.toInt(), dp(24f), 1.2f)
+                fx.addText(sc.foeX, sc.foeY + dp(120f), tr(R.string.bosslayer_chilled_he_s_slowed), 0xFF9FF4FF.toInt(), dp(24f), 1.2f)
                 fx.addRing(sc.foeX, sc.foeY, dp(20f), dp(150f), 0xFF9FF4FF.toInt(), 0.5f, dp(6f))
                 SoundEngine.play(Sfx.ICE, 0.8f, 0.7f)
             }
             BossBrain.Cue.SEALED -> {
                 val sp = Spell.entries[amount.toInt()]
                 sc.screen.flash(0xFF9FF4FF.toInt(), 0.5f)
-                fx.addText(sc.w / 2f, sc.h * 0.6f, "ה${sp.hebrewName} שלך קפוא ל־⁦8⁩ שניות!", 0xFFB8F8FF.toInt(), dp(26f), 1.8f, vy = -10f)
+                fx.addText(sc.w / 2f, sc.h * 0.6f, tr(R.string.bosslayer_your_x_is_frozen_for_8_seconds, sp.hebrewName), 0xFFB8F8FF.toInt(), dp(26f), 1.8f, vy = -10f)
                 ps.burst(sc.meX, sc.meY - dp(20f), 50, dp(500f), 0xFFDFFBFF.toInt(), dp(10f), 0.8f)
                 SoundEngine.play(Sfx.COMBO_SHATTER, 0.8f, 0.7f)
             }
             BossBrain.Cue.ARMOR -> if (fireWeakCooldown <= 0f) {
                 fireWeakCooldown = 1.6f
-                fx.addText(laneX(lane), sc.foeY + dp(130f), "שריון קרח! רק אש פוגעת", 0xFFB8E0FF.toInt(), dp(20f), 1.0f)
+                fx.addText(laneX(lane), sc.foeY + dp(130f), tr(R.string.bosslayer_ice_armor_only_fire_hurts), 0xFFB8E0FF.toInt(), dp(20f), 1.0f)
             }
             BossBrain.Cue.ARMOR_BROKEN -> {
-                fx.addText(sc.foeX, sc.foeY + dp(120f), "האש שברה את הטקס!", 0xFFFF9A3A.toInt(), dp(26f), 1.3f)
+                fx.addText(sc.foeX, sc.foeY + dp(120f), tr(R.string.bosslayer_the_fire_broke_the_ritual), 0xFFFF9A3A.toInt(), dp(26f), 1.3f)
                 ps.burst(sc.foeX, sc.foeY, 60, dp(700f), 0xFFFFB040.toInt(), dp(14f), 0.6f)
                 SoundEngine.play(Sfx.COMBO_SHATTER, 1f, 0.9f)
             }
@@ -1182,13 +1184,13 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 val x = laneX(lane)
                 ps.sparks(x, sc.foeGroundY - dp(80f), 80, dp(900f), 0xFFDFFBFF.toInt(), dp(3f), 0.7f, dp(500f))
                 ps.smoke(x, sc.foeGroundY - dp(60f), 14, dp(40f), 0xFF8AB8C8.toInt(), 1f)
-                fx.addText(x, sc.foeGroundY - dp(120f), "זרוע הושמדה!", b.boss.glow, dp(26f), 1.3f)
+                fx.addText(x, sc.foeGroundY - dp(120f), tr(R.string.bosslayer_tentacle_destroyed), b.boss.glow, dp(26f), 1.3f)
                 sc.screen.shake(dp(10f))
                 SoundEngine.play(Sfx.BIG_BOOM, 0.7f, 1.1f)
             }
             BossBrain.Cue.BODY_IMMUNE -> if (fireWeakCooldown <= 0f) {
                 fireWeakCooldown = 1.6f
-                fx.addText(sc.foeX, sc.foeY + dp(130f), "הגוף מוגן – פגע בזרועות!", 0xFFB8F8FF.toInt(), dp(20f), 1.2f)
+                fx.addText(sc.foeX, sc.foeY + dp(130f), tr(R.string.bosslayer_the_body_is_protected_hit_the_tentac), 0xFFB8F8FF.toInt(), dp(20f), 1.2f)
                 fx.addRing(sc.foeX, sc.foeY, dp(80f), dp(130f), 0xFFB8F8FF.toInt(), 0.4f, dp(5f))
                 SoundEngine.play(Sfx.BLOCK, 0.6f, 1.3f)
             }
@@ -1198,16 +1200,16 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
             }
             BossBrain.Cue.REPEAT_REFLECT -> {
                 val sp = Spell.entries[amount.toInt()]
-                fx.addText(sc.w / 2f, sc.h * 0.62f, "${sp.hebrewName} פעמיים ברצף – יחזור אליך!", 0xFFFF8A5A.toInt(), dp(22f), 1.4f, vy = -20f)
+                fx.addText(sc.w / 2f, sc.h * 0.62f, tr(R.string.bosslayer_x_twice_in_a_row_it_will_come_back_t, sp.hebrewName), 0xFFFF8A5A.toInt(), dp(22f), 1.4f, vy = -20f)
             }
             BossBrain.Cue.REWIND -> {
                 sc.screen.flash(theme, 0.4f)
-                fx.addText(sc.foeX, sc.foeY + dp(120f), "הזמן חזר לאחור! ⁦+${amount.toInt()}⁩", theme, dp(26f), 1.5f)
+                fx.addText(sc.foeX, sc.foeY + dp(120f), tr(R.string.bosslayer_time_went_back_x, amount.toInt()), theme, dp(26f), 1.5f)
                 fx.addRing(sc.foeX, sc.foeY, sc.w * 0.6f, dp(20f), theme, 0.6f, dp(8f))
                 SoundEngine.play(Sfx.REFLECT, 1f, 0.5f)
             }
             BossBrain.Cue.REWIND_BROKEN -> {
-                fx.addText(sc.foeX, sc.foeY + dp(120f), "השעון קפא!", 0xFF9FF4FF.toInt(), dp(28f), 1.4f)
+                fx.addText(sc.foeX, sc.foeY + dp(120f), tr(R.string.bosslayer_the_clock_froze), 0xFF9FF4FF.toInt(), dp(28f), 1.4f)
                 ps.burst(sc.foeX, sc.foeY, 50, dp(600f), 0xFFDFFBFF.toInt(), dp(10f), 0.7f)
                 SoundEngine.play(Sfx.COMBO_SHATTER, 1f, 1f)
             }
@@ -1215,70 +1217,70 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 sc.screen.flash(0xFF7AFF9A.toInt(), 0.7f)
                 sc.screen.shake(dp(16f))
                 fx.addRing(sc.foeX, sc.foeY, dp(30f), sc.w * 0.8f, 0xFF7AFF9A.toInt(), 0.9f, dp(10f))
-                fx.addText(sc.w / 2f, sc.h * 0.42f, "קם לתחייה!", 0xFF7AFF9A.toInt(), dp(52f), 1.8f, vy = -15f)
+                fx.addText(sc.w / 2f, sc.h * 0.42f, tr(R.string.bosslayer_back_to_life), 0xFF7AFF9A.toInt(), dp(52f), 1.8f, vy = -15f)
                 ps.smoke(sc.foeX, sc.foeY, 30, dp(50f), 0xFF5A6A3A.toInt(), 1.4f)
                 SoundEngine.play(Sfx.GONG, 1f, 0.4f)
                 Haptics.knockout()
             }
             BossBrain.Cue.POISONED -> {
-                fx.addText(sc.meX, sc.meY - dp(100f), "מורעל! ⁦${amount.toInt().coerceAtLeast(1)}⁩ לשנייה – רפא כדי להירפא", 0xFF9AFF4A.toInt(), dp(20f), 1.6f)
+                fx.addText(sc.meX, sc.meY - dp(100f), tr(R.string.bosslayer_poisoned_x_per_second_heal_to_recove, amount.toInt().coerceAtLeast(1)), 0xFF9AFF4A.toInt(), dp(20f), 1.6f)
                 ps.burst(sc.meX, sc.meY - dp(20f), 40, dp(400f), 0xFF9AFF4A.toInt(), dp(10f), 0.8f)
             }
             BossBrain.Cue.TIME_SLOWED -> {
                 sc.screen.flash(0xFFFFD27A.toInt(), 0.4f)
-                fx.addText(sc.w / 2f, sc.h * 0.58f, "הזמן שלך מואט!", 0xFFFFD27A.toInt(), dp(32f), 1.6f, vy = -10f)
+                fx.addText(sc.w / 2f, sc.h * 0.58f, tr(R.string.bosslayer_your_time_is_slowed), 0xFFFFD27A.toInt(), dp(32f), 1.6f, vy = -10f)
                 SoundEngine.play(Sfx.GONG, 0.8f, 0.6f)
             }
             BossBrain.Cue.TIME_FREED -> if (amount > 0f) {
-                fx.addText(sc.w / 2f, sc.h * 0.58f, "שברת את כישוף הזמן!", 0xFF9FF4FF.toInt(), dp(28f), 1.4f, vy = -10f)
+                fx.addText(sc.w / 2f, sc.h * 0.58f, tr(R.string.bosslayer_you_broke_the_time_spell), 0xFF9FF4FF.toInt(), dp(28f), 1.4f, vy = -10f)
                 SoundEngine.play(Sfx.COMBO_SHATTER, 1f, 1.2f)
             }
             BossBrain.Cue.LAVA_BURN -> {
                 ps.burst(sc.meX + rnd(dp(80f)), sc.meY + dp(10f), 10, dp(250f), 0xFFFFA030.toInt(), dp(10f), 0.5f, PK.FIRE, 0xFFFF2A10.toInt(), -dp(200f))
                 if (fireWeakCooldown <= 0f) {
                     fireWeakCooldown = 2.5f
-                    fx.addText(sc.meX, sc.meY - dp(100f), "הלבה שורפת! הטל לחש!", 0xFFFF8A3A.toInt(), dp(22f), 1.2f)
+                    fx.addText(sc.meX, sc.meY - dp(100f), tr(R.string.bosslayer_the_lava_burns_cast_a_spell), 0xFFFF8A3A.toInt(), dp(22f), 1.2f)
                 }
             }
             BossBrain.Cue.TWIN_DOWN -> {
                 val x = laneX(lane)
                 sc.screen.shake(dp(12f))
                 ps.sparks(x, sc.foeY, 90, dp(1000f), 0xFFFFFFFF.toInt(), dp(3f), 0.8f, dp(500f))
-                fx.addText(x, sc.foeY + dp(110f), "נפל!", 0xFFFFE08A.toInt(), dp(30f), 1.3f)
+                fx.addText(x, sc.foeY + dp(110f), tr(R.string.bosslayer_down), 0xFFFFE08A.toInt(), dp(30f), 1.3f)
                 SoundEngine.play(Sfx.BIG_BOOM, 0.7f, 1.2f)
             }
             BossBrain.Cue.TWIN_REVIVE -> {
                 val x = laneX(lane)
                 sc.screen.flash(theme, 0.5f)
                 fx.addRing(x, sc.foeY, dp(20f), dp(220f), theme, 0.7f, dp(8f))
-                fx.addText(sc.w / 2f, sc.h * 0.42f, "התאום קם לתחייה!", theme, dp(40f), 1.6f, vy = -12f)
+                fx.addText(sc.w / 2f, sc.h * 0.42f, tr(R.string.bosslayer_the_twin_came_back_to_life), theme, dp(40f), 1.6f, vy = -12f)
                 SoundEngine.play(Sfx.GONG, 1f, 0.6f)
             }
             BossBrain.Cue.FORESEEN -> {
                 val x = laneX(lane)
-                fx.addText(x, sc.foeY + dp(120f), "צפה מראש!", b.boss.glow, dp(24f), 1.0f)
+                fx.addText(x, sc.foeY + dp(120f), tr(R.string.bosslayer_foreseen), b.boss.glow, dp(24f), 1.0f)
                 fx.addRing(x, sc.foeY, dp(40f), dp(130f), b.boss.glow, 0.4f, dp(4f))
                 SoundEngine.play(Sfx.WHOOSH, 0.6f, 1.5f)
             }
             BossBrain.Cue.ARMOR_CRACKED -> {
                 sc.screen.shake(dp(8f))
                 ps.sparks(sc.foeX, sc.foeY, 60, dp(800f), 0xFFB8FFD8.toInt(), dp(3f), 0.6f, dp(400f))
-                fx.addText(sc.foeX, sc.foeY + dp(120f), "השריון נסדק!", 0xFFB8FFD8.toInt(), dp(28f), 1.3f)
+                fx.addText(sc.foeX, sc.foeY + dp(120f), tr(R.string.bosslayer_the_armor_cracked), 0xFFB8FFD8.toInt(), dp(28f), 1.3f)
                 SoundEngine.play(Sfx.COMBO_SHATTER, 1f, 0.7f)
             }
             BossBrain.Cue.ARMOR_HOLDS -> if (armorCooldown <= 0f) {
                 armorCooldown = 1.8f
-                fx.addText(laneX(lane), sc.foeY + dp(130f), "השריון בולע! צריך קומבו", 0xFFB8B8C8.toInt(), dp(20f), 1.1f)
+                fx.addText(laneX(lane), sc.foeY + dp(130f), tr(R.string.bosslayer_the_armor_absorbs_you_need_a_combo), 0xFFB8B8C8.toInt(), dp(20f), 1.1f)
                 SoundEngine.play(Sfx.BLOCK, 0.5f, 0.7f)
             }
             BossBrain.Cue.MIMIC_COPY -> {
                 val sp = Spell.entries[amount.toInt()]
-                fx.addText(sc.foeX, sc.foeY + dp(120f), "העתיק: ${sp.hebrewName}!", sp.color, dp(22f), 1.0f)
+                fx.addText(sc.foeX, sc.foeY + dp(120f), tr(R.string.bosslayer_copied_x, sp.hebrewName), sp.color, dp(22f), 1.0f)
                 fx.addRing(sc.foeX, sc.foeY, dp(20f), dp(150f), sp.color, 0.4f, dp(4f))
             }
             BossBrain.Cue.AIR_MISS -> if (fireWeakCooldown <= 0f) {
                 fireWeakCooldown = 1.6f
-                fx.addText(sc.foeX, sc.foeY + dp(100f), "באוויר רק ברק פוגע!", Spell.LIGHTNING.color, dp(22f), 1.1f)
+                fx.addText(sc.foeX, sc.foeY + dp(100f), tr(R.string.bosslayer_in_the_air_only_lightning_hurts), Spell.LIGHTNING.color, dp(22f), 1.1f)
             }
             BossBrain.Cue.SIGNATURE -> {
                 // The boss's named attack: a ring of its color, a burst of sparks and a jolt.

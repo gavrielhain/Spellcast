@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
@@ -26,8 +28,8 @@ class SandGuardianMech(b: BossBrain) : BossMech(b) {
     override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, if (stormLeft > 0f) 12f else 11f, 1.5f, ShotKind.SAND) }
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.SANDSTORM, 1.5f, "סופת חול מתקרבת! הלחשים שלו ייראו רק כשהם קרובים")
-        brain.bark(listOf("החול רואה הכול. אתה – כלום.", "הסופה היא הבית שלי.").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.SANDSTORM, 1.5f, tr(R.string.bossmechdesert_a_sandstorm_is_coming_his_spells_wil))
+        brain.bark(listOf(tr(R.string.bossmechdesert_the_sand_sees_everything_you_nothing), tr(R.string.bossmechdesert_the_storm_is_my_home)).random(GameRandom))
         return true
     }
 
@@ -74,8 +76,8 @@ class MirrorDemonMech(b: BossBrain) : BossMech(b) {
         if (memory == 1 && hpFrac < HALF) {
             memory = 2
             v.mirrorSpells = recent.take(memory)
-            brain.bark("עכשיו אני זוכר שניים!")
-            brain.warn("שד המראות זוכר עכשיו את שני הלחשים האחרונים שלך!", 2.8f)
+            brain.bark(tr(R.string.bossmechdesert_now_i_remember_two))
+            brain.warn(tr(R.string.bossmechdesert_the_mirror_demon_now_remembers_your), 2.8f)
         }
     }
 
@@ -129,8 +131,8 @@ class TimeWizardMech(b: BossBrain) : BossMech(b) {
         history.lastOrNull { it.first <= brain.fightTime - seconds }?.second ?: history.firstOrNull()?.second ?: foe.hp
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.REWIND, REWIND_CHARGE, "מכשף הזמן מסובב את השעון לאחור! פגע בו בחוד קרח כדי לעצור")
-        brain.bark(listOf("טיק... טק... לאחור!", "מה שקרה – לא קרה.", "הזמן הוא הצעצוע שלי.").random(GameRandom))
+        brain.beginSpecial(BossBrain.Special.REWIND, REWIND_CHARGE, tr(R.string.bossmechdesert_the_time_wizard_turns_the_clock_back))
+        brain.bark(listOf(tr(R.string.bossmechdesert_tick_tock_backward), tr(R.string.bossmechdesert_what_happened_never_happened), tr(R.string.bossmechdesert_time_is_my_toy)).random(GameRandom))
         return true
     }
 
@@ -151,7 +153,7 @@ class TimeWizardMech(b: BossBrain) : BossMech(b) {
             brain.cancelSpecial()
             brain.nextSpecialIn(11f + GameRandom.nextFloat() * 3f)
             brain.cue(BossBrain.Cue.REWIND_BROKEN, p.lane)
-            brain.bark("השעון... קפא?!")
+            brain.bark(tr(R.string.bossmechdesert_the_clock_froze))
         }
         return damage
     }
@@ -181,7 +183,7 @@ class MummyMech(b: BossBrain) : BossMech(b) {
     override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, if (v.revived) 12f else 10f, 1.4f, ShotKind.SAND) }
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.WRAP, 1.3f, "המומיה זורקת תחבושות מקוללות – הרם מגן!")
+        brain.beginSpecial(BossBrain.Special.WRAP, 1.3f, tr(R.string.bossmechdesert_the_mummy_throws_cursed_bandages_rai))
         return true
     }
 
@@ -203,8 +205,8 @@ class MummyMech(b: BossBrain) : BossMech(b) {
         brain.delayAttack(2.2f)
         brain.specialWithin(5f)
         brain.cue(BossBrain.Cue.REVIVE)
-        brain.bark("אלף שנה בקבר... ואתה חושב שזה יעצור אותי?!")
-        brain.warn("המומיה קמה לתחייה! עוד קצת", 2.5f)
+        brain.bark(tr(R.string.bossmechdesert_a_thousand_years_in_a_tomb_and_you_t))
+        brain.warn(tr(R.string.bossmechdesert_the_mummy_came_back_to_life_a_little), 2.5f)
         return true
     }
 
@@ -226,7 +228,7 @@ class ScorpionMech(b: BossBrain) : BossMech(b) {
     override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 8f, 1.2f, ShotKind.FANG, lane = 0f, mana = 15f) }
 
     override fun startSpecial(): Boolean {
-        brain.beginSpecial(BossBrain.Special.STING, 1.2f, "העוקץ מתרומם – הרם מגן!")
+        brain.beginSpecial(BossBrain.Special.STING, 1.2f, tr(R.string.bossmechdesert_the_stinger_rises_raise_a_shield))
         return true
     }
 
@@ -297,15 +299,15 @@ class PharaohMech(b: BossBrain) : BossMech(b) {
             stage = 2
             brain.cancelSpecial()
             brain.cue(BossBrain.Cue.PHASE, 0f, 2f)
-            brain.bark("קללת החולות תבלע אותך!")
-            brain.warn("קללת החולות: סופות חול ועקרבים מרעילים – רפא כדי להירפא", 2.8f)
+            brain.bark(tr(R.string.bossmechdesert_the_curse_of_the_sands_will_swallow))
+            brain.warn(tr(R.string.bossmechdesert_curse_of_the_sands_sandstorms_and_po), 2.8f)
             brain.nextSpecialIn(5f)
         } else if (stage == 2 && hpFrac < P3) {
             stage = 3
             brain.cancelSpecial()
             brain.cue(BossBrain.Cue.PHASE, 0f, 3f)
-            brain.bark("הזמן עצמו משתחווה לפרעה!")
-            brain.warn("פרעה שולט בזמן! כשהזמן שלך מואט – חוד קרח ישבור את הכישוף", 2.8f)
+            brain.bark(tr(R.string.bossmechdesert_time_itself_bows_to_the_pharaoh))
+            brain.warn(tr(R.string.bossmechdesert_the_pharaoh_controls_time_when_your), 2.8f)
             nextIsSlow = true
             brain.nextSpecialIn(3f)
         }
@@ -313,14 +315,14 @@ class PharaohMech(b: BossBrain) : BossMech(b) {
 
     override fun startSpecial(): Boolean {
         when {
-            stage == 2 -> brain.beginSpecial(BossBrain.Special.STING, 1.2f, "עקרב זהב מזנק – הרם מגן!")
+            stage == 2 -> brain.beginSpecial(BossBrain.Special.STING, 1.2f, tr(R.string.bossmechdesert_a_golden_scorpion_leaps_raise_a_shie))
             stage == 3 && nextIsSlow -> {
-                brain.beginSpecial(BossBrain.Special.TIME_SLOW, 1.6f, "פרעה עוצר את הזמן שלך! חוד קרח ישבור את הכישוף")
-                brain.bark(listOf("הזמן שלך... שלי.", "לאט... לאט יותר...").random(GameRandom))
+                brain.beginSpecial(BossBrain.Special.TIME_SLOW, 1.6f, tr(R.string.bossmechdesert_the_pharaoh_stops_your_time_an_ice_s))
+                brain.bark(listOf(tr(R.string.bossmechdesert_your_time_is_mine), tr(R.string.bossmechdesert_slow_slower)).random(GameRandom))
             }
             else -> {
-                brain.beginSpecial(BossBrain.Special.SUNBEAM, 2f, "פרעה מזמן את קרן השמש – הרם מגן!")
-                brain.bark(listOf("רא, תן לי את אורך!", "השמש עונה לי!").random(GameRandom))
+                brain.beginSpecial(BossBrain.Special.SUNBEAM, 2f, tr(R.string.bossmechdesert_the_pharaoh_summons_the_sunbeam_rais))
+                brain.bark(listOf(tr(R.string.bossmechdesert_ra_give_me_your_light), tr(R.string.bossmechdesert_the_sun_answers_me)).random(GameRandom))
             }
         }
         return true
@@ -355,7 +357,7 @@ class PharaohMech(b: BossBrain) : BossMech(b) {
             slowLeft = 0f
             me.slow = 0f
             brain.cue(BossBrain.Cue.TIME_FREED, p.lane, 1f)
-            brain.bark("לא! החול... זורם שוב!")
+            brain.bark(tr(R.string.bossmechdesert_no_the_sand_flows_again))
         }
         return damage
     }

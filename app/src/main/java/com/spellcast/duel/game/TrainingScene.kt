@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -115,21 +117,21 @@ class TrainingScene(
             got == null -> {
                 fx.particles.smoke(last.x, last.y, 10, dp(22f), 0xFF4A4458.toInt())
                 val hint = SpellRecognizer.fizzleHint(r, practiceSpells + target)
-                fx.addText(w / 2f, h * 0.62f, hint ?: "פוף... נסה שוב", 0xFFB8A8D0.toInt(), dp(if (hint != null) 22f else 26f), 1.5f)
+                fx.addText(w / 2f, h * 0.62f, hint ?: tr(R.string.trainingscene_poof_try_again), 0xFFB8A8D0.toInt(), dp(if (hint != null) 22f else 26f), 1.5f)
                 SoundEngine.play(Sfx.FIZZLE)
                 Haptics.fizzle()
             }
             got == target -> {
                 val label = when {
-                    acc >= 85 -> "מושלם!"
-                    acc >= 65 -> "מעולה!"
-                    else -> "עבד!"
+                    acc >= 85 -> tr(R.string.trainingscene_perfect)
+                    acc >= 65 -> tr(R.string.loadoutscreens_great)
+                    else -> tr(R.string.trainingscene_it_worked)
                 }
-                fx.addText(w / 2f, h * 0.6f, "$label  דיוק $acc%", 0xFF9CFFB0.toInt(), dp(30f), 1.5f)
+                fx.addText(w / 2f, h * 0.6f, tr(R.string.trainingscene_x_accuracy_x, label, acc), 0xFF9CFFB0.toInt(), dp(30f), 1.5f)
                 celebrate(got)
             }
             else -> {
-                fx.addText(w / 2f, h * 0.6f, "זה היה ${got.hebrewName}, לא ${target.hebrewName}", 0xFFFFC26A.toInt(), dp(22f), 1.5f, pop = false)
+                fx.addText(w / 2f, h * 0.6f, tr(R.string.trainingscene_that_was_x_not_x, got.hebrewName, target.hebrewName), 0xFFFFC26A.toInt(), dp(22f), 1.5f, pop = false)
                 fx.particles.burst(last.x, last.y, 30, dp(200f), got.color, dp(9f), 0.6f)
                 SoundEngine.play(Sfx.WHOOSH, 0.6f)
             }
@@ -146,7 +148,7 @@ class TrainingScene(
         val verdict = SpellRecognizer.checkTeaching(points, dp(if (air) 50f else 40f), target, practiceSpells + target, air)
         if (verdict.ok) {
             onTeach(target, StrokeCleaner.clean(points, air))
-            fx.addText(w / 2f, h * 0.6f, "נשמר! עוד ציור בסגנון שלך", 0xFF9CFFB0.toInt(), dp(24f), 1.4f)
+            fx.addText(w / 2f, h * 0.6f, tr(R.string.trainingscene_saved_another_drawing_in_your_style), 0xFF9CFFB0.toInt(), dp(24f), 1.4f)
             celebrate(target)
         } else {
             fx.particles.smoke(last.x, last.y, 10, dp(22f), 0xFF4A4458.toInt())
@@ -170,7 +172,7 @@ class TrainingScene(
         val last = points.lastOrNull() ?: return
         if (r.spell == null) {
             fx.particles.smoke(last.x, last.y, 10, dp(22f), 0xFF4A4458.toInt())
-            fx.addText(last.x, last.y - dp(30f), "פוף...", 0xFFB8A8D0.toInt(), dp(20f), 0.9f)
+            fx.addText(last.x, last.y - dp(30f), tr(R.string.trainingscene_poof), 0xFFB8A8D0.toInt(), dp(20f), 0.9f)
             SoundEngine.play(Sfx.FIZZLE, 0.7f)
         }
         for (a in dualCaster.stroke(r.spell, slot, input.isDrawing(1 - slot))) lessonAction(a)
@@ -183,10 +185,10 @@ class TrainingScene(
                 val got = when (a) { is DualCaster.Action.Single -> a.spell; is DualCaster.Action.Dual -> a.second }
                 if (got == want || (a is DualCaster.Action.Dual && a.first == want)) {
                     celebrateAt(want, if (lessonStep == 0) leftX else rightX)
-                    fx.addText(w / 2f, h * 0.6f, if (lessonStep == 0) "מצוין! עכשיו היד השנייה" else "יפה! עכשיו שתיהן ביחד", 0xFF9CFFB0.toInt(), dp(26f), 1.6f)
+                    fx.addText(w / 2f, h * 0.6f, if (lessonStep == 0) tr(R.string.trainingscene_excellent_now_the_other_hand) else tr(R.string.trainingscene_nice_now_both_together), 0xFF9CFFB0.toInt(), dp(26f), 1.6f)
                     completeStep()
                 } else {
-                    fx.addText(w / 2f, h * 0.6f, "זה היה ${got.hebrewName} – צייר ${want.hebrewName} (${want.shapeName})", 0xFFFFC26A.toInt(), dp(20f), 1.6f, pop = false)
+                    fx.addText(w / 2f, h * 0.6f, tr(R.string.trainingscene_that_was_x_draw_x_x, got.hebrewName, want.hebrewName, want.shapeName), 0xFFFFC26A.toInt(), dp(20f), 1.6f, pop = false)
                 }
             }
             2, 3 -> when (a) {
@@ -196,12 +198,12 @@ class TrainingScene(
                     dualFlash(a.first, a.second)
                     val combo = Combo.of(a.first, a.second)
                     val gap = "%.2f".format(a.gap)
-                    val line = if (combo != null) "${combo.hebrewName} מוגבר!" else "הפרש: $gap שנ׳"
+                    val line = if (combo != null) tr(R.string.trainingscene_x_empowered, combo.hebrewName) else tr(R.string.trainingscene_gap_x_s, gap)
                     fx.addText(w / 2f, h * 0.66f, line, combo?.color ?: 0xFF9CFFB0.toInt(), dp(24f), 2f, vy = -20f)
                     if (lessonStep == 2) completeStep() else onLessonStep(3)
                 }
                 is DualCaster.Action.Single -> {
-                    fx.addText(w / 2f, h * 0.6f, "רק ${a.spell.hebrewName}... סיימו את שתי הצורות יחד!", 0xFFFFC26A.toInt(), dp(20f), 1.6f, pop = false)
+                    fx.addText(w / 2f, h * 0.6f, tr(R.string.trainingscene_only_x_finish_both_shapes_together, a.spell.hebrewName), 0xFFFFC26A.toInt(), dp(20f), 1.6f, pop = false)
                     SoundEngine.play(Sfx.WHOOSH, 0.5f)
                 }
             }
@@ -218,7 +220,7 @@ class TrainingScene(
         val got = r.spell
         if (got == null) {
             fx.particles.smoke(last.x, last.y, 10, dp(22f), 0xFF4A4458.toInt())
-            fx.addText(w / 2f, h * 0.62f, "פוף... נסה שוב", 0xFFB8A8D0.toInt(), dp(22f), 1.0f)
+            fx.addText(w / 2f, h * 0.62f, tr(R.string.trainingscene_poof_try_again), 0xFFB8A8D0.toInt(), dp(22f), 1.0f)
             SoundEngine.play(Sfx.FIZZLE, 0.7f)
             return
         }
@@ -228,23 +230,23 @@ class TrainingScene(
         while (history.size > 3) history.removeAt(0)
         when (lessonStep) {
             0 -> if (got == Spell.FIREBALL) {
-                fx.addText(w / 2f, h * 0.6f, "עכשיו מהר – חוד קרח!", 0xFF9CFFB0.toInt(), dp(26f), 1.4f)
+                fx.addText(w / 2f, h * 0.6f, tr(R.string.trainingscene_now_quick_ice_shard), 0xFF9CFFB0.toInt(), dp(26f), 1.4f)
                 completeStep()
             } else {
-                fx.addText(w / 2f, h * 0.6f, "זה ${got.hebrewName} – התחל בכדור אש (משולש)", 0xFFFFC26A.toInt(), dp(20f), 1.5f, pop = false)
+                fx.addText(w / 2f, h * 0.6f, tr(R.string.trainingscene_that_s_x_start_with_a_fireball_trian, got.hebrewName), 0xFFFFC26A.toInt(), dp(20f), 1.5f, pop = false)
             }
             1 -> when {
                 got == Spell.ICE && prev != null && prev.first == Spell.FIREBALL && time - prev.second <= Spell.COMBO_WINDOW -> {
                     comboFlash(Combo.STEAM)
                     completeStep()
                 }
-                got == Spell.FIREBALL -> fx.addText(w / 2f, h * 0.6f, "השעון התחיל מחדש – עכשיו קרח!", 0xFFFFC26A.toInt(), dp(20f), 1.2f, pop = false)
+                got == Spell.FIREBALL -> fx.addText(w / 2f, h * 0.6f, tr(R.string.trainingscene_the_clock_restarted_now_ice), 0xFFFFC26A.toInt(), dp(20f), 1.2f, pop = false)
                 got == Spell.ICE -> {
-                    fx.addText(w / 2f, h * 0.6f, "מאוחר מדי! יש רק 1.5 שניות. שוב: כדור אש ואז קרח", 0xFFFFC26A.toInt(), dp(19f), 1.8f, pop = false)
+                    fx.addText(w / 2f, h * 0.6f, tr(R.string.trainingscene_too_late_you_only_have_1_5_seconds_a), 0xFFFFC26A.toInt(), dp(19f), 1.8f, pop = false)
                     lessonStep = 0
                 }
                 else -> {
-                    fx.addText(w / 2f, h * 0.6f, "זה ${got.hebrewName} – נסה שוב: כדור אש ואז קרח", 0xFFFFC26A.toInt(), dp(19f), 1.6f, pop = false)
+                    fx.addText(w / 2f, h * 0.6f, tr(R.string.trainingscene_that_s_x_try_again_fireball_then_ice, got.hebrewName), 0xFFFFC26A.toInt(), dp(19f), 1.6f, pop = false)
                     lessonStep = 0
                 }
             }
@@ -265,7 +267,7 @@ class TrainingScene(
     private fun comboFlash(c: Combo) {
         val cx = w / 2f; val cy = demoY
         fx.addText(cx, cy, c.hebrewName + "!", c.color, dp(if (c.isTriple) 54f else 46f), 2f, vy = -30f)
-        fx.addText(cx, cy + dp(40f), (if (c.isTriple) "שילוב אגדי • " else "שילוב • ") + "\u2066+${c.extraMana().toInt()}%\u2069 מאנה", 0xFFFFE08A.toInt(), dp(18f), 2f, vy = -30f)
+        fx.addText(cx, cy + dp(40f), (if (c.isTriple) tr(R.string.trainingscene_legendary_combo) else tr(R.string.trainingscene_combo)) + tr(R.string.trainingscene_x_mana, c.extraMana().toInt()), 0xFFFFE08A.toInt(), dp(18f), 2f, vy = -30f)
         fx.addRing(cx, cy, dp(20f), w * 0.6f, c.color, 0.8f, dp(8f))
         fx.addRing(cx, cy, dp(10f), w * 0.4f, c.glow, 0.6f, dp(5f))
         for (sp in c.spells) fx.particles.burst(cx, cy, 80, dp(600f), sp.color, dp(14f), 0.9f)
@@ -277,9 +279,9 @@ class TrainingScene(
     }
 
     private fun comboLessonText(): Pair<String, String> = when (lessonStep) {
-        0 -> "שלב 1 מתוך 2: כדור אש" to "צייר משולש. מיד אחריו יהיו לך 1.5 שניות ללחש השני"
-        1 -> "שלב 2 מתוך 2: חוד קרח – מהר!" to "צייר V לפני שהשעון נגמר כדי ליצור ענן קיטור"
-        else -> "מעולה! עכשיו נסה בעצמך" to "כל שני לחשים שונים ברצף מהיר = שילוב. שלושה לחשים תוך 2.5 שניות יכולים ליצור שילוב אגדי סודי!"
+        0 -> tr(R.string.trainingscene_step_1_of_2_fireball) to tr(R.string.trainingscene_draw_a_triangle_right_after_it_you_l)
+        1 -> tr(R.string.trainingscene_step_2_of_2_ice_shard_quick) to tr(R.string.trainingscene_draw_a_v_before_the_clock_runs_out_t)
+        else -> tr(R.string.trainingscene_excellent_now_try_it_yourself) to tr(R.string.trainingscene_any_two_different_spells_in_quick_su)
     }
 
     private fun completeStep() {
@@ -292,7 +294,7 @@ class TrainingScene(
     private fun dualFlash(a: Spell, b: Spell) {
         val cx = w / 2f; val cy = demoY
         fx.addText(cx, cy, "DUAL CAST!", 0xFFFFFFFF.toInt(), dp(48f), 1.6f, vy = -30f)
-        fx.addText(cx, cy + dp(36f), "כישוף כפול", 0xFFFFE08A.toInt(), dp(24f), 1.6f, vy = -30f)
+        fx.addText(cx, cy + dp(36f), tr(R.string.duelscreens_dual_casting), 0xFFFFE08A.toInt(), dp(24f), 1.6f, vy = -30f)
         fx.addRing(cx, cy, dp(20f), w * 0.6f, a.color, 0.7f, dp(8f))
         fx.addRing(cx, cy, dp(10f), w * 0.45f, b.color, 0.6f, dp(6f))
         fx.particles.sparks(cx, cy, 90, dp(1300f), 0xFFFFFFFF.toInt(), dp(3f), 0.7f)
@@ -311,15 +313,15 @@ class TrainingScene(
 
     /** Instruction lines for the current lesson step. */
     private fun lessonText(): Pair<String, String> {
-        val one = if (air) "יד" else "אצבע"
+        val one = if (air) tr(R.string.trainingscene_hand) else tr(R.string.trainingscene_finger)
         return when (lessonStep) {
-            0 -> "שלב 1 מתוך 3: ${lessonLeft.hebrewName}" to
-                (if (air) "צבוט ביד שמאל וצייר משולש בצד שמאל" else "צייר משולש באצבע אחת בצד שמאל")
-            1 -> "שלב 2 מתוך 3: ${lessonRight.hebrewName}" to
-                (if (air) "עכשיו צבוט ביד ימין וצייר V בצד ימין" else "עכשיו צייר V באצבע אחרת בצד ימין")
-            2 -> "שלב 3 מתוך 3: שתיהן ביחד!" to
-                (if (air) "צבוט בשתי הידיים, צייר את שתי הצורות ושחרר כמעט יחד" else "צייר בשתי אצבעות בו־זמנית והרם את שתיהן כמעט יחד")
-            else -> "סיימת את השיעור!" to "כישוף כפול: נזק פי 1.5, עולה את המאנה של שני הלחשים. נסה צמדים אחרים – $one לכל לחש"
+            0 -> tr(R.string.trainingscene_step_1_of_3_x, lessonLeft.hebrewName) to
+                (if (air) tr(R.string.trainingscene_pinch_with_your_left_hand_and_draw_a) else tr(R.string.trainingscene_draw_a_triangle_with_one_finger_on_t))
+            1 -> tr(R.string.trainingscene_step_2_of_3_x, lessonRight.hebrewName) to
+                (if (air) tr(R.string.trainingscene_now_pinch_with_your_right_hand_and_d) else tr(R.string.trainingscene_now_draw_a_v_with_another_finger_on))
+            2 -> tr(R.string.trainingscene_step_3_of_3_both_together) to
+                (if (air) tr(R.string.trainingscene_pinch_with_both_hands_draw_both_shap) else tr(R.string.trainingscene_draw_with_two_fingers_at_the_same_ti))
+            else -> tr(R.string.trainingscene_you_finished_the_lesson) to tr(R.string.trainingscene_dual_casting_1_5_damage_costs_the_ma, one)
         }
     }
 
@@ -484,10 +486,10 @@ class TrainingScene(
         text.clearShadowLayer()
         text.textSize = dp(14f)
         text.color = 0xCCFFFFFF.toInt()
-        val hint = if (casting.airActive && casting.mode != InputMode.TOUCH) "צבוט אגודל+אצבע כדי לצייר באוויר, שחרר כדי להטיל" else "צייר את הצורה באצבע על המסך"
+        val hint = if (casting.airActive && casting.mode != InputMode.TOUCH) tr(R.string.trainingscene_pinch_thumb_finger_to_draw_in_the_ai) else tr(R.string.trainingscene_draw_the_shape_with_your_finger_on_t)
         canvas.drawText(hint, w / 2f, demoY + demoSize * 0.62f + dp(84f), text)
         text.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), 0.6f)
-        canvas.drawText("הנקודה המהבהבת = נקודת ההתחלה", w / 2f, demoY + demoSize * 0.62f + dp(106f), text)
+        canvas.drawText(tr(R.string.trainingscene_the_blinking_dot_the_starting_point), w / 2f, demoY + demoSize * 0.62f + dp(106f), text)
         // The lesson: what the spell does and how to use it.
         text.textSize = dp(13f)
         text.color = ParticleSystem.withAlpha(target.glow, 0.85f)
@@ -526,13 +528,13 @@ class TrainingScene(
         text.textSize = dp(13f)
         text.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), 0.65f)
         if (comboLesson) {
-            canvas.drawText("שילוב רגיל: \u2066+10%\u2069 מאנה • חזק: \u2066+20%\u2069 • אגדי: \u2066+35%\u2069", w / 2f, y0 + dp(84f), text)
-            canvas.drawText("כל השילובים מחכים לך בספר השילובים", w / 2f, y0 + dp(104f), text)
+            canvas.drawText(tr(R.string.trainingscene_regular_combo_10_mana_strong_20_lege), w / 2f, y0 + dp(84f), text)
+            canvas.drawText(tr(R.string.trainingscene_all_the_combos_are_waiting_for_you_i), w / 2f, y0 + dp(104f), text)
             return
         }
-        val tip = if (air) "יד שמאל = שובל כחול, יד ימין = שובל כתום" else "כל אצבע מציירת בצבע משלה"
+        val tip = if (air) tr(R.string.trainingscene_left_hand_blue_trail_right_hand_oran) else tr(R.string.trainingscene_each_finger_draws_in_its_own_color)
         canvas.drawText(tip, w / 2f, y0 + dp(84f), text)
-        canvas.drawText("לחש שמחכה ליד השנייה ממתין עד 0.8 שנ׳", w / 2f, y0 + dp(104f), text)
+        canvas.drawText(tr(R.string.trainingscene_a_spell_waiting_for_the_other_hand_w), w / 2f, y0 + dp(104f), text)
     }
 
     /** Draws centered text, wrapping by words onto at most two lines. */
