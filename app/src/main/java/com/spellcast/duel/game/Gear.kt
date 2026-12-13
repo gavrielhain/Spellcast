@@ -1,14 +1,17 @@
 package com.spellcast.duel.game
 
+
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 /**
  * Wizard gear ("ארון הבגדים"): hats, robes and staffs, all drawn procedurally.
  * Each item's [id] is its save value and its network value, so ids never change; new items
  * get new ids at the end.
  */
 enum class GearSlot(val hebrewName: String, val emoji: String) {
-    HAT("כובעים", "🎩"),
-    ROBE("גלימות", "🧥"),
-    STAFF("מטות", "🪄"),
+    HAT(tr(R.string.gear_hats), "🎩"),
+    ROBE(tr(R.string.gear_robes), "🧥"),
+    STAFF(tr(R.string.gear_staffs), "🪄"),
 }
 
 /** How an item is earned. [value] is a level, a boss ordinal, streak days or a survival wave. */
@@ -21,11 +24,11 @@ sealed class GearUnlock {
 
     /** The condition, in Hebrew, for a locked item. */
     val hebrew: String get() = when (this) {
-        Free -> "פתוח מההתחלה"
-        is Level -> "הגע לרמה $level"
-        is BossWin -> "נצח את ${boss.hebrewName}"
-        is Streak -> "$days ימים ברצף באתגר היומי"
-        is SurvivalWave -> "הגע לגל $wave בהישרדות"
+        Free -> tr(R.string.gear_open_from_the_start)
+        is Level -> tr(R.string.gear_reach_level_x, level)
+        is BossWin -> tr(R.string.gear_beat_x, boss.hebrewName)
+        is Streak -> tr(R.string.gear_x_days_in_a_row_in_the_daily_challen, days)
+        is SurvivalWave -> tr(R.string.gear_reach_wave_x_in_survival, wave)
     }
 
     val emoji: String get() = when (this) {
@@ -46,23 +49,23 @@ interface GearProgress {
 }
 
 enum class Hat(val id: Int, val hebrewName: String, val unlock: GearUnlock) {
-    CLASSIC(0, "כובע קוסם", GearUnlock.Free),
-    APPRENTICE(1, "כובע שוליה", GearUnlock.Level(2)),
-    HOOD(2, "ברדס הנודד", GearUnlock.Level(5)),
-    WIDE(3, "מצנפת רחבה", GearUnlock.Level(9)),
-    STARRY(4, "כובע הכוכבים", GearUnlock.Level(14)),
-    DRAGON_CROWN(5, "כתר הדרקון", GearUnlock.BossWin(Boss.DRAGON)),
-    HORNS(6, "קרני הצל", GearUnlock.BossWin(Boss.SHADOW_LORD)),
-    ICE_CROWN(7, "כתר הקרח", GearUnlock.BossWin(Boss.FROZEN_KRAKEN)),
-    NEMES(8, "כיסוי פרעה", GearUnlock.BossWin(Boss.PHARAOH)),
-    FLAME(9, "כתר להבות", GearUnlock.Streak(7)),
-    LEAVES(10, "זר עלים", GearUnlock.BossWin(Boss.FOREST_SPIRIT)),
-    HALO(11, "הילת האור", GearUnlock.SurvivalWave(15)),
-    FEATHER(12, "כובע נוצה", GearUnlock.Level(25)),
-    VOID_CROWN(13, "כתר הריק", GearUnlock.BossWin(Boss.THE_VOID)),
-    TITAN_CROWN(14, "כתר הטיטאן", GearUnlock.BossWin(Boss.MEGA_TITAN)),
-    SPHINX_EYE(15, "עין הספינקס", GearUnlock.BossWin(Boss.MEGA_SPHINX)),
-    TWILIGHT_CROWN(16, "כתר הדמדומים", GearUnlock.BossWin(Boss.MEGA_TWILIGHT)),
+    CLASSIC(0, tr(R.string.gear_wizard_hat), GearUnlock.Free),
+    APPRENTICE(1, tr(R.string.gear_apprentice_hat), GearUnlock.Level(2)),
+    HOOD(2, tr(R.string.gear_wanderer_s_hood), GearUnlock.Level(5)),
+    WIDE(3, tr(R.string.gear_wide_cap), GearUnlock.Level(9)),
+    STARRY(4, tr(R.string.gear_star_hat), GearUnlock.Level(14)),
+    DRAGON_CROWN(5, tr(R.string.gear_dragon_crown), GearUnlock.BossWin(Boss.DRAGON)),
+    HORNS(6, tr(R.string.gear_shadow_horns), GearUnlock.BossWin(Boss.SHADOW_LORD)),
+    ICE_CROWN(7, tr(R.string.gear_ice_crown), GearUnlock.BossWin(Boss.FROZEN_KRAKEN)),
+    NEMES(8, tr(R.string.gear_pharaoh_s_headdress), GearUnlock.BossWin(Boss.PHARAOH)),
+    FLAME(9, tr(R.string.gear_flame_crown), GearUnlock.Streak(7)),
+    LEAVES(10, tr(R.string.gear_leaf_wreath), GearUnlock.BossWin(Boss.FOREST_SPIRIT)),
+    HALO(11, tr(R.string.gear_halo_of_light), GearUnlock.SurvivalWave(15)),
+    FEATHER(12, tr(R.string.gear_feather_hat), GearUnlock.Level(25)),
+    VOID_CROWN(13, tr(R.string.gear_void_crown), GearUnlock.BossWin(Boss.THE_VOID)),
+    TITAN_CROWN(14, tr(R.string.gear_titan_crown), GearUnlock.BossWin(Boss.MEGA_TITAN)),
+    SPHINX_EYE(15, tr(R.string.gear_sphinx_eye), GearUnlock.BossWin(Boss.MEGA_SPHINX)),
+    TWILIGHT_CROWN(16, tr(R.string.gear_twilight_crown), GearUnlock.BossWin(Boss.MEGA_TWILIGHT)),
     ;
 
     companion object {
@@ -71,22 +74,22 @@ enum class Hat(val id: Int, val hebrewName: String, val unlock: GearUnlock) {
 }
 
 enum class RobeStyle(val id: Int, val hebrewName: String, val unlock: GearUnlock) {
-    CLASSIC(0, "גלימה קלאסית", GearUnlock.Free),
-    SHORT(1, "גלימת שוליה", GearUnlock.Level(3)),
-    CAPE(2, "גלימה ושכמייה", GearUnlock.Level(7)),
-    ARMORED(3, "גלימת לוחם", GearUnlock.Level(12)),
-    STARS(4, "גלימת כוכבים", GearUnlock.Level(18)),
-    RUNES(5, "גלימת רונות", GearUnlock.BossWin(Boss.NECROMANCER)),
-    FUR(6, "גלימת פרווה", GearUnlock.BossWin(Boss.FROST_WOLF)),
-    DESERT(7, "גלימת המדבר", GearUnlock.BossWin(Boss.MUMMY)),
-    FLAME(8, "גלימת אש", GearUnlock.BossWin(Boss.LAVA_DEMON)),
-    ROYAL(9, "גלימה מלכותית", GearUnlock.Streak(14)),
-    SHADOW(10, "גלימת צללים", GearUnlock.SurvivalWave(25)),
-    TIDE(11, "גלימת הים", GearUnlock.BossWin(Boss.LEVIATHAN)),
-    COSMIC(12, "גלימה קוסמית", GearUnlock.BossWin(Boss.NEWBORN_STAR)),
-    ENDLESS_NIGHT(13, "גלימת הלילה האינסופי", GearUnlock.BossWin(Boss.MEGA_NIGHT)),
-    CHAOS_HEART(14, "גלימת לב הכאוס", GearUnlock.BossWin(Boss.MEGA_HEART)),
-    SERPENT_SCALES(15, "גלימת הקשקשים", GearUnlock.BossWin(Boss.MEGA_SERPENT)),
+    CLASSIC(0, tr(R.string.gear_classic_robe), GearUnlock.Free),
+    SHORT(1, tr(R.string.gear_apprentice_robe), GearUnlock.Level(3)),
+    CAPE(2, tr(R.string.gear_robe_and_cape), GearUnlock.Level(7)),
+    ARMORED(3, tr(R.string.gear_warrior_robe), GearUnlock.Level(12)),
+    STARS(4, tr(R.string.gear_star_robe), GearUnlock.Level(18)),
+    RUNES(5, tr(R.string.gear_rune_robe), GearUnlock.BossWin(Boss.NECROMANCER)),
+    FUR(6, tr(R.string.gear_fur_robe), GearUnlock.BossWin(Boss.FROST_WOLF)),
+    DESERT(7, tr(R.string.gear_desert_robe), GearUnlock.BossWin(Boss.MUMMY)),
+    FLAME(8, tr(R.string.gear_fire_robe), GearUnlock.BossWin(Boss.LAVA_DEMON)),
+    ROYAL(9, tr(R.string.gear_royal_robe), GearUnlock.Streak(14)),
+    SHADOW(10, tr(R.string.gear_shadow_robe), GearUnlock.SurvivalWave(25)),
+    TIDE(11, tr(R.string.gear_sea_robe), GearUnlock.BossWin(Boss.LEVIATHAN)),
+    COSMIC(12, tr(R.string.gear_cosmic_robe), GearUnlock.BossWin(Boss.NEWBORN_STAR)),
+    ENDLESS_NIGHT(13, tr(R.string.gear_robe_of_endless_night), GearUnlock.BossWin(Boss.MEGA_NIGHT)),
+    CHAOS_HEART(14, tr(R.string.gear_robe_of_the_chaos_heart), GearUnlock.BossWin(Boss.MEGA_HEART)),
+    SERPENT_SCALES(15, tr(R.string.gear_scale_robe), GearUnlock.BossWin(Boss.MEGA_SERPENT)),
     ;
 
     companion object {
@@ -95,24 +98,24 @@ enum class RobeStyle(val id: Int, val hebrewName: String, val unlock: GearUnlock
 }
 
 enum class Staff(val id: Int, val hebrewName: String, val unlock: GearUnlock) {
-    CLASSIC(0, "מטה עץ", GearUnlock.Free),
-    WAND(1, "שרביט קצר", GearUnlock.Level(4)),
-    CRYSTAL(2, "מטה קריסטל", GearUnlock.Level(8)),
-    TWISTED(3, "מטה מפותל", GearUnlock.Level(11)),
-    SCEPTER(4, "שרביט מלכותי", GearUnlock.Level(20)),
-    SKULL(5, "מטה הגולגולת", GearUnlock.BossWin(Boss.VAMPIRE)),
-    ICE(6, "מטה הקרח", GearUnlock.BossWin(Boss.ICE_WITCH)),
-    SNAKE(7, "מטה הנחש", GearUnlock.BossWin(Boss.GIANT_SCORPION)),
-    TRIDENT(8, "קלשון הים", GearUnlock.BossWin(Boss.CRAB_KING)),
-    BRANCH(9, "ענף חי", GearUnlock.BossWin(Boss.DRYAD)),
-    KEY(10, "מטה המפתח", GearUnlock.BossWin(Boss.GATEKEEPER)),
-    HOURGLASS(11, "מטה הזמן", GearUnlock.BossWin(Boss.CHRONOMANCER)),
-    STORM(12, "מטה הסערה", GearUnlock.SurvivalWave(8)),
-    STAR(13, "מטה הכוכב", GearUnlock.Streak(30)),
-    EMBER(14, "מטה הגחלת", GearUnlock.Streak(3)),
-    WINTER(15, "מטה החורף הנצחי", GearUnlock.BossWin(Boss.MEGA_WINTER)),
-    WORLD_TREE(16, "מטה עץ העולם", GearUnlock.BossWin(Boss.MEGA_WORLD_TREE)),
-    COLOSSUS(17, "פטיש הענק", GearUnlock.BossWin(Boss.MEGA_COLOSSUS)),
+    CLASSIC(0, tr(R.string.gear_wooden_staff), GearUnlock.Free),
+    WAND(1, tr(R.string.gear_short_wand), GearUnlock.Level(4)),
+    CRYSTAL(2, tr(R.string.gear_crystal_staff), GearUnlock.Level(8)),
+    TWISTED(3, tr(R.string.gear_twisted_staff), GearUnlock.Level(11)),
+    SCEPTER(4, tr(R.string.gear_royal_scepter), GearUnlock.Level(20)),
+    SKULL(5, tr(R.string.gear_skull_staff), GearUnlock.BossWin(Boss.VAMPIRE)),
+    ICE(6, tr(R.string.gear_ice_staff), GearUnlock.BossWin(Boss.ICE_WITCH)),
+    SNAKE(7, tr(R.string.gear_serpent_staff), GearUnlock.BossWin(Boss.GIANT_SCORPION)),
+    TRIDENT(8, tr(R.string.gear_sea_trident), GearUnlock.BossWin(Boss.CRAB_KING)),
+    BRANCH(9, tr(R.string.gear_living_branch), GearUnlock.BossWin(Boss.DRYAD)),
+    KEY(10, tr(R.string.gear_key_staff), GearUnlock.BossWin(Boss.GATEKEEPER)),
+    HOURGLASS(11, tr(R.string.gear_time_staff), GearUnlock.BossWin(Boss.CHRONOMANCER)),
+    STORM(12, tr(R.string.gear_storm_staff), GearUnlock.SurvivalWave(8)),
+    STAR(13, tr(R.string.gear_star_staff), GearUnlock.Streak(30)),
+    EMBER(14, tr(R.string.gear_ember_staff), GearUnlock.Streak(3)),
+    WINTER(15, tr(R.string.gear_staff_of_eternal_winter), GearUnlock.BossWin(Boss.MEGA_WINTER)),
+    WORLD_TREE(16, tr(R.string.gear_world_tree_staff), GearUnlock.BossWin(Boss.MEGA_WORLD_TREE)),
+    COLOSSUS(17, tr(R.string.gear_giant_s_hammer), GearUnlock.BossWin(Boss.MEGA_COLOSSUS)),
     ;
 
     companion object {

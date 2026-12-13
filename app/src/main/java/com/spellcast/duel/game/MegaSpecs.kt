@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import com.spellcast.duel.game.MegaAbility.ARMOR
 import com.spellcast.duel.game.MegaAbility.BARRAGE
 import com.spellcast.duel.game.MegaAbility.BEAM
@@ -32,14 +34,14 @@ object MegaSpecs {
             MegaPhase(listOf(METEORS, BEAM, RITUAL, BARRAGE), Spell.FIREBALL, ShotKind.CHAOS, 10f, enraged = true),
         ),
         mapOf(
-            BARRAGE to "מטח היסודות", BEAM to "קרן היסודות", RITUAL to "לב הטיטאן", SEAL to "חותם הכפור",
-            GALE to "סערת הברקים", ARMOR to "שריון המגמה", METEORS to "גשם מטאורים",
+            BARRAGE to tr(R.string.megaspecs_elemental_barrage), BEAM to tr(R.string.megaspecs_elemental_beam), RITUAL to tr(R.string.megaspecs_titan_s_heart), SEAL to tr(R.string.megaspecs_frost_seal),
+            GALE to tr(R.string.megaspecs_lightning_storm), ARMOR to tr(R.string.megaspecs_magma_armor), METEORS to tr(R.string.combo_meteor_shower),
         ),
-        listOf("הקרח... גם הוא שלי.", "הרגש את הסערה בתוך העצמות שלך!", "די! שלושת היסודות – ביחד!"),
+        listOf(tr(R.string.megaspecs_the_ice_is_mine_too), tr(R.string.megaspecs_feel_the_storm_in_your_bones), tr(R.string.megaspecs_enough_the_three_elements_together)),
         listOf(
-            "שלב 2: טיטאן הקרח! אש פוגעת בו יותר, קרח כמעט לא",
-            "שלב 3: טיטאן הברק! ברק כמעט לא פוגע בו – השתמש באש ובקרח",
-            "שלב אחרון: כל היסודות ביחד – והוא זועם!",
+            tr(R.string.megaspecs_phase_2_the_ice_titan_fire_hurts_it),
+            tr(R.string.megaspecs_phase_3_the_lightning_titan_lightnin),
+            tr(R.string.megaspecs_final_phase_all_the_elements_togethe),
         ),
         minion = MechTarget.Kind.WISP, meteor = ShotKind.DEBRIS, power = 1.13f,
     )
@@ -53,14 +55,14 @@ object MegaSpecs {
             MegaPhase(listOf(BEAM, SPLIT, DRAIN, BARRAGE), Spell.FIREBALL, ShotKind.SHADOW, 10.5f, enraged = true),
         ),
         mapOf(
-            DARKNESS to "ליל עולמים", BARRAGE to "להקת עטלפים", DRAIN to "נשיקת הלילה", SPLIT to "שלוש אמהות",
-            BEAM to "קרן הירח השחור", SUMMON to "ילדי הצל", MIRROR to "מראת הלילה",
+            DARKNESS to tr(R.string.megaspecs_endless_night), BARRAGE to tr(R.string.megaspecs_bat_swarm), DRAIN to tr(R.string.megaspecs_night_s_kiss), SPLIT to tr(R.string.megaspecs_three_mothers),
+            BEAM to tr(R.string.megaspecs_black_moonbeam), SUMMON to tr(R.string.megaspecs_children_of_shadow), MIRROR to tr(R.string.megaspecs_night_mirror),
         ),
-        listOf("ילדיי... הסתתרו בתוכי.", "באו אליי, ילדי הצל!", "הלילה לא נגמר. אף פעם."),
+        listOf(tr(R.string.megaspecs_my_children_hide_inside_me), tr(R.string.megaspecs_come_to_me_children_of_shadow), tr(R.string.megaspecs_the_night_never_ends_never)),
         listOf(
-            "שלב 2: היא מתפצלת – חפש את המנצנצת",
-            "שלב 3: ילדי הצל מרפאים אותה – השמד אותם!",
-            "שלב אחרון: הלילה כולו זועם!",
+            tr(R.string.megaspecs_phase_2_she_splits_look_for_the_shim),
+            tr(R.string.megaspecs_phase_3_the_children_of_shadow_heal),
+            tr(R.string.megaspecs_final_phase_the_whole_night_is_furio),
         ),
         minion = MechTarget.Kind.WISP, meteor = ShotKind.SHADOW, power = 1.28f,
     )
@@ -74,14 +76,14 @@ object MegaSpecs {
             MegaPhase(listOf(METEORS, ARMOR, BARRAGE, BEAM), Spell.ICE, ShotKind.BOULDER, 9.5f, enraged = true),
         ),
         mapOf(
-            GALE to "סופת שלגים", BARRAGE to "רסיסי קרח", BEAM to "נשימת החורף", ARMOR to "שריון קרחון",
-            SEAL to "חותם הכפור", METEORS to "מפולת", TIME_SLOW to "קיפאון הזמן",
+            GALE to tr(R.string.combo_blizzard), BARRAGE to tr(R.string.megaspecs_ice_splinters), BEAM to tr(R.string.megaspecs_winter_s_breath), ARMOR to tr(R.string.megaspecs_glacier_armor),
+            SEAL to tr(R.string.megaspecs_frost_seal), METEORS to tr(R.string.combo_avalanche), TIME_SLOW to tr(R.string.megaspecs_time_freeze),
         ),
-        listOf("הקרחון עוטף אותי.", "אפילו הזמן קופא מולי.", "חורף אינסופי!"),
+        listOf(tr(R.string.megaspecs_the_glacier_wraps_around_me), tr(R.string.megaspecs_even_time_freezes_before_me), tr(R.string.megaspecs_endless_winter)),
         listOf(
-            "שלב 2: שריון קרחון – קומבו חודר, ומפולות בדרך",
-            "שלב 3: הזמן קופא – חוד קרח משחרר אותו",
-            "שלב אחרון: החורף כולו נופל עליך!",
+            tr(R.string.megaspecs_phase_2_glacier_armor_a_piercing_com),
+            tr(R.string.megaspecs_phase_3_time_freezes_an_ice_shard_br),
+            tr(R.string.megaspecs_final_phase_all_of_winter_falls_on_y),
         ),
         minion = MechTarget.Kind.WISP, meteor = ShotKind.AVALANCHE, power = 1.25f,
     )
@@ -95,14 +97,14 @@ object MegaSpecs {
             MegaPhase(listOf(ECHO, BEAM, TIME_SLOW, METEORS), Spell.FIREBALL, ShotKind.SUNBEAM, 10.5f, enraged = true),
         ),
         mapOf(
-            TIME_SLOW to "שעון החול", PROPHECY to "החידה", BARRAGE to "חיצי שמש", SANDSTORM to "סופת המדבר",
-            BEAM to "עין השמש", ECHO to "הד הזמן", POISON to "עקרבי הזהב", SEAL to "חותם הפירמידה", METEORS to "גשם אבנים",
+            TIME_SLOW to tr(R.string.megaspecs_the_hourglass), PROPHECY to tr(R.string.megaspecs_the_riddle), BARRAGE to tr(R.string.megaspecs_sun_arrows), SANDSTORM to tr(R.string.megaspecs_desert_storm),
+            BEAM to tr(R.string.megaspecs_eye_of_the_sun), ECHO to tr(R.string.megaspecs_echo_of_time), POISON to tr(R.string.megaspecs_golden_scorpions), SEAL to tr(R.string.megaspecs_pyramid_seal), METEORS to tr(R.string.megaspecs_rain_of_stones),
         ),
-        listOf("החול זוכר הכול.", "חידה שנייה: מה עוקץ ואינו נראה?", "הזמן שלך נגמר!"),
+        listOf(tr(R.string.megaspecs_the_sand_remembers_everything), tr(R.string.megaspecs_second_riddle_what_stings_and_cannot), tr(R.string.megaspecs_your_time_is_up)),
         listOf(
-            "שלב 2: סופת המדבר מסתירה את הלחשים שלה",
-            "שלב 3: חידות ועקרבים – רפא את הרעל",
-            "שלב אחרון: הזמן עצמו מתמוטט!",
+            tr(R.string.megaspecs_phase_2_the_desert_storm_hides_her_s),
+            tr(R.string.megaspecs_phase_3_riddles_and_scorpions_heal_t),
+            tr(R.string.megaspecs_final_phase_time_itself_is_collapsin),
         ),
         minion = MechTarget.Kind.EGG, meteor = ShotKind.DEBRIS, power = 1.12f,
     )
@@ -117,15 +119,15 @@ object MegaSpecs {
             MegaPhase(listOf(BEAM, METEORS, MIRROR, BARRAGE), Spell.FIREBALL, ShotKind.CHAOS, 11f, enraged = true),
         ),
         mapOf(
-            MIRROR to "מראת הכאוס", BARRAGE to "מטח הכאוס", BEAM to "קרן הכאוס", METEORS to "גשם לבה", RITUAL to "פעימת הלב",
-            ARMOR to "שריון האל", SEAL to "חותם הכאוס", SUMMON to "שברי האל", DRAIN to "רעב הכאוס", SPLIT to "השתקפויות",
+            MIRROR to tr(R.string.megaspecs_chaos_mirror), BARRAGE to tr(R.string.megaspecs_chaos_barrage), BEAM to tr(R.string.megaspecs_chaos_beam), METEORS to tr(R.string.megaspecs_lava_rain), RITUAL to tr(R.string.megaspecs_heartbeat),
+            ARMOR to tr(R.string.megaspecs_god_s_armor), SEAL to tr(R.string.megaspecs_chaos_seal), SUMMON to tr(R.string.megaspecs_shards_of_the_god), DRAIN to tr(R.string.megaspecs_chaos_hunger), SPLIT to tr(R.string.megaspecs_reflections),
         ),
-        listOf("הלבה זורמת בעורקים שלי.", "שריון של אל נופל.", "שברי האל – קומו!", "הלב... פועם... לאט... ואז – בום!"),
+        listOf(tr(R.string.megaspecs_lava_flows_in_my_veins), tr(R.string.megaspecs_the_armor_of_a_god_is_falling), tr(R.string.megaspecs_shards_of_the_god_rise), tr(R.string.megaspecs_the_heart_beats_slowly_and_then_boom)),
         listOf(
-            "שלב 2: גשם לבה וטקס – שבור אותו!",
-            "שלב 3: שריון האל – רק קומבו חודר",
-            "שלב 4: שברי האל מרפאים את הלב – השמד אותם",
-            "שלב אחרון: הכאוס כולו משתחרר!",
+            tr(R.string.megaspecs_phase_2_lava_rain_and_a_ritual_break),
+            tr(R.string.megaspecs_phase_3_god_s_armor_only_a_piercing),
+            tr(R.string.megaspecs_phase_4_the_shards_of_the_god_heal_t),
+            tr(R.string.megaspecs_final_phase_all_of_chaos_breaks_loos),
         ),
         minion = MechTarget.Kind.JEWEL, meteor = ShotKind.LAVA, power = 1.25f,
     )
@@ -139,14 +141,14 @@ object MegaSpecs {
             MegaPhase(listOf(BARRAGE, POISON, BEAM, METEORS), Spell.FIREBALL, ShotKind.THORN, 10.5f, enraged = true),
         ),
         mapOf(
-            SUMMON to "פרחי המוות", POISON to "גשם רעל", BARRAGE to "מטח קוצים", SEAL to "שורשים לופתים",
-            BEAM to "אור מושחת", RITUAL to "שתיית האור", GALE to "סערת עלים", METEORS to "פירות נופלים",
+            SUMMON to tr(R.string.megaspecs_flowers_of_death), POISON to tr(R.string.megaspecs_poison_rain), BARRAGE to tr(R.string.megaspecs_thorn_barrage), SEAL to tr(R.string.megaspecs_grasping_roots),
+            BEAM to tr(R.string.megaspecs_corrupted_light), RITUAL to tr(R.string.megaspecs_light_drinking), GALE to tr(R.string.megaspecs_leaf_storm), METEORS to tr(R.string.megaspecs_falling_fruit),
         ),
-        listOf("השורשים שלי עמוקים מכל לחש.", "אני שותה את האור של היער!", "הסתיו האחרון!"),
+        listOf(tr(R.string.megaspecs_my_roots_run_deeper_than_any_spell), tr(R.string.megaspecs_i_drink_the_light_of_the_forest), tr(R.string.megaspecs_the_last_autumn)),
         listOf(
-            "שלב 2: שורשים לופתים לחשים – גוון",
-            "שלב 3: הוא שותה אור – שבור את הטקס ונפץ את הפרחים",
-            "שלב אחרון: היער המושחת זועם!",
+            tr(R.string.megaspecs_phase_2_grasping_roots_catch_spells),
+            tr(R.string.megaspecs_phase_3_it_drinks_light_break_the_ri),
+            tr(R.string.megaspecs_final_phase_the_corrupted_forest_is),
         ),
         minion = MechTarget.Kind.FLOWER, meteor = ShotKind.SEED, power = 1.12f,
     )
@@ -160,14 +162,14 @@ object MegaSpecs {
             MegaPhase(listOf(BEAM, SUBMERGE, BARRAGE, DRAIN), Spell.ICE, ShotKind.TIDE, 10.5f, enraged = true),
         ),
         mapOf(
-            BARRAGE to "מטח קשקשים", SUBMERGE to "צלילה", BEAM to "נשיפת המעמקים", SUMMON to "ביצי הנחש",
-            POISON to "ארס", DRAIN to "מערבולת", SANDSTORM to "ערפל המצולות",
+            BARRAGE to tr(R.string.megaspecs_scale_barrage), SUBMERGE to tr(R.string.megaspecs_dive), BEAM to tr(R.string.megaspecs_breath_of_the_deep), SUMMON to tr(R.string.megaspecs_serpent_eggs),
+            POISON to tr(R.string.megaspecs_venom), DRAIN to tr(R.string.spell_vortex), SANDSTORM to tr(R.string.megaspecs_abyss_mist),
         ),
-        listOf("הביצים שלי... בוקעות.", "הערפל עולה מהמעמקים.", "הים כולו קם עליך!"),
+        listOf(tr(R.string.megaspecs_my_eggs_are_hatching), tr(R.string.megaspecs_the_mist_rises_from_the_deep), tr(R.string.megaspecs_the_whole_sea_rises_against_you)),
         listOf(
-            "שלב 2: ביצי הנחש בוקעות – השמד אותן!",
-            "שלב 3: ערפל מסתיר את התקפותיו",
-            "שלב אחרון: הנחש זועם!",
+            tr(R.string.megaspecs_phase_2_the_serpent_s_eggs_hatch_des),
+            tr(R.string.megaspecs_phase_3_mist_hides_its_attacks),
+            tr(R.string.megaspecs_final_phase_the_serpent_is_furious),
         ),
         minion = MechTarget.Kind.EGG, meteor = ShotKind.TIDE, power = 1.21f,
     )
@@ -181,14 +183,14 @@ object MegaSpecs {
             MegaPhase(listOf(BEAM, ARMOR, BARRAGE, METEORS), Spell.LIGHTNING, ShotKind.GEAR, 10.5f, enraged = true),
         ),
         mapOf(
-            SUMMON to "צריחי הגנה", BARRAGE to "מטח גלגלי שיניים", BEAM to "קרן השמיים", PROPHECY to "רונת הפקודה",
-            ARMOR to "שריון מתכת", METEORS to "גשם שברים", SEAL to "נעילת לחש", ECHO to "מנגנון חוזר",
+            SUMMON to tr(R.string.megaspecs_defense_turrets), BARRAGE to tr(R.string.megaspecs_gear_barrage), BEAM to tr(R.string.megaspecs_sky_beam), PROPHECY to tr(R.string.megaspecs_command_rune),
+            ARMOR to tr(R.string.megaspecs_metal_armor), METEORS to tr(R.string.megaspecs_rain_of_shards), SEAL to tr(R.string.megaspecs_spell_lock), ECHO to tr(R.string.megaspecs_repeating_mechanism),
         ),
-        listOf("טוען רונות פקודה.", "מנגנון מספר שלוש: הפעלה.", "שגיאה. שגיאה. השמדה מלאה!"),
+        listOf(tr(R.string.megaspecs_loading_command_runes), tr(R.string.megaspecs_mechanism_number_three_activate), tr(R.string.megaspecs_error_error_total_destruction)),
         listOf(
-            "שלב 2: רונות – הטל את הלחש שהרונה מבקשת",
-            "שלב 3: הצריחים חוזרים, והלחשים שלך ננעלים",
-            "שלב אחרון: המכונה יוצאת משליטה!",
+            tr(R.string.megaspecs_phase_2_runes_cast_the_spell_the_run),
+            tr(R.string.megaspecs_phase_3_the_turrets_return_and_your),
+            tr(R.string.megaspecs_final_phase_the_machine_goes_out_of),
         ),
         minion = MechTarget.Kind.TURRET, meteor = ShotKind.DEBRIS, power = 1.22f,
     )
@@ -203,17 +205,17 @@ object MegaSpecs {
             MegaPhase(listOf(BEAM, ARMOR, BARRAGE, METEORS, MIRROR), Spell.FIREBALL, ShotKind.VOID, 11.5f, enraged = true),
         ),
         mapOf(
-            DARKNESS to "שקיעת העולם", SPLIT to "צללי הסוף", BARRAGE to "מטח כוכבים כבים", SEAL to "חותם הסוף",
-            TIME_SLOW to "הרגע האחרון", BEAM to "קרן הדמדומים", MIRROR to "מראת הסוף", SUMMON to "גחלי כוכבים",
-            DRAIN to "השאיבה הגדולה", GALE to "רוח הריק", PROPHECY to "הנבואה האחרונה", ECHO to "הד הנצח",
-            ARMOR to "שריון הדמדומים", METEORS to "כוכבים נופלים",
+            DARKNESS to tr(R.string.megaspecs_world_sunset), SPLIT to tr(R.string.megaspecs_shadows_of_the_end), BARRAGE to tr(R.string.megaspecs_dying_star_barrage), SEAL to tr(R.string.megaspecs_seal_of_the_end),
+            TIME_SLOW to tr(R.string.megaspecs_the_last_moment), BEAM to tr(R.string.megaspecs_twilight_beam), MIRROR to tr(R.string.megaspecs_mirror_of_the_end), SUMMON to tr(R.string.megaspecs_star_embers),
+            DRAIN to tr(R.string.megaspecs_the_great_drain), GALE to tr(R.string.megaspecs_void_spirit), PROPHECY to tr(R.string.megaspecs_the_last_prophecy), ECHO to tr(R.string.megaspecs_echo_of_eternity),
+            ARMOR to tr(R.string.megaspecs_twilight_armor), METEORS to tr(R.string.megaspecs_falling_stars),
         ),
-        listOf("הזמן שלך – עכשיו שלי.", "כל אור שהיה... אני גונב אותו.", "שמע את הנבואה האחרונה.", "אין אחרי. יש רק עכשיו!"),
+        listOf(tr(R.string.megaspecs_your_time_is_mine_now), tr(R.string.megaspecs_every_light_that_ever_was_i_steal_it), tr(R.string.megaspecs_hear_the_last_prophecy), tr(R.string.megaspecs_there_is_no_after_there_is_only_now)),
         listOf(
-            "שלב 2: הזמן והלחשים שלך ננעלים",
-            "שלב 3: מראות וגחלים – אל תטיל כשהיא זוהרת",
-            "שלב 4: רוח הריק והנבואה האחרונה",
-            "שלב אחרון: הדמדומים זועמים – תקוף בלי הפסקה!",
+            tr(R.string.megaspecs_phase_2_time_and_your_spells_get_loc),
+            tr(R.string.megaspecs_phase_3_mirrors_and_embers_don_t_cas),
+            tr(R.string.megaspecs_phase_4_the_void_spirit_and_the_last),
+            tr(R.string.megaspecs_final_phase_the_twilight_is_furious),
         ),
         minion = MechTarget.Kind.WISP, meteor = ShotKind.STAR, power = 1.25f,
     )

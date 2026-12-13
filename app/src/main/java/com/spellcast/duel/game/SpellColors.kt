@@ -1,19 +1,22 @@
 package com.spellcast.duel.game
 
+
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 /** Special looks for a spell, unlocked by playing. */
 enum class ColorEffect(val id: Int, val hebrewName: String, val emoji: String) {
-    NONE(0, "רגיל", "🎨"),
-    RAINBOW(1, "קשת", "🌈"),
-    SHADOW(2, "צל", "🌑"),
-    GOLDEN(3, "זהב", "✨"),
+    NONE(0, tr(R.string.combo_regular), "🎨"),
+    RAINBOW(1, tr(R.string.spell_arc), "🌈"),
+    SHADOW(2, tr(R.string.spell_shadow), "🌑"),
+    GOLDEN(3, tr(R.string.spellcolors_gold), "✨"),
     ;
 
     /** What unlocks the effect, in Hebrew. */
     val condition: String get() = when (this) {
-        NONE -> "פתוח"
-        RAINBOW -> "7 ימים ברצף באתגר היומי"
-        SHADOW -> "נצח את ${Boss.SHADOW_LORD.hebrewName}"
-        GOLDEN -> "נצח את ${Boss.THE_VOID.hebrewName}"
+        NONE -> tr(R.string.spellcolors_open)
+        RAINBOW -> tr(R.string.spellcolors_7_days_in_a_row_in_the_daily_challen)
+        SHADOW -> tr(R.string.gear_beat_x, Boss.SHADOW_LORD.hebrewName)
+        GOLDEN -> tr(R.string.gear_beat_x, Boss.THE_VOID.hebrewName)
     }
 
     companion object {
@@ -112,18 +115,18 @@ object SpellColors {
 
     /** Ready-made colors for the picker. */
     val PRESETS: List<Pair<String, Int>> = listOf(
-        "אדום" to 0xFFFF3B30.toInt(),
-        "כתום" to 0xFFFF8A1E.toInt(),
-        "צהוב" to 0xFFFFE040.toInt(),
-        "ירוק ליים" to 0xFF9BFF3A.toInt(),
-        "ירוק" to 0xFF2EE070.toInt(),
-        "טורקיז" to 0xFF22E0C8.toInt(),
-        "תכלת" to 0xFF5CD8FF.toInt(),
-        "כחול" to 0xFF3A6BFF.toInt(),
-        "סגול" to 0xFF9A5CFF.toInt(),
-        "ורוד" to 0xFFFF6AD8.toInt(),
-        "מג'נטה" to 0xFFFF2E8A.toInt(),
-        "לבן" to 0xFFF4F4FF.toInt(),
+        tr(R.string.spellcolors_red) to 0xFFFF3B30.toInt(),
+        tr(R.string.spellcolors_orange) to 0xFFFF8A1E.toInt(),
+        tr(R.string.spellcolors_yellow) to 0xFFFFE040.toInt(),
+        tr(R.string.spellcolors_lime) to 0xFF9BFF3A.toInt(),
+        tr(R.string.spellcolors_green) to 0xFF2EE070.toInt(),
+        tr(R.string.spellcolors_turquoise) to 0xFF22E0C8.toInt(),
+        tr(R.string.spellcolors_sky_blue) to 0xFF5CD8FF.toInt(),
+        tr(R.string.spellcolors_blue) to 0xFF3A6BFF.toInt(),
+        tr(R.string.spellcolors_purple) to 0xFF9A5CFF.toInt(),
+        tr(R.string.spellcolors_pink) to 0xFFFF6AD8.toInt(),
+        tr(R.string.spellcolors_magenta) to 0xFFFF2E8A.toInt(),
+        tr(R.string.spellcolors_white) to 0xFFF4F4FF.toInt(),
     )
 
     fun glowOf(c: Int): Int = lerp(c, 0xFFFFFFFF.toInt(), 0.45f)

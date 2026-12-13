@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import kotlin.random.Random
 
 // ----------------------------------------------------------------------
@@ -78,22 +80,22 @@ data class DailyChallenge(val day: Long, val kind: ChallengeKind, val goal: Int,
 
     /** The challenge in Hebrew. */
     val text: String get() = when (kind) {
-        ChallengeKind.ONLY_LIGHTNING -> "נצח את המחשב כשאתה תוקף רק בברקים"
-        ChallengeKind.ONLY_FIRE -> "נצח את המחשב כשאתה תוקף רק בכדורי אש"
-        ChallengeKind.ONLY_ICE -> "נצח את המחשב כשאתה תוקף רק בחודי קרח"
-        ChallengeKind.NO_HEAL_HARD -> "נצח את המחשב ברמה קשה – בלי להטיל ריפוי"
-        ChallengeKind.SURVIVE_WAVES -> "שרוד ${n(goal)} גלים בהישרדות"
-        ChallengeKind.COMBOS_IN_DUEL -> "בצע ${n(goal)} קומבו עם שם בקרב אחד"
-        ChallengeKind.WIN_HIGH_HP -> "נצח קרב כשנשארו לך יותר מ־${n(50)}% חיים"
-        ChallengeKind.ACCURACY -> "הטל ${n(goal)} לחשים בקרב אחד בדיוק של מעל ${n(90)}%"
-        ChallengeKind.BLOCKS -> "חסום ${n(goal)} לחשים עם המגן"
-        ChallengeKind.AI_WINS -> "נצח את המחשב ${n(goal)} פעמים"
-        ChallengeKind.BOSS_WIN -> "נצח בוס במסע הקוסם"
-        ChallengeKind.METEOR_HITS -> "פגע ביריב עם מטאור ${n(goal)} פעמים"
-        ChallengeKind.DUAL_CASTS -> "בצע ${n(goal)} כישופים כפולים (בשתי ידיים או שתי אצבעות)"
-        ChallengeKind.SURVIVAL_KILLS -> "הבס ${n(goal)} אויבים בהישרדות"
-        ChallengeKind.FAST_WIN -> "נצח את המחשב תוך ${n(FAST_SECONDS)} שניות"
-        ChallengeKind.SURVIVAL_SCORE -> "השג ${n(goal)} נקודות בריצת הישרדות אחת"
+        ChallengeKind.ONLY_LIGHTNING -> tr(R.string.daily_beat_the_computer_attacking_only_wit)
+        ChallengeKind.ONLY_FIRE -> tr(R.string.daily_beat_the_computer_attacking_only_wit_2)
+        ChallengeKind.ONLY_ICE -> tr(R.string.daily_beat_the_computer_attacking_only_wit_3)
+        ChallengeKind.NO_HEAL_HARD -> tr(R.string.daily_beat_the_computer_on_hard_without_ca)
+        ChallengeKind.SURVIVE_WAVES -> tr(R.string.daily_survive_x_waves_in_survival, n(goal))
+        ChallengeKind.COMBOS_IN_DUEL -> tr(R.string.daily_perform_x_named_combos_in_one_fight, n(goal))
+        ChallengeKind.WIN_HIGH_HP -> tr(R.string.daily_win_a_fight_with_more_than_x_hp_left, n(50))
+        ChallengeKind.ACCURACY -> tr(R.string.daily_cast_x_spells_in_one_fight_with_over, n(goal), n(90))
+        ChallengeKind.BLOCKS -> tr(R.string.daily_block_x_spells_with_the_shield, n(goal))
+        ChallengeKind.AI_WINS -> tr(R.string.daily_beat_the_computer_x_times, n(goal))
+        ChallengeKind.BOSS_WIN -> tr(R.string.daily_beat_a_boss_in_the_wizard_s_journey)
+        ChallengeKind.METEOR_HITS -> tr(R.string.daily_hit_the_opponent_with_a_meteor_x_tim, n(goal))
+        ChallengeKind.DUAL_CASTS -> tr(R.string.daily_perform_x_dual_casts_with_two_hands, n(goal))
+        ChallengeKind.SURVIVAL_KILLS -> tr(R.string.daily_defeat_x_enemies_in_survival, n(goal))
+        ChallengeKind.FAST_WIN -> tr(R.string.daily_beat_the_computer_within_x_seconds, n(FAST_SECONDS))
+        ChallengeKind.SURVIVAL_SCORE -> tr(R.string.daily_get_x_points_in_one_survival_run, n(goal))
     }
 
     /** Progress this [r] makes: added up for cumulative challenges, the best match otherwise. */

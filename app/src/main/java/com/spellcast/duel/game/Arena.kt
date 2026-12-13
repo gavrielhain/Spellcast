@@ -1,10 +1,13 @@
 package com.spellcast.duel.game
 
+
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 /** How much background detail to draw (never affects the spells themselves). */
 enum class GraphicsQuality(val hebrew: String) {
-    LOW("נמוכה"),
-    MEDIUM("בינונית"),
-    HIGH("גבוהה");
+    LOW(tr(R.string.arena_low)),
+    MEDIUM(tr(R.string.arena_medium)),
+    HIGH(tr(R.string.arena_high));
 
     companion object {
         fun byId(id: Int) = entries.getOrElse(id) { HIGH }
@@ -27,23 +30,23 @@ enum class Arena(
     val tintAdd: Int,
 ) {
     TOWER(
-        "מגדל הקוסמים", "שמי לילה זרועי כוכבים, נרות מרחפים ואור הירח", 1, "🌙",
+        tr(R.string.arena_wizards_tower), tr(R.string.arena_a_starry_night_sky_floating_candles), 1, "🌙",
         0xFF9AB4FF.toInt(), 0xFFE4E8FF.toInt(), 0x00060414,
     ),
     CAVE(
-        "מערת הקריסטלים", "קריסטלים זוהרים שפועמים כשלחש פוגע, טיפות מים והד", 3, "💎",
+        tr(R.string.arena_crystal_cave), tr(R.string.arena_glowing_crystals_that_pulse_when_a_s), 3, "💎",
         0xFF5CF0FF.toInt(), 0xFFC4F0FF.toInt(), 0x00001018,
     ),
     LIBRARY(
-        "הספרייה העתיקה", "מדפים עצומים, ספרים ודפים מעופפים ואבק בקרני האור", 6, "📚",
+        tr(R.string.arena_ancient_library), tr(R.string.arena_huge_shelves_flying_books_and_pages), 6, "📚",
         0xFFFFC870.toInt(), 0xFFFFE6C0.toInt(), 0x00140800,
     ),
     VOLCANO(
-        "לב הר הגעש", "לבה זוהרת, גצים עולים, אוויר רועד מחום ורעידות אדמה", 10, "🌋",
+        tr(R.string.combo_heart_of_the_volcano), tr(R.string.arena_glowing_lava_rising_sparks_air_shimm), 10, "🌋",
         0xFFFF6A2A.toInt(), 0xFFFFD0A8.toInt(), 0x00200400,
     ),
     SKY(
-        "מקדש השמיים", "מעל העננים: עננים נודדים, קרני שמש ומשבי רוח", 15, "☁",
+        tr(R.string.arena_sky_temple), tr(R.string.arena_above_the_clouds_drifting_clouds_sun), 15, "☁",
         0xFFFFE8A0.toInt(), 0xFFFFFAEC.toInt(), 0x00100E08,
     );
 

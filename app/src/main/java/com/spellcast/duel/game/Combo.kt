@@ -1,5 +1,8 @@
 package com.spellcast.duel.game
 
+
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 /**
  * Named combos. Every pair of two different spells cast within [Spell.COMBO_WINDOW] is a combo:
  * 26 spells make 325 pairs. Of those, the classic 21 and 27 more are *signature* combos with
@@ -119,7 +122,7 @@ class Combo private constructor(
     val recipe: Recipe,
 ) {
     enum class Tier(val extraMana: Float, val hebrew: String) {
-        REGULAR(10f, "רגיל"), STRONG(20f, "חזק"), TRIPLE(35f, "אגדי")
+        REGULAR(10f, tr(R.string.combo_regular)), STRONG(20f, tr(R.string.combo_strong)), TRIPLE(35f, tr(R.string.combo_legendary))
     }
 
     /**
@@ -130,18 +133,18 @@ class Combo private constructor(
         SIGNATURE(emptyList()),
         /** Blink + an attack: the attack strikes from an unexpected side. */
         AMBUSH(emptyList()),
-        FUSION(listOf("מיזוג", "התכת", "איחוד", "שזירת", "כור", "לב", "ליבת", "נשמת")),
-        STRIKE(listOf("מכת", "אחיזת", "הלם", "חבטת", "צבת", "מלקחי", "לפיתת", "סערת")),
-        COUNTER(listOf("נקמת", "הדף", "עוקץ", "תגובת", "קוץ", "חוד", "מגן־חרב", "ניצוץ")),
-        LEECH(listOf("יניקת", "נשיכת", "צמא", "גניבת", "רעב", "מציצת", "נשימת", "טעם")),
-        CHARGED(listOf("טעינת", "פרץ", "זינוק", "דחף", "ניצוץ", "מנוע", "דופק", "הבזק")),
-        SHELTER(listOf("מחסה", "מקלט", "מעון", "חממת", "קן", "נווה", "חיק", "סוכת")),
-        BULWARK(listOf("חומת", "סוללת", "שריון", "מגדל", "כיפת", "מעטה", "חגורת", "גדר")),
-        TRAP(listOf("מלכודת", "פח", "רשת", "קורי", "מכמורת", "ביצת", "כלא", "מעגל")),
-        BINDING(listOf("כבלי", "שלשלאות", "אזיקי", "חבלי", "קשר", "כישוף", "אחיזת", "שבי")),
-        PURIFY(listOf("טיהור", "זיכוך", "רחצת", "ניקוי", "ברכת", "מרפא", "טבילת", "צלילות")),
-        SPRING(listOf("מעיין", "נביעת", "באר", "טל", "מקור", "פלג", "גשם", "אגם")),
-        SURGE(listOf("זרם", "שפע", "גל", "אוצר", "נהר", "מקור", "שטף", "גאות")),
+        FUSION(listOf(tr(R.string.combo_fusion), tr(R.string.combo_smelting), tr(R.string.combo_union), tr(R.string.combo_weave), tr(R.string.combo_crucible), tr(R.string.spell_heart), tr(R.string.combo_core), tr(R.string.combo_soul))),
+        STRIKE(listOf(tr(R.string.combo_strike), tr(R.string.combo_grip), tr(R.string.combo_shock), tr(R.string.combo_blow), tr(R.string.combo_pincer), tr(R.string.combo_claws), tr(R.string.combo_clutch), tr(R.string.combo_tempest))),
+        COUNTER(listOf(tr(R.string.combo_revenge), tr(R.string.combo_repel), tr(R.string.combo_sting), tr(R.string.combo_riposte), tr(R.string.combo_thorn), tr(R.string.combo_spike), tr(R.string.combo_sword_shield), tr(R.string.combo_spark))),
+        LEECH(listOf(tr(R.string.combo_drain), tr(R.string.combo_bite), tr(R.string.combo_thirst), tr(R.string.combo_theft), tr(R.string.combo_hunger), tr(R.string.combo_siphon), tr(R.string.combo_breath), tr(R.string.combo_taste))),
+        CHARGED(listOf(tr(R.string.combo_charge), tr(R.string.combo_burst), tr(R.string.combo_leap), tr(R.string.combo_thrust), tr(R.string.combo_spark), tr(R.string.combo_engine), tr(R.string.combo_pulse), tr(R.string.combo_flash))),
+        SHELTER(listOf(tr(R.string.combo_shelter), tr(R.string.combo_refuge), tr(R.string.combo_haven), tr(R.string.combo_nursery), tr(R.string.combo_nest), tr(R.string.combo_oasis), tr(R.string.combo_embrace), tr(R.string.combo_canopy))),
+        BULWARK(listOf(tr(R.string.combo_wall), tr(R.string.combo_rampart), tr(R.string.combo_armor), tr(R.string.combo_tower), tr(R.string.combo_dome), tr(R.string.combo_mantle), tr(R.string.combo_belt), tr(R.string.combo_fence))),
+        TRAP(listOf(tr(R.string.combo_trap), tr(R.string.combo_snare), tr(R.string.combo_net), tr(R.string.combo_web), tr(R.string.combo_dragnet), tr(R.string.combo_swamp), tr(R.string.combo_prison), tr(R.string.combo_circle))),
+        BINDING(listOf(tr(R.string.combo_chains), tr(R.string.combo_shackles), tr(R.string.combo_manacles), tr(R.string.combo_ropes), tr(R.string.combo_knot), tr(R.string.combo_spell), tr(R.string.combo_grip), tr(R.string.combo_captivity))),
+        PURIFY(listOf(tr(R.string.combo_purification), tr(R.string.combo_refining), tr(R.string.combo_bath), tr(R.string.combo_cleansing), tr(R.string.combo_blessing), tr(R.string.combo_remedy), tr(R.string.combo_immersion), tr(R.string.combo_clarity))),
+        SPRING(listOf(tr(R.string.combo_spring), tr(R.string.combo_fountain), tr(R.string.combo_well), tr(R.string.combo_dew), tr(R.string.combo_source), tr(R.string.combo_stream), tr(R.string.combo_rain), tr(R.string.combo_lake))),
+        SURGE(listOf(tr(R.string.combo_current), tr(R.string.combo_plenty), tr(R.string.survivalscreens_wave), tr(R.string.combo_treasure), tr(R.string.combo_river), tr(R.string.combo_source), tr(R.string.combo_flood), tr(R.string.combo_tide))),
     }
 
     /** Position in [entries]; the network code and cooldown slot. */
@@ -372,224 +375,224 @@ class Combo private constructor(
 
         // ---- the classic combos ----
         val STEAM = sig(
-            "STEAM", "ענן קיטור", listOf(Spell.FIREBALL, Spell.ICE), 0xFFCFE3EE.toInt(), 0xFFFFFFFF.toInt(),
-            "ענן קיטור סמיך מכסה את המסך של היריב ל־3 שניות ומסתיר ממנו את הלחשים שלך.", Tier.REGULAR,
+            "STEAM", tr(R.string.combo_steam_cloud), listOf(Spell.FIREBALL, Spell.ICE), 0xFFCFE3EE.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_a_thick_steam_cloud_covers_the_oppon), Tier.REGULAR,
         )
         val SHATTER = sig(
-            "SHATTER", "ניפוץ", listOf(Spell.LIGHTNING, Spell.ICE), 0xFF6FE4FF.toInt(), 0xFFE6FCFF.toInt(),
-            "אם היריב מואט מקרח – הלחש מהשילוב עושה כמעט נזק כפול ומנפץ אותו כמו זכוכית.", Tier.REGULAR,
+            "SHATTER", tr(R.string.combo_shatter), listOf(Spell.LIGHTNING, Spell.ICE), 0xFF6FE4FF.toInt(), 0xFFE6FCFF.toInt(),
+            tr(R.string.combo_if_the_opponent_is_slowed_by_ice_the), Tier.REGULAR,
         )
         val FIRESTORM = sig(
-            "FIRESTORM", "סופת אש", listOf(Spell.FIREBALL, Spell.LIGHTNING), 0xFFFF5A1F.toInt(), 0xFFFFD060.toInt(),
-            "גשם של אש יורד על היריב ל־3 שניות: 9 נזק בסך הכול (חצי מזה דרך מגן).", Tier.REGULAR,
+            "FIRESTORM", tr(R.string.combo_firestorm), listOf(Spell.FIREBALL, Spell.LIGHTNING), 0xFFFF5A1F.toInt(), 0xFFFFD060.toInt(),
+            tr(R.string.combo_a_rain_of_fire_falls_on_the_opponent), Tier.REGULAR,
         )
         val MIRROR = sig(
-            "MIRROR", "קיר מראה", listOf(Spell.SHIELD, Spell.VORTEX), 0xFFC8B4FF.toInt(), 0xFFF4EEFF.toInt(),
-            "קיר מראה מחזיר את 2 הלחשים הבאים שמגיעים אליך (במשך עד 6 שניות).", Tier.REGULAR,
+            "MIRROR", tr(R.string.combo_mirror_wall), listOf(Spell.SHIELD, Spell.VORTEX), 0xFFC8B4FF.toInt(), 0xFFF4EEFF.toInt(),
+            tr(R.string.combo_a_mirror_wall_reflects_the_next_2_sp), Tier.REGULAR,
         )
         val SANCTUARY = sig(
-            "SANCTUARY", "מקדש", listOf(Spell.HEAL, Spell.SHIELD), 0xFFFFD96A.toInt(), 0xFFFFF6D0.toInt(),
-            "מגן ארוך ועוד ריפוי מתמשך של 2 חיים בכל שנייה.", Tier.REGULAR,
+            "SANCTUARY", tr(R.string.combo_sanctuary), listOf(Spell.HEAL, Spell.SHIELD), 0xFFFFD96A.toInt(), 0xFFFFF6D0.toInt(),
+            tr(R.string.combo_a_long_shield_plus_steady_healing_of), Tier.REGULAR,
         )
         val FLAME_SHIELD = sig(
-            "FLAME_SHIELD", "מגן להבות", listOf(Spell.FIREBALL, Spell.SHIELD), 0xFFFF7A1A.toInt(), 0xFFFFC040.toInt(),
-            "מגן בוער ל־3 שניות. מי שהלחש שלו פוגע במגן – נשרף לאט.", Tier.REGULAR,
+            "FLAME_SHIELD", tr(R.string.combo_flame_shield), listOf(Spell.FIREBALL, Spell.SHIELD), 0xFFFF7A1A.toInt(), 0xFFFFC040.toInt(),
+            tr(R.string.combo_a_burning_shield_for_3_seconds_whoev), Tier.REGULAR,
         )
         val FIRE_TORNADO = sig(
-            "FIRE_TORNADO", "טורנדו אש", listOf(Spell.FIREBALL, Spell.VORTEX), 0xFFFF6A20.toInt(), 0xFFFFE070.toInt(),
-            "טורנדו אש מסתובב נע לאט אל היריב, שורף אותו, ומשמיד בדרך לחשים חלשים שנשלחו אליך.", Tier.REGULAR,
+            "FIRE_TORNADO", tr(R.string.combo_fire_tornado), listOf(Spell.FIREBALL, Spell.VORTEX), 0xFFFF6A20.toInt(), 0xFFFFE070.toInt(),
+            tr(R.string.combo_a_spinning_fire_tornado_slowly_moves), Tier.REGULAR,
         )
         val PHOENIX = sig(
-            "PHOENIX", "עוף החול", listOf(Spell.FIREBALL, Spell.HEAL), 0xFFFF8A2A.toInt(), 0xFFFFF0A0.toInt(),
-            "ציפור אש עפה אל היריב. כשהיא פוגעת – היא מרפאת אותך בשליש מהנזק.", Tier.REGULAR,
+            "PHOENIX", tr(R.string.combo_phoenix), listOf(Spell.FIREBALL, Spell.HEAL), 0xFFFF8A2A.toInt(), 0xFFFFF0A0.toInt(),
+            tr(R.string.combo_a_firebird_flies_at_the_opponent_whe), Tier.REGULAR,
         )
         val STATIC_BARRIER = sig(
-            "STATIC_BARRIER", "מחסום חשמלי", listOf(Spell.LIGHTNING, Spell.SHIELD), 0xFF8FD8FF.toInt(), 0xFFFFFFFF.toInt(),
-            "מגן מתפצפץ ל־3 שניות. מי שפוגע בו – מהומם לשנייה ולא יכול להטיל.", Tier.REGULAR,
+            "STATIC_BARRIER", tr(R.string.combo_static_barrier), listOf(Spell.LIGHTNING, Spell.SHIELD), 0xFF8FD8FF.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_a_crackling_shield_for_3_seconds_who), Tier.REGULAR,
         )
         val STORM_EYE = sig(
-            "STORM_EYE", "עין הסערה", listOf(Spell.LIGHTNING, Spell.VORTEX), 0xFF9C8CFF.toInt(), 0xFFE6E0FF.toInt(),
-            "ברק שרשרת קופץ ופוגע ביריב פעמיים (נזק מופחת בכל פגיעה).", Tier.REGULAR,
+            "STORM_EYE", tr(R.string.combo_eye_of_the_storm), listOf(Spell.LIGHTNING, Spell.VORTEX), 0xFF9C8CFF.toInt(), 0xFFE6E0FF.toInt(),
+            tr(R.string.combo_chain_lightning_jumps_and_hits_the_o), Tier.REGULAR,
         )
         val ADRENALINE = sig(
-            "ADRENALINE", "אדרנלין", listOf(Spell.LIGHTNING, Spell.HEAL), 0xFFFFE04A.toInt(), 0xFFFFFFC0.toInt(),
-            "ל־4 שניות זמני הטעינה של כל הלחשים שלך קצרים ב־40%.", Tier.REGULAR,
+            "ADRENALINE", tr(R.string.combo_adrenaline), listOf(Spell.LIGHTNING, Spell.HEAL), 0xFFFFE04A.toInt(), 0xFFFFFFC0.toInt(),
+            tr(R.string.combo_for_4_seconds_the_cooldowns_of_all_y), Tier.REGULAR,
         )
         val FROST_ARMOR = sig(
-            "FROST_ARMOR", "שריון כפור", listOf(Spell.SHIELD, Spell.ICE), 0xFFA8F0FF.toInt(), 0xFFFFFFFF.toInt(),
-            "מגן קריסטל ל־3 שניות. מי שפוגע בו – המאנה שלו מואטת ל־5 שניות.", Tier.REGULAR,
+            "FROST_ARMOR", tr(R.string.combo_frost_armor), listOf(Spell.SHIELD, Spell.ICE), 0xFFA8F0FF.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_a_crystal_shield_for_3_seconds_whoev), Tier.REGULAR,
         )
         val BLIZZARD = sig(
-            "BLIZZARD", "סופת שלגים", listOf(Spell.ICE, Spell.VORTEX), 0xFFDFF6FF.toInt(), 0xFFFFFFFF.toInt(),
-            "סופת שלג מאטה לחצי מהירות את כל הלחשים של היריב שבאוויר, ל־3 שניות.", Tier.REGULAR,
+            "BLIZZARD", tr(R.string.combo_blizzard), listOf(Spell.ICE, Spell.VORTEX), 0xFFDFF6FF.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_a_snowstorm_slows_all_the_opponent_s), Tier.REGULAR,
         )
         val FROZEN_HEART = sig(
-            "FROZEN_HEART", "לב קפוא", listOf(Spell.ICE, Spell.HEAL), 0xFF7FD8FF.toInt(), 0xFFE0FFFF.toInt(),
-            "ריפוי בינוני שגם מנקה ממך כל השפעה רעה: שריפה, האטה, הימום, קיפאון ורעל.", Tier.REGULAR,
+            "FROZEN_HEART", tr(R.string.combo_frozen_heart), listOf(Spell.ICE, Spell.HEAL), 0xFF7FD8FF.toInt(), 0xFFE0FFFF.toInt(),
+            tr(R.string.combo_medium_healing_that_also_clears_ever), Tier.REGULAR,
         )
         val METEOR_SHOWER = sig(
-            "METEOR_SHOWER", "גשם מטאורים", listOf(Spell.FIREBALL, Spell.METEOR), 0xFFFF4A10.toInt(), 0xFFFFC060.toInt(),
-            "במקום מטאור אחד – 5 מטאורים קטנים במשך 3 שניות. מגן עוצר רק אחד מהם.", Tier.STRONG,
+            "METEOR_SHOWER", tr(R.string.combo_meteor_shower), listOf(Spell.FIREBALL, Spell.METEOR), 0xFFFF4A10.toInt(), 0xFFFFC060.toInt(),
+            tr(R.string.combo_instead_of_one_meteor_5_small_meteor), Tier.STRONG,
         )
         val THUNDER_STAR = sig(
-            "THUNDER_STAR", "כוכב רעם", listOf(Spell.LIGHTNING, Spell.METEOR), 0xFFB8E0FF.toInt(), 0xFFFFFFFF.toInt(),
-            "המטאור עטוף בברקים ומהמם את היריב לשנייה וחצי כשהוא נוחת.", Tier.STRONG,
+            "THUNDER_STAR", tr(R.string.combo_thunder_star), listOf(Spell.LIGHTNING, Spell.METEOR), 0xFFB8E0FF.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_the_meteor_is_wrapped_in_lightning_a), Tier.STRONG,
         )
         val FORTRESS = sig(
-            "FORTRESS", "מבצר", listOf(Spell.SHIELD, Spell.METEOR), 0xFFD8C49A.toInt(), 0xFFFFF2C8.toInt(),
-            "כיפת אבן ענקית: 2 שניות שבהן שום דבר לא פוגע בך. אי אפשר פעמיים ברצף.", Tier.STRONG,
+            "FORTRESS", tr(R.string.combo_fortress), listOf(Spell.SHIELD, Spell.METEOR), 0xFFD8C49A.toInt(), 0xFFFFF2C8.toInt(),
+            tr(R.string.combo_a_huge_stone_dome_2_seconds_in_which), Tier.STRONG,
         )
         val COMET = sig(
-            "COMET", "שביט", listOf(Spell.ICE, Spell.METEOR), 0xFF9FF4FF.toInt(), 0xFFFFFFFF.toInt(),
-            "שביט קרח שמקפיא את היריב בתוך גוש קרח לשנייה וחצי.", Tier.STRONG,
+            "COMET", tr(R.string.combo_comet), listOf(Spell.ICE, Spell.METEOR), 0xFF9FF4FF.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_an_ice_comet_that_freezes_the_oppone), Tier.STRONG,
         )
         val LIFE_DRAIN = sig(
-            "LIFE_DRAIN", "שאיבת חיים", listOf(Spell.VORTEX, Spell.HEAL), 0xFF5CFF7A.toInt(), 0xFFC8FFD0.toInt(),
-            "קרן ירוקה גונבת חיים מהיריב במשך 3 שניות. מגן של היריב קוטע אותה.", Tier.STRONG,
+            "LIFE_DRAIN", tr(R.string.combo_life_drain), listOf(Spell.VORTEX, Spell.HEAL), 0xFF5CFF7A.toInt(), 0xFFC8FFD0.toInt(),
+            tr(R.string.combo_a_green_beam_steals_life_from_the_op), Tier.STRONG,
         )
         val BLACK_HOLE = sig(
-            "BLACK_HOLE", "חור שחור", listOf(Spell.VORTEX, Spell.METEOR), 0xFF8A5CFF.toInt(), 0xFFE2C6FF.toInt(),
-            "חור שחור בולע את כל הלחשים של היריב שבאוויר ואז מתפוצץ עליו.", Tier.STRONG,
+            "BLACK_HOLE", tr(R.string.combo_black_hole), listOf(Spell.VORTEX, Spell.METEOR), 0xFF8A5CFF.toInt(), 0xFFE2C6FF.toInt(),
+            tr(R.string.combo_a_black_hole_swallows_all_the_oppone), Tier.STRONG,
         )
         val STARFALL = sig(
-            "STARFALL", "ברכת הכוכבים", listOf(Spell.HEAL, Spell.METEOR), 0xFFFFE89A.toInt(), 0xFFFFFFFF.toInt(),
-            "כוכבים נופלים עליך (ריפוי גדול) ועל היריב (נזק בינוני) באותו רגע.", Tier.STRONG,
+            "STARFALL", tr(R.string.combo_starfall), listOf(Spell.HEAL, Spell.METEOR), 0xFFFFE89A.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_stars_fall_on_you_big_heal_and_on_th), Tier.STRONG,
         )
         val ELEMENTAL_STORM = sig(
-            "ELEMENTAL_STORM", "סערת היסודות", listOf(Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING), 0xFFFF6AD5.toInt(), 0xFFFFFFFF.toInt(),
-            "נזק כבד שעובר דרך מגנים, ועוד שריפה והאטה.", Tier.TRIPLE,
+            "ELEMENTAL_STORM", tr(R.string.combo_elemental_storm), listOf(Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING), 0xFFFF6AD5.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_heavy_damage_that_goes_through_shiel), Tier.TRIPLE,
         )
         val DIVINE_PROTECTION = sig(
-            "DIVINE_PROTECTION", "הגנה אלוהית", listOf(Spell.SHIELD, Spell.HEAL, Spell.VORTEX), 0xFFFFF2A0.toInt(), 0xFFFFFFFF.toInt(),
-            "כל הלחשים שמגיעים אליך חוזרים ליריב ל־2.5 שניות, ובינתיים אתה מתרפא.", Tier.TRIPLE,
+            "DIVINE_PROTECTION", tr(R.string.combo_divine_protection), listOf(Spell.SHIELD, Spell.HEAL, Spell.VORTEX), 0xFFFFF2A0.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_every_spell_that_reaches_you_goes_ba), Tier.TRIPLE,
         )
         val APOCALYPSE = sig(
-            "APOCALYPSE", "קץ העולם", listOf(Spell.METEOR, Spell.VORTEX, Spell.LIGHTNING), 0xFFFF2A2A.toInt(), 0xFFFFD0A0.toInt(),
-            "המכה החזקה ביותר במשחק – שום מגן לא עוצר אותה.", Tier.TRIPLE,
+            "APOCALYPSE", tr(R.string.combo_apocalypse), listOf(Spell.METEOR, Spell.VORTEX, Spell.LIGHTNING), 0xFFFF2A2A.toInt(), 0xFFFFD0A0.toInt(),
+            tr(R.string.combo_the_strongest_hit_in_the_game_no_shi), Tier.TRIPLE,
         )
         val REBIRTH = sig(
-            "REBIRTH", "לידה מחדש", listOf(Spell.FIREBALL, Spell.HEAL, Spell.METEOR), 0xFFFFB040.toInt(), 0xFFFFF6D0.toInt(),
-            "אם יש לך פחות מ־25% חיים – חוזר ל־50%. אחרת – ריפוי גדול.", Tier.TRIPLE,
+            "REBIRTH", tr(R.string.combo_rebirth), listOf(Spell.FIREBALL, Spell.HEAL, Spell.METEOR), 0xFFFFB040.toInt(), 0xFFFFF6D0.toInt(),
+            tr(R.string.combo_if_you_have_less_than_25_hp_back_to), Tier.TRIPLE,
         )
         val ICE_AGE = sig(
-            "ICE_AGE", "עידן הקרח", listOf(Spell.ICE, Spell.VORTEX, Spell.SHIELD), 0xFFBFF8FF.toInt(), 0xFFFFFFFF.toInt(),
-            "מקפיא את היריב ואת כל הלחשים שלו באוויר ל־2.5 שניות.", Tier.TRIPLE,
+            "ICE_AGE", tr(R.string.combo_ice_age), listOf(Spell.ICE, Spell.VORTEX, Spell.SHIELD), 0xFFBFF8FF.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_freezes_the_opponent_and_all_their_s), Tier.TRIPLE,
         )
         val PLASMA_STORM = sig(
-            "PLASMA_STORM", "סערת פלזמה", listOf(Spell.LIGHTNING, Spell.FIREBALL, Spell.VORTEX), 0xFFE05CFF.toInt(), 0xFFFFD0FF.toInt(),
-            "פלזמה שורפת את היריב לאורך זמן. מגן לא עוזר נגדה – רק ריפוי.", Tier.TRIPLE,
+            "PLASMA_STORM", tr(R.string.combo_plasma_storm), listOf(Spell.LIGHTNING, Spell.FIREBALL, Spell.VORTEX), 0xFFE05CFF.toInt(), 0xFFFFD0FF.toInt(),
+            tr(R.string.combo_plasma_burns_the_opponent_over_time), Tier.TRIPLE,
         )
 
         // ---- signature pairs of the expansion ----
         val ECLIPSE = sig(
-            "ECLIPSE", "ליקוי", listOf(Spell.SHADOW_BOLT, Spell.LIGHT_BEAM), 0xFF2A1A3A.toInt(), 0xFFFFF0A0.toInt(),
-            "צל מכסה את האור: היריב לא רואה כלום ל־2.5 שניות ומקבל 8 נזק שאי אפשר לחסום.", Tier.STRONG,
+            "ECLIPSE", tr(R.string.combo_eclipse), listOf(Spell.SHADOW_BOLT, Spell.LIGHT_BEAM), 0xFF2A1A3A.toInt(), 0xFFFFF0A0.toInt(),
+            tr(R.string.combo_a_shadow_covers_the_light_the_oppone), Tier.STRONG,
         )
         val FUTURE_METEOR = sig(
-            "FUTURE_METEOR", "מטאור מהעתיד", listOf(Spell.TIME_STOP, Spell.METEOR), 0xFFFFC85A.toInt(), 0xFFFFF4D0.toInt(),
-            "מטאור נוסף מגיע מהעתיד אחרי 2.5 שניות ופוגע מהר (20 נזק). הלחש השני מהזוג עולה חצי מאנה.", Tier.STRONG,
+            "FUTURE_METEOR", tr(R.string.combo_future_meteor), listOf(Spell.TIME_STOP, Spell.METEOR), 0xFFFFC85A.toInt(), 0xFFFFF4D0.toInt(),
+            tr(R.string.combo_another_meteor_arrives_from_the_futu), Tier.STRONG,
         )
         val FOREST_FIRE = sig(
-            "FOREST_FIRE", "שריפת יער", listOf(Spell.THORNS, Spell.FIREBALL), 0xFFFF6A1A.toInt(), 0xFFB8FF6A.toInt(),
-            "הקוצים עולים באש: היריב נשרף (3 נזק בשנייה ל־3 שניות) ונשאר לכוד עוד שנייה וחצי.", Tier.REGULAR,
+            "FOREST_FIRE", tr(R.string.combo_forest_fire), listOf(Spell.THORNS, Spell.FIREBALL), 0xFFFF6A1A.toInt(), 0xFFB8FF6A.toInt(),
+            tr(R.string.combo_the_thorns_catch_fire_the_opponent_b), Tier.REGULAR,
         )
         val GAS_BLAST = sig(
-            "GAS_BLAST", "פיצוץ גז", listOf(Spell.POISON_CLOUD, Spell.FIREBALL), 0xFFC8E04A.toInt(), 0xFFFFE070.toInt(),
-            "ענן הרעל מתפוצץ: 8 נזק שעובר מגנים, ו־12 אם היריב מורעל.", Tier.REGULAR,
+            "GAS_BLAST", tr(R.string.combo_gas_blast), listOf(Spell.POISON_CLOUD, Spell.FIREBALL), 0xFFC8E04A.toInt(), 0xFFFFE070.toInt(),
+            tr(R.string.combo_the_poison_cloud_explodes_8_damage_t), Tier.REGULAR,
         )
         val AVALANCHE = sig(
-            "AVALANCHE", "מפולת", listOf(Spell.EARTHQUAKE, Spell.ICE), 0xFFCFE8F4.toInt(), 0xFFFFFFFF.toInt(),
-            "3 גושי קרח מתגלגלים אל היריב (4 נזק כל אחד). האחרון מקפיא אותו לרגע.", Tier.REGULAR,
+            "AVALANCHE", tr(R.string.combo_avalanche), listOf(Spell.EARTHQUAKE, Spell.ICE), 0xFFCFE8F4.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_3_blocks_of_ice_roll_toward_the_oppo), Tier.REGULAR,
         )
         val ERUPTION = sig(
-            "ERUPTION", "התפרצות", listOf(Spell.LAVA_BURST, Spell.EARTHQUAKE), 0xFFFF3A10.toInt(), 0xFFFFB050.toInt(),
-            "האדמה נפתחת: 4 גושי לבה פורצים מתחת ליריב במשך 2 שניות (5 נזק כל אחד). מגן עוצר רק אחד.", Tier.STRONG,
+            "ERUPTION", tr(R.string.combo_eruption), listOf(Spell.LAVA_BURST, Spell.EARTHQUAKE), 0xFFFF3A10.toInt(), 0xFFFFB050.toInt(),
+            tr(R.string.combo_the_ground_opens_4_lumps_of_lava_bur), Tier.STRONG,
         )
         val HOLY_LIGHT = sig(
-            "HOLY_LIGHT", "אור קדוש", listOf(Spell.LIGHT_BEAM, Spell.HEAL), 0xFFFFF4B0.toInt(), 0xFFFFFFFF.toInt(),
-            "אור מרפא: 10 חיים, ניקוי מכל השפעה רעה והגנה מההשפעה הרעה הבאה ל־5 שניות.", Tier.STRONG,
+            "HOLY_LIGHT", tr(R.string.combo_holy_light), listOf(Spell.LIGHT_BEAM, Spell.HEAL), 0xFFFFF4B0.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_healing_light_10_hp_clears_every_bad), Tier.STRONG,
         )
         val DARK_PACT = sig(
-            "DARK_PACT", "ברית אופל", listOf(Spell.BLOOD_PACT, Spell.SHADOW_BOLT), 0xFF8A1A4A.toInt(), 0xFFD8B8FF.toInt(),
-            "הדם שהקרבת חוזר כצל: 10 נזק ליריב שאי אפשר לחסום.", Tier.REGULAR,
+            "DARK_PACT", tr(R.string.combo_dark_pact), listOf(Spell.BLOOD_PACT, Spell.SHADOW_BOLT), 0xFF8A1A4A.toInt(), 0xFFD8B8FF.toInt(),
+            tr(R.string.combo_the_blood_you_sacrificed_returns_as), Tier.REGULAR,
         )
         val MANA_STORM = sig(
-            "MANA_STORM", "סערת מאנה", listOf(Spell.MANA_MAGNET, Spell.LIGHTNING), 0xFF6A9CFF.toInt(), 0xFFE6F0FF.toInt(),
-            "גונב 12 מאנה נוספות, והמאנה של היריב מתפרקת עליו: 4 נזק ועוד לפי המאנה שנשארה לו (עד 12).", Tier.REGULAR,
+            "MANA_STORM", tr(R.string.combo_mana_storm), listOf(Spell.MANA_MAGNET, Spell.LIGHTNING), 0xFF6A9CFF.toInt(), 0xFFE6F0FF.toInt(),
+            tr(R.string.combo_steals_12_more_mana_and_the_opponent), Tier.REGULAR,
         )
         val DECOY_ARMY = sig(
-            "DECOY_ARMY", "צבא כפילים", listOf(Spell.DECOY, Spell.BLINK), 0xFFE0D0FF.toInt(), 0xFFFFFFFF.toInt(),
-            "שלושה כפילים במקום אחד: 3 הלחשים הבאים שמכוונים אליך פוגעים בכפילים (עד 8 שניות).", Tier.REGULAR,
+            "DECOY_ARMY", tr(R.string.combo_decoy_army), listOf(Spell.DECOY, Spell.BLINK), 0xFFE0D0FF.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_three_decoys_instead_of_one_the_next), Tier.REGULAR,
         )
         val SPIRIT_STORM = sig(
-            "SPIRIT_STORM", "רוחות ברק", listOf(Spell.FAMILIAR, Spell.LIGHTNING), 0xFF8FE8FF.toInt(), 0xFFFFFFFF.toInt(),
-            "4 רוחות ברק מזנקות אל היריב (3 נזק כל אחת, חלקי דרך מגן).", Tier.REGULAR,
+            "SPIRIT_STORM", tr(R.string.combo_lightning_spirits), listOf(Spell.FAMILIAR, Spell.LIGHTNING), 0xFF8FE8FF.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_4_lightning_spirits_leap_at_the_oppo), Tier.REGULAR,
         )
         val EVENT_HORIZON = sig(
-            "EVENT_HORIZON", "אופק אירועים", listOf(Spell.GRAVITY_WELL, Spell.TIME_STOP), 0xFF3A2A6A.toInt(), 0xFFFFD27A.toInt(),
-            "הזמן והכבידה קורסים: כל הלחשים שבדרך אליך נעלמים, והיריב מהומם לשנייה.", Tier.STRONG,
+            "EVENT_HORIZON", tr(R.string.combo_event_horizon), listOf(Spell.GRAVITY_WELL, Spell.TIME_STOP), 0xFF3A2A6A.toInt(), 0xFFFFD27A.toInt(),
+            tr(R.string.combo_time_and_gravity_collapse_every_spel), Tier.STRONG,
         )
         val GLASS_STORM = sig(
-            "GLASS_STORM", "סופת זכוכית", listOf(Spell.SANDSTORM, Spell.FIREBALL), 0xFFFFD8A0.toInt(), 0xFFFFFFFF.toInt(),
-            "האש הופכת את החול לזכוכית: 5 רסיסים נסתרים עפים אל היריב (2.5 נזק כל אחד).", Tier.REGULAR,
+            "GLASS_STORM", tr(R.string.combo_glass_storm), listOf(Spell.SANDSTORM, Spell.FIREBALL), 0xFFFFD8A0.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_the_fire_turns_the_sand_into_glass_5), Tier.REGULAR,
         )
         val CRYSTAL_PRISON = sig(
-            "CRYSTAL_PRISON", "כלא קריסטל", listOf(Spell.CAGE, Spell.ICE), 0xFFB8F4FF.toInt(), 0xFFFFE6B0.toInt(),
-            "כלוב של קרח נסגר על היריב: קפוא ל־1.2 שניות.", Tier.REGULAR,
+            "CRYSTAL_PRISON", tr(R.string.combo_crystal_prison), listOf(Spell.CAGE, Spell.ICE), 0xFFB8F4FF.toInt(), 0xFFFFE6B0.toInt(),
+            tr(R.string.combo_a_cage_of_ice_closes_on_the_opponent), Tier.REGULAR,
         )
         val BUBBLE_SHIELD = sig(
-            "BUBBLE_SHIELD", "בועת מגן", listOf(Spell.BUBBLE, Spell.SHIELD), 0xFF8FE0FF.toInt(), 0xFFFFFFFF.toInt(),
-            "מגן מים ל־3.5 שניות. כשהוא חוסם לחש – הוא מרפא אותך ב־6.", Tier.REGULAR,
+            "BUBBLE_SHIELD", tr(R.string.combo_bubble_shield), listOf(Spell.BUBBLE, Spell.SHIELD), 0xFF8FE0FF.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_a_water_shield_for_3_5_seconds_when), Tier.REGULAR,
         )
         val SUPERNOVA = sig(
-            "SUPERNOVA", "סופרנובה", listOf(Spell.NOVA, Spell.BLOOD_PACT), 0xFFFF6A8A.toInt(), 0xFFFFFFFF.toInt(),
-            "נובה ואז ברית דם: הכוכב מתפוצץ שוב – 12 נזק שאי אפשר לחסום והיריב מסונוור ל־2 שניות. בלי מאנה נוספת.", Tier.STRONG,
+            "SUPERNOVA", tr(R.string.combo_supernova), listOf(Spell.NOVA, Spell.BLOOD_PACT), 0xFFFF6A8A.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_nova_and_then_blood_pact_the_star_ex), Tier.STRONG,
         )
         val CURSED_EARTH = sig(
-            "CURSED_EARTH", "אדמה מקוללת", listOf(Spell.CURSE, Spell.EARTHQUAKE), 0xFF7A3AA8.toInt(), 0xFFE08AFF.toInt(),
-            "האדמה עצמה מקללת: היריב מקבל 20% יותר נזק ל־6 שניות ומהומם לחצי שנייה.", Tier.REGULAR,
+            "CURSED_EARTH", tr(R.string.combo_cursed_earth), listOf(Spell.CURSE, Spell.EARTHQUAKE), 0xFF7A3AA8.toInt(), 0xFFE08AFF.toInt(),
+            tr(R.string.combo_the_earth_itself_curses_the_opponent), Tier.REGULAR,
         )
 
         // ---- legendary triples of the expansion ----
         val DAWN = sig(
-            "DAWN", "שחר הנצח", listOf(Spell.HEAL, Spell.BUBBLE, Spell.SHIELD), 0xFFFFE8C0.toInt(), 0xFFFFFFFF.toInt(),
-            "ריפוי של 14, ניקוי מלא, מגן ל־2 שניות והגנה מהשפעות רעות ל־6 שניות.", Tier.TRIPLE,
+            "DAWN", tr(R.string.combo_eternal_dawn), listOf(Spell.HEAL, Spell.BUBBLE, Spell.SHIELD), 0xFFFFE8C0.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_heals_14_full_cleanse_a_shield_for_2), Tier.TRIPLE,
         )
         val ANCIENT_FOREST = sig(
-            "ANCIENT_FOREST", "יער קדום", listOf(Spell.THORNS, Spell.POISON_CLOUD, Spell.HEAL), 0xFF4FB848.toInt(), 0xFFD8FF9A.toInt(),
-            "היער מתעורר: היריב לכוד ומורעל ל־5 שניות, ואתה מתרפא באותו זמן.", Tier.TRIPLE,
+            "ANCIENT_FOREST", tr(R.string.combo_ancient_forest), listOf(Spell.THORNS, Spell.POISON_CLOUD, Spell.HEAL), 0xFF4FB848.toInt(), 0xFFD8FF9A.toInt(),
+            tr(R.string.combo_the_forest_awakens_the_opponent_is_t), Tier.TRIPLE,
         )
         val ETERNAL_NIGHT = sig(
-            "ETERNAL_NIGHT", "ליל נצח", listOf(Spell.SHADOW_BOLT, Spell.CURSE, Spell.BLOOD_PACT), 0xFF4A1A6A.toInt(), 0xFFFF8AB8.toInt(),
-            "לילה בלי סוף: 16 נזק שאי אפשר לחסום וקללה ל־6 שניות.", Tier.TRIPLE,
+            "ETERNAL_NIGHT", tr(R.string.combo_eternal_night), listOf(Spell.SHADOW_BOLT, Spell.CURSE, Spell.BLOOD_PACT), 0xFF4A1A6A.toInt(), 0xFFFF8AB8.toInt(),
+            tr(R.string.combo_endless_night_16_damage_that_can_t_b), Tier.TRIPLE,
         )
         val STAR_COLLAPSE = sig(
-            "STAR_COLLAPSE", "קריסת כוכב", listOf(Spell.GRAVITY_WELL, Spell.VORTEX, Spell.SHADOW_BOLT), 0xFF5A3ACF.toInt(), 0xFFE2C6FF.toInt(),
-            "כוכב קורס בולע את כל הלחשים שבדרך אליך ויורה על היריב כוכב שחור שאי אפשר לחסום.", Tier.TRIPLE,
+            "STAR_COLLAPSE", tr(R.string.combo_star_collapse), listOf(Spell.GRAVITY_WELL, Spell.VORTEX, Spell.SHADOW_BOLT), 0xFF5A3ACF.toInt(), 0xFFE2C6FF.toInt(),
+            tr(R.string.combo_a_collapsing_star_swallows_every_spe), Tier.TRIPLE,
         )
         val VOLCANO = sig(
-            "VOLCANO", "לב הר הגעש", listOf(Spell.FIREBALL, Spell.EARTHQUAKE, Spell.STONE_WALL), 0xFFFF4A10.toInt(), 0xFFFFD060.toInt(),
-            "הר געש מתפרץ: 4 גושי לבה נופלים על היריב ומשאירים אותו בוער.", Tier.TRIPLE,
+            "VOLCANO", tr(R.string.combo_heart_of_the_volcano), listOf(Spell.FIREBALL, Spell.EARTHQUAKE, Spell.STONE_WALL), 0xFFFF4A10.toInt(), 0xFFFFD060.toInt(),
+            tr(R.string.combo_a_volcano_erupts_4_lumps_of_lava_fal), Tier.TRIPLE,
         )
         val TIME_LOOP = sig(
-            "TIME_LOOP", "לולאת זמן", listOf(Spell.TIME_STOP, Spell.BLINK, Spell.MANA_MAGNET), 0xFFFFD27A.toInt(), 0xFFFFFFFF.toInt(),
-            "חוזר כמה שניות אחורה: כל הלחשים שלך מוכנים מיד, 25 מאנה, והלחשים של היריב קפואים באוויר.", Tier.TRIPLE,
+            "TIME_LOOP", tr(R.string.combo_time_loop), listOf(Spell.TIME_STOP, Spell.BLINK, Spell.MANA_MAGNET), 0xFFFFD27A.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_goes_back_a_few_seconds_all_your_spe), Tier.TRIPLE,
         )
         val TRICKSTER = sig(
-            "TRICKSTER", "תעתוע", listOf(Spell.DECOY, Spell.BLINK, Spell.SANDSTORM), 0xFFE8D8B0.toInt(), 0xFFFFFFFF.toInt(),
-            "נעלם בתוך החול: 3 כפילים סופגים לחשים, והלחשים שלך מוסתרים ל־5 שניות.", Tier.TRIPLE,
+            "TRICKSTER", tr(R.string.combo_trickster), listOf(Spell.DECOY, Spell.BLINK, Spell.SANDSTORM), 0xFFE8D8B0.toInt(), 0xFFFFFFFF.toInt(),
+            tr(R.string.combo_vanishes_into_the_sand_3_decoys_abso), Tier.TRIPLE,
         )
         val SPIRIT_HOST = sig(
-            "SPIRIT_HOST", "צבא רוחות", listOf(Spell.FAMILIAR, Spell.CAGE, Spell.MANA_MAGNET), 0xFF6CE0FF.toInt(), 0xFFE0FAFF.toInt(),
-            "הכלוב משחרר צבא שלם: 6 רוחות מזנקות אל היריב בזו אחר זו.", Tier.TRIPLE,
+            "SPIRIT_HOST", tr(R.string.combo_spirit_host), listOf(Spell.FAMILIAR, Spell.CAGE, Spell.MANA_MAGNET), 0xFF6CE0FF.toInt(), 0xFFE0FAFF.toInt(),
+            tr(R.string.combo_the_cage_releases_a_whole_army_6_spi), Tier.TRIPLE,
         )
         val PRISM = sig(
-            "PRISM", "פריזמה", listOf(Spell.LIGHT_BEAM, Spell.ICE, Spell.SHIELD), 0xFFFFFFFF.toInt(), 0xFFFF8AE0.toInt(),
-            "האור נשבר בקרח לקשת: 4 קרני צבע שאי אפשר לחסום (4 נזק כל אחת).", Tier.TRIPLE,
+            "PRISM", tr(R.string.combo_prism), listOf(Spell.LIGHT_BEAM, Spell.ICE, Spell.SHIELD), 0xFFFFFFFF.toInt(), 0xFFFF8AE0.toInt(),
+            tr(R.string.combo_the_light_breaks_in_the_ice_into_a_r), Tier.TRIPLE,
         )
         val PLAGUE = sig(
-            "PLAGUE", "מגפה", listOf(Spell.POISON_CLOUD, Spell.CURSE, Spell.GRAVITY_WELL), 0xFF9AC83A.toInt(), 0xFFE08AFF.toInt(),
-            "מגפה קסומה: רעל חזק וקללה על היריב ל־5 שניות.", Tier.TRIPLE,
+            "PLAGUE", tr(R.string.combo_plague), listOf(Spell.POISON_CLOUD, Spell.CURSE, Spell.GRAVITY_WELL), 0xFF9AC83A.toInt(), 0xFFE08AFF.toInt(),
+            tr(R.string.combo_a_magic_plague_strong_poison_and_a_c), Tier.TRIPLE,
         )
 
         private val HEALING by lazy {
@@ -689,26 +692,26 @@ class Combo private constructor(
             if (recipe == Recipe.AMBUSH) {
                 val atk = if (x == Spell.BLINK) y else x
                 key = "AMBUSH_${atk.name}"
-                name = AMBUSH_NAMES[atk] ?: "מארב ${atk.hebrewName}"
+                name = AMBUSH_NAMES[atk] ?: tr(R.string.combo_x_ambush, atk.hebrewName)
             } else {
                 key = "P_${x.name}_${y.name}"
                 val word = elementWord(p.element, q.element)
-                name = recipe.nouns.map { "$it $word" }.firstOrNull { it !in taken }
-                    ?: "${recipe.nouns[0]} $word של ${p.hebrewName}"
+                name = recipe.nouns.map { tr(R.string.combo_noun_word, it, word) }.firstOrNull { it !in taken }
+                    ?: tr(R.string.combo_x_x_of_x, recipe.nouns[0], word, p.hebrewName)
             }
             return Combo(key, name, listOf(p, q), color, glow, describe(recipe, p, q), tier, recipe)
         }
 
         private val AMBUSH_NAMES = mapOf(
-            Spell.FAMILIAR to "יצור מתגנב",
-            Spell.NOVA to "נובה מהצללים",
-            Spell.POISON_CLOUD to "ענן מתגנב",
+            Spell.FAMILIAR to tr(R.string.combo_sneaking_familiar),
+            Spell.NOVA to tr(R.string.combo_nova_from_the_shadows),
+            Spell.POISON_CLOUD to tr(R.string.combo_sneaking_cloud),
         )
 
         /** The Hebrew word for a pair of elements, used in generated names. */
         fun elementWord(e1: Element, e2: Element): String {
             val (a, b) = if (e1.ordinal <= e2.ordinal) e1 to e2 else e2 to e1
-            return ELEMENT_WORDS[a.ordinal * Element.entries.size + b.ordinal] ?: "${a.hebrewName} ו${b.hebrewName}"
+            return ELEMENT_WORDS[a.ordinal * Element.entries.size + b.ordinal] ?: tr(R.string.combo_x_and_x, a.hebrewName, b.hebrewName)
         }
 
         private val ELEMENT_WORDS: Array<String?> by lazy {
@@ -719,49 +722,49 @@ class Combo private constructor(
                 t[x.ordinal * n + y.ordinal] = s
             }
             val F = Element.FIRE; val I = Element.ICE; val L = Element.LIGHTNING; val E = Element.EARTH; val W = Element.WATER
-            val A = Element.AIR; val N = Element.NATURE; val S = Element.SHADOW; val G = Element.LIGHT; val R = Element.ARCANE; val T = Element.TIME
-            w(F, F, "התופת"); w(F, I, "האדים"); w(F, L, "הפלזמה"); w(F, E, "המאגמה"); w(F, W, "הקיטור"); w(F, A, "הלהט")
-            w(F, N, "האפר"); w(F, S, "האש השחורה"); w(F, G, "השמש"); w(F, R, "האש הקסומה"); w(F, T, "הגחלים הנצחיות")
-            w(I, I, "הקרחון"); w(I, L, "הברד החשמלי"); w(I, E, "הקרקע הקפואה"); w(I, W, "הכפור"); w(I, A, "השלג")
-            w(I, N, "החורף"); w(I, S, "הצינה האפלה"); w(I, G, "הזוהר הקוטבי"); w(I, R, "הקריסטל"); w(I, T, "הנצח הקפוא")
-            w(L, L, "הרעם"); w(L, E, "הסלע הרועם"); w(L, W, "הסערה"); w(L, A, "הרוח הרועמת"); w(L, N, "החשמל הירוק")
-            w(L, S, "הברק השחור"); w(L, G, "ההבזק"); w(L, R, "המטען הקסום"); w(L, T, "התאוצה")
-            w(E, E, "הסלע"); w(E, W, "הבוץ"); w(E, A, "החול"); w(E, N, "השורשים"); w(E, S, "המערה"); w(E, G, "אבן החן")
-            w(E, R, "הרונות"); w(E, T, "המאובן")
-            w(W, W, "הגאות"); w(W, A, "הערפל"); w(W, N, "הגשם"); w(W, S, "המצולות"); w(W, G, "הקשת"); w(W, R, "הכספית")
-            w(W, T, "הגאות והשפל")
-            w(A, A, "הסופה"); w(A, N, "העלים"); w(A, S, "הרפאים"); w(A, G, "השחר"); w(A, R, "האתר"); w(A, T, "ההד")
-            w(N, N, "הפרא"); w(N, S, "הרעל"); w(N, G, "הפריחה"); w(N, R, "הפיות"); w(N, T, "העונות")
-            w(S, S, "האופל"); w(S, G, "הדמדומים"); w(S, R, "הכישוף"); w(S, T, "האבדון")
-            w(G, G, "הזוהר"); w(G, R, "הכוכבים"); w(G, T, "הנצח")
-            w(R, R, "המאנה"); w(R, T, "הגורל"); w(T, T, "הזמן")
+            val A = Element.AIR; val N = Element.NATURE; val S = Element.SHADOW; val G = Element.LIGHT; val AR = Element.ARCANE; val T = Element.TIME
+            w(F, F, tr(R.string.combo_inferno)); w(F, I, tr(R.string.combo_vapor)); w(F, L, tr(R.string.combo_plasma)); w(F, E, tr(R.string.combo_magma)); w(F, W, tr(R.string.combo_steam)); w(F, A, tr(R.string.combo_blaze))
+            w(F, N, tr(R.string.combo_ash)); w(F, S, tr(R.string.combo_black_fire)); w(F, G, tr(R.string.combo_sun)); w(F, AR, tr(R.string.combo_arcane_fire)); w(F, T, tr(R.string.combo_eternal_embers))
+            w(I, I, tr(R.string.combo_glacier)); w(I, L, tr(R.string.combo_electric_hail)); w(I, E, tr(R.string.combo_frozen_ground)); w(I, W, tr(R.string.combo_frost)); w(I, A, tr(R.string.combo_snow))
+            w(I, N, tr(R.string.combo_winter)); w(I, S, tr(R.string.combo_dark_chill)); w(I, G, tr(R.string.combo_aurora)); w(I, AR, tr(R.string.combo_crystal)); w(I, T, tr(R.string.combo_frozen_eternity))
+            w(L, L, tr(R.string.combo_thunder)); w(L, E, tr(R.string.combo_thunder_rock)); w(L, W, tr(R.string.combo_storm)); w(L, A, tr(R.string.combo_thunder_wind)); w(L, N, tr(R.string.combo_green_lightning))
+            w(L, S, tr(R.string.combo_black_lightning)); w(L, G, tr(R.string.combo_flash_2)); w(L, AR, tr(R.string.combo_arcane_charge)); w(L, T, tr(R.string.combo_acceleration))
+            w(E, E, tr(R.string.combo_rock)); w(E, W, tr(R.string.combo_mud)); w(E, A, tr(R.string.combo_sand)); w(E, N, tr(R.string.combo_roots)); w(E, S, tr(R.string.combo_cave)); w(E, G, tr(R.string.combo_gemstone))
+            w(E, AR, tr(R.string.combo_runes)); w(E, T, tr(R.string.combo_fossil))
+            w(W, W, tr(R.string.combo_tide_2)); w(W, A, tr(R.string.combo_mist)); w(W, N, tr(R.string.combo_rain_2)); w(W, S, tr(R.string.combo_abyss)); w(W, G, tr(R.string.combo_rainbow)); w(W, AR, tr(R.string.combo_quicksilver))
+            w(W, T, tr(R.string.combo_ebb_and_flow))
+            w(A, A, tr(R.string.combo_gale)); w(A, N, tr(R.string.combo_leaves)); w(A, S, tr(R.string.combo_ghost)); w(A, G, tr(R.string.combo_dawn)); w(A, AR, tr(R.string.combo_ether)); w(A, T, tr(R.string.combo_echo))
+            w(N, N, tr(R.string.combo_wild)); w(N, S, tr(R.string.combo_venom)); w(N, G, tr(R.string.combo_bloom)); w(N, AR, tr(R.string.combo_fairy)); w(N, T, tr(R.string.combo_seasons))
+            w(S, S, tr(R.string.combo_darkness)); w(S, G, tr(R.string.combo_twilight)); w(S, AR, tr(R.string.combo_sorcery)); w(S, T, tr(R.string.combo_doom))
+            w(G, G, tr(R.string.combo_radiance)); w(G, AR, tr(R.string.combo_stars)); w(G, T, tr(R.string.combo_eternity))
+            w(AR, AR, tr(R.string.combo_mana)); w(AR, T, tr(R.string.combo_fate)); w(T, T, tr(R.string.combo_time))
             t
         }
 
         /** What an element adds to a fusion hit. */
         fun elementStatus(e: Element): String = when (e) {
-            Element.FIRE -> "בעירה"
-            Element.ICE -> "האטת מאנה"
-            Element.LIGHTNING -> "הלם קצר"
-            Element.EARTH -> "רעד שמהמם לרגע"
-            Element.WATER -> "האטה"
-            Element.AIR -> "עיכוב בטעינה"
-            Element.NATURE -> "רעל"
-            Element.SHADOW -> "קללה קצרה"
-            Element.LIGHT -> "בוהק של עוד נזק"
-            Element.ARCANE -> "גניבת מאנה"
-            Element.TIME -> "עיכוב בזמן"
+            Element.FIRE -> tr(R.string.combo_burning)
+            Element.ICE -> tr(R.string.combo_mana_slow)
+            Element.LIGHTNING -> tr(R.string.combo_short_shock)
+            Element.EARTH -> tr(R.string.combo_a_tremor_that_stuns_for_a_moment)
+            Element.WATER -> tr(R.string.combo_slow)
+            Element.AIR -> tr(R.string.combo_cooldown_delay)
+            Element.NATURE -> tr(R.string.combo_poison)
+            Element.SHADOW -> tr(R.string.combo_a_short_curse)
+            Element.LIGHT -> tr(R.string.combo_a_glow_of_extra_damage)
+            Element.ARCANE -> tr(R.string.combo_mana_theft)
+            Element.TIME -> tr(R.string.combo_time_delay)
         }
 
         /** What a control spell's status is called in generated descriptions. */
         fun controlStatus(s: Spell): String = when (s) {
-            Spell.EARTHQUAKE -> "הימום"
-            Spell.TIME_STOP -> "הקפאת הלחשים שלו באוויר"
-            Spell.THORNS -> "שורשים"
-            Spell.GRAVITY_WELL -> "האטת הלחשים שלו"
-            Spell.SANDSTORM -> "הסתרת הלחשים שלך"
-            Spell.CURSE -> "קללה"
-            else -> "האטה"
+            Spell.EARTHQUAKE -> tr(R.string.combo_stun)
+            Spell.TIME_STOP -> tr(R.string.combo_freezing_their_spells_in_the_air)
+            Spell.THORNS -> tr(R.string.combo_roots_2)
+            Spell.GRAVITY_WELL -> tr(R.string.combo_slowing_their_spells)
+            Spell.SANDSTORM -> tr(R.string.combo_hiding_your_spells)
+            Spell.CURSE -> tr(R.string.spell_curse)
+            else -> tr(R.string.combo_slow)
         }
 
         private fun mix(a: Int, b: Int, t: Float): Int {
@@ -773,23 +776,23 @@ class Combo private constructor(
 
         private fun describe(r: Recipe, p: Spell, q: Spell): String = when (r) {
             Recipe.FUSION -> {
-                val st = listOf(p.element, q.element).distinct().joinToString(" ו") { elementStatus(it) }
-                "${p.hebrewName} ו${q.hebrewName} מתמזגים לקליע משולב: עוד ${n(fusionDamage(p, q))} נזק, ו$st."
+                val st = listOf(p.element, q.element).distinct().joinToString(tr(R.string.combo_and)) { elementStatus(it) }
+                tr(R.string.combo_x_and_x_fuse_into_one_projectile_x_m, p.hebrewName, q.hebrewName, n(fusionDamage(p, q)), st)
             }
-            Recipe.STRIKE -> "יריית הד של ${p.hebrewName} (${n(echoDamage(p))} נזק) שמוסיפה ${controlStatus(q)} חזק יותר."
-            Recipe.COUNTER -> "יריית הד של ${p.hebrewName} (${n(echoDamage(p))} נזק), ומגן קצר עליך לשנייה וחצי."
-            Recipe.LEECH -> "יריית הד של ${p.hebrewName} (${n(echoDamage(p, LEECH_ECHO_K))} נזק) שמרפאת אותך ב־${n(punch(p) * LEECH_HEAL_K)} כשהיא פוגעת."
-            Recipe.CHARGED -> "יריית הד של ${p.hebrewName} (${n(echoDamage(p))} נזק), ו־${n(CHARGED_MANA)} מאנה חוזרות אליך."
-            Recipe.SHELTER -> "מגן קצר וריפוי מתמשך: ${n(SHELTER_HPS * SHELTER_TIME)} חיים במשך ${n(SHELTER_TIME)} שניות."
-            Recipe.BULWARK -> "מגן נוסף ל־2.5 שניות."
-            Recipe.TRAP -> "מגן קצר, והיריב מקבל ${controlStatus(if (p.role == Role.CONTROL) p else q)}."
-            Recipe.BINDING -> "שתי ההשפעות פוגעות ביריב שוב, חלש יותר: ${controlStatus(p)} ו${controlStatus(q)}."
-            Recipe.PURIFY -> "מנקה ממך השפעות רעות, מרפא ${n(PURIFY_HEAL)}, והיריב מקבל ${controlStatus(if (p.role == Role.CONTROL) p else q)} חלש."
-            Recipe.SPRING -> "ריפוי של ${n(SPRING_HEAL)}, ניקוי, והגנה מההשפעה הרעה הבאה."
-            Recipe.SURGE -> "${n(SURGE_MANA)} מאנה חוזרות אליך, וכל זמני הטעינה קצרים בשנייה."
+            Recipe.STRIKE -> tr(R.string.combo_an_echo_shot_of_x_x_damage_that_adds, p.hebrewName, n(echoDamage(p)), controlStatus(q))
+            Recipe.COUNTER -> tr(R.string.combo_an_echo_shot_of_x_x_damage_and_a_sho, p.hebrewName, n(echoDamage(p)))
+            Recipe.LEECH -> tr(R.string.combo_an_echo_shot_of_x_x_damage_that_heal, p.hebrewName, n(echoDamage(p, LEECH_ECHO_K)), n(punch(p) * LEECH_HEAL_K))
+            Recipe.CHARGED -> tr(R.string.combo_an_echo_shot_of_x_x_damage_and_x_man, p.hebrewName, n(echoDamage(p)), n(CHARGED_MANA))
+            Recipe.SHELTER -> tr(R.string.combo_a_short_shield_and_steady_healing_x, n(SHELTER_HPS * SHELTER_TIME), n(SHELTER_TIME))
+            Recipe.BULWARK -> tr(R.string.combo_an_extra_shield_for_2_5_seconds)
+            Recipe.TRAP -> tr(R.string.combo_a_short_shield_and_the_opponent_gets, controlStatus(if (p.role == Role.CONTROL) p else q))
+            Recipe.BINDING -> tr(R.string.combo_both_effects_hit_the_opponent_again, controlStatus(p), controlStatus(q))
+            Recipe.PURIFY -> tr(R.string.combo_clears_bad_effects_from_you_heals_x, n(PURIFY_HEAL), controlStatus(if (p.role == Role.CONTROL) p else q))
+            Recipe.SPRING -> tr(R.string.combo_heals_x_cleanses_and_protects_from_t, n(SPRING_HEAL))
+            Recipe.SURGE -> tr(R.string.combo_x_mana_comes_back_to_you_and_all_coo, n(SURGE_MANA))
             Recipe.AMBUSH -> {
                 val atk = if (p == Spell.BLINK) q else p
-                "השיגור מעביר את ${atk.hebrewName} לצד הלא צפוי: יריית מארב של ${n(echoDamage(atk, AMBUSH_K))} נזק שעוברת מגנים, מערבולות וחומות."
+                tr(R.string.combo_blink_moves_x_to_the_unexpected_side, atk.hebrewName, n(echoDamage(atk, AMBUSH_K)))
             }
             Recipe.SIGNATURE -> ""
         }

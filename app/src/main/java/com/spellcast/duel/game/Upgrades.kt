@@ -1,5 +1,8 @@
 package com.spellcast.duel.game
 
+
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 /**
  * "חנות הקסם": every unlocked spell can be upgraded 5 times with magic points.
  *
@@ -22,8 +25,8 @@ package com.spellcast.duel.game
  * get half of the bonus of their spells (see [UpgradeSet.comboK]).
  */
 enum class UpgradeStat(val hebrew: String) {
-    DAMAGE("נזק"), DURATION("משך"), HEAL("ריפוי"), EFFECT("עוצמת האפקט"), POWER("עוצמה"),
-    MANA("עלות מאנה"), COOLDOWN("זמן טעינה"),
+    DAMAGE(tr(R.string.groupbattlescreen_damage)), DURATION(tr(R.string.upgrades_duration)), HEAL(tr(R.string.spell_heal)), EFFECT(tr(R.string.upgrades_effect_strength)), POWER(tr(R.string.spellcolorsscreen_intensity)),
+    MANA(tr(R.string.upgrades_mana_cost)), COOLDOWN(tr(R.string.upgrades_cooldown)),
 }
 
 data class UpgradeStep(val stat: UpgradeStat, val percent: Int) {
@@ -70,11 +73,11 @@ object SpellUpgrades {
         // The stat comes first: a Hebrew line must not start with a left-to-right fragment.
         val base = "${step.stat.hebrew} ⁦$sign${step.percent}%⁩"
         val extra = when {
-            s == Spell.SHIELD && step.stat == UpgradeStat.DURATION -> " (⁦+${fmt(Spell.SHIELD_DURATION * step.percent / 100f)}⁩ שניות מגן)"
-            s == Spell.HEAL && step.stat == UpgradeStat.HEAL -> " (⁦+${fmt(Spell.HEAL_AMOUNT * step.percent / 100f)}⁩ חיים)"
-            s == Spell.ICE && step.stat == UpgradeStat.DAMAGE -> " (גם האטה ארוכה יותר)"
-            step.stat == UpgradeStat.MANA -> " (⁦${fmt(s.manaCost * (1f - step.percent / 100f))}⁩ במקום ⁦${fmt(s.manaCost)}⁩)"
-            step.stat == UpgradeStat.COOLDOWN -> " (⁦${fmt(s.cooldown * (1f - step.percent / 100f))}⁩ שניות)"
+            s == Spell.SHIELD && step.stat == UpgradeStat.DURATION -> tr(R.string.upgrades_x_s_of_shield, fmt(Spell.SHIELD_DURATION * step.percent / 100f))
+            s == Spell.HEAL && step.stat == UpgradeStat.HEAL -> tr(R.string.upgrades_x_hp, fmt(Spell.HEAL_AMOUNT * step.percent / 100f))
+            s == Spell.ICE && step.stat == UpgradeStat.DAMAGE -> tr(R.string.upgrades_also_a_longer_slow)
+            step.stat == UpgradeStat.MANA -> tr(R.string.upgrades_x_instead_of_x, fmt(s.manaCost * (1f - step.percent / 100f)), fmt(s.manaCost))
+            step.stat == UpgradeStat.COOLDOWN -> tr(R.string.upgrades_x_seconds, fmt(s.cooldown * (1f - step.percent / 100f)))
             else -> ""
         }
         return base + extra
@@ -82,7 +85,7 @@ object SpellUpgrades {
 
     /** What all levels up to [level] add up to, e.g. "נזק +12% · עלות מאנה −5%". */
     fun summary(s: Spell, level: Int): String {
-        if (level <= 0) return "ללא שדרוגים"
+        if (level <= 0) return tr(R.string.upgrades_no_upgrades)
         val sums = LinkedHashMap<UpgradeStat, Int>()
         for (st in track(s).take(level)) sums[st.stat] = (sums[st.stat] ?: 0) + st.percent
         return sums.entries.joinToString(" · ") { (stat, pct) ->

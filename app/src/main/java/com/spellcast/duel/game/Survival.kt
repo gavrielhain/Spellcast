@@ -1,5 +1,7 @@
 package com.spellcast.duel.game
 
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.abs
@@ -26,16 +28,16 @@ enum class EnemyKind(
     val drawTime: Float,
     val intro: String,
 ) {
-    APPRENTICE("שוליית אופל", 38f, 3.6f, 4.6f, 6f, 100, 1, 0xFF4A2A6A.toInt(), 0xFFB46CFF.toInt(), 0.75f,
-        "קוסם מתחיל: כדורי אש וקרח, לאט."),
-    IMP("שדון", 18f, 1.7f, 2.3f, 2.6f, 80, 3, 0xFFB8261A.toInt(), 0xFFFF8A3D.toInt(), 0.3f,
-        "שדון זריז: מטיל לחשים חלשים – אבל מהר מאוד."),
-    GOLEM("גולם אבן", 70f, 5.0f, 6.0f, 9.5f, 200, 5, 0xFF6E6458.toInt(), 0xFF8FD8FF.toInt(), 1.1f,
-        "גולם משוריין: רק ברק פוגע בו!"),
-    HEALER("מרפאת האופל", 32f, 3.8f, 4.6f, 3f, 160, 7, 0xFF1E5A3A.toInt(), 0xFF5CFF9A.toInt(), 0.9f,
-        "מרפאה: מחזירה חיים לחברים שלה. תקוף אותה ראשונה!"),
-    WARLOCK("מכשף צללים", 55f, 3.0f, 3.8f, 7.5f, 260, 10, 0xFF1A1030.toInt(), 0xFFFF4AD8.toInt(), 0.6f,
-        "מכשף צללים: ברקים וכדורי צל חזקים."),
+    APPRENTICE(tr(R.string.survival_dark_apprentice), 38f, 3.6f, 4.6f, 6f, 100, 1, 0xFF4A2A6A.toInt(), 0xFFB46CFF.toInt(), 0.75f,
+        tr(R.string.survival_a_beginner_wizard_fireballs_and_ice)),
+    IMP(tr(R.string.survival_imp), 18f, 1.7f, 2.3f, 2.6f, 80, 3, 0xFFB8261A.toInt(), 0xFFFF8A3D.toInt(), 0.3f,
+        tr(R.string.survival_a_quick_imp_casts_weak_spells_but_ve)),
+    GOLEM(tr(R.string.survival_stone_golem), 70f, 5.0f, 6.0f, 9.5f, 200, 5, 0xFF6E6458.toInt(), 0xFF8FD8FF.toInt(), 1.1f,
+        tr(R.string.survival_an_armored_golem_only_lightning_hurt)),
+    HEALER(tr(R.string.survival_dark_healer), 32f, 3.8f, 4.6f, 3f, 160, 7, 0xFF1E5A3A.toInt(), 0xFF5CFF9A.toInt(), 0.9f,
+        tr(R.string.survival_a_healer_restores_her_friends_hp_att)),
+    WARLOCK(tr(R.string.survival_shadow_sorcerer), 55f, 3.0f, 3.8f, 7.5f, 260, 10, 0xFF1A1030.toInt(), 0xFFFF4AD8.toInt(), 0.6f,
+        tr(R.string.survival_a_shadow_sorcerer_lightning_and_stro)),
 }
 
 /** One enemy on the field. */
@@ -60,15 +62,15 @@ class Enemy(val id: Int, val kind: EnemyKind, val lane: Float, val maxHp: Float,
 
 /** Power-ups offered between waves (3 at random). */
 enum class Upgrade(val hebrewName: String, val description: String, val icon: String, val maxStacks: Int) {
-    FIRE("להבה לוהטת", "⁦+15%⁩ נזק לכדור אש", "🔥", 5),
-    ICE("קרח חד", "⁦+15%⁩ נזק לחוד קרח", "❄", 5),
-    LIGHTNING("ברק מועצם", "⁦+15%⁩ נזק לברק", "⚡", 5),
-    MANA("זרם מאנה", "המאנה מתמלאת מהר יותר ב־⁦15%⁩", "✦", 4),
-    SHIELD("מגן עמיד", "המגן מחזיק ⁦30%⁩ יותר זמן", "🛡", 3),
-    WAVE_HEAL("נשימה שנייה", "ריפוי של ⁦12⁩ חיים בתחילת כל גל", "💚", 3),
-    VITALITY("חיוניות", "⁦+15⁩ חיים מקסימליים, ומתרפא", "❤", 3),
-    VAMPIRE("יניקת חיים", "כל הריגה מרפאת ⁦3⁩ חיים", "🦇", 3),
-    COMBO("אמן השילובים", "⁦+25%⁩ נזק לקומבו ולכישוף כפול", "✨", 3),
+    FIRE(tr(R.string.survival_blazing_flame), tr(R.string.survival_15_fireball_damage), "🔥", 5),
+    ICE(tr(R.string.survival_sharp_ice), tr(R.string.survival_15_ice_shard_damage), "❄", 5),
+    LIGHTNING(tr(R.string.survival_empowered_lightning), tr(R.string.survival_15_lightning_damage), "⚡", 5),
+    MANA(tr(R.string.survival_mana_flow), tr(R.string.survival_mana_refills_15_faster), "✦", 4),
+    SHIELD(tr(R.string.survival_sturdy_shield), tr(R.string.survival_the_shield_lasts_30_longer), "🛡", 3),
+    WAVE_HEAL(tr(R.string.survival_second_wind), tr(R.string.survival_heal_12_hp_at_the_start_of_every_wav), "💚", 3),
+    VITALITY(tr(R.string.survival_vitality), tr(R.string.survival_15_max_hp_and_heals), "❤", 3),
+    VAMPIRE(tr(R.string.survival_life_steal), tr(R.string.survival_every_kill_heals_3_hp), "🦇", 3),
+    COMBO(tr(R.string.survival_combo_master), tr(R.string.survival_25_combo_and_dual_cast_damage), "✨", 3),
 }
 
 /**
