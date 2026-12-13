@@ -288,6 +288,8 @@ class Projectile(
     /** Waiting for the remote peer to tell us how the impact went (network duels). */
     var awaiting = false
     var awaitTime = 0f
+    /** A shot of a boss's signature attack: plain damage, without the boss's special on-hit effects. */
+    var signature = false
     val target: Side get() = from.other
     val progress: Float get() = min(1f, t / duration)
     /** Weak projectiles can be destroyed by a Fire Tornado. */

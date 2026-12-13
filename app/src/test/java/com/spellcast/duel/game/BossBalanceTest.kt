@@ -72,14 +72,14 @@ class BossBalanceTest {
                         if (rnd.nextFloat() < 0.85f * skill) pendingShield.add(t + (left - 0.2f - rnd.nextFloat() * 1.4f).coerceAtLeast(0f) to p.id)
                         continue
                     }
-                    val chance = when (p.kind) {
+                    val chance = if (p.signature) 0.7f * skill else when (p.kind) {
                         ShotKind.NORMAL, ShotKind.DAGGER, ShotKind.SHADOW, ShotKind.SAND, ShotKind.TENTACLE, ShotKind.BOULDER, ShotKind.FROST_ORB,
                         ShotKind.LAVA, ShotKind.SCYTHE, ShotKind.CHAOS -> 0.45f
                         ShotKind.FANG -> 0.3f
                         ShotKind.BAT -> 0.25f
                         ShotKind.SKULL -> 0.2f
                         else -> if (p.kind >= ShotKind.THORN) 0.45f else 0f // older special shots: from the telegraph below
-                    } * skill
+                    } * (if (p.signature) 1f else skill)
                     // A spell that only shows up close is answered in a hurry.
                     val react = if (p.progress > 0.5f) 0.25f + rnd.nextFloat() * 0.35f else 0.5f + rnd.nextFloat() * 0.5f
                     if (rnd.nextFloat() < chance && react < left + 0.1f) pendingShield.add(t + react.coerceAtMost(left - 0.1f) to p.id)
@@ -161,6 +161,8 @@ class BossBalanceTest {
 
     @Test
     fun fightsLastOneToThreeMinutesAndRampUp() {
+        // -DbossBalance.noSig=1 compares with the bosses' signature attacks turned off.
+        BossBrain.signaturesOn = System.getProperty("bossBalance.noSig") == null
         val rates = ArrayList<Float>()
         val checks = ArrayList<() -> Unit>()
         val only = System.getProperty("bossBalance.only")?.split(",")?.toSet()

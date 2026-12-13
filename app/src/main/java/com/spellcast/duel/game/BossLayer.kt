@@ -1280,6 +1280,13 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 fireWeakCooldown = 1.6f
                 fx.addText(sc.foeX, sc.foeY + dp(100f), "באוויר רק ברק פוגע!", Spell.LIGHTNING.color, dp(22f), 1.1f)
             }
+            BossBrain.Cue.SIGNATURE -> {
+                // The boss's named attack: a ring of its color, a burst of sparks and a jolt.
+                fx.addRing(sc.foeX, sc.foeY, dp(30f), dp(220f), theme, 0.55f, dp(7f))
+                ps.sparks(sc.foeX, sc.foeY, 50, dp(700f), WizardArt.lighten(theme, 0.4f), dp(3f), 0.6f, dp(300f))
+                sc.screen.shake(dp(5f))
+                SoundEngine.play(Sfx.WHOOSH, 0.9f, 0.8f + 0.04f * amount)
+            }
             else -> ext.onCue(c, lane, amount)
         }
     }

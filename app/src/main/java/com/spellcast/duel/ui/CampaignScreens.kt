@@ -103,7 +103,7 @@ private var hardMapMode by mutableStateOf(false)
 @Composable
 fun CampaignMapScreen(
     profile: Profile, onBack: () -> Unit, onRush: (short: Boolean) -> Unit = {}, onMegaRush: () -> Unit = {},
-    onPick: (Boss, Boolean) -> Unit,
+    onBestiary: () -> Unit = {}, onPick: (Boss, Boolean) -> Unit,
 ) {
     var hint by remember { mutableStateOf<String?>(null) }
     val hard = hardMapMode && profile.campaignComplete
@@ -135,7 +135,12 @@ fun CampaignMapScreen(
                 val e = profile.titleEmoji
                 Text("$e $t $e", style = glowStyle(Palette.ember, 20), modifier = Modifier.fillMaxWidth())
             }
-            VerticalSpace(8.dp)
+            Text(
+                "📖 ספר המפלצות",
+                color = Palette.cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().testTag("openBestiary").clickable { SoundEngine.play(Sfx.CLICK, 0.6f); onBestiary() }.padding(6.dp),
+            )
+            VerticalSpace(4.dp)
             if (profile.megaRushOpen && !hard) {
                 MagicButton(
                     "💀 קרב ענקים", color = Palette.red, height = 60.dp,

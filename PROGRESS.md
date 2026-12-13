@@ -43,10 +43,10 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
   - [x] 3e-2. Final balance check: the simulated smart player (no upgrades) wins 3-7 of 30 against each mega (about 18% overall, noisy), median fight 4-6 min; full test run green
 
 ## Part 4 – Unique boss abilities
-- [ ] 4a. Audit all bosses: list signature attacks, find shared/generic ones
-- [ ] 4b. Replace shared attacks with unique ones (chapters 1-5)
-- [ ] 4c. Replace shared attacks with unique ones (chapters 6-9)
-- [ ] 4d. Bestiary data (abilities + tips, unlocked when met); CI green
+- [x] 4a. Audit: every campaign boss already had its own mechanic (BossMech), but the normal attacks were generic. New: `BossSignatures` – named signature attacks built from 12 patterns (fan, chain, zigzag, pincer, spiral, snipe, heavy, delayed, rain, cross, wave, orbit) in each boss's own shot look; a test checks no two bosses share a name or pattern+look
+- [x] 4b. Chapters 1-5: 2 signatures per boss, 3 per final (named tell + warning + ring/shake/sound); a signature replaces about 1 normal attack in 4 with the same damage, spread over its shots, from the same lane
+- [x] 4c. Chapters 6-9 (same); mega bosses have 7-14 named abilities each (Part 3); balance re-checked with the sim
+- [x] 4d. Bestiary "📖 ספר המפלצות" (from the campaign map): bosses met so far, their attacks with tips, how to win, key spells; unknown ones are shadows (linked from the guide in Part 8)
 
 ## Part 5 – A special effect for every combo
 - [ ] 5a. Procedural combo effect system (shape/motion/blend/impact seeded by the pair) for generated combos

@@ -96,6 +96,7 @@ sealed class Screen {
     data class ProfileEdit(val firstTime: Boolean) : Screen()
     object Settings : Screen()
     object Campaign : Screen()
+    data class Bestiary(val start: Boss? = null) : Screen()
     data class BossIntro(val boss: Boss, val hard: Boolean = false) : Screen()
     data class BossRush(val short: Boolean = false, val mega: Boolean = false) : Screen()
     object SurvivalLobby : Screen()
@@ -173,10 +174,11 @@ fun AppRoot() {
                     Screen.Spellbook -> SpellbookScreen(profile) { nav.back() }
                     is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime, onWardrobe = { nav.push(Screen.Wardrobe) }) { nav.back() }
                     Screen.Settings -> SettingsScreen(profile, update, onLoadout = { nav.push(Screen.Loadout) }) { nav.back() }
-                    Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { short -> nav.push(Screen.BossRush(short)) }, onMegaRush = { nav.push(Screen.BossRush(mega = true)) }) { b, hard ->
+                    Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { short -> nav.push(Screen.BossRush(short)) }, onMegaRush = { nav.push(Screen.BossRush(mega = true)) }, onBestiary = { nav.push(Screen.Bestiary()) }) { b, hard ->
                         nav.push(Screen.BossIntro(b, hard))
                     }
                     is Screen.BossIntro -> BossIntroScreen(profile, screen.boss, screen.hard, onBack = { nav.back() }, onLoadout = { nav.push(Screen.Loadout) }) { d -> nav.replace(Screen.BossFight(screen.boss, d)) }
+                    is Screen.Bestiary -> BestiaryScreen(profile, screen.start) { nav.back() }
                     is Screen.BossRush -> BossRushScreen(profile, screen.short, onExit = { nav.back() }, mega = screen.mega)
                     Screen.SurvivalLobby -> SurvivalLobbyScreen(profile, onBack = { nav.back() }, onLoadout = { nav.push(Screen.Loadout) }, onStart = { nav.push(Screen.Survival) })
                     Screen.Survival -> SurvivalScreen(profile, onExit = { nav.back() })

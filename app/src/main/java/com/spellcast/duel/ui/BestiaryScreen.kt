@@ -1,0 +1,166 @@
+package com.spellcast.duel.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.spellcast.duel.audio.Sfx
+import com.spellcast.duel.audio.SoundEngine
+import com.spellcast.duel.data.Profile
+import com.spellcast.duel.game.Boss
+import com.spellcast.duel.game.BossSignatures
+import com.spellcast.duel.game.Chapter
+import com.spellcast.duel.game.MegaSpec
+
+/** A boss is in the bestiary once the player has reached it (it opened on the map). */
+fun Profile.metBoss(b: Boss): Boolean = bossUnlocked(b) || bossDefeated(b)
+
+/**
+ * "ספר המפלצות": every boss the player has met, chapter by chapter, with its signature attacks
+ * and how to beat it. Bosses not met yet are shadows.
+ */
+@Composable
+fun BestiaryScreen(profile: Profile, start: Boss? = null, onBack: () -> Unit) {
+    var chapter by remember { mutableStateOf(start?.chapter ?: Chapter.entries.lastOrNull { profile.chapterUnlocked(it) } ?: Chapter.ELEMENTS) }
+    var open by remember { mutableStateOf(start) }
+    val chTheme = Color(chapter.theme)
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(chapter.skyTop), Color(chapter.skyBottom), Palette.night)))) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            ScreenHeader("📖 ספר המפלצות", onBack)
+            val met = Boss.entries.count { profile.metBoss(it) }
+            Text(
+                "פגשת " + ltr("$met / ${Boss.entries.size}") + " בוסים · לחץ על בוס כדי לקרוא עליו",
+                color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (c in Chapter.entries) {
+                    val sel = c == chapter
+                    val col = Color(c.theme)
+                    Text(
+                        "${c.emoji} ${c.hebrewName}",
+                        color = if (sel) Palette.text else Palette.dim, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                            .background(if (sel) col.copy(alpha = 0.35f) else Color(0x55000000))
+                            .border(if (sel) 2.dp else 1.dp, col.copy(alpha = if (sel) 1f else 0.4f), RoundedCornerShape(12.dp))
+                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); chapter = c; open = null }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+            Text(chapter.subtitle, color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            for (b in chapter.bosses + chapter.mega) {
+                BestiaryCard(profile, b, open == b, chTheme) {
+                    SoundEngine.play(Sfx.CLICK, 0.5f)
+                    open = if (open == b) null else b
+                }
+            }
+            VerticalSpace(24.dp)
+        }
+    }
+}
+
+@Composable
+private fun BestiaryCard(profile: Profile, b: Boss, expanded: Boolean, chTheme: Color, onTap: () -> Unit) {
+    val met = profile.metBoss(b)
+    val theme = Color(b.theme)
+    Panel(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).testTag("beast_${b.name}")
+            .clickable(enabled = met, onClick = onTap),
+        border = if (b.isMega) Palette.red else if (met) theme else Color(0x55A99BC4),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(64.dp).clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(theme.copy(alpha = if (met) 0.45f else 0.08f), Color(0xF00A0614)))),
+                contentAlignment = Alignment.Center,
+            ) {
+                BossPortrait(b, Modifier.fillMaxSize().alpha(if (met) 1f else 0.1f), zoom = 0.9f)
+                if (!met) Text("❔", fontSize = 24.sp)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    (if (b.isMega) "💀 " else if (b.isFinal) "👑 " else "") + (if (met) b.hebrewName else "???"),
+                    style = glowStyle(if (met) theme else Palette.dim, 19, FontWeight.Bold).copy(textAlign = TextAlign.Start),
+                )
+                Text(
+                    if (met) b.title else if (b.isMega) "בוס ענק – נפתח אחרי הבוס האחרון בפרק" else "עוד לא פגשת את הבוס הזה",
+                    color = Palette.dim, fontSize = 13.sp,
+                )
+                if (profile.bossDefeated(b)) Text(starText(profile.stars(b)), color = Palette.gold, fontSize = 14.sp)
+            }
+        }
+        if (expanded && met) {
+            VerticalSpace(8.dp)
+            BossPortrait(b, Modifier.fillMaxWidth().height(170.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                BeastStat("חיים", "❤ ${b.maxHp.toInt()}")
+                if (b.phases > 1) BeastStat("שלבים", "${b.phases}")
+                BeastStat(if (b.isMega) "סוג" else "מקום", if (b.isMega) "ענק" else "בוס ${b.numberInChapter}")
+            }
+            VerticalSpace(8.dp)
+            Text("„${b.introLine}“", color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            VerticalSpace(8.dp)
+            Text(if (b.isMega) "💀 היכולות" else "⚔ התקפות מיוחדות", style = glowStyle(chTheme, 17, FontWeight.Bold).copy(textAlign = TextAlign.Start))
+            if (b.isMega) {
+                val spec = MegaSpec.of(b)
+                for (a in spec.abilities) {
+                    Text("• " + spec.name(a), color = Palette.text, fontSize = 14.sp, modifier = Modifier.testTag("ability"))
+                }
+            } else {
+                for (s in BossSignatures.of(b)) {
+                    Text("• " + s.name, color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("ability"))
+                    Text("   " + s.pattern.tip, color = Palette.dim, fontSize = 13.sp)
+                }
+            }
+            VerticalSpace(8.dp)
+            Text("איך מנצחים", style = glowStyle(Palette.gold, 17, FontWeight.Bold).copy(textAlign = TextAlign.Start))
+            Text(b.howTo, color = Palette.text, fontSize = 14.sp, lineHeight = 21.sp)
+            if (b.keySpells.isNotEmpty()) {
+                VerticalSpace(6.dp)
+                Text("✨ לחשים שעוזרים: " + b.keySpells.joinToString(", ") { "${it.hebrewName} (${it.shapeName})" },
+                    color = Palette.cyan, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BeastStat(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = Palette.cyan, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(label, color = Palette.dim, fontSize = 12.sp)
+    }
+}

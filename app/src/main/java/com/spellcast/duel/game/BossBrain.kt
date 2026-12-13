@@ -130,6 +130,8 @@ class BossBrain(
         // Chapters 6-9.
         TARGET_SPAWN, TARGET_HIT, TARGET_DOWN, WEAK_HIT, RESISTED, CLEANSED, ABSORBED, SNATCHED,
         SUBMERGED, SURFACED, DAZED, SUCCESS, FAILED, DRAIN,
+        /** A signature attack was released ([amount] = its pattern's ordinal). */
+        SIGNATURE,
     }
 
     var special: Special? = null
@@ -184,6 +186,16 @@ class BossBrain(
     private var drawTime = 0f
     private var drawTotal = 1f
     private val queued = ArrayList<Pair<Float, () -> Unit>>()
+    /** The boss's named signature attacks ([BossSignatures]); one replaces some normal attacks. */
+    val signatures: List<Signature> = BossSignatures.of(boss)
+    /** The signature attack being drawn now (its name is on screen), if any. */
+    var signature: Signature? = null
+        private set
+    private var lastSignature: Signature? = null
+    private var attacksSinceSignature = 0
+    /** Signature attacks released this fight (tests). */
+    var signaturesUsed = 0
+        private set
     private val seen = HashSet<Int>()
     private val pendingDefense = ArrayList<Pair<Float, Int>>()
     private var lineCooldown = 0f
@@ -218,6 +230,7 @@ class BossBrain(
         mirrored = 0f; altitude = 0f; dragonPhase = 1; fightTime = 0f; hintTimer = HINT_FIRST
         attackTimer = 2.2f; specialTimer = firstSpecialDelay()
         drawing = null; queued.clear(); seen.clear(); pendingDefense.clear()
+        signature = null; lastSignature = null; attacksSinceSignature = 0; signaturesUsed = 0
         saidLowHp = false; doomed.clear(); knownMine.clear(); landedTimer = 0f; flyTimer = 0f
         figures.clear()
         visuals.reset()
@@ -324,7 +337,7 @@ class BossBrain(
 
     override fun damageToBoss(p: Projectile, damage: Float): Float = mech?.damageToBoss(p, damage) ?: damage
 
-    override fun onPlayerDamaged(p: Projectile, damage: Float, outcome: Outcome) { mech?.onPlayerDamaged(p, damage, outcome) }
+    override fun onPlayerDamaged(p: Projectile, damage: Float, outcome: Outcome) { if (!p.signature) mech?.onPlayerDamaged(p, damage, outcome) }
 
     override fun onPlayerCast(spell: Spell, p: Projectile?, combo: Combo?) { mech?.onPlayerCast(spell, p, combo) }
 
@@ -392,7 +405,18 @@ class BossBrain(
                 val s = drawing!!
                 drawing = null
                 foe.drawing = null
-                if (m != null) m.fire(s) else fire(s)
+                val sig = signature
+                if (sig != null) {
+                    // The signature takes the place of the normal attack: same damage (a little more), new shots.
+                    signature = null
+                    val before = engine.projectiles.mapTo(HashSet()) { it.id }
+                    if (m != null) m.fire(s) else fire(s)
+                    val fresh = engine.projectiles.filter { it.from == Side.FOE && it.id !in before }
+                    engine.projectiles.removeAll(fresh.toSet())
+                    val replaced = fresh.sumOf { it.baseDamage.toDouble() }.toFloat() / difficulty.damageK
+                    // From where the replaced attack came (a tentacle, a twin...).
+                    fireSignature(sig, if (replaced > 0f) replaced * SIG_BONUS else SIG_DAMAGE, fresh.firstOrNull()?.lane ?: 0f)
+                } else if (m != null) m.fire(s) else fire(s)
             }
             return
         }
@@ -405,8 +429,15 @@ class BossBrain(
             attackTimer = (lo + GameRandom.nextFloat() * (hi - lo)) * difficulty.cadenceK
             val s = m?.chooseAttack() ?: chooseAttack()
             if (s != null) {
-                if (foe.mana >= s.manaCost) startDrawing(s)
-                else attackTimer = 0.4f // wait for mana
+                if (foe.mana >= s.manaCost) {
+                    startDrawing(s)
+                    pickSignature()?.let { sig ->
+                        // A signature attack: a longer, named tell.
+                        signature = sig
+                        drawTotal = max(drawTotal, SIG_TELL)
+                        warn(sig.name + "! " + sig.pattern.tip, drawTotal + 0.6f)
+                    }
+                } else attackTimer = 0.4f // wait for mana
             }
         }
     }
@@ -456,6 +487,45 @@ class BossBrain(
         }
         foe.drawing = spell
         foe.drawProgress = 0f
+    }
+
+    /** About one attack in four, after the opening, is one of the boss's signature attacks. */
+    private fun pickSignature(): Signature? {
+        if (!signaturesOn || signatures.isEmpty() || fightTime < SIG_FIRST || special != null) return null
+        attacksSinceSignature++
+        // Not right before a special (the player needs the shield for it), unless specials come all the time.
+        if (specialTimer < SIG_SPECIAL_GAP && attacksSinceSignature < 6) return null
+        if (attacksSinceSignature < 3 || (attacksSinceSignature < 5 && GameRandom.nextFloat() > 0.45f)) return null
+        attacksSinceSignature = 0
+        val pool = signatures.filter { it != lastSignature }.ifEmpty { signatures }
+        return pool[GameRandom.nextInt(pool.size)].also { lastSignature = it }
+    }
+
+    /** Releases a signature attack: its shots, their timing, lanes and curves. */
+    private fun fireSignature(sig: Signature, total: Float, from: Float = 0f) {
+        signaturesUsed++
+        // The shares of each pattern add up to about 1.2-1.5 (some shots usually miss or are blocked).
+        val d = total * BossSignatures.damageK(boss) / SIG_SHARES.getValue(sig.pattern)
+        fun shot(delay: Float, share: Float, travel: Float, curve: Float, lane: Float = 0f) {
+            val l = if (from == 0f) lane else (from + lane * 0.3f).coerceIn(-1f, 1f)
+            val go = { cast(sig.spell, d * share, travel, sig.shot, curve = curve, lane = l, mana = 0f)?.signature = true }
+            if (delay <= 0f) go() else queued.add(delay to { go() })
+        }
+        when (sig.pattern) {
+            SigPattern.FAN -> for (i in -1..1) shot(0f, 0.42f, 1.4f, i * 0.75f)
+            SigPattern.CHAIN -> for (i in 0 until 4) shot(i * 0.28f, 0.3f, 1.2f, (GameRandom.nextFloat() - 0.5f) * 0.4f)
+            SigPattern.ZIGZAG -> for (i in 0 until 3) shot(i * 0.35f, 0.4f, 1.5f, if (i % 2 == 0) 0.9f else -0.9f)
+            SigPattern.PINCER -> for (c in listOf(-1.25f, 1.25f)) shot(0f, 0.58f, 1.5f, c)
+            SigPattern.SPIRAL -> for (i in 0 until 5) shot(i * 0.22f, 0.26f, 1.4f, -1f + i * 0.5f)
+            SigPattern.SNIPE -> shot(0f, 1.15f, 0.8f, 0f)
+            SigPattern.HEAVY -> shot(0f, 1.55f, 2.3f, 0f)
+            SigPattern.DELAYED -> { shot(0f, 0.6f, 1.3f, -0.4f); shot(1.0f, 0.6f, 0.9f, 0.4f) }
+            SigPattern.RAIN -> for ((i, lane) in listOf(-0.6f, 0f, 0.6f).withIndex()) shot(i * 0.2f, 0.4f, 1.3f, 0f, lane)
+            SigPattern.CROSS -> { shot(0f, 0.4f, 1.4f, -0.95f); shot(0f, 0.4f, 1.4f, 0.95f); shot(0.5f, 0.35f, 1.3f, 0f) }
+            SigPattern.WAVE -> for (i in 0 until 5) shot(i * 0.18f, 0.25f, 1.4f, kotlin.math.sin(i * 1.3f) * 0.7f)
+            SigPattern.ORBIT -> for (i in 0 until 4) shot(i * 0.15f, 0.32f, 1.9f, if (i % 2 == 0) 1.6f else -1.6f)
+        }
+        cue(Cue.SIGNATURE, 0f, sig.pattern.ordinal.toFloat())
     }
 
     /** Releases a normal attack (chapter 1). */
@@ -672,6 +742,21 @@ class BossBrain(
         const val BOSS_MANA = 150f
         const val BOSS_MANA_REGEN = 16f
         const val HINT_FIRST = 25f
+        /** Signature attacks: the tell (seconds), the first one's earliest time, the damage of a normal attack they share out. */
+        const val SIG_TELL = 1.0f
+        const val SIG_FIRST = 10f
+        const val SIG_SPECIAL_GAP = 4f
+        const val SIG_DAMAGE = 7f
+        /** A signature deals a little less than the attack it replaces: its shots are spread out and harder to block. */
+        const val SIG_BONUS = 0.9f
+        /** Off only in balance comparisons. */
+        @JvmStatic var signaturesOn = true
+        /** The sum of the shot shares of each pattern ([fireSignature]), to keep its total damage. */
+        private val SIG_SHARES = mapOf(
+            SigPattern.FAN to 1.26f, SigPattern.CHAIN to 1.2f, SigPattern.ZIGZAG to 1.2f, SigPattern.PINCER to 1.16f,
+            SigPattern.SPIRAL to 1.3f, SigPattern.SNIPE to 1.15f, SigPattern.HEAVY to 1.55f, SigPattern.DELAYED to 1.2f,
+            SigPattern.RAIN to 1.2f, SigPattern.CROSS to 1.15f, SigPattern.WAVE to 1.25f, SigPattern.ORBIT to 1.28f,
+        )
         const val HINT_AGAIN = 40f
     }
 }
