@@ -57,6 +57,12 @@ object SoundEngine {
     private var dronePos = 0
     private var penPos = 0
     private var thread: Thread? = null
+    // War drums under a mega boss fight: louder and faster with each phase.
+    private var drums: FloatArray? = null
+    @Volatile private var drumTarget = 0f
+    @Volatile private var drumRate = 1f
+    private var drumGain = 0f
+    private var drumPos = 0f
 
     // Arena ambience: one looping bed per arena, built on demand and cross-faded.
     private val arenaLoops = java.util.concurrent.ConcurrentHashMap<Int, FloatArray>()
@@ -140,6 +146,15 @@ object SoundEngine {
     }
 
     fun setAmbient(on: Boolean) { droneTarget = if (on) 0.55f else 0f }
+    /**
+     * Battle music intensity, 0 (off) to 1 (the last phase of a mega boss): the war drums get
+     * louder and faster.
+     */
+    fun setIntensity(level: Float) {
+        val l = level.coerceIn(0f, 1f)
+        drumTarget = if (l <= 0f) 0f else 0.18f + 0.32f * l
+        drumRate = 1f + 0.22f * l
+    }
     fun setPen(on: Boolean) { penTarget = if (on) 0.22f else 0f }
     fun pause() { paused = true }
     fun resume() { paused = false }
@@ -239,7 +254,18 @@ object SoundEngine {
         val pn = pen
         val dTarget = if (musicOn) droneTarget * (if (ab != null) 0.5f else 1f) else 0f
         val pTarget = if (soundOn) penTarget else 0f
+        val dm = drums
+        val dmTarget = if (musicOn && dm != null) drumTarget else 0f
+        val dmRate = drumRate
         for (i in out.indices) {
+            drumGain += (dmTarget - drumGain) * 0.0002f
+            if (dm != null && drumGain > 0.0005f) {
+                val ip = drumPos.toInt()
+                val frac = drumPos - ip
+                out[i] += (dm[ip] * (1f - frac) + dm[(ip + 1) % dm.size] * frac) * drumGain
+                drumPos += dmRate
+                if (drumPos >= dm.size) drumPos -= dm.size
+            }
             if (ab != null) {
                 arenaCurGain += (aTarget - arenaCurGain) * 0.00004f
                 out[i] += ab[arenaCurPos] * arenaCurGain
@@ -300,6 +326,7 @@ object SoundEngine {
         buffers[Sfx.RUMBLE] = reverb(layer(2.6f, rumble(2.4f, 1f) to 0f, boom(1.6f, 48f, 0.9f) to 0.15f, crackle(1.8f, 30f, 0.25f) to 0.4f), 0.35f)
         buffers[Sfx.CRYSTAL] = reverb(chimes(floatArrayOf(1760f, 2637f, 3520f), 0.03f, 1.1f, soft = true), 0.5f)
         drone = ambientDrone()
+        drums = warDrums()
     }
 
     /** Combo sounds are made after the basic ones so the game can play sounds sooner. */
@@ -737,6 +764,40 @@ object SoundEngine {
     }
 
     /** 8 second seamless loop: every frequency completes a whole number of cycles. */
+    /** A two-bar loop of deep war drums with a low pulse (about 100 beats a minute). */
+    private fun warDrums(): FloatArray {
+        val beat = 0.6f
+        val len = n(beat * 8)
+        val out = FloatArray(len)
+        // Hits: (beat, pitch Hz, loudness).
+        val hits = listOf(
+            Triple(0f, 58f, 1f), Triple(1f, 72f, 0.55f), Triple(1.5f, 72f, 0.4f), Triple(2f, 58f, 0.9f),
+            Triple(3f, 90f, 0.6f), Triple(4f, 58f, 1f), Triple(5f, 72f, 0.55f), Triple(5.5f, 66f, 0.45f),
+            Triple(6f, 58f, 0.9f), Triple(6.5f, 90f, 0.5f), Triple(7f, 104f, 0.6f), Triple(7.5f, 104f, 0.5f),
+        )
+        for ((at, f, amp) in hits) {
+            val start = n(at * beat)
+            val dur = n(0.45f)
+            var ph = 0.0
+            for (k in 0 until dur) {
+                val idx = (start + k) % len
+                val t = k.toFloat() / RATE
+                val freq = f * (1f + 0.8f * exp(-t * 30f))
+                ph += 2 * PI * freq / RATE
+                val body = sin(ph).toFloat() * exp(-t * 7f)
+                val skin = noise() * exp(-t * 45f) * 0.35f
+                out[idx] += (body + skin) * amp * 0.8f
+            }
+        }
+        // A low ominous pulse under the drums.
+        for (i in 0 until len) {
+            val t = i.toFloat() / RATE
+            val swell = 0.5f + 0.5f * sin(2 * PI * t / (beat * 8)).toFloat()
+            out[i] += sin(2 * PI * 36.7 * t).toFloat() * 0.12f * swell
+        }
+        return out
+    }
+
     private fun ambientDrone(): FloatArray {
         val sec = 8
         val len = RATE * sec

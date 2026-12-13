@@ -250,6 +250,16 @@ fun CampaignMapScreen(profile: Profile, onBack: () -> Unit, onRush: (short: Bool
                         else "נצח את ${Boss.campaign[b.ordinal - 1].hebrewName} כדי לפתוח את הבוס הזה"
                     }
                 }
+                if (!hard && bosses.size == Boss.BOSSES_PER_CHAPTER) {
+                    VerticalSpace(8.dp)
+                    MegaGate(profile, chapter.mega) { open ->
+                        if (open) { SoundEngine.play(Sfx.GONG, 0.7f); onPick(chapter.mega, false) }
+                        else {
+                            SoundEngine.play(Sfx.FIZZLE, 0.6f)
+                            hint = "נצח את ${chapter.finalBoss?.hebrewName ?: ""} כדי לפתוח את שער הענק"
+                        }
+                    }
+                }
             }
             VerticalSpace(24.dp)
         }
@@ -378,10 +388,14 @@ fun BossPortrait(boss: Boss, modifier: Modifier, zoom: Float = 1f) {
 fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack: () -> Unit, onLoadout: (() -> Unit)? = null, onFight: (BossDifficulty) -> Unit) {
     val theme = Color(boss.theme)
     val first = if (hard) !profile.hardDefeated(boss) else !profile.bossDefeated(boss)
-    LaunchedEffect(boss) { SoundEngine.play(if (boss.isFinal) Sfx.BIG_BOOM else Sfx.GONG, 0.7f) }
+    var cinematic by remember(boss) { mutableStateOf(boss.isMega) }
+    LaunchedEffect(boss) { if (!boss.isMega) SoundEngine.play(if (boss.isFinal) Sfx.BIG_BOOM else Sfx.GONG, 0.7f) }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(boss.robe).copy(alpha = 0.55f), Color(boss.chapter.skyTop), Palette.night)))) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader("פרק ${boss.chapter.number} · בוס ${boss.numberInChapter} מתוך ${Boss.BOSSES_PER_CHAPTER}", onBack)
+            ScreenHeader(
+                if (boss.isMega) "פרק ${boss.chapter.number} · 💀 בוס ענק"
+                else "פרק ${boss.chapter.number} · בוס ${boss.numberInChapter} מתוך ${Boss.BOSSES_PER_CHAPTER}", onBack,
+            )
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 BossPortrait(boss, Modifier.fillMaxWidth().height(if (boss.isFinal) 250.dp else 230.dp))
                 Text(boss.hebrewName, style = glowStyle(theme, 40))
@@ -464,7 +478,12 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                 MagicButton(if (hard) "💀 הילחם במצב קשה" else "הילחם!", color = if (hard) Palette.red else theme) {
                     onFight(if (hard) BossDifficulty.HARD else BossDifficulty.NORMAL)
                 }
-                if (!hard && profile.easyOffered(boss)) {
+                if (boss.isMega) {
+                    VerticalSpace(10.dp)
+                    Text("💀 בוס ענק: " + ltr("${boss.phases}") + " שלבים, יכולות חדשות בכל שלב. רק קוסמים מעטים מנצחים!",
+                        color = Palette.red, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                }
+                if (!hard && !boss.isMega && profile.easyOffered(boss)) {
                     VerticalSpace(12.dp)
                     Text(
                         "הפסדת ${profile.lossStreak(boss)} פעמים ברצף – אפשר לנסות במצב קל:",
@@ -479,6 +498,7 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                 VerticalSpace(28.dp)
             }
         }
+        if (cinematic) MegaIntroCinematic(boss) { cinematic = false }
     }
 }
 
@@ -515,6 +535,7 @@ fun BossFightScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (engine.phase.value != Phase.OVER) { paused = true; engine.paused = true }
     }
+    if (boss.isMega) MegaMusic(engine, brain)
     DuelFrame(engine, scene, casting) {
         ReportMatch(engine) { won, sec -> MatchReport.of(MatchMode.BOSS, won, engine.me.hp / engine.me.maxHp, sec, scene.stats) }
         BossResults(engine, brain, profile, onRetry = { brain.reset(); engine.restart() }, onRetryEasy = onRetryEasy, onExit = onExit)
@@ -620,7 +641,7 @@ private fun BossResults(
                         style = glowStyle(Palette.gold, 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
                 }
             }
-            if (won && (if (hard) r?.hardFirst == true else r?.firstClear == true)) {
+            if (won && !boss.isMega && (if (hard) r?.hardFirst == true else r?.firstClear == true)) {
                 val next = Boss.campaign.getOrNull(boss.ordinal + 1)
                 if (next != null) {
                     VerticalSpace(6.dp)
@@ -639,7 +660,7 @@ private fun BossResults(
                 MagicButton("קרב חוזר", color = Palette.violet, height = 52.dp, onClick = onRetry)
             } else {
                 MagicButton("נסה שוב", color = Palette.ember, onClick = onRetry)
-                if (brain.difficulty == BossDifficulty.NORMAL && (r?.lossStreak ?: 0) >= Boss.EASY_AFTER_LOSSES) {
+                if (brain.difficulty == BossDifficulty.NORMAL && !boss.isMega && (r?.lossStreak ?: 0) >= Boss.EASY_AFTER_LOSSES) {
                     VerticalSpace(10.dp)
                     MagicButton("נסה במצב קל", color = Palette.green, height = 52.dp, sub = "פחות חיים לבוס · עד 2 כוכבים", onClick = onRetryEasy)
                 }
@@ -670,6 +691,21 @@ private fun StarRow(n: Int) {
                 style = glowStyle(if (on) Palette.gold else Palette.dim.copy(alpha = 0.5f), if (on) 44 else 36),
                 modifier = Modifier.padding(horizontal = 4.dp).alpha(if (i <= shown) 1f else 0.25f),
             )
+        }
+    }
+}
+
+/** The war drums of a mega boss fight: they build with every phase and stop when the fight ends. */
+@Composable
+fun MegaMusic(engine: DuelEngine, brain: BossBrain) {
+    androidx.compose.runtime.DisposableEffect(brain) { onDispose { SoundEngine.setIntensity(0f) } }
+    LaunchedEffect(brain) {
+        while (true) {
+            val phases = brain.boss.phases.coerceAtLeast(2)
+            val level = if (engine.phase.value == Phase.OVER || engine.paused) 0f
+            else 0.25f + 0.75f * (brain.phase - 1) / (phases - 1f)
+            SoundEngine.setIntensity(level)
+            kotlinx.coroutines.delay(300)
         }
     }
 }

@@ -267,14 +267,18 @@ data class Profile(
     val rushComplete: Boolean get() = rushBest >= Boss.CLASSIC_COUNT
     val rushFullComplete: Boolean get() = rushBest >= Boss.campaign.size
     /** Hard Mode follows the campaign: a new-chapter boss needs its normal victory first. */
-    fun hardUnlocked(b: Boss) = campaignComplete && b.ordinal <= hardProgress && (b.ordinal < Boss.CLASSIC_COUNT || bossDefeated(b))
+    fun hardUnlocked(b: Boss) = !b.isMega && campaignComplete && b.ordinal <= hardProgress && (b.ordinal < Boss.CLASSIC_COUNT || bossDefeated(b))
     /** The bosses of a full Boss Rush: every boss beaten in the campaign. */
     val rushBosses: List<Boss> get() = Boss.campaign.filter { bossDefeated(it) }
     /** The short Boss Rush: the final boss of every chapter done. */
     val rushShortBosses: List<Boss> get() = Boss.finals.filter { bossDefeated(it) }
-    fun hardDefeated(b: Boss) = b.ordinal < hardProgress
-    fun bossUnlocked(b: Boss) = b.ordinal <= campaignProgress
-    fun bossDefeated(b: Boss) = b.ordinal < campaignProgress
+    fun hardDefeated(b: Boss) = !b.isMega && b.ordinal < hardProgress
+    /** A mega boss waits behind its chapter's final boss; the campaign bosses open in order. */
+    fun bossUnlocked(b: Boss) = if (b.isMega) chapterDone(b.chapter) else b.ordinal <= campaignProgress
+    /** A mega boss is beaten once it has stars (they are only saved for a victory). */
+    fun bossDefeated(b: Boss) = if (b.isMega) bossStars.containsKey(b) else b.ordinal < campaignProgress
+    /** Mega bosses defeated. */
+    val megaWins: Int get() = Boss.megas.count { bossDefeated(it) }
     /** A chapter opens when the previous chapter's final boss is beaten. */
     fun chapterUnlocked(c: Chapter): Boolean = c.bosses.isNotEmpty() && bossUnlocked(c.bosses.first())
     /** Stars for [b] (bosses beaten before stars existed count as 1). */
@@ -826,7 +830,7 @@ class ProfileRepository(private val context: Context) {
     suspend fun recordBossFight(b: Boss, won: Boolean, stars: Int, hard: Boolean = false): BossRecord {
         var rec = BossRecord(false, 0, false, null)
         context.dataStore.edit {
-            if (hard) {
+            if (hard && !b.isMega) {
                 // Hard Mode keeps its own progress; the loss streak and easy mode are for normal fights.
                 if (!won) { rec = BossRecord(false, 0, false, null); return@edit }
                 val hp = it[K.HARD] ?: 0
@@ -854,12 +858,13 @@ class ProfileRepository(private val context: Context) {
             losses.remove(b)
             it[K.BOSS_LOSSES] = encodeBossMap(losses)
             val progress = it[K.CAMPAIGN] ?: 0
-            val first = b.ordinal >= progress
-            if (first) it[K.CAMPAIGN] = (b.ordinal + 1).coerceAtMost(Boss.campaign.size)
-            it[K.BOSS_WINS] = (it[K.BOSS_WINS] ?: 0) + 1
             val starMap = decodeBossMap(it[K.BOSS_STARS]).toMutableMap()
+            // Mega bosses are optional and outside the campaign order: their stars mark the win.
+            val first = if (b.isMega) b !in starMap else b.ordinal >= progress
+            if (first && !b.isMega) it[K.CAMPAIGN] = (b.ordinal + 1).coerceAtMost(Boss.campaign.size)
+            it[K.BOSS_WINS] = (it[K.BOSS_WINS] ?: 0) + 1
             // Bosses beaten before stars existed have 1 star.
-            val old = starMap[b] ?: if (b.ordinal < progress) 1 else 0
+            val old = starMap[b] ?: if (!b.isMega && b.ordinal < progress) 1 else 0
             val best = maxOf(old, stars.coerceIn(1, 3))
             starMap[b] = best
             it[K.BOSS_STARS] = encodeBossMap(starMap)

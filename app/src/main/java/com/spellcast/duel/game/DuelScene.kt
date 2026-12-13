@@ -2206,6 +2206,7 @@ class DuelScene(
 
     /** Boss HP bar: name, title, HP numbers and phase markers. */
     private fun drawBossBar(canvas: Canvas, b: BossBrain, bx: Float, bw: Float) {
+        if (b.boss.isMega) { drawMegaBar(canvas, b); return }
         val foe = engine.foe
         val theme = b.boss.theme
         text.textSize = dp(18f)
@@ -2236,6 +2237,67 @@ class DuelScene(
             text.color = ParticleSystem.withAlpha(theme, 0.9f)
             canvas.drawText("שלב ${b.phase} מתוך ${b.boss.phases}", w / 2f, y + bh + dp(19f), text)
         }
+    }
+
+    /** The giant HP bar of a mega boss: wide, thick, framed, with a skull at every phase marker. */
+    private fun drawMegaBar(canvas: Canvas, b: BossBrain) {
+        val foe = engine.foe
+        val theme = b.boss.theme
+        val bw = w * 0.9f
+        val bx = (w - bw) / 2f
+        val pulse = 0.5f + 0.5f * sin(time * 3f)
+        text.textSize = dp(19f)
+        text.color = 0xFFFFFFFF.toInt()
+        text.setShadowLayer(dp(10f), 0f, 0f, 0xFFFF3B3B.toInt())
+        canvas.drawText(b.boss.hebrewName, w / 2f, topPad + dp(13f), text)
+        text.clearShadowLayer()
+        val y = topPad + dp(20f)
+        val bh = dp(24f)
+        // A glowing frame that throbs like a heartbeat.
+        rect.set(bx - dp(4f), y - dp(4f), bx + bw + dp(4f), y + bh + dp(4f))
+        paint.color = 0xE0120610.toInt()
+        canvas.drawRoundRect(rect, dp(8f), dp(8f), paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dp(2.5f)
+        paint.color = ParticleSystem.withAlpha(WizardArt.lighten(theme, 0.2f), 0.55f + 0.45f * pulse)
+        canvas.drawRoundRect(rect, dp(8f), dp(8f), paint)
+        paint.style = Paint.Style.FILL
+        BarArt.draw(canvas, bx, y, bw, bh, foe.hp / foe.maxHp, foe.ghostHp / foe.maxHp,
+            0xFF8A0F1E.toInt(), WizardArt.lighten(theme, 0.3f), time)
+        for (m in b.phaseMarkers) {
+            val mx = bx + bw * (1f - m)
+            val passed = foe.hp / foe.maxHp < m
+            paint.color = if (passed) 0x66FFFFFF else 0xFFFFFFFF.toInt()
+            canvas.drawRect(mx - dp(1.5f), y - dp(2f), mx + dp(1.5f), y + bh + dp(2f), paint)
+            drawSkull(canvas, mx, y + bh * 0.45f, dp(8f), if (passed) 0xFF6A6470.toInt() else 0xFFF1E6D2.toInt(),
+                if (passed) 0xFF2A2430.toInt() else 0xFFFF4D2E.toInt())
+        }
+        // The skull at the bar's start.
+        drawSkull(canvas, bx - dp(2f), y + bh / 2f, dp(13f), 0xFFF1E6D2.toInt(), ParticleSystem.withAlpha(0xFFFF4D2E.toInt(), 0.6f + 0.4f * pulse))
+        text.textSize = dp(12f)
+        text.color = 0xF0FFFFFF.toInt()
+        text.setShadowLayer(dp(3f), 0f, 0f, 0xFF000000.toInt())
+        canvas.drawText("${foe.hp.toInt()} / ${foe.maxHp.toInt()}", w / 2f, y + bh - dp(7f), text)
+        text.clearShadowLayer()
+        BarArt.draw(canvas, bx + bw * 0.3f, y + bh + dp(5f), bw * 0.4f, dp(4f), foe.mana / foe.maxMana, 0f,
+            0xFF3A4BCF.toInt(), 0xFF8FA8FF.toInt(), time)
+        text.textSize = dp(11.5f)
+        text.color = ParticleSystem.withAlpha(0xFFFF8A7A.toInt(), 0.95f)
+        canvas.drawText("שלב ${b.phase} מתוך ${b.boss.phases}", w / 2f, y + bh + dp(22f), text)
+    }
+
+    /** A small skull: cranium, jaw and two glowing eyes. */
+    private fun drawSkull(canvas: Canvas, cx: Float, cy: Float, r: Float, bone: Int, eye: Int) {
+        paint.color = bone
+        canvas.drawCircle(cx, cy - r * 0.15f, r, paint)
+        rect.set(cx - r * 0.62f, cy + r * 0.35f, cx + r * 0.62f, cy + r * 1.05f)
+        canvas.drawRoundRect(rect, r * 0.25f, r * 0.25f, paint)
+        paint.color = 0xFF120810.toInt()
+        canvas.drawCircle(cx - r * 0.38f, cy, r * 0.3f, paint)
+        canvas.drawCircle(cx + r * 0.38f, cy, r * 0.3f, paint)
+        paint.color = eye
+        canvas.drawCircle(cx - r * 0.38f, cy, r * 0.14f, paint)
+        canvas.drawCircle(cx + r * 0.38f, cy, r * 0.14f, paint)
     }
 
     /** The big warning line for the boss's mechanic. */
