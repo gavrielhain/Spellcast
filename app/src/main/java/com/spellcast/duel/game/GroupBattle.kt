@@ -171,7 +171,7 @@ class GroupHost(
     }
 
     /** "Fair battle": nobody's spell upgrades count (the default). */
-    var fairPlay = true
+    var fairPlay = false
         private set
 
     fun setFairPlay(on: Boolean) {

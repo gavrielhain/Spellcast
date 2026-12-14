@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -96,6 +97,7 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
                         ArenaChip(profile, label = tr(R.string.lobbyscreen_your_arena_when_you_open_the_arena), onClick = onArena)
                         LoadoutQuickSwitch(profile, onLoadout)
                         FairPlayChip(profile.fairPlay, onToggle = { scope.launch { AppGraph.repo.setFairPlay(!profile.fairPlay) } })
+                        UpgradeTotal(tr(R.string.lobby_your_upgrades_total_level_x, ltr("${profile.upgrades.totalLevel}")), "upgradeTotal_me")
                         Text(tr(R.string.lobbyscreen_the_setting_of_whoever_opens_the_are), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         MagicButton(tr(R.string.lobbyscreen_open_an_arena), sub = tr(R.string.lobbyscreen_your_friend_will_join_you), color = Palette.ember, height = 76.dp) { nearby.host(hello) }
                         MagicButton(tr(R.string.lobbyscreen_join_an_arena), sub = tr(R.string.lobbyscreen_find_an_arena_a_friend_opened), color = Palette.cyan, height = 76.dp) { nearby.join(hello) }
@@ -157,6 +159,11 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
                         Searching(tr(R.string.lobbyscreen_connected_to_x, s.peerName), if (peer == null) tr(R.string.lobbyscreen_exchanging_wizard_details) else tr(R.string.groupbattlescreen_the_fight_begins))
                         peer?.let { p ->
                             Text(tr(R.string.lobbyscreen_x_level_x, p.name, p.level), color = Palette.gold, fontSize = 18.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                            UpgradeTotal(tr(R.string.lobby_your_upgrades_total_level_x, ltr("${profile.upgrades.totalLevel}")), "upgradeTotal_me")
+                            UpgradeTotal(
+                                tr(R.string.lobby_x_upgrades_total_level_x, p.name, ltr("${com.spellcast.duel.game.UpgradeSet.parse(p.upgrades).totalLevel}")),
+                                "upgradeTotal_peer",
+                            )
                         }
                         val a = if (netArena >= 0) com.spellcast.duel.game.Arena.byId(netArena) else if (nearby.isHost) profile.arena else null
                         a?.let { Text(tr(R.string.lobbyscreen_arena_x_x, it.emoji, it.hebrewName), color = Color(it.accent), fontSize = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
@@ -175,6 +182,12 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
             }
         }
     }
+}
+
+/** "✨ Your upgrades: total level 12" (all spell upgrade levels together). */
+@Composable
+private fun UpgradeTotal(text: String, tag: String) {
+    Text(text, color = Palette.gold.copy(alpha = 0.85f), fontSize = 14.sp, modifier = Modifier.fillMaxWidth().testTag(tag), textAlign = TextAlign.Center)
 }
 
 @Composable

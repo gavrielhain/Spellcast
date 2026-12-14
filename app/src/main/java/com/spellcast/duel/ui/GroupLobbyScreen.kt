@@ -326,6 +326,12 @@ private fun MemberCard(m: GroupMember, c: GroupClient, host: GroupHost?, session
             },
             color = Palette.dim, fontSize = 12.sp,
         )
+        if (m.role != MemberRole.BOT) {
+            Text(
+                tr(R.string.lobby_upgrades_x, ltr("${com.spellcast.duel.game.UpgradeSet.parse(m.upgrades).totalLevel}")),
+                color = Palette.gold.copy(alpha = 0.85f), fontSize = 12.sp, modifier = Modifier.testTag("upgrades_${m.id}"),
+            )
+        }
         if (teams) {
             Text(
                 GroupClient.TEAM_NAMES[m.team.coerceIn(0, 1)] + if (host != null) " ⇄" else "",

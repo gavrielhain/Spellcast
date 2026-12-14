@@ -3108,7 +3108,7 @@
     <string name="guide_group_title">"Group battle"</string>
     <string name="guide_group_body">"Up to 4 wizards: 2 vs 2 or everyone against everyone. More phones can join as spectators and watch the fight."</string>
     <string name="guide_shop_title">"Magic Shop"</string>
-    <string name="guide_shop_body">"Fights earn magic points. In the shop you spend them to upgrade spells: more damage, less mana, shorter recharge.\n\nIn a duel between friends \"Fair play\" (on by default) keeps upgrades out, so everyone is equal."</string>
+    <string name="guide_shop_body">"Fights earn magic points. In the shop you spend them to upgrade spells: more damage, less mana, shorter recharge. There is no level limit, but every level adds a little less and costs more.\n\nUpgrades count against friends too (1 vs 1, 2 vs 2 and free for all). The host can turn on \"Fair Play\" (off by default), and then nobody's upgrades count."</string>
     <string name="guide_wardrobe_title">"Wardrobe and colors"</string>
     <string name="guide_wardrobe_body">"Hats, robes and staffs change how your wizard looks. You can also pick the color of every spell. New items arrive as you play."</string>
     <string name="guide_levels_title">"Levels and experience"</string>
@@ -3120,4 +3120,7 @@
     <string name="shopscreen_next_level_x">"Next level (%1$s): "</string>
     <string name="shopscreen_the_next_levels">"The next levels (total bonus · price):"</string>
     <string name="shopscreen_soft_cap_x">"The cap you approach but never reach: %1$s"</string>
+    <string name="lobby_your_upgrades_total_level_x">"✨ Your upgrades: total level %1$s"</string>
+    <string name="lobby_x_upgrades_total_level_x">"✨ %1$s\'s upgrades: total level %2$s"</string>
+    <string name="lobby_upgrades_x">"✨ Upgrades: %1$s"</string>
 </resources>

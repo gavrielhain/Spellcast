@@ -101,6 +101,7 @@ class MagicShopTest {
         assertEquals(120, repo.profile.first().magicPoints)
         assertEquals(ProfileRepository.BuyResult.BOUGHT, repo.buyUpgrade(Spell.FIREBALL))
         assertEquals(ProfileRepository.BuyResult.NOT_ENOUGH, repo.buyUpgrade(Spell.FIREBALL))
-        assertTrue(repo.profile.first().fairPlay)
+        // "קרב הוגן" is off by default: upgrades count against friends.
+        assertFalse(repo.profile.first().fairPlay)
     }
 }

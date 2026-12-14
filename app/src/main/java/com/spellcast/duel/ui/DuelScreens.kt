@@ -642,7 +642,7 @@ private fun VersionMismatchOverlay(peer: NetMsg.Hello, onExit: () -> Unit) {
     }
 }
 
-/** Spell upgrades count in a local duel only when the host turned "fair duel" off (both phones agree on it). */
+/** Spell upgrades count in a local duel unless the host turned "fair duel" on (both phones agree on it; the host is authoritative). */
 private fun applyNetUpgrades(engine: DuelEngine, nearby: com.spellcast.duel.net.NearbyDuel, profile: Profile) {
     val on = nearby.upgradesCount
     engine.me.upgrades = if (on) profile.upgrades else com.spellcast.duel.game.UpgradeSet.NONE

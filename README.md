@@ -130,8 +130,9 @@
   גם היריב רואה את הצבעים שלך.
 
 ## מה חדש בעדכון הגדול
-- **חנות הקסמים** 💎: קרבות מרוויחים נקודות קסם, ובחנות משדרגים כל לחש עד רמה 3 (יותר נזק, פחות מאנה, טעינה קצרה).
-  בדו־קרב בין חברים **"משחק הוגן"** (פועל כברירת מחדל, המארח מחליט) משאיר את השדרוגים בחוץ.
+- **חנות הקסמים** 💎: קרבות מרוויחים נקודות קסם, ובחנות משדרגים כל לחש בלי הגבלת רמות (יותר נזק, פחות מאנה, טעינה קצרה).
+  כל רמה מוסיפה קצת פחות מהקודמת ועולה ⁦30%⁩ יותר, כך שהבונוס מתקרב ל־⁦+40%⁩ ולא מגיע אליו. בשילובים מקבלים חצי מהבונוס.
+  השדרוגים נחשבים גם מול חברים (⁦1⁩ נגד ⁦1⁩, ⁦2⁩ נגד ⁦2⁩, כולם נגד כולם) – המארח מחשב אותם. המארח יכול להפעיל **"קרב הוגן"** (כבוי כברירת מחדל) ואז אף שדרוג לא נחשב.
 - **מגה בוסים** 💀: אחרי הבוס האחרון של פרק נפתח "שער הענק" – בוס רשות ענק עם כמה שלבים והרבה יכולות.
 - **יכולות לכל בוס**: לכל בוס יכולות עם שם (מפולת סלעים, כדור שלג ענק...) ואזהרה עם השם רגע לפני הפגיעה. הבסטיארי מסביר כל אחת.
 - **אפקט לכל שילוב**: לכל אחד מ־325 הצמדים מראה משלו (צורה, תנועה, צבעים), צליל ורטט משלו, ורגעי שיא עם הילוך איטי וזוהר.
@@ -230,7 +231,7 @@ The game is in Hebrew by default; choose **English** in Settings → Language.
 - **The Wizard's Journey**: chapters of bosses, each boss with named abilities and a warning before they strike, stars, easy mode,
   hard mode, boss rush, a bestiary, and optional multi-phase **mega bosses** behind each chapter's Giant's Gate.
 - **Survival**, **daily challenge** with streaks, **fight vs. computer** (3 levels), **local duel** (2 phones) and **group battle** (up to 4 + spectators).
-- **Magic Shop**: spend magic points to upgrade spells (up to level 3). "Fair play" (on by default, the host decides) keeps upgrades out of duels between friends.
+- **Magic Shop**: spend magic points to upgrade spells with no level limit (each level adds a little less and costs 30% more; the bonus approaches +40% but never reaches it; combos get half). Upgrades count against friends too, applied by the host; the host can turn on "Fair Play" (off by default) to keep them out.
 - **Wardrobe** (hats, robes, staffs) and a color for every spell. Five hand-drawn arenas.
 - **Guide** (main menu and Settings): 20 topics with search, animated pictures and "Try now", a page per spell with an animated shape demo, and "?" buttons on the main screens.
 

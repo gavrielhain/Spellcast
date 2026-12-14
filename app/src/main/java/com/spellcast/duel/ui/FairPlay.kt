@@ -26,7 +26,8 @@ import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
 
 /**
- * The "fair battle" switch of a PvP lobby: on (the default) nobody's spell upgrades count. Only
+ * The "fair battle" switch of a PvP lobby: when on, nobody's spell upgrades count (off by default:
+ * everyone fights with their upgrades, applied by the host). Only
  * the host can change it ([onToggle] null = shown only). [note] explains when upgrades still
  * don't count (an older phone in the room).
  */

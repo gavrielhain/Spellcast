@@ -162,7 +162,7 @@ data class Profile(
     /** Epoch day of the last free "reset upgrades" (once a day). */
     val upgradeResetDay: Long = -10,
     /** "קרב הוגן": PvP without upgrades (when this phone hosts). On by default. */
-    val fairPlay: Boolean = true,
+    val fairPlay: Boolean = false,
 ) : GearProgress {
     val survivalBest: SurvivalScore? get() = survivalScores.firstOrNull()
 
@@ -582,7 +582,7 @@ class ProfileRepository(private val context: Context) {
             magicPoints = p[K.MAGIC_POINTS] ?: 0,
             upgradeLevels = com.spellcast.duel.game.UpgradeSet.decode(p[K.UPGRADES]),
             upgradeResetDay = p[K.UPGRADE_RESET] ?: -10L,
-            fairPlay = p[K.FAIR_PLAY] ?: true,
+            fairPlay = p[K.FAIR_PLAY] ?: false,
         )
 
     suspend fun saveIdentity(name: String, robe: Int, glow: Int) = context.dataStore.edit {

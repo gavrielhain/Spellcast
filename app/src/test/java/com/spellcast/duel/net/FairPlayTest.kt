@@ -14,7 +14,7 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 
-/** "Fair battle" in PvP: upgrades count only when the host allows them and every phone knows them. */
+/** "Fair battle" in PvP: upgrades count unless the host turns it on (or a phone is too old to know them). */
 class FairPlayTest {
     private val ups = UpgradeSet(mapOf(Spell.FIREBALL to 5, Spell.SHIELD to 2))
 
@@ -66,7 +66,7 @@ class FairPlayTest {
         val plain = damage(UpgradeSet.NONE)
         val upgraded = damage(ups)
         assertTrue("plain $plain", plain > 0f)
-        assertEquals(plain * 1.18f, upgraded, plain * 0.02f)
+        assertEquals(plain * ups.damageK(Spell.FIREBALL), upgraded, plain * 0.02f)
     }
 
     @Test
@@ -74,7 +74,11 @@ class FairPlayTest {
         val host = GroupHost("1234", { _, _ -> })
         host.addHost(GroupMember(0, "מארח", 1, 1, 30, upgrades = ups.encode()))
         host.join(GroupMsg.Join("חדש", 0, 0, 5, 0, 0, 0, "", false, GroupHost.PROTOCOL_VERSION, ""))
+        // Off by default: upgrades count unless the host turns the fair battle on.
+        assertFalse(host.roster().fairPlay)
+        host.setFairPlay(true)
         assertTrue(host.roster().fairPlay)
+        assertFalse((GroupMsg.decode(host.roster().encode()) as GroupMsg.Roster).upgradesCount)
         host.setFairPlay(false)
         val r = GroupMsg.decode(host.roster().encode()) as GroupMsg.Roster
         assertFalse(r.fairPlay)
