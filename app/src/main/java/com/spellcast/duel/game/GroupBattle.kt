@@ -47,10 +47,16 @@ object GroupRules {
     fun attacks(spell: Spell, partner: Spell?, comboCode: Int): Boolean =
         spell.isProjectile || partner?.isProjectile == true || spell == Spell.FAMILIAR || comboCode != Combo.NONE
 
-    /** Rough damage of a cast that hits (bots resolve with this). */
-    fun damageOf(spell: Spell, partner: Spell?, comboCode: Int): Float {
+    /** Rough damage of a cast that hits (bots resolve with this), with the attacker's upgrades. */
+    fun damageOf(spell: Spell, partner: Spell?, comboCode: Int, ups: UpgradeSet = UpgradeSet.NONE): Float {
         val base = if (partner != null) (spell.damage + partner.damage) * DuelEngine.DUAL_MULTIPLIER else spell.damage
-        return if (comboCode != Combo.NONE) base * 1.3f else base
+        val combo = if (comboCode != Combo.NONE) Combo.byCode(comboCode) else null
+        val k = when {
+            combo != null -> ups.comboK(combo)
+            partner != null -> (ups.damageK(spell) + ups.damageK(partner)) / 2f
+            else -> ups.damageK(spell)
+        }
+        return (if (comboCode != Combo.NONE) base * 1.3f else base) * k
     }
 }
 
@@ -99,6 +105,10 @@ class GroupHost(
     var onChange: (() -> Unit)? = null
 
     fun member(id: Int) = members.firstOrNull { it.id == id }
+
+    /** A member's upgrades as the host applies them (none in a fair battle or with an older phone). */
+    fun upgradesOf(id: Int): UpgradeSet =
+        if (roster().upgradesCount) UpgradeSet.parse(member(id)?.upgrades) else UpgradeSet.NONE
     val fighters: List<GroupMember> get() = members.filter { it.fighter }.sortedBy { it.id }
     val spectators: List<GroupMember> get() = members.filter { !it.fighter }
 
@@ -451,7 +461,7 @@ class GroupHost(
 
         private fun resolve(c: GroupMsg.Cast, rec: CastRec) {
             if (phase != Phase.FIGHT) return
-            val full = GroupRules.damageOf(rec.spell, rec.partner, rec.combo)
+            val full = GroupRules.damageOf(rec.spell, rec.partner, rec.combo, upgradesOf(c.from))
             val (outcome, dmg) = when {
                 shieldFor > 0f && rec.spell == Spell.LIGHTNING -> Outcome.PIERCE to full * 0.4f
                 shieldFor > 0f -> Outcome.BLOCK to 0f
