@@ -118,16 +118,32 @@ object Haptics {
     /** Two quick pulses (one per hand) and a heavy merge. */
     fun dual() = wave(longArrayOf(0, 30, 50, 30, 60, 220), intArrayOf(0, 200, 0, 200, 0, 255))
 
-    fun hitTaken(heavy: Boolean) =
-        if (heavy) wave(longArrayOf(0, 80, 40, 220), intArrayOf(0, 255, 0, 255))
-        else wave(longArrayOf(0, 55, 35, 90), intArrayOf(0, 255, 0, 160))
+    fun hitTaken(heavy: Boolean) = hitTaken(if (heavy) 0.8f else 0.4f)
 
-    fun hitDealt() = wave(longArrayOf(0, 25), intArrayOf(0, 120))
+    /** Getting hit: a jolt and a rumble, both longer and stronger the harder the hit ([strength] 0..1). */
+    fun hitTaken(strength: Float) = wave(hitTakenPattern(strength))
+
+    /** Hitting the foe: a short knock that grows with the hit. */
+    fun hitDealt(strength: Float = 0.3f) = wave(hitDealtPattern(strength))
+
+    fun hitTakenPattern(strength: Float): Pair<LongArray, IntArray> {
+        val s = strength.coerceIn(0f, 1f)
+        return longArrayOf(0, (40 + 60 * s).toLong(), (30 + 15 * s).toLong(), (60 + 200 * s).toLong()) to
+            intArrayOf(0, (170 + 85 * s).toInt(), 0, (90 + 165 * s).toInt())
+    }
+
+    fun hitDealtPattern(strength: Float): Pair<LongArray, IntArray> {
+        val s = strength.coerceIn(0f, 1f)
+        return if (s < 0.5f) longArrayOf(0, (18 + 20 * s).toLong()) to intArrayOf(0, (90 + 90 * s).toInt())
+        else longArrayOf(0, (30 + 30 * s).toLong(), 25, (40 + 60 * s).toLong()) to intArrayOf(0, (150 + 105 * s).toInt(), 0, (60 + 80 * s).toInt())
+    }
     fun block() = wave(longArrayOf(0, 20, 20, 30), intArrayOf(0, 220, 0, 120))
     fun fizzle() = wave(longArrayOf(0, 12), intArrayOf(0, 60))
     fun knockout() = wave(longArrayOf(0, 150, 80, 500), intArrayOf(0, 255, 0, 200))
     fun tick() = wave(longArrayOf(0, 10), intArrayOf(0, 80))
     fun penDown() = wave(longArrayOf(0, 8), intArrayOf(0, 90))
+
+    private fun wave(p: Pair<LongArray, IntArray>) = wave(p.first, p.second)
 
     private fun wave(timings: LongArray, amps: IntArray) {
         if (!enabled) return

@@ -90,7 +90,7 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 
 ## Part 1 – Attack VFX and SFX
 - [x] 1a. Sound: separate sliders for music, effects and voices in Settings (old on/off switches become 0 or the default volume; the engine follows the slider while dragging and plays a sample). Layered sounds for each of the 11 elements: a charge-up on cast, a flight whoosh and two impact variants (fire roar and crackle, ice chime and shatter, lightning zap and thunder, earth boom and gravel, shadow whisper, light shimmer and choir, arcane hum, water splash, air gust, nature crunch, time bell and ticks), random pitch and volume on every sound, a low boom under strong hits, and the music ducks for a moment on big hits. New wordless voices (formant synthesis): boss roar, growl and laugh, wizard effort and pain, a cheer, and muttering under speech bubbles
-- [ ] 1b. Impact feel: hit-stop, shake scaled to damage, bouncing damage numbers, haptics scaled to strength
+- [x] 1b. Impact feel: strong hits freeze the action for 50–80 ms (hit-stop; offline the whole fight waits, in a network duel only the picture, so the two phones stay in step); screen shake, flash, vibration and voice scale with the hit's strength; damage numbers jump out of the hit, land with a bounce and wobble in size (big hits are bigger and golden)
 - [ ] 1c. Spell VFX in three stages (cast, travel, impact), block/reflect ripple, miss/fizzle poof
 - [ ] 1d. Boss telegraphs (warning zones, charge-up sound), particle pooling, quality
 

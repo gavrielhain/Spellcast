@@ -327,7 +327,12 @@ class DuelScene(
     override fun update(dt: Float, width: Int, height: Int) {
         w = width; h = height
         screen.update(dt)
-        val sdt = dt * screen.timeScale
+        // During a hit-stop the picture freezes for a few frames. Offline the whole fight waits;
+        // in a network duel only the picture does (the engine must stay in step with the peer).
+        val stopped = screen.stopped
+        val gdt = dt * screen.timeScale
+        val sdt = if (stopped) 0f else gdt
+        val edt = if (stopped && engine.net != null) gdt else sdt
         time += sdt
 
         input.enabled = engine.phase.value == Phase.FIGHT && !engine.paused
@@ -357,8 +362,8 @@ class DuelScene(
         else dualCaster.reset()
 
         if (!engine.paused) {
-            engine.update(sdt)
-            ai?.update(sdt)
+            engine.update(edt)
+            ai?.update(edt)
         }
         updateBoss(sdt)
         bossLayer?.update(sdt)
@@ -368,7 +373,7 @@ class DuelScene(
         emitProjectileTrails(sdt)
         SpellColors.current = null
         emitAmbient(sdt)
-        input.update(sdt, fx)
+        input.update(gdt, fx)
         fx.update(sdt)
         spellFx.update(sdt)
         if (runeLife > 0f) runeLife -= dt
@@ -1079,10 +1084,13 @@ class DuelScene(
         }
     }
 
+    /** A damage number that jumps out of the hit and bounces; big hits are bigger and golden. */
     private fun damageText(x: Float, y: Float, dmg: Float, prefix: String) {
         if (dmg <= 0f) return
+        val st = strength(dmg)
         val ox = (Random.nextFloat() - 0.5f) * dp(60f)
-        fx.addText(x + ox, y - dp(60f), "$prefix-${dmg.toInt()}", 0xFFFF4A5A.toInt(), dp(if (dmg > 25f) 48f else 36f), 1.2f)
+        val color = if (st >= 0.7f) 0xFFFFB03A.toInt() else 0xFFFF4A5A.toInt()
+        fx.addBounceText(x + ox, y - dp(60f), "$prefix-${dmg.toInt()}", color, dp(30f + 26f * st), st)
     }
 
     /** How hard a hit is for sound, shake and haptics: 0 (a scratch) to 1 (a huge hit). */
@@ -1092,15 +1100,17 @@ class DuelScene(
         val st = strength(dmg)
         SoundEngine.impact(spell.element, st)
         if (st > 0.55f) grunt(if (onMe) Side.ME else Side.FOE, Vocal.PAIN, 0.6f + 0.4f * st)
+        // Strong hits freeze the action for 50-80 ms so they land with weight.
+        if (st >= 0.6f) screen.hitStop(0.05f + 0.03f * ((st - 0.6f) / 0.4f))
         if (onMe) {
-            screen.shake(dp(6f + dmg * 0.9f))
-            screen.flash(0xFFFF1A30.toInt(), (0.45f + dmg / 70f).coerceAtMost(0.8f))
-            Haptics.hitTaken(dmg > 20f)
+            screen.shake(dp(5f + 34f * st))
+            screen.flash(0xFFFF1A30.toInt(), (0.4f + 0.4f * st).coerceAtMost(0.8f))
+            Haptics.hitTaken(st)
             SoundEngine.play(Sfx.HIT)
             ai?.say(AiLines.Moment.HIT_YOU)
         } else {
-            screen.shake(dp(3f + dmg * 0.4f))
-            Haptics.hitDealt()
+            screen.shake(dp(3f + 16f * st))
+            Haptics.hitDealt(st)
             ai?.say(AiLines.Moment.GOT_HIT)
         }
         if (spell == Spell.ICE) {

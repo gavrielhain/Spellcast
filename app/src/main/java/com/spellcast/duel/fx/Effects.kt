@@ -52,7 +52,13 @@ class Ring(val x: Float, val y: Float, val r0: Float, val r1: Float, var life: F
 class FloatText(
     var x: Float, var y: Float, val text: String, val color: Int, val size: Float,
     var life: Float, val maxLife: Float, val vy: Float, val pop: Boolean,
-)
+    /** Damage numbers: jump up, fall back with a bounce and wobble in size. */
+    val bounce: Boolean = false,
+) {
+    var by = 0f
+    var bvy = 0f
+    var bvx = 0f
+}
 
 /**
  * All transient effects besides particles: lightning bolts, shockwave rings and floating text.
@@ -114,6 +120,17 @@ class EffectLayer {
         texts.add(FloatText(x, y, text, color, size, life, life, vy, pop))
     }
 
+    /**
+     * A damage number that jumps out of the hit, lands with a bounce and swells for a moment.
+     * [strength] 0..1 makes it bigger and throws it higher.
+     */
+    fun addBounceText(x: Float, y: Float, text: String, color: Int, size: Float, strength: Float, life: Float = 1.3f) {
+        val t = FloatText(x, y, text, color, size, life, life, -size * 0.6f, pop = true, bounce = true)
+        t.bvy = -size * (9f + 5f * strength)
+        t.bvx = (Random.nextFloat() - 0.5f) * size * 4f
+        texts.add(t)
+    }
+
     fun update(dt: Float) {
         particles.update(dt)
         bolts.removeAll { it.life -= dt; it.life <= 0f }
@@ -121,6 +138,14 @@ class EffectLayer {
         texts.removeAll {
             it.life -= dt
             it.y += it.vy * dt
+            if (it.bounce) {
+                // A little ball: up, down onto the hit point, a smaller bounce, then rest.
+                it.bvy += it.size * 70f * dt
+                it.by += it.bvy * dt
+                it.x += it.bvx * dt
+                it.bvx *= (1f - 3f * dt).coerceAtLeast(0f)
+                if (it.by > 0f) { it.by = 0f; it.bvy = if (it.bvy > it.size * 2f) -it.bvy * 0.42f else 0f }
+            }
             it.life <= 0f
         }
     }
@@ -146,16 +171,23 @@ class EffectLayer {
         for (b in bolts) drawBolt(canvas, b.segs, b.color, b.width, b.life / b.maxLife)
         for (t in texts) {
             val p = 1f - t.life / t.maxLife
-            val scale = if (t.pop) (if (p < 0.15f) 0.6f + p / 0.15f * 0.6f else 1.2f - min(0.2f, (p - 0.15f))) else 1f
+            val age = t.maxLife - t.life
+            val scale = when {
+                // An elastic pop: overshoots, then settles with a wobble.
+                t.bounce -> 1f + 0.55f * kotlin.math.exp(-age * 7f) * cos(age * 26f) - (if (age < 0.05f) (0.05f - age) * 10f else 0f)
+                t.pop -> if (p < 0.15f) 0.6f + p / 0.15f * 0.6f else 1.2f - min(0.2f, (p - 0.15f))
+                else -> 1f
+            }
             val alpha = if (p > 0.7f) (1f - p) / 0.3f else 1f
+            val ty = t.y + t.by
             textStroke.textSize = t.size * scale
             textStroke.strokeWidth = t.size * 0.16f
             textStroke.color = ParticleSystem.withAlpha(0xFF120818.toInt(), alpha * 0.85f)
-            canvas.drawText(t.text, t.x, t.y, textStroke)
+            canvas.drawText(t.text, t.x, ty, textStroke)
             textPaint.textSize = t.size * scale
             textPaint.color = ParticleSystem.withAlpha(t.color, alpha)
             textPaint.setShadowLayer(t.size * 0.35f, 0f, 0f, ParticleSystem.withAlpha(t.color, alpha))
-            canvas.drawText(t.text, t.x, t.y, textPaint)
+            canvas.drawText(t.text, t.x, ty, textPaint)
         }
     }
 
@@ -187,6 +219,9 @@ class ScreenFx {
     var timeScale = 1f
         private set
     private var slowTimer = 0f
+    /** Hit-stop: the action freezes for a few frames on a strong hit (real seconds left). */
+    private var stopTimer = 0f
+    val stopped: Boolean get() = stopTimer > 0f
     var offsetX = 0f
         private set
     var offsetY = 0f
@@ -200,6 +235,8 @@ class ScreenFx {
     private var bloomY = 0f
 
     fun shake(amount: Float) { shake = maxOf(shake, amount) }
+    /** Freezes the action for [seconds] (about 0.05-0.08 s) so a strong hit lands with weight. */
+    fun hitStop(seconds: Float) { stopTimer = maxOf(stopTimer, seconds.coerceAtMost(0.1f)) }
     fun bloom(color: Int, strength: Float, x: Float, y: Float) {
         if (strength < bloom) return
         bloom = strength; bloomColor = color; bloomX = x; bloomY = y
@@ -211,11 +248,13 @@ class ScreenFx {
 
     fun reset() {
         bloom = 0f
+        stopTimer = 0f
         shake = 0f; flash = 0f; zoom = 1f; zoomTarget = 1f; timeScale = 1f; slowTimer = 0f; offsetX = 0f; offsetY = 0f
     }
 
     /** [dt] is real (unscaled) time. */
     fun update(dt: Float) {
+        if (stopTimer > 0f) stopTimer -= dt
         shake = (shake - dt * shake * 6f - dt * 4f).coerceAtLeast(0f)
         offsetX = (Random.nextFloat() - 0.5f) * 2f * shake
         offsetY = (Random.nextFloat() - 0.5f) * 2f * shake
