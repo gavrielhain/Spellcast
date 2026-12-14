@@ -55,6 +55,31 @@ internal object ElementSounds {
         return out
     }
 
+    /**
+     * A boss winding up a big attack: a rising, swelling riser (noise and a detuned tone climbing
+     * together) with a heartbeat-like pulse that speeds up. Two seconds; played faster or slower
+     * to fit the wind-up.
+     */
+    fun bossRiser(): FloatArray {
+        val sec = 2f
+        val len = n(sec)
+        val out = FloatArray(len)
+        val band = Band()
+        var p1 = 0.0; var p2 = 0.0
+        var pulse = 0.0
+        for (i in 0 until len) {
+            val t = i.toFloat() / len
+            val f = 70f * (8f).pow(t)
+            p1 += 2 * PI * f / RATE; p2 += 2 * PI * f * 1.012 / RATE
+            pulse += 2 * PI * (3.0 + 11.0 * t * t) / RATE
+            val beat = 0.55f + 0.45f * (0.5f + 0.5f * sin(pulse).toFloat()).pow(3)
+            val tone = (sin(p1).toFloat() + sin(p2).toFloat()) * 0.22f
+            val air = band.bp(noise(), 300f + 3200f * t, 4f) * 0.8f
+            out[i] = tanh((tone + air) * beat * 1.6f) * t.pow(1.4f) * 0.9f
+        }
+        return out
+    }
+
     // ------------------------------------------------------------------
     // Cast: a short rising charge in the element's character.
     // ------------------------------------------------------------------

@@ -37,7 +37,7 @@ class AttackStagesSnapshotTest {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val only = System.getProperty("attack.only")
-        for (spell in listOf(Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING, Spell.SHADOW_BOLT, Spell.EARTHQUAKE, Spell.LIGHT_BEAM)) {
+        for (spell in if (only == "BOSS") emptyList() else listOf(Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING, Spell.SHADOW_BOLT, Spell.EARTHQUAKE, Spell.LIGHT_BEAM)) {
             if (only != null && spell.name != only) continue
             GameRandom.source = kotlin.random.Random(3)
             val engine = DuelEngine(Wizard("A", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 40), Wizard("B", 0xFF9E1F3A.toInt(), 0xFFFF5C8A.toInt(), 40))
@@ -81,6 +81,21 @@ class AttackStagesSnapshotTest {
             canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
             scene.draw(canvas, w, h)
             save(bmp, "block")
+        }
+        if (only == null || only == "BOSS") {
+            // A boss winding up a big attack: the warning zone on my side, half charged.
+            GameRandom.source = kotlin.random.Random(6)
+            val boss = Boss.LAVA_DEMON
+            val engine = DuelEngine(Wizard("A", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 40), Wizard(boss.hebrewName, boss.robe, boss.glow, 40))
+            val brain = BossBrain(engine, boss)
+            val scene = DuelScene(context, engine, brain, CastingSetup(null, InputMode.TOUCH), 40, false, {})
+            fun step() { engine.me.hp = 100f; scene.update(1f / 60f, w, h) }
+            repeat(240) { step() }
+            brain.beginSpecial(BossBrain.Special.ERUPTION, 3f)
+            repeat(90) { step() }
+            canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+            scene.draw(canvas, w, h)
+            save(bmp, "boss_telegraph")
         }
     }
 }

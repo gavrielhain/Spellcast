@@ -184,6 +184,8 @@ class BossBrain(
     private var specialTimer = 999f
     private var specialTime = 0f
     private var specialTotal = 1f
+    /** How long the current special charges, in seconds (for the charge-up sound). */
+    val specialDuration: Float get() = specialTotal
     private var drawing: Spell? = null
     private var drawTime = 0f
     private var drawTotal = 1f

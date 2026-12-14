@@ -380,6 +380,7 @@ class DuelScene(
         input.update(gdt, fx)
         fx.update(sdt)
         attackFx.quality = graphics
+        fx.particles.density = when (graphics) { GraphicsQuality.LOW -> 0.55f; GraphicsQuality.MEDIUM -> 0.8f; GraphicsQuality.HIGH -> 1f }
         attackFx.update(sdt)
         spellFx.update(sdt)
         if (runeLife > 0f) runeLife -= dt
@@ -387,6 +388,7 @@ class DuelScene(
         blizzard = max(0f, blizzard - sdt)
         iceAge = max(0f, iceAge - sdt)
         legendary = max(0f, legendary - dt)
+        telegraphFlash = max(0f, telegraphFlash - dt * 3f)
     }
 
     private fun handleEvents() {
@@ -454,6 +456,17 @@ class DuelScene(
     /** Big telegraphs and releases of boss specials. */
     private fun onBossSpecial(sp: BossBrain.Special, released: Boolean) {
         val b = boss ?: return
+        // Every big boss attack winds up with a rising charge sound and a roar, and lands with a burst.
+        if (!released) {
+            if (!sp.quiet) {
+                SoundEngine.bossCharge(b.specialDuration)
+                SoundEngine.vocal(Vocal.BOSS_ROAR, 0.85f, 0.85f + Random.nextFloat() * 0.3f)
+                telegraphFlash = 1f
+            } else SoundEngine.vocal(Vocal.BOSS_GROWL, 0.7f)
+        } else if (!sp.quiet) {
+            target(Side.ME, pos)
+            attackFx.impact(pos[0], pos[1] - dp(40f), Element.ARCANE, b.boss.theme, 0.5f)
+        }
         when (sp) {
             BossBrain.Special.BIG_STRIKE -> if (released) {
                 // A huge bolt from the storm cloud.
@@ -1585,6 +1598,7 @@ class DuelScene(
 
         fx.drawUnder(canvas)
         attackFx.drawUnder(canvas)
+        drawBossTelegraph(canvas)
 
         // Opponent.
         val foe = engine.foe
@@ -1640,6 +1654,60 @@ class DuelScene(
     }
 
     /** A ring that fills while the boss charges a special attack. */
+    /** A short pulse of the warning zone when a big attack starts charging. */
+    private var telegraphFlash = 0f
+
+    /**
+     * The warning for a boss's big attack: a glowing zone on the floor where it will land (my side),
+     * hazard rings closing in, chevrons along the path from the boss, all pulsing faster as the
+     * charge fills.
+     */
+    private fun drawBossTelegraph(canvas: Canvas) {
+        val b = boss ?: return
+        val sp = b.special ?: return
+        if (sp.quiet || sp == BossBrain.Special.HEAL || sp == BossBrain.Special.MIRROR) return
+        val ch = b.charge
+        val c = if (sp == BossBrain.Special.BIG_STRIKE) Spell.LIGHTNING.color else ParticleSystem.lerpColor(b.boss.theme, 0xFFFF2A2A.toInt(), 0.45f)
+        val k = when (graphics) { GraphicsQuality.LOW -> 0.6f; GraphicsQuality.MEDIUM -> 0.8f; GraphicsQuality.HIGH -> 1f }
+        val pulse = 0.5f + 0.5f * sin(time * (6f + 22f * ch))
+        val zx = meX; val zy = meY + dp(10f)
+        val rx = w * 0.46f; val ry = dp(70f)
+        // The zone itself: a glow that fills in with the charge.
+        lightRect.set(zx - rx, zy - ry, zx + rx, zy + ry)
+        lightPaint.color = ParticleSystem.withAlpha(c, (0.18f + 0.32f * ch) * (0.6f + 0.4f * pulse) * k + 0.4f * telegraphFlash)
+        canvas.drawBitmap(FxAssets.glow, null, lightRect, lightPaint)
+        // Its edge, and hazard rings closing in on the middle.
+        addStroke.strokeWidth = dp(4f)
+        addStroke.color = ParticleSystem.withAlpha(c, 0.55f + 0.45f * pulse)
+        canvas.drawOval(lightRect, addStroke)
+        addStroke.strokeWidth = dp(2.5f)
+        for (i in 0 until 3) {
+            val f = 1f - ((time * (0.8f + 1.6f * ch) + i / 3f) % 1f)
+            lightRect.set(zx - rx * f, zy - ry * f, zx + rx * f, zy + ry * f)
+            addStroke.color = ParticleSystem.withAlpha(c, 0.7f * (1f - f) * (0.4f + 0.6f * ch))
+            canvas.drawOval(lightRect, addStroke)
+        }
+        // The fill line: how close the attack is.
+        lightRect.set(zx - rx, zy - ry, zx + rx, zy + ry)
+        addStroke.strokeWidth = dp(6f)
+        addStroke.color = ParticleSystem.withAlpha(WizardArt.lighten(c, 0.4f), 0.9f)
+        canvas.drawArc(lightRect, 90f - 180f * ch, 360f * ch, false, addStroke)
+        // Chevrons running down the path from the boss.
+        if (graphics != GraphicsQuality.LOW) {
+            val n = 7
+            addStroke.strokeWidth = dp(4f)
+            for (i in 0 until n) {
+                val t = ((i + time * (1.2f + 2.5f * ch)) / n) % 1f
+                val px = foeX + (zx - foeX) * t
+                val py = foeY + dp(60f) + (zy - dp(80f) - foeY - dp(60f)) * t
+                val sz = dp(12f + 14f * t)
+                addStroke.color = ParticleSystem.withAlpha(c, (0.2f + 0.6f * ch) * sin(t * PI.toFloat()))
+                canvas.drawLine(px - sz, py - sz * 0.6f, px, py, addStroke)
+                canvas.drawLine(px + sz, py - sz * 0.6f, px, py, addStroke)
+            }
+        }
+    }
+
     private fun drawBossCharge(canvas: Canvas, b: BossBrain) {
         val sp = b.special ?: return
         if (sp == BossBrain.Special.MIRROR || sp == BossBrain.Special.HEAL) return // drawn by the portrait

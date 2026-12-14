@@ -69,6 +69,7 @@ object SoundEngine {
     private val elementKits = java.util.concurrent.ConcurrentHashMap<Element, ElementSounds.Kit>()
     private val subBooms = java.util.concurrent.CopyOnWriteArrayList<FloatArray>()
     private val vocals = java.util.concurrent.ConcurrentHashMap<Vocal, Array<FloatArray>>()
+    @Volatile private var riser: FloatArray? = null
 
     private var drone: FloatArray? = null
     private var pen: FloatArray? = null
@@ -185,6 +186,14 @@ object SoundEngine {
             add(Voice(b, 0f, jitter(0.08f), (st - 0.25f) * 1.1f * gainJitter(), false, 4300))
         }
         if (st >= 0.5f) duckKick = max(duckKick, 0.25f + 0.4f * st)
+    }
+
+    /** A rising charge-up under a boss's big attack, stretched to last about [seconds]. */
+    fun bossCharge(seconds: Float, gain: Float = 0.8f) {
+        if (!ready || !soundOn) return
+        val r = riser ?: return
+        val rate = (2f / seconds.coerceAtLeast(0.3f)).coerceIn(0.55f, 2.2f)
+        add(Voice(r, 0f, rate, gain * gainJitter(), false, 4400))
     }
 
     /** A wordless voice (grunts, roars, laughs, muttering) on the voices volume. */
@@ -433,6 +442,7 @@ object SoundEngine {
         // The layered element sounds and the voices come first: every cast uses them.
         try {
             for (k in 0 until 3) subBooms.add(ElementSounds.subBoom(k))
+            riser = ElementSounds.bossRiser()
             for (e in Element.entries) elementKits[e] = ElementSounds.kit(e)
             for (v in Vocal.entries) vocals[v] = Vocals.build(v)
         } catch (_: Throwable) {

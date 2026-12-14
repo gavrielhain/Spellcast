@@ -90,6 +90,12 @@ class ParticleSystem(private val capacity: Int = 6000) {
 
     fun clear() { count = 0 }
 
+    /**
+     * Share of new particles actually made (1 = all), set from the graphics quality. When the
+     * pool is nearly full it makes even fewer, so a busy moment never stalls a frame.
+     */
+    var density = 1f
+
     /** The arena's light on glowing particles (null = none). */
     fun setTint(filter: android.graphics.ColorFilter?) {
         addPaint.colorFilter = filter
@@ -100,6 +106,8 @@ class ParticleSystem(private val capacity: Int = 6000) {
         k: Int, px: Float, py: Float, pvx: Float, pvy: Float, lifeS: Float,
         s0: Float, s1: Float, c: Int, c2: Int = c, dragK: Float = 0f, gravity: Float = 0f,
     ) {
+        val d = if (count > capacity * 3 / 4) density * 0.5f else density
+        if (d < 1f && Random.nextFloat() > d) return
         val i = if (count < capacity) count++ else Random.nextInt(capacity) // overwrite when full
         x[i] = px; y[i] = py; vx[i] = pvx; vy[i] = pvy
         life[i] = lifeS; maxLife[i] = lifeS
