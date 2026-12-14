@@ -156,7 +156,7 @@ class SpiderQueenMech(b: BossBrain) : ExpansionMech(b) {
         tick -= dt
         if (tick <= 0f) {
             tick += 1f
-            engine.bossDot(Side.ME, SPIDER_DPS * spiders * brain.difficulty.damageK)
+            engine.bossDot(Side.ME, SPIDER_DPS * spiders * brain.damageK)
         }
     }
 

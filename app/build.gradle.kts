@@ -67,6 +67,7 @@ android {
                 System.getProperty("bossBalance.only")?.let { v -> it.systemProperty("bossBalance.only", v) }
                 System.getProperty("bossBalance.trace")?.let { v -> it.systemProperty("bossBalance.trace", v) }
                 System.getProperty("bossBalance.noSig")?.let { v -> it.systemProperty("bossBalance.noSig", v) }
+                System.getProperty("bossBalance.adapt")?.let { v -> it.systemProperty("bossBalance.adapt", v) }
                 System.getProperty("snap.bosses")?.let { v -> it.systemProperty("snap.bosses", v) }
                 System.getProperty("gfx.tag")?.let { v -> it.systemProperty("gfx.tag", v) }
             }

@@ -54,7 +54,7 @@ class SnowGiantMech(b: BossBrain) : BossMech(b) {
             brain.bark(listOf(tr(R.string.bossmechfrozen_oof_my_head), tr(R.string.bossmechfrozen_how_did_you_do_that)).random(GameRandom))
         } else if (p.kind == ShotKind.AVALANCHE) {
             // Too early: the shield cracks and half of the snow gets through.
-            val through = AVALANCHE_DAMAGE * brain.difficulty.damageK * EARLY_PIERCE
+            val through = AVALANCHE_DAMAGE * brain.damageK * EARLY_PIERCE
             engine.bossDot(Side.ME, through)
             brain.cue(BossBrain.Cue.EARLY_BLOCK, 0f, through)
         }

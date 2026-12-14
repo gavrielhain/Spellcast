@@ -217,8 +217,19 @@ class BossBrain(
         mech?.reset()
     }
 
+    /**
+     * Chapter finals and mega bosses adapt partly to an upgraded wizard (more HP, a little more
+     * damage), so upgrades help there without making the fight trivial. Hard Mode doesn't adapt:
+     * it is tuned to expect a moderate amount of upgrades instead.
+     */
+    private val adapts: Boolean get() = (boss.isFinal || boss.isMega) && difficulty == BossDifficulty.NORMAL
+    private val upgradeStrength: Float get() = if (adapts) engine.me.upgrades.strength() else 0f
+
+    /** This fight's damage multiplier: the difficulty's, plus the adaptation to upgrades. */
+    val damageK: Float get() = difficulty.damageK * (1f + ADAPT_DAMAGE * upgradeStrength)
+
     private fun setupStats() {
-        val hp = boss.maxHp * difficulty.hpK
+        val hp = boss.maxHp * difficulty.hpK * (1f + ADAPT_HP * upgradeStrength)
         foe.maxHp = hp
         foe.hp = hp
         foe.ghostHp = hp
@@ -255,7 +266,7 @@ class BossBrain(
     fun cast(
         spell: Spell, damage: Float, travel: Float, kind: ShotKind = ShotKind.NORMAL,
         curve: Float = (GameRandom.nextFloat() - 0.5f) * 1.2f, lane: Float = 0f, mana: Float = spell.manaCost,
-    ): Projectile? = engine.bossCast(spell, damage * difficulty.damageK, travel, kind, curve, lane, mana)
+    ): Projectile? = engine.bossCast(spell, damage * damageK, travel, kind, curve, lane, mana)
 
     /** Runs [action] after [delay] seconds (cleared on reset). */
     fun later(delay: Float, action: () -> Unit) { queued.add(delay to action) }
@@ -415,7 +426,7 @@ class BossBrain(
                     if (m != null) m.fire(s) else fire(s)
                     val fresh = engine.projectiles.filter { it.from == Side.FOE && it.id !in before }
                     engine.projectiles.removeAll(fresh.toSet())
-                    val replaced = fresh.sumOf { it.baseDamage.toDouble() }.toFloat() / difficulty.damageK
+                    val replaced = fresh.sumOf { it.baseDamage.toDouble() }.toFloat() / damageK
                     // From where the replaced attack came (a tentacle, a twin...).
                     fireSignature(sig, if (replaced > 0f) replaced * SIG_BONUS else SIG_DAMAGE, fresh.firstOrNull()?.lane ?: 0f)
                 } else if (m != null) m.fire(s) else fire(s)
@@ -727,6 +738,9 @@ class BossBrain(
     }
 
     companion object {
+        /** Adaptation to upgrades: boss HP and damage grow by these shares of [UpgradeSet.strength]. */
+        var ADAPT_HP = 0.35f
+        var ADAPT_DAMAGE = 0.15f
         const val BIG_STRIKE_EVERY = 15f
         const val BIG_STRIKE_CHARGE = 3f
         const val BIG_STRIKE_DAMAGE = 20f

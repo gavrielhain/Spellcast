@@ -41,7 +41,7 @@ enum class Chapter(
 enum class BossDifficulty(val hpK: Float, val damageK: Float, val cadenceK: Float, val maxStars: Int, val hebrew: String) {
     EASY(0.7f, 0.8f, 1.12f, 2, tr(R.string.campaignscreens_easy_mode)),
     NORMAL(1f, 1f, 1f, 3, tr(R.string.combo_regular)),
-    HARD(1.3f, 1.25f, 0.88f, 3, tr(R.string.menuscreens_hard_mode)),
+    HARD(1.2f, 1.25f, 0.88f, 3, tr(R.string.menuscreens_hard_mode)),
     /** Boss Rush: the bosses in a row with one HP bar, so each boss is shorter. */
     RUSH(0.4f, 0.9f, 1f, 3, tr(R.string.boss_boss_rush)),
 }

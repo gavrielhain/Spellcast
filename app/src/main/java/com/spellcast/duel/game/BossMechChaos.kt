@@ -44,7 +44,7 @@ class LavaDemonMech(b: BossBrain) : BossMech(b) {
             if (tick <= 0f) {
                 tick += BURN_TICK
                 val k = (v.heat - BURN_FROM) / (1f - BURN_FROM)
-                engine.bossDot(Side.ME, BURN_DPS * BURN_TICK * k * brain.difficulty.damageK)
+                engine.bossDot(Side.ME, BURN_DPS * BURN_TICK * k * brain.damageK)
                 brain.cue(BossBrain.Cue.LAVA_BURN, 0f, k)
             }
             if (!warned && v.heat > 0.6f) {

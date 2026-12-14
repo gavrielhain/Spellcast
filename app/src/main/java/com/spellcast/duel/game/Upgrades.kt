@@ -165,6 +165,17 @@ class UpgradeSet(levels: Map<Spell, Int>) {
     fun manaK(s: Spell): Float = mana[s.id]
     fun cooldownK(s: Spell): Float = cooldown[s.id]
 
+    /**
+     * How upgraded the wizard is overall: the average of (main stat + cheaper mana + shorter
+     * cooldown) over the [n] most upgraded spells (a loadout's worth). 0 with no upgrades, about
+     * 0.25 with level 5 in five spells and 0.53 with level 20 in five spells.
+     */
+    fun strength(n: Int = 5): Float {
+        if (isEmpty) return 0f
+        val top = levels.entries.sortedByDescending { it.value }.take(n)
+        return top.sumOf { (s, lv) -> SpellUpgrades.bonus(s, lv).let { b -> (b.main + b.mana + b.cooldown).toDouble() } }.toFloat() / n
+    }
+
     /** Combos get half of the bonus of their spells (on average), so they don't get out of hand. */
     fun comboK(c: Combo): Float {
         if (isEmpty) return 1f

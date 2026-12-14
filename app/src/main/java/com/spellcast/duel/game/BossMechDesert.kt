@@ -252,7 +252,7 @@ class ScorpionMech(b: BossBrain) : BossMech(b) {
         fun poisonPlayer(engine: DuelEngine, brain: BossBrain) {
             val me = engine.me
             val dps = if (me.poison > 0f) min(POISON_MAX, me.poisonDps + POISON_STEP) else POISON_START
-            engine.poison(Side.ME, dps * brain.difficulty.damageK)
+            engine.poison(Side.ME, dps * brain.damageK)
             brain.cue(BossBrain.Cue.POISONED, 0f, dps)
         }
     }

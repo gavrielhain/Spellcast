@@ -212,7 +212,8 @@ class BossBalanceTest {
      */
     @Test
     fun hardModeAssumesSomeUpgrades() {
-        val some = UpgradeSet(Spell.entries.associateWith { 3 })
+        // A moderate amount: 25 levels over the five spells the simulated player uses.
+        val some = spread(25)
         val boss = Boss.ICE_WITCH
         val normal = (0 until 20).count { fight(boss, it * 37).won }
         val hardBare = (0 until 20).count { fight(boss, it * 37, difficulty = BossDifficulty.HARD).won }
@@ -247,6 +248,67 @@ class BossBalanceTest {
                 assertTrue("${boss.name} too hard: $wins/$games", wins >= games * 0.1f)
                 assertTrue("${boss.name} fight too short: $median", median >= 150f)
                 assertTrue("${boss.name} fight too long: $median", median <= 400f)
+            }
+        }
+        checks.forEach { it() }
+    }
+
+    /**
+     * Upgrades spread over the five spells the simulated player uses (fireball, ice, lightning,
+     * shield, heal), [total] levels in all.
+     */
+    private fun spread(total: Int): UpgradeSet {
+        val used = listOf(Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING, Spell.SHIELD, Spell.HEAL)
+        return UpgradeSet(used.withIndex().associate { (i, s) -> s to total / used.size + if (i < total % used.size) 1 else 0 })
+    }
+
+    private fun wins(boss: Boss, games: Int, total: Int, difficulty: BossDifficulty = BossDifficulty.NORMAL, skill: Float = 1f) =
+        (0 until games).count { fight(boss, it * 23 + boss.ordinal, skill, difficulty, spread(total)).won }
+
+    /**
+     * The campaign at 0, 10, 25, 50 and 100 total upgrade levels: upgrades always help, but even a
+     * heavily upgraded wizard still has to play well against chapter finals, Hard Mode and the
+     * mega bosses, and those two expect a moderate amount of upgrades.
+     */
+    @Test
+    fun upgradeLevelsHelpButNeverTrivialize() {
+        val levels = listOf(0, 10, 25, 50, 100)
+        val only = System.getProperty("bossBalance.only")?.split(",")?.toSet()
+        System.getProperty("bossBalance.adapt")?.split(",")?.let { BossBrain.ADAPT_HP = it[0].toFloat(); BossBrain.ADAPT_DAMAGE = it[1].toFloat() }
+        val checks = ArrayList<() -> Unit>()
+        val games = 20
+        fun row(label: String, boss: Boss, difficulty: BossDifficulty, skill: Float = 1f): List<Int> {
+            val r = levels.map { wins(boss, games, it, difficulty, skill) }
+            println("SWEEP $label ${boss.name}: " + levels.zip(r).joinToString("  ") { (l, w) -> "$l→$w/$games" })
+            return r
+        }
+        for (c in Chapter.entries) {
+            val final = c.bosses.lastOrNull() ?: continue
+            if (only != null && final.name !in only) continue
+            val r = row("FINAL", final, BossDifficulty.NORMAL)
+            val sloppy = wins(final, games, 100, skill = 0.6f)
+            println("SWEEP SLOPPY ${final.name}: 100→$sloppy/$games")
+            checks.add {
+                assertTrue("${final.name}: upgrades should help ($r)", r[3] > r[0])
+                assertTrue("${final.name}: 100 levels must not make it trivial ($r)", r[4] <= games * 0.9f)
+                assertTrue("${final.name}: careless play with 100 levels still loses sometimes ($sloppy)", sloppy <= games * 0.85f)
+            }
+        }
+        for (boss in listOf(Boss.ICE_WITCH, Chapter.entries[4].bosses[1])) {
+            if (only != null && boss.name !in only) continue
+            val r = row("HARD", boss, BossDifficulty.HARD)
+            checks.add {
+                assertTrue("${boss.name} Hard Mode expects upgrades ($r)", r[2] >= r[0] + 3)
+                assertTrue("${boss.name} Hard Mode with 25 levels is winnable ($r)", r[2] >= games * 0.25f)
+                assertTrue("${boss.name} Hard Mode stays hard with 100 levels ($r)", r[4] <= games * 0.85f)
+            }
+        }
+        for (boss in Boss.megas) {
+            if (only != null && boss.name !in only) continue
+            val r = row("MEGA", boss, BossDifficulty.NORMAL)
+            checks.add {
+                assertTrue("${boss.name}: mega bosses expect upgrades ($r)", r[2] >= r[0] + 2)
+                assertTrue("${boss.name}: still a fight with 100 levels ($r)", r[4] <= games * 0.85f)
             }
         }
         checks.forEach { it() }

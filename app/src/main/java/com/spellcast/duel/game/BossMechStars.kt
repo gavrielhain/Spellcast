@@ -183,7 +183,7 @@ class DoppelgangerMech(b: BossBrain) : ExpansionMech(b) {
     }
 
     override fun releaseSpecial(sp: BossBrain.Special) {
-        val stolen = STEAL * brain.difficulty.damageK
+        val stolen = STEAL * brain.damageK
         engine.bossDot(Side.ME, stolen)
         engine.healFoe(stolen)
         brain.cue(BossBrain.Cue.DRAIN, 0f, stolen)
@@ -442,7 +442,7 @@ class VoidMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3, P4, P5)) {
             tick -= dt
             if (tick <= 0f) {
                 tick += 1f
-                engine.bossDot(Side.ME, FADE_ME * brain.difficulty.damageK)
+                engine.bossDot(Side.ME, FADE_ME * brain.damageK)
                 engine.damageBoss(FADE_VOID)
             }
         }
