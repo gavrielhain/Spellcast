@@ -78,3 +78,10 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 
 ## Final
 - [x] README (Hebrew + English), summary
+
+# Upgrade shop update – progress
+
+## Change 1 – Unlimited spell upgrades
+- [x] 1a. No level limit: bonus = cap × (1 − 0.9^level) (main stat +40%, mana −10%, cooldown −10%; Utility/Nova cooldown −20%), price 100 × 1.3^level; shop shows level, exact bonus, next level and the next five levels; old saves keep their levels and get back what the old prices cost above the new ones (save version 4); daily reset kept
+- [ ] 1b. Upgrades count with friends (1v1, 2v2, free-for-all), host applies them; total upgrade level in the lobby; "קרב הוגן" optional, off by default
+- [ ] 1c. Balance simulation at 0 / 10 / 25 / 50 / 100 total levels; tune bosses and curve; Hard Mode and mega bosses expect moderate upgrades

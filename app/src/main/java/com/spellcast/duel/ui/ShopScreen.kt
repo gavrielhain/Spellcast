@@ -3,7 +3,6 @@ package com.spellcast.duel.ui
 import com.spellcast.duel.R
 import com.spellcast.duel.tr
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,12 +11,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,8 +47,9 @@ import kotlinx.coroutines.launch
 private fun points(n: Int) = ltr(String.format(java.util.Locale.US, "%,d", n))
 
 /**
- * "חנות הקסם": spend magic points to upgrade every unlocked spell, 5 levels each. Each step says
- * exactly what it does before buying; a free reset gives everything back once a day.
+ * "חנות הקסם": spend magic points to upgrade every unlocked spell, with no level limit. Each card
+ * shows the level, the exact bonus now and what the next level adds; a free reset gives
+ * everything back once a day.
  */
 @Composable
 fun ShopScreen(profile: Profile, onBack: () -> Unit) {
@@ -78,7 +78,7 @@ fun ShopScreen(profile: Profile, onBack: () -> Unit) {
                             color = Palette.dim, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         )
                         Text(
-                            tr(R.string.shopscreen_every_spell_has_5_upgrade_levels_the),
+                            tr(R.string.shopscreen_upgrades_have_no_limit),
                             color = Palette.dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         )
                         VerticalSpace(8.dp)
@@ -111,7 +111,6 @@ fun ShopScreen(profile: Profile, onBack: () -> Unit) {
                                     tr(R.string.shopscreen_x_upgraded_to_level_x, s.hebrewName, profile.upgradeLevel(s) + 1) to Palette.green
                                 }
                                 ProfileRepository.BuyResult.NOT_ENOUGH -> tr(R.string.shopscreen_not_enough_magic_points) to Palette.red
-                                ProfileRepository.BuyResult.MAXED -> tr(R.string.shopscreen_x_is_already_at_the_max_level, s.hebrewName) to Palette.dim
                                 ProfileRepository.BuyResult.LOCKED -> tr(R.string.shopscreen_this_spell_is_still_locked) to Palette.dim
                             }
                         }
@@ -133,54 +132,54 @@ fun ShopScreen(profile: Profile, onBack: () -> Unit) {
 private fun SpellUpgradeCard(profile: Profile, s: Spell, expanded: Boolean, onToggle: () -> Unit, onBuy: () -> Unit) {
     val level = profile.upgradeLevel(s)
     val cost = SpellUpgrades.cost(level)
-    val track = SpellUpgrades.track(s)
-    Panel(Modifier.fillMaxWidth().testTag("shop_${s.name}"), border = if (level >= SpellUpgrades.MAX_LEVEL) Palette.gold else Palette.panelBorder) {
+    Panel(Modifier.fillMaxWidth().testTag("shop_${s.name}"), border = if (level >= 10) Palette.gold else Palette.panelBorder) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onToggle), verticalAlignment = Alignment.CenterVertically) {
             RuneIcon(s, Modifier.size(46.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.hebrewName, color = Color(s.color), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    for (i in 0 until SpellUpgrades.MAX_LEVEL) {
-                        Box(
-                            Modifier.size(12.dp).clip(CircleShape)
-                                .background(if (i < level) Palette.gold else Color(0x33FFFFFF))
-                                .border(1.dp, Palette.gold.copy(alpha = 0.6f), CircleShape)
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Text(tr(R.string.duelscreens_level_x, ltr("$level/${SpellUpgrades.MAX_LEVEL}")), color = Palette.dim, fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(s.hebrewName, color = Color(s.color), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        tr(R.string.duelscreens_level_x, ltr("$level")), color = if (level > 0) Palette.gold else Palette.dim,
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("level_${s.name}"),
+                    )
+                }
+                // How far towards the soft cap.
+                Box(Modifier.padding(vertical = 3.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x33FFFFFF))) {
+                    Box(Modifier.fillMaxWidth(SpellUpgrades.progress(level)).height(6.dp).background(Palette.gold))
                 }
                 Text(SpellUpgrades.summary(s, level), color = Palette.text, fontSize = 12.sp)
             }
             Text(if (expanded) "▲" else "▼", color = Palette.dim, fontSize = 14.sp)
         }
         VerticalSpace(6.dp)
-        if (cost != null) {
-            Text(tr(R.string.shopscreen_next) + SpellUpgrades.describe(s, track[level]), color = Palette.cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            VerticalSpace(6.dp)
-            MagicButton(
-                tr(R.string.shopscreen_upgrade_x, points(cost)), color = Palette.green, height = 46.dp,
-                enabled = profile.magicPoints >= cost, modifier = Modifier.testTag("buy_${s.name}"), onClick = onBuy,
-            )
-        } else {
-            Text(tr(R.string.shopscreen_max_level), color = Palette.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        }
+        Text(
+            tr(R.string.shopscreen_next_level_x, ltr("${level + 1}")) + SpellUpgrades.nextGain(s, level),
+            color = Palette.cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("next_${s.name}"),
+        )
+        VerticalSpace(6.dp)
+        MagicButton(
+            tr(R.string.shopscreen_upgrade_x, points(cost)), color = Palette.green, height = 46.dp,
+            enabled = profile.magicPoints >= cost, modifier = Modifier.testTag("buy_${s.name}"), onClick = onBuy,
+        )
         if (expanded) {
             VerticalSpace(8.dp)
-            for ((i, step) in track.withIndex()) {
-                val owned = i < level
+            Text(tr(R.string.shopscreen_the_next_levels), color = Palette.dim, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            for (lv in level + 1..level + 5) {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                        .background(if (i == level) Palette.cyan.copy(alpha = 0.12f) else Color.Transparent)
+                        .background(if (lv == level + 1) Palette.cyan.copy(alpha = 0.12f) else Color.Transparent)
                         .padding(horizontal = 6.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(if (owned) "✓" else "${i + 1}.", color = if (owned) Palette.green else Palette.dim, fontSize = 13.sp, modifier = Modifier.width(22.dp))
-                    Text(SpellUpgrades.describe(s, step), color = if (owned) Palette.text else Palette.dim, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text("${points(SpellUpgrades.cost(i)!!)} ✨", color = Palette.gold.copy(alpha = if (owned) 0.5f else 1f), fontSize = 12.sp)
+                    Text(ltr("$lv."), color = Palette.dim, fontSize = 13.sp, modifier = Modifier.width(30.dp))
+                    Text(SpellUpgrades.summary(s, lv, examples = false), color = Palette.text, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text("${points(SpellUpgrades.cost(lv - 1))} ✨", color = Palette.gold, fontSize = 12.sp)
                 }
             }
+            VerticalSpace(4.dp)
+            Text(tr(R.string.shopscreen_soft_cap_x, SpellUpgrades.summary(s, 1000, examples = false)), color = Palette.dim, fontSize = 12.sp)
         }
     }
 }

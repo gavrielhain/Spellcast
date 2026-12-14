@@ -448,7 +448,16 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class ProfileRepository(private val context: Context) {
     companion object {
         /** The current save format; see [migrate]. */
-        const val SAVE_VERSION = 3
+        const val SAVE_VERSION = 4
+
+        /** What levels 1..5 cost before upgrades became unlimited (save version 3). */
+        private val OLD_UPGRADE_COSTS = intArrayOf(100, 250, 500, 900, 1500)
+
+        /** Points to give back when the old five-level prices became the new, cheaper curve. */
+        fun upgradeRefund(levels: Map<com.spellcast.duel.game.Spell, Int>): Int = levels.values.sumOf { lv ->
+            val old = OLD_UPGRADE_COSTS.take(lv.coerceIn(0, OLD_UPGRADE_COSTS.size)).sum()
+            (old - com.spellcast.duel.game.SpellUpgrades.spent(lv)).coerceAtLeast(0)
+        }
 
         /** Magic points an existing player starts with: half of the XP earned before the shop existed. */
         fun startingMagicPoints(totalXp: Int): Int = totalXp / 2
@@ -589,6 +598,7 @@ class ProfileRepository(private val context: Context) {
      *    other unlocked spells, and their combos and cast counts are dropped. Nothing was ever spent on
      *    spells, so there is nothing to refund.
      *  - 3: the Magic Shop: an existing player gets a starting balance of magic points from their total XP.
+     *  - 4: unlimited upgrades: levels are kept, and what the old prices cost above the new ones comes back.
      */
     suspend fun migrate() = context.dataStore.edit { prefs ->
         val version = prefs[K.SAVE_VERSION] ?: 1
@@ -607,13 +617,18 @@ class ProfileRepository(private val context: Context) {
         if (version < 3 && prefs[K.MAGIC_POINTS] == null) {
             prefs[K.MAGIC_POINTS] = startingMagicPoints(prefs[K.XP] ?: 0)
         }
+        if (version in 3 until 4) {
+            // Unlimited upgrades: the levels stay, and the difference to the new prices comes back.
+            val refund = upgradeRefund(com.spellcast.duel.game.UpgradeSet.decode(prefs[K.UPGRADES]))
+            if (refund > 0) prefs[K.MAGIC_POINTS] = (prefs[K.MAGIC_POINTS] ?: 0) + refund
+        }
         prefs[K.SAVE_VERSION] = SAVE_VERSION
     }
 
     // ---- "חנות הקסם" ----
 
     /** What happened when buying an upgrade. */
-    enum class BuyResult { BOUGHT, MAXED, NOT_ENOUGH, LOCKED }
+    enum class BuyResult { BOUGHT, NOT_ENOUGH, LOCKED }
 
     /** Buys the next upgrade level of [spell] with magic points. */
     suspend fun buyUpgrade(spell: Spell): BuyResult {
@@ -625,7 +640,6 @@ class ProfileRepository(private val context: Context) {
             val lv = levels[spell] ?: 0
             val cost = com.spellcast.duel.game.SpellUpgrades.cost(lv)
             result = when {
-                cost == null -> BuyResult.MAXED
                 profile.magicPoints < cost -> BuyResult.NOT_ENOUGH
                 else -> {
                     levels[spell] = lv + 1

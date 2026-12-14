@@ -39,14 +39,14 @@ class MagicShopTest {
         assertEquals(xp + 300, p.xp)
         assertEquals(xp / 2 + 300, p.magicPoints)
 
-        // Buy Fireball 1..5 as far as the points go; XP and level never move.
+        // Buy Fireball as far as the points go; XP and level never move.
         val before = p.magicPoints
         var spent = 0
         while (true) {
             val lv = repo.profile.first().upgradeLevel(Spell.FIREBALL)
             val r = repo.buyUpgrade(Spell.FIREBALL)
             if (r != ProfileRepository.BuyResult.BOUGHT) break
-            spent += SpellUpgrades.cost(lv)!!
+            spent += SpellUpgrades.cost(lv)
         }
         p = repo.profile.first()
         assertTrue(p.upgradeLevel(Spell.FIREBALL) >= 3)
@@ -68,6 +68,27 @@ class MagicShopTest {
         assertFalse(repo.profile.first().canResetUpgrades(100))
         assertFalse(repo.resetUpgrades(today = 100))
         assertTrue(repo.resetUpgrades(today = 101))
+    }
+
+    @Test
+    fun oldFiveLevelUpgradesAreKeptAndTheDifferenceComesBack() = runBlocking {
+        val repo = ProfileRepository(context)
+        repo.clearForTest()
+        repo.writeRaw("xp", Progression.totalXpForLevel(30))
+        repo.writeRaw("save_version", 3)
+        repo.writeRaw("magic_points", 500)
+        repo.writeRaw("spell_upgrades", "${Spell.FIREBALL.id}:5,${Spell.SHIELD.id}:2")
+        repo.migrate()
+        val p = repo.profile.first()
+        assertEquals(5, p.upgradeLevel(Spell.FIREBALL))
+        assertEquals(2, p.upgradeLevel(Spell.SHIELD))
+        // Old prices: 3250 and 350. New: 910 and 230.
+        assertEquals(500 + (3250 - 910) + (350 - 230), p.magicPoints)
+        repo.migrate()
+        assertEquals(500 + (3250 - 910) + (350 - 230), repo.profile.first().magicPoints)
+        // Level 6 and beyond can now be bought.
+        assertEquals(ProfileRepository.BuyResult.BOUGHT, repo.buyUpgrade(Spell.FIREBALL))
+        assertEquals(6, repo.profile.first().upgradeLevel(Spell.FIREBALL))
     }
 
     @Test
