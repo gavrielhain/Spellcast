@@ -12,6 +12,7 @@ import com.spellcast.duel.audio.Haptics
 import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
 import com.spellcast.duel.audio.Vocal
+import com.spellcast.duel.fx.AttackFx
 import com.spellcast.duel.data.InputMode
 import com.spellcast.duel.fx.BarArt
 import com.spellcast.duel.fx.BossArt
@@ -137,6 +138,8 @@ class DuelScene(
     private val bossLayer: BossLayer? = boss?.let { BossLayer(this, it) }
     /** Visuals of the expansion spells (walls, cages, curses...). */
     private val spellFx = SpellVisuals(this)
+    /** The three stages of every attack (charge-up, flight, impact), blocks and misses. */
+    internal val attackFx = AttackFx(density, fx)
     private val comboFx = ComboVisuals(this)
     /** The equipped loadout: the only spells the recognizer listens for. */
     var activeSpells: List<Spell> = Spell.classic
@@ -313,6 +316,7 @@ class DuelScene(
     }
 
     private fun fizzle(x: Float, y: Float) {
+        attackFx.poof(x, y, 0xFF9A8FB0.toInt())
         fx.particles.smoke(x, y, 10, dp(22f), 0xFF4A4458.toInt(), 1.0f)
         fx.particles.burst(x, y, 12, dp(60f), 0xFF9A8FB0.toInt(), dp(6f), 0.5f)
         fx.addText(x, y - dp(30f), tr(R.string.trainingscene_poof), 0xFFB8A8D0.toInt(), dp(20f), 0.9f)
@@ -375,6 +379,8 @@ class DuelScene(
         emitAmbient(sdt)
         input.update(gdt, fx)
         fx.update(sdt)
+        attackFx.quality = graphics
+        attackFx.update(sdt)
         spellFx.update(sdt)
         if (runeLife > 0f) runeLife -= dt
         if (speechLife > 0f) speechLife -= dt
@@ -547,6 +553,7 @@ class DuelScene(
         if (e.side == Side.ME && e.partner == null) Haptics.cast(spell)
         // The element's own layered charge-up and flight whoosh, under the spell's sound.
         val heavy = e.named != null || e.partner != null || spell == Spell.METEOR || spell == Spell.NOVA || (e.projectile?.power ?: 1f) > 1.3f
+        attackFx.charge(x, y, spell.element, c, if (heavy) 1f else if (e.projectile != null) 0.55f else 0.3f)
         SoundEngine.castLayers(spell.element, if (heavy) 1f else if (e.projectile != null) 0.6f else 0.35f, travel = e.projectile != null)
         if (heavy && spell == e.spell) grunt(e.side, Vocal.EFFORT, 0.8f)
         when (spell) {
@@ -951,7 +958,7 @@ class DuelScene(
             CastFail.NOT_NOW, CastFail.DUAL_COOLDOWN, CastFail.DUAL_METEOR -> return
         }
         fx.addText(w / 2f, h * 0.68f, msg, 0xFFB8C4FF.toInt(), dp(22f), 1.2f, vy = -30f, pop = false)
-        fx.particles.smoke(meX, meY - dp(30f), 8, dp(18f))
+        attackFx.poof(meX, meY - dp(30f), engine.me.glow)
         SoundEngine.play(Sfx.FIZZLE, 0.7f)
         Haptics.fizzle()
     }
@@ -967,6 +974,7 @@ class DuelScene(
         when (e.outcome) {
             Outcome.MISS -> {
                 fx.particles.burst(x, y - dp(80f), 30, dp(300f), spell.color, dp(9f), 0.5f)
+                attackFx.poof(x, y - dp(80f), spell.color)
                 val b = boss
                 val msg = when {
                     survival != null -> null // the Survival layer says why
@@ -979,6 +987,7 @@ class DuelScene(
                 SoundEngine.play(Sfx.FIZZLE, 0.8f)
             }
             Outcome.REFLECT -> {
+                attackFx.shieldHit(x, y, Spell.VORTEX.color, fromAbove = onMe, reflect = true)
                 swirl(x, y, Spell.VORTEX.color, 120)
                 fx.addRing(x, y, dp(20f), dp(140f), Spell.VORTEX.color, 0.5f, dp(6f))
                 fx.addText(x, y - dp(70f), tr(R.string.duelscene_reflected), Spell.VORTEX.glow, dp(34f), 1.1f)
@@ -988,6 +997,7 @@ class DuelScene(
             }
             Outcome.BLOCK, Outcome.PIERCE -> {
                 val sc = Spell.SHIELD.color
+                attackFx.shieldHit(x, y, pal(e.target).color(Spell.SHIELD), fromAbove = onMe, reflect = false)
                 fx.addRing(x, y, dp(40f), dp(170f), sc, 0.45f, dp(7f))
                 fx.particles.sparks(x, y - dp(20f), 60, dp(900f), Spell.SHIELD.glow, dp(3f), 0.5f)
                 fx.particles.burst(x, y, 50, dp(300f), sc, dp(10f), 0.5f)
@@ -999,8 +1009,7 @@ class DuelScene(
                     if (!onMe) ai?.say(AiLines.Moment.BLOCKED)
                 } else {
                     hitBurst(spell, x, y, 0.5f)
-                    damageText(x, y, e.damage, tr(R.string.duelscene_pierces))
-                    hitFeedback(onMe, e.damage, spell)
+                    landHit(e, x, y, tr(R.string.duelscene_pierces))
                 }
             }
             Outcome.HIT -> {
@@ -1012,8 +1021,7 @@ class DuelScene(
                 }
                 if (e.shatter) shatterBurst(x, y)
                 if (comboImpact(e, x, y)) {
-                    damageText(x, y, e.damage, "")
-                    hitFeedback(onMe, e.damage, spell)
+                    landHit(e, x, y, "")
                     return
                 }
                 hitBurst(spell, x, y, if (e.p.dual) 1.6f else if (e.p.power > 1f) 1.3f else 1f)
@@ -1022,14 +1030,12 @@ class DuelScene(
                     fx.addRing(x, y, dp(30f), dp(260f), (e.p.partner ?: spell).color, 0.6f, dp(10f))
                     screen.shake(dp(14f))
                 }
-                damageText(x, y, e.damage, "")
-                hitFeedback(onMe, e.damage, spell)
+                landHit(e, x, y, "")
             }
             Outcome.WALL, Outcome.DODGE, Outcome.DECOY, Outcome.CAUGHT -> {
                 spellFx.outcome(e, x, y)
                 if (e.damage > 0f) {
-                    damageText(x, y, e.damage, "")
-                    hitFeedback(onMe, e.damage, spell)
+                    landHit(e, x, y, "")
                 } else if (onMe && e.outcome != Outcome.DODGE) Haptics.block()
             }
         }
@@ -1082,6 +1088,22 @@ class DuelScene(
             }
             else -> return false
         }
+    }
+
+    /** Everything a landed hit does: the layered explosion, the damage number and the feedback. */
+    private fun landHit(e: GameEvent.Impact, x: Float, y: Float, prefix: String) {
+        val p = e.p
+        val own = p.from == Side.FOE && boss != null && p.kind != ShotKind.NORMAL
+        val color = when {
+            own -> boss!!.boss.theme
+            p.combo != null -> p.combo!!.color
+            else -> pal(p.from).color(p.spell)
+        }
+        val st = strength(e.damage)
+        attackFx.impact(x, y, p.spell.element, color, if (p.combo != null) max(st, 0.6f) else st)
+        p.partner?.let { if (it.element != p.spell.element) attackFx.impact(x, y, it.element, it.color, st * 0.6f) }
+        damageText(x, y, e.damage, prefix)
+        hitFeedback(e.target == Side.ME, e.damage, p.spell)
     }
 
     /** A damage number that jumps out of the hit and bounces; big hits are bigger and golden. */
@@ -1262,6 +1284,7 @@ class DuelScene(
             SpellColors.current = pal(p.from)
             projectilePos(p, pos)
             val x = pos[0]; val y = pos[1]
+            attackFx.travelMotes(x, y, pal(p.from).color(p.spell), p.spell.element, dt)
             val n = max(1, (dt * 240f).toInt())
             val k = if (p.dual) 1.5f else 1f
             if (p.combo?.isClassic == false && comboFx.trail(p, x, y, n)) continue
@@ -1561,6 +1584,7 @@ class DuelScene(
         MagicCircle.draw(canvas, meX, meY + dp(10f), w * 0.42f, dp(46f), engine.me.glow, -time, 0.7f)
 
         fx.drawUnder(canvas)
+        attackFx.drawUnder(canvas)
 
         // Opponent.
         val foe = engine.foe
@@ -1602,6 +1626,7 @@ class DuelScene(
         bossLayer?.drawUnder(canvas)
         drawProjectiles(canvas)
         fx.drawOver(canvas)
+        attackFx.drawOver(canvas)
         drawComboStates(canvas)
         spellFx.drawOverlays(canvas)
         bossLayer?.drawDarkness(canvas)
@@ -1762,6 +1787,9 @@ class DuelScene(
             lightPaint.color = ParticleSystem.withAlpha(c, 0.18f * vis * k)
             lightRect.set(x - fw, fy - fw * 0.22f, x + fw, fy + fw * 0.22f)
             canvas.drawBitmap(FxAssets.glow, null, lightRect, lightPaint)
+            // The whole arena takes on a faint tint of the shot as it passes.
+            lightPaint.color = ParticleSystem.withAlpha(c, 0.05f * vis * k * (0.4f + 0.6f * near))
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), lightPaint)
         }
     }
 
@@ -1776,6 +1804,11 @@ class DuelScene(
             }
             val palette = pal(p.from)
             val look = if (p.combo?.isClassic != false) palette.looks[p.spell] else null
+            projectilePos(p, pos)
+            val tx = pos[0]; val ty = pos[1]
+            val tk = (if (p.dual) 1.45f else 1f) * (if (p.combo != null) 1.3f else 1f)
+            val tc = if (p.kind != ShotKind.NORMAL && p.from == Side.FOE && boss != null) boss.boss.theme else palette.color(p.spell)
+            attackFx.travelUnder(canvas, tx, ty, tc, tk * vis, time)
             SpellColors.using(palette) {
                 val save = if (look != null) {
                     // A custom color recolors the whole shot (its hand-drawn colors too).
@@ -1789,6 +1822,7 @@ class DuelScene(
                 if (save >= 0) canvas.restoreToCount(save)
                 if (look != null) lookAura(canvas, p, look)
             }
+            if (p.kind == ShotKind.NORMAL && vis > 0.5f) attackFx.travelOver(canvas, tx, ty, tc, tk)
         }
     }
 
