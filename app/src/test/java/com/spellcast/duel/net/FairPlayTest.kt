@@ -88,7 +88,7 @@ class FairPlayTest {
         assertEquals(ups, host.upgradesOf(0))
         assertEquals(
             Spell.FIREBALL.damage * ups.damageK(Spell.FIREBALL),
-            com.spellcast.duel.game.GroupRules.damageOf(Spell.FIREBALL, null, com.spellcast.duel.game.Combo.NONE, host.upgradesOf(0)), 0.001f,
+            com.spellcast.duel.game.GroupRules.damageOf(Spell.FIREBALL, null, com.spellcast.duel.game.Combo.NONE, host.powerOf(0)), 0.001f,
         )
         // An older guest joins: its phone can't apply upgrades, so nobody's count.
         host.join(GroupMsg.Join("ישן", 0, 0, 5, 0, 0, 0, "", false, GroupHost.PROTOCOL_VERSION, null))

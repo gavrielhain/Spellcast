@@ -48,13 +48,13 @@ object GroupRules {
         spell.isProjectile || partner?.isProjectile == true || spell == Spell.FAMILIAR || comboCode != Combo.NONE
 
     /** Rough damage of a cast that hits (bots resolve with this), with the attacker's upgrades. */
-    fun damageOf(spell: Spell, partner: Spell?, comboCode: Int, ups: UpgradeSet = UpgradeSet.NONE): Float {
+    fun damageOf(spell: Spell, partner: Spell?, comboCode: Int, power: SpellPower = SpellPower.NONE): Float {
         val base = if (partner != null) (spell.damage + partner.damage) * DuelEngine.DUAL_MULTIPLIER else spell.damage
         val combo = if (comboCode != Combo.NONE) Combo.byCode(comboCode) else null
         val k = when {
-            combo != null -> ups.comboK(combo)
-            partner != null -> (ups.damageK(spell) + ups.damageK(partner)) / 2f
-            else -> ups.damageK(spell)
+            combo != null -> power.combo(combo)
+            partner != null -> (power.damage(spell) + power.damage(partner)) / 2f
+            else -> power.damage(spell)
         }
         return (if (comboCode != Combo.NONE) base * 1.3f else base) * k
     }
@@ -109,6 +109,10 @@ class GroupHost(
     /** A member's upgrades as the host applies them (none in a fair battle or with an older phone). */
     fun upgradesOf(id: Int): UpgradeSet =
         if (roster().upgradesCount) UpgradeSet.parse(member(id)?.upgrades) else UpgradeSet.NONE
+
+    /** Everything a member's spells are multiplied by, as the host applies it. */
+    fun powerOf(id: Int): SpellPower =
+        if (roster().upgradesCount) SpellPower(upgradesOf(id), Attunement.of(member(id)?.name)) else SpellPower.NONE
     val fighters: List<GroupMember> get() = members.filter { it.fighter }.sortedBy { it.id }
     val spectators: List<GroupMember> get() = members.filter { !it.fighter }
 
@@ -461,7 +465,7 @@ class GroupHost(
 
         private fun resolve(c: GroupMsg.Cast, rec: CastRec) {
             if (phase != Phase.FIGHT) return
-            val full = GroupRules.damageOf(rec.spell, rec.partner, rec.combo, upgradesOf(c.from))
+            val full = GroupRules.damageOf(rec.spell, rec.partner, rec.combo, powerOf(c.from))
             val (outcome, dmg) = when {
                 shieldFor > 0f && rec.spell == Spell.LIGHTNING -> Outcome.PIERCE to full * 0.4f
                 shieldFor > 0f -> Outcome.BLOCK to 0f

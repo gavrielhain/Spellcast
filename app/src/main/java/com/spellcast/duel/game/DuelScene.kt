@@ -2256,8 +2256,8 @@ class DuelScene(
         if (partners.isEmpty()) return
         val combos = partners.mapNotNull { Combo.of(last, it) }.filter { me.comboCooldowns[it.ordinal] <= 0f }
         if (combos.isEmpty()) return
-        val extra = combos.minOf { it.extraMana() }
-        val maxExtra = combos.maxOf { it.extraMana() }
+        val extra = combos.minOf { it.extraMana() } * me.power.comboMana
+        val maxExtra = combos.maxOf { it.extraMana() } * me.power.comboMana
         val fill = me.mana / DuelEngine.MAX_MANA
         // The bar fills from the right, so the cost comes off its left end.
         val left = bx + bw * (1f - fill)

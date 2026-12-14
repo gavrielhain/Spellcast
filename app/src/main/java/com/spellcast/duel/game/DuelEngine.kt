@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 enum class Side {
@@ -99,9 +100,19 @@ class Wizard(
     var shield = 0f
     var vortex = 0f
     var slow = 0f
+    /** How strong the current slow is (1 = mana regenerates at half speed). */
+    var slowK = 1f
     val cooldowns = FloatArray(Spell.ID_SLOTS)
     /** "חנות הקסם" upgrades this wizard fights with (none for AI, bosses and fair PvP). Kept across rematches. */
     var upgrades: UpgradeSet = UpgradeSet.NONE
+        set(v) { field = v; power = SpellPower(v, attunement) }
+    var attunement: Attunement = Attunement.of(name)
+        set(v) { field = v; power = SpellPower(upgrades, v) }
+    /** What this wizard's spells are multiplied by (see [SpellPower]). */
+    var power: SpellPower = SpellPower(upgrades, attunement)
+        private set
+    /** How strongly this wizard's Gravity Well slows enemy spells. */
+    var gravityK = 1f
     var lastSpell: Spell? = null
     var lastCastAt = -100f
     /** The spell before [lastSpell] (for triple combos). */
@@ -176,6 +187,8 @@ class Wizard(
     var rooted = 0f
     /** Curse: takes more damage. */
     var cursed = 0f
+    /** How strong the current curse is (1 = [Spell.CURSE_K]). */
+    var curseK = 1f
     /** Poison Cloud damage over time. */
     var venom = 0f
     var venomDps = 0f
@@ -206,7 +219,7 @@ class Wizard(
 
     fun reset() {
         hp = maxHp; ghostHp = hp; mana = min(DuelEngine.START_MANA, maxMana)
-        shield = 0f; vortex = 0f; slow = 0f
+        shield = 0f; vortex = 0f; slow = 0f; slowK = 1f; curseK = 1f; gravityK = 1f
         cooldowns.fill(0f); lastSpell = null; lastCastAt = -100f; prevSpell = null; prevCastAt = -100f
         hitFlash = 0f; drawing = null; drawProgress = 0f
         steam = 0f; firestorm = 0f; firestormDps = 0f; firestormTick = 0f
@@ -223,7 +236,7 @@ class Wizard(
     }
 
     /** Damage taken is multiplied by this (Curse). */
-    val damageTakenK: Float get() = if (cursed > 0f) Spell.CURSE_K else 1f
+    val damageTakenK: Float get() = if (cursed > 0f) 1f + (Spell.CURSE_K - 1f) * curseK else 1f
 
     /** Removes every negative effect (Frozen Heart). Returns true if there was any. */
     fun cleanse(): Boolean {
@@ -261,14 +274,16 @@ class Projectile(
     /** True if this projectile is, or carries, [s]. */
     fun has(s: Spell) = spell == s || partner == s
 
-    fun reflectedCopy(newId: Int, duration: Float) = Projectile(
-        newId, spell, target, power, duration, -curve, reflected = true,
+    fun reflectedCopy(newId: Int, duration: Float, powerK: Float = 1f) = Projectile(
+        newId, spell, target, power * powerK, duration, -curve, reflected = true,
         baseDamage = baseDamage, combo = combo, comboK = comboK, partner = partner, dual = dual,
         kind = if (kind.keepsOnReflect) kind else ShotKind.NORMAL,
-    ).also { it.lane = lane; it.statusK = statusK }
+    ).also { it.lane = lane; it.statusK = statusK; it.fx = fx }
 
-    /** Upgrade multiplier for the spell's status effect (stun, roots, poison...), see [UpgradeSet.powerK]. */
+    /** Multiplier for the spell's status effect (stun, roots, poison...), see [SpellPower.main]. */
     var statusK = 1f
+    /** The caster's multiplier on secondary values (how long statuses last), see [SpellPower.fx]. */
+    var fx = 1f
 
     var t = 0f
     /** Free marker for combo shots (the last shard of an Avalanche freezes). */
@@ -379,6 +394,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
 
     /** Boss rules (campaign only). */
     var rules: BossRules? = null
+    /** Tests: sees every named combo and its strength as it starts. */
+    internal var comboProbe: ((Combo, Float) -> Unit)? = null
 
     /**
      * Group battles: true when a self spell the player casts goes to a teammate instead (the
@@ -390,9 +407,9 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     fun setIdBase(base: Int) { nextId = base }
 
     /** Group battles: a teammate cast [spell] on this player (free: the teammate paid for it). */
-    fun grantSupport(spell: Spell, castId: Int) {
+    fun grantSupport(spell: Spell, castId: Int, by: SpellPower? = null) {
         if (_phase.value != Phase.FIGHT || spell.isProjectile) return
-        applySelf(Side.ME, spell, 1f, castId)
+        applySelf(Side.ME, spell, 1f, castId, by = by)
         events.add(GameEvent.Effect(Fx.GUARDED, Side.ME))
     }
 
@@ -507,11 +524,11 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     /** Mana a cast takes now: throwing back what a Cage holds is free. */
     fun costOf(w: Wizard, spell: Spell): Float = when {
         spell == Spell.CAGE && w.caged != null -> 0f
-        spell == Spell.NOVA -> min(spell.manaCost, w.maxMana)
+        spell == Spell.NOVA -> min(spell.manaCost, w.maxMana) * w.power.mana(spell)
         // Future Meteor: the second spell of Time Stop + Meteor is borrowed from the future.
         (spell == Spell.METEOR && justCast(w, Spell.TIME_STOP)) || (spell == Spell.TIME_STOP && justCast(w, Spell.METEOR)) ->
-            spell.manaCost * Combo.FUTURE_COST_K * w.upgrades.manaK(spell)
-        else -> spell.manaCost * w.upgrades.manaK(spell)
+            spell.manaCost * Combo.FUTURE_COST_K * w.power.mana(spell)
+        else -> spell.manaCost * w.power.mana(spell)
     }
 
     private fun justCast(w: Wizard, s: Spell) = w.lastSpell == s && time - w.lastCastAt <= Spell.COMBO_WINDOW
@@ -557,7 +574,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     private fun comboBlock(w: Wizard, c: Combo, dual: Boolean, tolerance: Float, gain: Float = 0f): ComboFail? {
         if (w.comboCooldowns[c.ordinal] > tolerance) return ComboFail.COOLDOWN
         if (c.noRepeat && w.lastNamed?.noRepeat == true) return ComboFail.REPEAT
-        if (w.mana + gain + tolerance * MANA_REGEN < c.extraMana(dual) * w.maxMana / MAX_MANA) return ComboFail.NO_MANA
+        if (w.mana + gain + tolerance * MANA_REGEN < comboCost(w, c, dual)) return ComboFail.NO_MANA
         return null
     }
 
@@ -568,9 +585,12 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         return if (comboBlock(w, c, dual, tolerance = 0.4f, gain = gain) == null) c else null
     }
 
+    /** The extra mana [c] takes from [w]. */
+    private fun comboCost(w: Wizard, c: Combo, dual: Boolean) = c.extraMana(dual) * w.maxMana / MAX_MANA * w.power.comboMana
+
     /** Pays for and records the use of [c] ([gain]: mana the cast itself is about to give). */
     private fun commitCombo(w: Wizard, c: Combo, dual: Boolean, gain: Float = 0f) {
-        w.mana = max(-gain, w.mana - c.extraMana(dual) * w.maxMana / MAX_MANA)
+        w.mana = max(-gain, w.mana - comboCost(w, c, dual))
         w.comboCooldowns[c.ordinal] = Combo.COOLDOWN
         if (c.isTriple) {
             w.usedTriples.add(c)
@@ -595,7 +615,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if (!(named?.isTriple ?: false)) { w.prevSpell = w.lastSpell; w.prevCastAt = w.lastCastAt }
         w.lastSpell = spell
         w.lastCastAt = time
-        w.cooldowns[spell.id] = spell.cooldown * cooldownK(w) * w.upgrades.cooldownK(spell)
+        w.cooldowns[spell.id] = spell.cooldown * cooldownK(w) * w.power.cooldown(spell)
         w.drawing = null
         var projectile: Projectile? = null
         when {
@@ -611,7 +631,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 }
                 val aimed = targetId >= 0 && projectiles.any { it.id == targetId }
                 val p = Projectile(
-                    id, spell, side, w.upgrades.damageK(spell), if (aimed) SKULL_SHOT_TIME else duration,
+                    id, spell, side, w.power.damage(spell), if (aimed) SKULL_SHOT_TIME else duration,
                     (GameRandom.nextFloat() - 0.5f) * 1.2f, reflected = false,
                     combo = if (named == Combo.SHATTER) named else null,
                     targetId = if (aimed) targetId else -1,
@@ -619,7 +639,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 p.t = min(elapsed, duration * 0.5f)
                 p.lane = lane
                 p.hidden = w.sandstorm > 0f
-                p.statusK = w.upgrades.powerK(spell)
+                p.statusK = w.power.main(spell)
+                p.fx = w.power.fx
                 projectiles.add(p)
                 projectile = p
             }
@@ -648,8 +669,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         w.lastCastAt = time
         if (named?.isTriple == true) w.prevSpell = null
         val cdK = cooldownK(w)
-        w.cooldowns[a.id] = a.cooldown * cdK * w.upgrades.cooldownK(a)
-        w.cooldowns[b.id] = b.cooldown * cdK * w.upgrades.cooldownK(b)
+        w.cooldowns[a.id] = a.cooldown * cdK * w.power.cooldown(a)
+        w.cooldowns[b.id] = b.cooldown * cdK * w.power.cooldown(b)
         w.dualCooldown = DUAL_COOLDOWN
         w.drawing = null
         // The same self spell in both hands doubles it; mixed with something else it is 1.5x.
@@ -663,7 +684,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if (shots.isNotEmpty()) {
             val duration = shots.map { it.travelTime }.average().toFloat()
             val p = Projectile(
-                id, shots[0], side, DUAL_MULTIPLIER * w.upgrades.damageK(shots[0]), duration,
+                id, shots[0], side, DUAL_MULTIPLIER * w.power.damage(shots[0]), duration,
                 (GameRandom.nextFloat() - 0.5f) * 0.6f, reflected = false,
                 baseDamage = shots.sumOf { it.damage.toDouble() }.toFloat(),
                 combo = if (named == Combo.SHATTER) named else null,
@@ -674,7 +695,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             p.t = min(elapsed, duration * 0.5f)
             p.lane = lane
             p.hidden = w.sandstorm > 0f
-            p.statusK = shots.maxOf { w.upgrades.powerK(it) }
+            p.statusK = shots.maxOf { w.power.main(it) }
+            p.fx = w.power.fx
             projectiles.add(p)
             projectile = p
         }
@@ -692,10 +714,13 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
      * stronger in a dual cast. [slot] keeps ids of spawned shots apart (familiar shots use 0..4
      * of the cast's id block; a dual cast's second spell starts higher).
      */
-    private fun applySelf(side: Side, spell: Spell, strength: Float, castId: Int, slot: Int = 0) {
+    private fun applySelf(side: Side, spell: Spell, strength: Float, castId: Int, slot: Int = 0, by: SpellPower? = null) {
         val w = wizard(side)
-        // Upgrades make the spell's main effect stronger (duration, healing, power...).
-        val k = strength * w.upgrades.powerK(spell)
+        // The spell's main effect (duration, healing, power...) and everything else it does;
+        // [by] = the teammate who cast it on this wizard (group battles).
+        val pw = by ?: w.power
+        val k = strength * pw.main(spell)
+        val x = pw.fx
         val other = side.other
         val o = wizard(other)
         when (spell) {
@@ -727,8 +752,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 events.add(GameEvent.Effect(Fx.PACT, side, lost))
             }
             Spell.FAMILIAR -> {
-                w.familiar = Spell.FAMILIAR_GAP * Spell.FAMILIAR_SHOTS + 0.4f
-                val shots = Spell.FAMILIAR_SHOTS
+                val shots = (Spell.FAMILIAR_SHOTS * x).roundToInt()
+                w.familiar = Spell.FAMILIAR_GAP * shots + 0.4f
                 for (i in 0 until shots) schedule(0.6f + i * Spell.FAMILIAR_GAP) {
                     if (_phase.value == Phase.FIGHT && w.hp > 0f) {
                         val p = Projectile(spawnId(castId, (slot + i) % 8), Spell.FAMILIAR, side, 1f, Spell.FAMILIAR_TRAVEL,
@@ -738,11 +763,11 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                     }
                 }
             }
-            Spell.GRAVITY_WELL -> w.gravity = Spell.GRAVITY_TIME * k
+            Spell.GRAVITY_WELL -> { w.gravity = Spell.GRAVITY_TIME * k; w.gravityK = x }
             Spell.BLINK -> w.blink = Spell.BLINK_TIME * k
             Spell.BUBBLE -> {
                 heal(side, Spell.BUBBLE_HEAL * k, combo = false)
-                w.guard = Spell.BUBBLE_TIME
+                w.guard = Spell.BUBBLE_TIME * x
             }
             Spell.SANDSTORM -> w.sandstorm = Spell.SANDSTORM_TIME * k
             else -> Unit
@@ -755,7 +780,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         w.caged = null
         w.cagedTime = 0f
         w.cage = 0f
-        val back = held.reflectedCopy(spawnId(castId, n), held.spell.travelTime.coerceIn(0.6f, 1.4f))
+        val back = held.reflectedCopy(spawnId(castId, n), held.spell.travelTime.coerceIn(0.6f, 1.4f), w.power.fx)
         back.hidden = w.sandstorm > 0f
         projectiles.add(back)
         return back
@@ -936,11 +961,19 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         events.add(GameEvent.Effect(Fx.ROOT, side, seconds))
     }
 
-    private fun curse(side: Side, seconds: Float) {
+    private fun curse(side: Side, seconds: Float, strength: Float = 1f) {
         val w = wizard(side)
         if (w.invulnerable > 0f || w.divine > 0f || guarded(side)) return
+        w.curseK = if (w.cursed > 0f) max(w.curseK, strength) else strength
         w.cursed = max(w.cursed, seconds)
         events.add(GameEvent.Effect(Fx.CURSE, side, seconds))
+    }
+
+    /** Slows [side]'s mana for [seconds] at [strength] (1 = half speed). */
+    private fun slowDown(side: Side, seconds: Float, strength: Float = 1f) {
+        val w = wizard(side)
+        w.slowK = if (w.slow > 0f) max(w.slowK, strength) else strength
+        w.slow = max(w.slow, seconds)
     }
 
     private fun venom(side: Side, dps: Float, seconds: Float) {
@@ -956,9 +989,9 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     private fun spellHit(p: Projectile, target: Side) {
         val k = (if (p.dual) Combo.DUAL_K else 1f) * p.statusK
         if (p.has(Spell.EARTHQUAKE)) stun(target, Spell.QUAKE_STUN * k)
-        if (p.has(Spell.POISON_CLOUD)) venom(target, Spell.VENOM_DPS * k, Spell.VENOM_TIME)
+        if (p.has(Spell.POISON_CLOUD)) venom(target, Spell.VENOM_DPS * k, Spell.VENOM_TIME * p.fx)
         if (p.has(Spell.THORNS)) root(target, Spell.ROOT_TIME * k)
-        if (p.has(Spell.CURSE)) curse(target, Spell.CURSE_TIME * k)
+        if (p.has(Spell.CURSE)) curse(target, Spell.CURSE_TIME * k, p.fx)
     }
 
     /** Ids of projectiles spawned by a combo derive from the cast's id so both phones agree. */
@@ -972,20 +1005,23 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val w = wizard(side)
         // Defensive and healing combos tire the caster, so turtling can't last forever.
         // Upgrades of the combo's spells count half (UpgradeSet.comboK).
-        val k = w.upgrades.comboK(combo) * if (combo.defensive) {
+        val k = w.power.combo(combo) * if (combo.defensive) {
             val f = max(Combo.FATIGUE_MIN, 1f - Combo.FATIGUE_STEP * w.fatigue)
             w.fatigue += 1f
             strength * f
         } else strength
+        comboProbe?.invoke(combo, k)
         if (!combo.isClassic) {
             applyExpansionCombo(side, combo, k, castId)
             return
         }
+        val x = w.power.fx
         val other = side.other
         val target = wizard(other)
         fun shoot(n: Int, spell: Spell, kind: ShotKind, damage: Float, travel: Float, curve: Float = (GameRandom.nextFloat() - 0.5f) * 0.8f, partner: Spell? = null): Projectile {
             val p = Projectile(spawnId(castId, n), spell, side, 1f, travel, curve, reflected = false,
                 baseDamage = damage, combo = combo, comboK = k, kind = kind, partner = partner)
+            p.fx = x
             projectiles.add(p)
             return p
         }
@@ -993,19 +1029,19 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             Combo.STEAM -> target.steam = Combo.STEAM_TIME * k
             Combo.SHATTER -> Unit // carried by the projectile
             Combo.FIRESTORM -> {
-                target.firestorm = Combo.FIRESTORM_TIME
+                target.firestorm = Combo.FIRESTORM_TIME * x
                 target.firestormDps = Combo.FIRESTORM_DPS * k
                 target.firestormTick = Combo.FIRESTORM_TICK
             }
             Combo.MIRROR -> {
                 w.mirrorCharges = if (strength > 1f) Combo.MIRROR_CHARGES + 1 else Combo.MIRROR_CHARGES
-                w.mirrorTime = Combo.MIRROR_TIME
+                w.mirrorTime = Combo.MIRROR_TIME * x
             }
             Combo.SANCTUARY -> {
-                w.sanctuary = Combo.SANCTUARY_TIME
+                w.sanctuary = Combo.SANCTUARY_TIME * x
                 w.sanctuaryHps = Combo.SANCTUARY_HPS * k
                 w.sanctuaryTick = Combo.SANCTUARY_TICK
-                w.shield = max(w.shield, Combo.SANCTUARY_TIME)
+                w.shield = max(w.shield, Combo.SANCTUARY_TIME * x)
             }
             Combo.FLAME_SHIELD -> { w.shield = max(w.shield, Combo.SHIELD_COMBO_TIME * k); w.shieldMod = ShieldMod.FLAME }
             Combo.STATIC_BARRIER -> { w.shield = max(w.shield, Combo.SHIELD_COMBO_TIME * k); w.shieldMod = ShieldMod.STATIC }
@@ -1036,7 +1072,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             }
             Combo.BLIZZARD -> {
                 for (p in projectiles) if (p.target == side) p.slowFor = Combo.BLIZZARD_TIME * k
-                target.slow = max(target.slow, Combo.BLIZZARD_SLOW * k)
+                slowDown(other, Combo.BLIZZARD_SLOW * k, x)
                 events.add(GameEvent.Effect(Fx.BLIZZARD, side, Combo.BLIZZARD_TIME * k))
             }
             Combo.FROZEN_HEART -> {
@@ -1060,7 +1096,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             Combo.REBIRTH -> {
                 if (w.hp < w.maxHp * Combo.REBIRTH_LOW) {
                     val gain = w.maxHp * Combo.REBIRTH_TO - w.hp
-                    heal(side, gain, combo = false)
+                    heal(side, gain * x, combo = false)
                 } else heal(side, Combo.REBIRTH_HEAL * k, combo = true)
                 events.add(GameEvent.Effect(Fx.REBIRTH, side))
             }
@@ -1071,7 +1107,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             }
             Combo.PLASMA_STORM -> {
                 if (target.plasma <= 0f) target.plasmaTick = Combo.BURN_TICK
-                target.plasma = Combo.PLASMA_TIME
+                target.plasma = Combo.PLASMA_TIME * x
                 target.plasmaDps = Combo.PLASMA_DPS * k
             }
             else -> Unit
@@ -1081,12 +1117,14 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     /** The expansion's signature combos and the generated ones (see [Combo.Recipe]). */
     private fun applyExpansionCombo(side: Side, combo: Combo, k: Float, castId: Int) {
         val w = wizard(side)
+        val x = w.power.fx
         val other = side.other
         val target = wizard(other)
         fun shoot(n: Int, spell: Spell, kind: ShotKind, damage: Float, travel: Float, curve: Float = (GameRandom.nextFloat() - 0.5f) * 0.8f,
                   partner: Spell? = null, hidden: Boolean = false): Projectile {
             val p = Projectile(spawnId(castId, 8 + n), spell, side, 1f, travel, curve, reflected = false,
                 baseDamage = damage, combo = combo, comboK = k, kind = kind, partner = partner)
+            p.fx = x
             p.hidden = hidden || w.sandstorm > 0f
             projectiles.add(p)
             return p
@@ -1142,7 +1180,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             Combo.Recipe.STRIKE, Combo.Recipe.LEECH -> echo(if (combo.recipe == Combo.Recipe.LEECH) Combo.LEECH_ECHO_K else Combo.ECHO_K)
             Combo.Recipe.COUNTER -> { echo(Combo.ECHO_K); shield(Combo.COUNTER_SHIELD * k) }
             Combo.Recipe.CHARGED -> { echo(Combo.ECHO_K); gainMana(Combo.CHARGED_MANA * k) }
-            Combo.Recipe.SHELTER -> { shield(Combo.SHELTER_SHIELD * k); sanctuary(w, Combo.SHELTER_HPS * k, Combo.SHELTER_TIME) }
+            Combo.Recipe.SHELTER -> { shield(Combo.SHELTER_SHIELD * k); sanctuary(w, Combo.SHELTER_HPS * k, Combo.SHELTER_TIME * x) }
             Combo.Recipe.BULWARK -> shield(Combo.BULWARK_SHIELD * k)
             Combo.Recipe.TRAP -> {
                 shield(Combo.TRAP_SHIELD * k)
@@ -1157,7 +1195,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             Combo.Recipe.SPRING -> {
                 cleanse()
                 heal(side, Combo.SPRING_HEAL * k, combo = true)
-                w.guard = max(w.guard, Combo.SPRING_GUARD)
+                w.guard = max(w.guard, Combo.SPRING_GUARD * x)
             }
             Combo.Recipe.SURGE -> {
                 gainMana(Combo.SURGE_MANA * k)
@@ -1172,7 +1210,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                     shoot(0, Spell.METEOR, ShotKind.FUTURE, Combo.FUTURE_DAMAGE * k, Combo.FUTURE_TRAVEL, curve = 0f)
                 }
                 Combo.FOREST_FIRE -> {
-                    burn(other, Combo.FOREST_FIRE_DPS * k, Combo.BURN_TIME)
+                    burn(other, Combo.FOREST_FIRE_DPS * k, Combo.BURN_TIME * x)
                     if (target.rooted > 0f) target.rooted += Combo.FOREST_FIRE_ROOT * k else root(other, Combo.FOREST_FIRE_ROOT * k)
                 }
                 Combo.GAS_BLAST -> schedule(0.5f) {
@@ -1184,7 +1222,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 Combo.HOLY_LIGHT -> {
                     cleanse()
                     heal(side, Combo.HOLY_HEAL * k, combo = true)
-                    w.guard = max(w.guard, Combo.HOLY_GUARD)
+                    w.guard = max(w.guard, Combo.HOLY_GUARD * x)
                 }
                 Combo.DARK_PACT -> schedule(0.4f) { blast(Combo.DARK_PACT_DAMAGE * k) }
                 Combo.MANA_STORM -> {
@@ -1195,7 +1233,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                     schedule(0.3f) { blast(min(Combo.MANA_STORM_MAX, Combo.MANA_STORM_BASE + target.mana * 0.1f) * k) }
                 }
                 Combo.DECOY_ARMY -> {
-                    w.decoy = max(w.decoy, Combo.DECOY_ARMY_TIME)
+                    w.decoy = max(w.decoy, Combo.DECOY_ARMY_TIME * x)
                     w.decoyExtra = Combo.DECOY_EXTRA
                 }
                 Combo.SPIRIT_STORM -> volley(Combo.SPIRITS, 0.25f, Spell.LIGHTNING, Combo.SPIRIT_DAMAGE, 0.5f, spread = 2f)
@@ -1204,27 +1242,27 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 Combo.CRYSTAL_PRISON -> freeze(other, Combo.PRISON_FREEZE * k)
                 Combo.BUBBLE_SHIELD -> shield(Combo.BUBBLE_SHIELD_TIME * k, ShieldMod.BUBBLE)
                 Combo.SUPERNOVA -> {
-                    target.steam = max(target.steam, Combo.SUPERNOVA_BLIND)
+                    target.steam = max(target.steam, Combo.SUPERNOVA_BLIND * x)
                     schedule(0.8f) { blast(Combo.SUPERNOVA_DAMAGE * k) }
                 }
                 Combo.CURSED_EARTH -> {
-                    curse(other, Combo.CURSED_EARTH_TIME * k)
+                    curse(other, Combo.CURSED_EARTH_TIME * k, x)
                     stun(other, Combo.CURSED_EARTH_STUN * k)
                 }
                 // Legendary triples.
                 Combo.DAWN -> {
                     cleanse()
                     heal(side, Combo.DAWN_HEAL * k, combo = true)
-                    w.guard = max(w.guard, Combo.DAWN_GUARD)
+                    w.guard = max(w.guard, Combo.DAWN_GUARD * x)
                     shield(Combo.DAWN_SHIELD * k)
                 }
                 Combo.ANCIENT_FOREST -> {
                     root(other, Combo.FOREST_ROOT * k)
-                    venom(other, Combo.FOREST_VENOM_DPS * k, Combo.FOREST_TIME)
-                    sanctuary(w, Combo.FOREST_HPS * k, Combo.FOREST_TIME)
+                    venom(other, Combo.FOREST_VENOM_DPS * k, Combo.FOREST_TIME * x)
+                    sanctuary(w, Combo.FOREST_HPS * k, Combo.FOREST_TIME * x)
                 }
                 Combo.ETERNAL_NIGHT -> {
-                    curse(other, Combo.NIGHT_CURSE * k)
+                    curse(other, Combo.NIGHT_CURSE * k, x)
                     schedule(0.5f) { blast(Combo.NIGHT_DAMAGE * k) }
                 }
                 Combo.STAR_COLLAPSE -> {
@@ -1239,7 +1277,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                     events.add(GameEvent.Effect(Fx.TIME_LOOP, side))
                 }
                 Combo.TRICKSTER -> {
-                    w.decoy = max(w.decoy, Combo.DECOY_ARMY_TIME)
+                    w.decoy = max(w.decoy, Combo.DECOY_ARMY_TIME * x)
                     w.decoyExtra = Combo.DECOY_EXTRA
                     w.sandstorm = max(w.sandstorm, Combo.TRICKSTER_SAND * k)
                 }
@@ -1247,8 +1285,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 Combo.PRISM -> volley(Combo.PRISM_BEAMS, 0.2f, Spell.LIGHT_BEAM, Combo.PRISM_DAMAGE, 0.35f, spread = 1.6f,
                     kind = ShotKind.LEGENDARY)
                 Combo.PLAGUE -> {
-                    venom(other, Combo.PLAGUE_DPS * k, Combo.PLAGUE_TIME)
-                    curse(other, Combo.PLAGUE_TIME * k)
+                    venom(other, Combo.PLAGUE_DPS * k, Combo.PLAGUE_TIME * x)
+                    curse(other, Combo.PLAGUE_TIME * k, x)
                 }
                 else -> Unit
             }
@@ -1267,29 +1305,30 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
 
     /** A control spell's status on [target] at strength [k] (generated combos). */
     private fun controlEffect(s: Spell, target: Side, k: Float) {
+        val x = wizard(target.other).power.fx
         when (s) {
             Spell.EARTHQUAKE -> stun(target, Spell.QUAKE_STUN * 0.6f * k)
             Spell.TIME_STOP -> for (p in projectiles) if (p.from == target) p.frozenFor = max(p.frozenFor, k)
             Spell.THORNS -> root(target, Spell.ROOT_TIME * k)
             Spell.GRAVITY_WELL -> for (p in projectiles) if (p.from == target) p.slowFor = max(p.slowFor, 2f * k)
             Spell.SANDSTORM -> wizard(target.other).let { it.sandstorm = max(it.sandstorm, 2.5f * k) }
-            Spell.CURSE -> curse(target, 2.5f * k)
+            Spell.CURSE -> curse(target, 2.5f * k, x)
             else -> Unit
         }
     }
 
     /** What an element adds when a fusion shot hits (see [Combo.elementStatus]). */
-    private fun elementHit(e: Element, target: Side, from: Side, k: Float) {
+    private fun elementHit(e: Element, target: Side, from: Side, k: Float, x: Float) {
         val t = wizard(target)
         when (e) {
-            Element.FIRE -> burn(target, 2f * k, 2f)
-            Element.ICE, Element.WATER -> { t.slow = max(t.slow, (if (e == Element.ICE) 2f else 1.5f) * k); events.add(GameEvent.Effect(Fx.FREEZE, target, 0f)) }
+            Element.FIRE -> burn(target, 2f * k, 2f * x)
+            Element.ICE, Element.WATER -> { slowDown(target, (if (e == Element.ICE) 2f else 1.5f) * k, x); events.add(GameEvent.Effect(Fx.FREEZE, target, 0f)) }
             Element.LIGHTNING -> stun(target, 0.35f * k)
             Element.EARTH -> stun(target, 0.3f * k)
             Element.AIR -> for (i in t.cooldowns.indices) t.cooldowns[i] += 0.4f * k
             Element.TIME -> for (i in t.cooldowns.indices) t.cooldowns[i] += 0.8f * k
-            Element.NATURE -> venom(target, 1.5f * k, 3f)
-            Element.SHADOW -> curse(target, 2f * k)
+            Element.NATURE -> venom(target, 1.5f * k, 3f * x)
+            Element.SHADOW -> curse(target, 2f * k, x)
             Element.ARCANE -> {
                 val stolen = min(t.mana, 8f * k)
                 t.mana -= stolen
@@ -1316,14 +1355,15 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     private fun shieldBackfire(defender: Side) {
         val d = wizard(defender)
         val attacker = defender.other
+        val x = d.power.fx
         when (d.shieldMod) {
-            ShieldMod.FLAME -> burn(attacker, Combo.FLAME_BURN_DPS, Combo.BURN_TIME)
-            ShieldMod.STATIC -> stun(attacker, Combo.STATIC_STUN)
+            ShieldMod.FLAME -> burn(attacker, Combo.FLAME_BURN_DPS * x, Combo.BURN_TIME * x)
+            ShieldMod.STATIC -> stun(attacker, Combo.STATIC_STUN * x)
             ShieldMod.FROST -> {
-                wizard(attacker).slow = max(wizard(attacker).slow, Combo.FROST_ARMOR_SLOW)
+                slowDown(attacker, Combo.FROST_ARMOR_SLOW * x, x)
                 events.add(GameEvent.Effect(Fx.FREEZE, attacker, 0f))
             }
-            ShieldMod.BUBBLE -> heal(defender, Combo.BUBBLE_BLOCK_HEAL, combo = true)
+            ShieldMod.BUBBLE -> heal(defender, Combo.BUBBLE_BLOCK_HEAL * x, combo = true)
             ShieldMod.NONE -> Unit
         }
         d.shieldMod = ShieldMod.NONE
@@ -1335,13 +1375,13 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             Combo.THUNDER_STAR -> stun(target, Combo.THUNDER_STAR_STUN * p.comboK)
             Combo.COMET -> freeze(target, Combo.COMET_FREEZE * p.comboK)
             Combo.ELEMENTAL_STORM -> {
-                burn(target, Combo.ELEMENTAL_BURN_DPS * p.comboK, Combo.BURN_TIME)
-                wizard(target).slow = max(wizard(target).slow, Spell.ICE_SLOW_DURATION)
+                burn(target, Combo.ELEMENTAL_BURN_DPS * p.comboK, Combo.BURN_TIME * p.fx)
+                slowDown(target, Spell.ICE_SLOW_DURATION * p.fx, p.fx)
             }
             else -> Unit
         }
         when (p.kind) {
-            ShotKind.TORNADO -> burn(target, Combo.TORNADO_BURN_DPS * p.comboK, Combo.TORNADO_BURN_TIME)
+            ShotKind.TORNADO -> burn(target, Combo.TORNADO_BURN_DPS * p.comboK, Combo.TORNADO_BURN_TIME * p.fx)
             ShotKind.PHOENIX -> if (damage > 0f) heal(p.from, damage * Combo.PHOENIX_HEAL_FRACTION, combo = true)
             ShotKind.BLACK_HOLE -> events.add(GameEvent.Effect(Fx.BLACK_HOLE_BOOM, target, damage))
             else -> Unit
@@ -1349,13 +1389,13 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val c = p.combo ?: return
         val k = p.comboK
         when (c.recipe) {
-            Combo.Recipe.FUSION -> for (e in c.spells.map { it.element }.distinct()) elementHit(e, target, p.from, k)
+            Combo.Recipe.FUSION -> for (e in c.spells.map { it.element }.distinct()) elementHit(e, target, p.from, k, p.fx)
             Combo.Recipe.STRIKE -> for (s in c.controls) controlEffect(s, target, Combo.STRIKE_STATUS_K * k)
             Combo.Recipe.LEECH -> if (damage > 0f) c.attack?.let { heal(p.from, Combo.punch(it) * Combo.LEECH_HEAL_K * k, combo = true) }
             else -> Unit
         }
         if (c == Combo.AVALANCHE && p.tag == 1) freeze(target, Combo.AVALANCHE_FREEZE * k)
-        if (c == Combo.VOLCANO) burn(target, Combo.ELEMENTAL_BURN_DPS * k, Combo.BURN_TIME)
+        if (c == Combo.VOLCANO) burn(target, Combo.ELEMENTAL_BURN_DPS * k, Combo.BURN_TIME * p.fx)
     }
 
     /** Bonus damage a combo projectile adds on impact. */
@@ -1424,7 +1464,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         for (side in Side.entries) {
             val w = wizard(side)
             if (regen) {
-                val rate = w.manaRegen * (if (w.slow > 0f) 0.5f else 1f)
+                val rate = w.manaRegen * (if (w.slow > 0f) max(0.2f, 1f - 0.5f * w.slowK) else 1f)
                 w.mana = min(w.maxMana, w.mana + rate * dt)
                 tickCombos(side, w, dt)
             }
@@ -1436,6 +1476,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             if (w.shield <= 0f) w.shieldMod = ShieldMod.NONE
             w.vortex = max(0f, w.vortex - dt)
             w.slow = max(0f, w.slow - dt)
+            if (w.slow <= 0f) w.slowK = 1f
             w.stun = max(0f, w.stun - dt)
             w.frozen = max(0f, w.frozen - dt)
             w.sealed = max(0f, w.sealed - dt)
@@ -1540,7 +1581,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             w.divineTick -= dt
             if (w.divineTick <= 0f) {
                 w.divineTick += 0.5f
-                heal(side, Combo.DIVINE_HPS * 0.5f, combo = true, tick = TickKind.DIVINE)
+                heal(side, Combo.DIVINE_HPS * 0.5f * w.power.fx, combo = true, tick = TickKind.DIVINE)
             }
         }
         if (w.drain > 0f) {
@@ -1555,7 +1596,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                     w.drain = 0f
                     events.add(GameEvent.Effect(Fx.DRAIN_BROKEN, side))
                 } else {
-                    val dmg = Combo.DRAIN_DPS * Combo.DRAIN_TICK
+                    val dmg = Combo.DRAIN_DPS * Combo.DRAIN_TICK * w.power.fx
                     dotDamage(other, dmg, TickKind.DRAIN)
                     heal(side, dmg, combo = true, tick = TickKind.DRAIN)
                 }
@@ -1583,7 +1624,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             }
             if (p.frozenFor > 0f) { p.frozenFor -= dt; continue }
             var speed = if (p.slowFor > 0f) { p.slowFor -= dt; 0.5f } else 1f
-            if (wizard(p.target).gravity > 0f) speed *= Spell.GRAVITY_SPEED
+            if (wizard(p.target).gravity > 0f) speed *= Spell.GRAVITY_SPEED / wizard(p.target).gravityK
             p.t += dt * speed
             if (p.drift != 0f) p.lane += p.drift * dt * speed
             if (p.t >= p.duration) arrived.add(p)
@@ -1643,7 +1684,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val forced = if (target == Side.FOE) rules?.onPlayerHit(p) else null
         val physical = p.kind == ShotKind.BREATH || p.kind == ShotKind.DIVE
         fun reflect() {
-            reflection = p.reflectedCopy(newId(), p.spell.travelTime.coerceAtLeast(0.8f) * 0.85f)
+            reflection = p.reflectedCopy(newId(), p.spell.travelTime.coerceAtLeast(0.8f) * 0.85f, d.power.fx)
             projectiles.add(reflection!!)
         }
         if (forced == Outcome.MISS) {
@@ -1682,7 +1723,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             // Caught: held until the defender casts Cage again (then thrown back) or it fades.
             d.cage = 0f
             d.caged = p
-            d.cagedTime = Spell.CAGE_HOLD
+            d.cagedTime = Spell.CAGE_HOLD * d.power.fx
             outcome = Outcome.CAUGHT
         } else if (d.wall > 0f && d.wallCharges > 0 && !p.has(Spell.LIGHTNING) && p.kind != ShotKind.BIG_STRIKE) {
             outcome = Outcome.WALL
@@ -1711,7 +1752,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         } else {
             outcome = Outcome.HIT
             damage = (base + comboBonus(p)) * d.damageTakenK
-            if (p.has(Spell.ICE)) d.slow = Spell.ICE_SLOW_DURATION
+            if (p.has(Spell.ICE)) slowDown(target, Spell.ICE_SLOW_DURATION * p.fx, p.fx)
             if (p.combo == Combo.SHATTER && d.slow > 0f) {
                 damage *= 1f + Combo.SHATTER_BONUS * p.comboK
                 shatter = true
