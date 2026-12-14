@@ -53,4 +53,30 @@ class SaveMigrationTest {
         repo.migrate()
         assertEquals(p, repo.profile.first())
     }
+
+    @Test
+    fun oldSoundSwitchesBecomeVolumes() = runBlocking {
+        val repo = ProfileRepository(context)
+        repo.clearForTest()
+        // A new player gets the default volumes.
+        var p = repo.profile.first()
+        assertEquals(DEFAULT_MUSIC_VOLUME, p.musicVolume)
+        assertEquals(DEFAULT_SFX_VOLUME, p.sfxVolume)
+        assertEquals(DEFAULT_VOICE_VOLUME, p.voiceVolume)
+        // A save with the effects switched off and the music on.
+        repo.writeRaw("sound", false)
+        repo.writeRaw("music", true)
+        repo.migrate()
+        p = repo.profile.first()
+        assertEquals(0f, p.sfxVolume)
+        assertEquals(0f, p.voiceVolume)
+        assertEquals(DEFAULT_MUSIC_VOLUME, p.musicVolume)
+        // Music off: music volume 0. A slider value, once saved, wins over the old switch.
+        repo.writeRaw("music", false)
+        repo.setSfxVolume(0.4f)
+        p = repo.profile.first()
+        assertEquals(0f, p.musicVolume)
+        assertEquals(0.4f, p.sfxVolume)
+        assertEquals(0f, p.voiceVolume)
+    }
 }

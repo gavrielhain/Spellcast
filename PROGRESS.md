@@ -85,3 +85,16 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 - [x] 1a. No level limit: bonus = cap × (1 − 0.9^level) (main stat +40%, mana −10%, cooldown −10%; Utility/Nova cooldown −20%), price 100 × 1.3^level; shop shows level, exact bonus, next level and the next five levels; old saves keep their levels and get back what the old prices cost above the new ones (save version 4); daily reset kept
 - [x] 1b. Upgrades count with friends (1v1, 2v2, free-for-all): every phone sends its upgrades in the handshake and the host applies them (HP and the outcome are the host's); total upgrade level shown in the duel lobby and on every wizard card in the group room; the group host also applies the attacker's upgrades when a bot is hit; "קרב הוגן" is now off by default (a saved choice of the host is kept); guide, shop text and README updated
 - [x] 1c. Balance simulation at 0 / 10 / 25 / 50 / 100 total levels (`BossBalanceTest.upgradeLevelsHelpButNeverTrivialize`). Chapter finals and mega bosses adapt to `UpgradeSet.strength()` (HP +35%, damage +15% of it); Hard Mode HP 1.3 → 1.2 and no adaptation (expects moderate upgrades); campaign without upgrades unchanged. Wins /20 at 0→10→25→50→100 levels: finals about 8→11→14→16→15, mega bosses 4→5→9→12→12, Hard (Ice Witch) 3→4→9→9→13
+
+# Attack effects and gear update – progress
+
+## Part 1 – Attack VFX and SFX
+- [x] 1a. Sound: separate sliders for music, effects and voices in Settings (old on/off switches become 0 or the default volume; the engine follows the slider while dragging and plays a sample). Layered sounds for each of the 11 elements: a charge-up on cast, a flight whoosh and two impact variants (fire roar and crackle, ice chime and shatter, lightning zap and thunder, earth boom and gravel, shadow whisper, light shimmer and choir, arcane hum, water splash, air gust, nature crunch, time bell and ticks), random pitch and volume on every sound, a low boom under strong hits, and the music ducks for a moment on big hits. New wordless voices (formant synthesis): boss roar, growl and laugh, wizard effort and pain, a cheer, and muttering under speech bubbles
+- [ ] 1b. Impact feel: hit-stop, shake scaled to damage, bouncing damage numbers, haptics scaled to strength
+- [ ] 1c. Spell VFX in three stages (cast, travel, impact), block/reflect ripple, miss/fizzle poof
+- [ ] 1d. Boss telegraphs (warning zones, charge-up sound), particle pooling, quality
+
+## Part 2 – More detailed gear
+- [ ] 2a. Catalog: 20+ hats, robes and staffs, rarity tiers, sets, prices and unlock sources
+- [ ] 2b. Detailed animated drawing, legendary particles and cast trails, staff casting look, set auras
+- [ ] 2c. "ארון בגדים" shop tab: preview, try-on, filters, how to get, daily deal; outfit sent in multiplayer

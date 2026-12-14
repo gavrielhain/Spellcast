@@ -11,6 +11,7 @@ import android.view.MotionEvent
 import com.spellcast.duel.audio.Haptics
 import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
+import com.spellcast.duel.audio.Vocal
 import com.spellcast.duel.data.InputMode
 import com.spellcast.duel.fx.BarArt
 import com.spellcast.duel.fx.BossArt
@@ -162,13 +163,23 @@ class DuelScene(
 
     init {
         arena = Arena.TOWER
-        ai?.onLine = { line -> speech = line; speechLife = 3f }
+        ai?.onLine = { line -> speech = line; speechLife = 3f; mutter() }
         boss?.onSpecial = { sp, released -> onBossSpecial(sp, released) }
         boss?.onCue = { c, lane, amount -> bossLayer?.onCue(c, lane, amount) }
         boss?.onAnnounce = { text, color, onMe -> bossLayer?.announce(text, color, onMe) }
     }
 
-    fun say(line: String) { speech = line; speechLife = 3f }
+    fun say(line: String) { speech = line; speechLife = 3f; mutter() }
+
+    /** Wordless muttering under a speech bubble: deep for a boss. */
+    private fun mutter() = SoundEngine.vocal(Vocal.MURMUR, 0.7f, if (boss != null) 0.62f else 1.1f)
+
+    /** A grunt from [side]: the player, a wizard foe (another voice) or a boss. */
+    private fun grunt(side: Side, v: Vocal, gain: Float = 1f) {
+        if (side == Side.FOE && boss != null) {
+            SoundEngine.vocal(if (v == Vocal.PAIN) Vocal.BOSS_GROWL else Vocal.BOSS_ROAR, gain * 0.8f, 0.9f + Random.nextFloat() * 0.25f)
+        } else SoundEngine.vocal(v, gain, if (side == Side.FOE) 1.18f else 1f)
+    }
 
     // ------------------------------------------------------------------
     // Layout helpers
@@ -529,6 +540,10 @@ class DuelScene(
         fx.particles.sparks(x, y, 16, dp(500f), if (own) boss!!.boss.glow else spell.glow, dp(2.5f), 0.4f, 0f)
         fx.addRing(x, y, dp(10f), dp(90f), c, 0.4f, dp(4f))
         if (e.side == Side.ME && e.partner == null) Haptics.cast(spell)
+        // The element's own layered charge-up and flight whoosh, under the spell's sound.
+        val heavy = e.named != null || e.partner != null || spell == Spell.METEOR || spell == Spell.NOVA || (e.projectile?.power ?: 1f) > 1.3f
+        SoundEngine.castLayers(spell.element, if (heavy) 1f else if (e.projectile != null) 0.6f else 0.35f, travel = e.projectile != null)
+        if (heavy && spell == e.spell) grunt(e.side, Vocal.EFFORT, 0.8f)
         when (spell) {
             Spell.FIREBALL -> SoundEngine.play(Sfx.FIRE_CAST)
             Spell.LIGHTNING -> { SoundEngine.play(Sfx.LIGHTNING, 0.8f); screen.flash(0xFFCFEFFF.toInt(), 0.25f) }
@@ -1070,7 +1085,13 @@ class DuelScene(
         fx.addText(x + ox, y - dp(60f), "$prefix-${dmg.toInt()}", 0xFFFF4A5A.toInt(), dp(if (dmg > 25f) 48f else 36f), 1.2f)
     }
 
+    /** How hard a hit is for sound, shake and haptics: 0 (a scratch) to 1 (a huge hit). */
+    private fun strength(dmg: Float) = ((dmg - 4f) / 32f).coerceIn(0.1f, 1f)
+
     private fun hitFeedback(onMe: Boolean, dmg: Float, spell: Spell) {
+        val st = strength(dmg)
+        SoundEngine.impact(spell.element, st)
+        if (st > 0.55f) grunt(if (onMe) Side.ME else Side.FOE, Vocal.PAIN, 0.6f + 0.4f * st)
         if (onMe) {
             screen.shake(dp(6f + dmg * 0.9f))
             screen.flash(0xFFFF1A30.toInt(), (0.45f + dmg / 70f).coerceAtMost(0.8f))
@@ -1165,11 +1186,14 @@ class DuelScene(
         if (e.loser == Side.FOE) {
             ai?.say(AiLines.Moment.LOSE, force = true)
             SoundEngine.play(Sfx.VICTORY)
+            SoundEngine.vocal(Vocal.CHEER, 0.8f)
+            if (boss != null) SoundEngine.vocal(Vocal.BOSS_ROAR, 0.9f, 0.7f)
             if (boss != null) fireworks = if (boss.boss.isFinal) 600f else 3.5f
             bossLayer?.onBossDefeated()
         } else {
             ai?.say(AiLines.Moment.WIN, force = true)
             SoundEngine.play(Sfx.DEFEAT)
+            if (boss != null) SoundEngine.vocal(Vocal.BOSS_LAUGH, 0.9f)
         }
     }
 

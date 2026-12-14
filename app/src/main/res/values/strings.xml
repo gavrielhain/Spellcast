@@ -3123,4 +3123,7 @@
     <string name="lobby_your_upgrades_total_level_x">"✨ Your upgrades: total level %1$s"</string>
     <string name="lobby_x_upgrades_total_level_x">"✨ %1$s\'s upgrades: total level %2$s"</string>
     <string name="lobby_upgrades_x">"✨ Upgrades: %1$s"</string>
+    <string name="menuscreens_voices">"Voices"</string>
+    <string name="menuscreens_volume_off">"Off"</string>
+    <string name="menuscreens_volume_x">"%1$d%%"</string>
 </resources>

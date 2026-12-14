@@ -3123,4 +3123,7 @@
     <string name="lobby_your_upgrades_total_level_x">"✨ השדרוגים שלך: רמה כוללת %1$s"</string>
     <string name="lobby_x_upgrades_total_level_x">"✨ השדרוגים של %1$s: רמה כוללת %2$s"</string>
     <string name="lobby_upgrades_x">"✨ שדרוגים: %1$s"</string>
+    <string name="menuscreens_voices">"קולות"</string>
+    <string name="menuscreens_volume_off">"כבוי"</string>
+    <string name="menuscreens_volume_x">"עוצמה %1$d%%"</string>
 </resources>

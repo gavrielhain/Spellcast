@@ -32,7 +32,8 @@ object SoundEngine {
     const val RATE = 44100
     private const val BLOCK = 512
 
-    private class Voice(val data: FloatArray, var pos: Float, val rate: Float, val gain: Float, val loop: Boolean, val tag: Int)
+    private class Voice(val data: FloatArray, var pos: Float, val rate: Float, val gain: Float, val loop: Boolean, val tag: Int, val vocal: Boolean = false)
+    private const val MAX_VOICES = 32
 
     private val buffers = HashMap<Sfx, FloatArray>()
     private val comboBuffers = java.util.concurrent.ConcurrentHashMap<Combo, FloatArray>()
@@ -45,8 +46,29 @@ object SoundEngine {
     @Volatile private var ready = false
     @Volatile private var running = false
     @Volatile private var paused = false
-    @Volatile var soundOn = true
-    @Volatile var musicOn = true
+    /** Volumes 0..1 from the settings: background music, sound effects and voices. */
+    @Volatile var musicVolume = 0.7f
+        private set
+    @Volatile var sfxVolume = 1f
+        private set
+    @Volatile var voiceVolume = 0.8f
+        private set
+    /** While the player drags a slider, the engine follows the thumb (null = the saved value). */
+    @Volatile private var previewMusic = -1f
+    @Volatile private var previewSfx = -1f
+    @Volatile private var previewVoice = -1f
+    val soundOn get() = effSfx() > 0f
+    private fun effMusic() = if (previewMusic >= 0f) previewMusic else musicVolume
+    private fun effSfx() = if (previewSfx >= 0f) previewSfx else sfxVolume
+    private fun effVoice() = if (previewVoice >= 0f) previewVoice else voiceVolume
+    // Big hits push the music and the ambience down for a moment so they stand out.
+    @Volatile private var duckKick = 0f
+    private var duck = 0f
+
+    // Layered element sounds and voices, made after the combos.
+    private val elementKits = java.util.concurrent.ConcurrentHashMap<Element, ElementSounds.Kit>()
+    private val subBooms = java.util.concurrent.CopyOnWriteArrayList<FloatArray>()
+    private val vocals = java.util.concurrent.ConcurrentHashMap<Vocal, Array<FloatArray>>()
 
     private var drone: FloatArray? = null
     private var pen: FloatArray? = null
@@ -91,24 +113,93 @@ object SoundEngine {
         t.start()
     }
 
+    fun setVolumes(music: Float, sfx: Float, voice: Float) {
+        musicVolume = music.coerceIn(0f, 1f)
+        sfxVolume = sfx.coerceIn(0f, 1f)
+        voiceVolume = voice.coerceIn(0f, 1f)
+        previewMusic = -1f; previewSfx = -1f; previewVoice = -1f
+    }
+
+    /** Follows a settings slider while it is dragged ([tag] is the slider's test tag). */
+    fun previewVolume(tag: String, v: Float) {
+        when (tag) {
+            "musicVolume" -> previewMusic = v
+            "sfxVolume" -> previewSfx = v
+            "voiceVolume" -> previewVoice = v
+        }
+    }
+
+    /** A sample of the effects at the new volume: a cast and a hit. */
+    fun previewEffects() {
+        castLayers(Element.FIRE, 0.8f)
+        impact(Element.FIRE, 0.8f)
+    }
+
+    /** A sample of the voices at the new volume. */
+    fun previewVoice() = vocal(Vocal.CHEER)
+
+    /** Adds a voice, dropping the oldest when too many play at once. */
+    private fun add(v: Voice) {
+        synchronized(lock) {
+            if (voices.size >= MAX_VOICES) voices.removeAt(0)
+            voices.add(v)
+        }
+    }
+
+    /** A little random pitch, so repeated sounds do not sound mechanical. */
+    private fun jitter(spread: Float = 0.06f) = 1f - spread / 2f + Random.nextFloat() * spread
+    /** And a little random loudness. */
+    private fun gainJitter() = 0.9f + Random.nextFloat() * 0.2f
+
     fun play(s: Sfx, gain: Float = 1f, pitch: Float = 1f) {
         if (!ready || !soundOn) return
         val data = buffers[s] ?: return
-        val p = pitch * (0.97f + Random.nextFloat() * 0.06f)
-        synchronized(lock) {
-            if (voices.size > 24) voices.removeAt(0)
-            voices.add(Voice(data, 0f, p, gain, false, s.ordinal))
+        add(Voice(data, 0f, pitch * jitter(), gain * gainJitter(), false, s.ordinal))
+    }
+
+    /**
+     * The layered cast of an element: a charge-up in its character and a whoosh as the spell
+     * flies. [power] 0..1 scales them (a basic bolt is quiet, a big attack is full).
+     */
+    fun castLayers(e: Element, power: Float = 0.6f, travel: Boolean = true) {
+        if (!ready || !soundOn) return
+        val kit = elementKits[e] ?: return
+        val p = power.coerceIn(0f, 1f)
+        add(Voice(kit.charge, 0f, jitter(0.1f), (0.35f + 0.4f * p) * gainJitter(), false, 4000 + e.ordinal))
+        if (travel) add(Voice(kit.travel, 0f, jitter(0.1f), (0.25f + 0.3f * p) * gainJitter(), false, 4100 + e.ordinal))
+    }
+
+    /**
+     * The layered impact of an element. [strength] 0..1 sets how loud it is; strong hits add a low
+     * boom under it and push the music down for a moment so they stand out.
+     */
+    fun impact(e: Element, strength: Float) {
+        if (!ready || !soundOn) return
+        val st = strength.coerceIn(0f, 1f)
+        elementKits[e]?.let { kit ->
+            val body = kit.impacts[Random.nextInt(kit.impacts.size)]
+            add(Voice(body, 0f, jitter(0.1f) * (1.06f - 0.12f * st), (0.45f + 0.55f * st) * gainJitter(), false, 4200 + e.ordinal))
         }
+        if (st >= 0.45f && subBooms.isNotEmpty()) {
+            val b = subBooms[Random.nextInt(subBooms.size)]
+            add(Voice(b, 0f, jitter(0.08f), (st - 0.25f) * 1.1f * gainJitter(), false, 4300))
+        }
+        if (st >= 0.5f) duckKick = max(duckKick, 0.25f + 0.4f * st)
+    }
+
+    /** A wordless voice (grunts, roars, laughs, muttering) on the voices volume. */
+    fun vocal(v: Vocal, gain: Float = 1f, pitch: Float = 1f) {
+        if (!ready || effVoice() <= 0f) return
+        val set = vocals[v] ?: return
+        val data = set[Random.nextInt(set.size)]
+        add(Voice(data, 0f, pitch * jitter(0.08f), gain * gainJitter(), false, 5000 + v.ordinal, vocal = true))
     }
 
     /** The combo's own synthesized sound. */
     fun playCombo(c: Combo, gain: Float = 1f) {
         if (!ready || !soundOn) return
         val data = comboBuffers[c] ?: expansionCombo(c) ?: buffers[Sfx.COMBO] ?: return
-        synchronized(lock) {
-            if (voices.size > 24) voices.removeAt(0)
-            voices.add(Voice(data, 0f, comboPitch(c), gain, false, 1000 + c.ordinal))
-        }
+        add(Voice(data, 0f, comboPitch(c), gain, false, 1000 + c.ordinal))
     }
 
     /** Generated pairs that share elements share a sting; each pair gets its own pitch. */
@@ -120,20 +211,14 @@ object SoundEngine {
     fun playSpell(s: Spell, gain: Float = 1f, pitch: Float = 1f) {
         if (!ready || !soundOn) return
         val data = spellBuffers[s] ?: buffers[Sfx.WHOOSH] ?: return
-        synchronized(lock) {
-            if (voices.size > 24) voices.removeAt(0)
-            voices.add(Voice(data, 0f, pitch * (0.97f + Random.nextFloat() * 0.06f), gain, false, 2000 + s.ordinal))
-        }
+        add(Voice(data, 0f, pitch * (0.97f + Random.nextFloat() * 0.06f), gain, false, 2000 + s.ordinal))
     }
 
     /** The impact sound of an expansion attack spell. */
     fun playImpact(s: Spell, gain: Float = 1f) {
         if (!ready || !soundOn) return
         val data = impactBuffers[s] ?: buffers[Sfx.HIT] ?: return
-        synchronized(lock) {
-            if (voices.size > 24) voices.removeAt(0)
-            voices.add(Voice(data, 0f, 0.97f + Random.nextFloat() * 0.06f, gain, false, 3000 + s.ordinal))
-        }
+        add(Voice(data, 0f, 0.97f + Random.nextFloat() * 0.06f, gain, false, 3000 + s.ordinal))
     }
 
     /**
@@ -211,18 +296,22 @@ object SoundEngine {
 
     private fun mix(out: FloatArray) {
         java.util.Arrays.fill(out, 0f)
+        val sfxVol = effSfx()
+        val voiceVol = effVoice()
+        val musicVol = effMusic()
         synchronized(lock) {
             val it = voices.iterator()
             while (it.hasNext()) {
                 val v = it.next()
                 var pos = v.pos
                 val d = v.data
+                val g = v.gain * if (v.vocal) voiceVol else sfxVol
                 var i = 0
                 while (i < out.size) {
                     val ip = pos.toInt()
                     if (ip >= d.size - 1) break
                     val frac = pos - ip
-                    out[i] += (d[ip] * (1f - frac) + d[ip + 1] * frac) * v.gain
+                    out[i] += (d[ip] * (1f - frac) + d[ip + 1] * frac) * g
                     pos += v.rate
                     i++
                 }
@@ -231,7 +320,7 @@ object SoundEngine {
             }
         }
         // Echo in the cave (sound effects only).
-        val eTarget = if (soundOn) echoTarget else 0f
+        val eTarget = if (sfxVol > 0f) echoTarget else 0f
         if (eTarget > 0f || echoGain > 0.001f) {
             for (i in out.indices) {
                 echoGain += (eTarget - echoGain) * 0.001f
@@ -251,41 +340,46 @@ object SoundEngine {
                 arenaCur = wanted
             }
         }
-        val aTarget = if (soundOn && arenaCurBuf != null) 0.5f else 0f
+        val aTarget = if (arenaCurBuf != null) 0.5f * sfxVol else 0f
         val ab = arenaCurBuf
         val ob = arenaOldBuf
         // Ambient drone and pen loop with smoothed gains.
         val dr = drone
         val pn = pen
-        val dTarget = if (musicOn) droneTarget * (if (ab != null) 0.5f else 1f) else 0f
-        val pTarget = if (soundOn) penTarget else 0f
+        val dTarget = droneTarget * (if (ab != null) 0.5f else 1f) * musicVol
+        val pTarget = penTarget * sfxVol
         val dm = drums
-        val dmTarget = if (musicOn && dm != null) drumTarget else 0f
+        val dmTarget = if (dm != null) drumTarget * musicVol else 0f
+        val kick = duckKick
+        if (kick > duck) duck = kick
+        duckKick = 0f
         val dmRate = drumRate
         for (i in out.indices) {
+            val bg = 1f - duck
+            duck *= 0.99996f
             drumGain += (dmTarget - drumGain) * 0.0002f
             if (dm != null && drumGain > 0.0005f) {
                 val ip = drumPos.toInt()
                 val frac = drumPos - ip
-                out[i] += (dm[ip] * (1f - frac) + dm[(ip + 1) % dm.size] * frac) * drumGain
+                out[i] += (dm[ip] * (1f - frac) + dm[(ip + 1) % dm.size] * frac) * drumGain * bg
                 drumPos += dmRate
                 if (drumPos >= dm.size) drumPos -= dm.size
             }
             if (ab != null) {
                 arenaCurGain += (aTarget - arenaCurGain) * 0.00004f
-                out[i] += ab[arenaCurPos] * arenaCurGain
+                out[i] += ab[arenaCurPos] * arenaCurGain * bg
                 arenaCurPos = (arenaCurPos + 1) % ab.size
             }
             if (ob != null) {
                 arenaOldGain -= arenaOldGain * 0.00004f
-                out[i] += ob[arenaOldPos] * arenaOldGain
+                out[i] += ob[arenaOldPos] * arenaOldGain * bg
                 arenaOldPos = (arenaOldPos + 1) % ob.size
                 if (arenaOldGain < 0.0005f && i == out.size - 1) arenaOldBuf = null
             }
             droneGain += (dTarget - droneGain) * 0.0004f
             penGain += (pTarget - penGain) * 0.002f
             if (dr != null && droneGain > 0.0005f) {
-                out[i] += dr[dronePos] * droneGain
+                out[i] += dr[dronePos] * droneGain * bg
             }
             dronePos = if (dr != null) (dronePos + 1) % dr.size else 0
             if (pn != null && penGain > 0.0005f) {
@@ -336,6 +430,13 @@ object SoundEngine {
 
     /** Combo sounds are made after the basic ones so the game can play sounds sooner. */
     private fun synthesizeCombos() {
+        // The layered element sounds and the voices come first: every cast uses them.
+        try {
+            for (k in 0 until 3) subBooms.add(ElementSounds.subBoom(k))
+            for (e in Element.entries) elementKits[e] = ElementSounds.kit(e)
+            for (v in Vocal.entries) vocals[v] = Vocals.build(v)
+        } catch (_: Throwable) {
+        }
         for (s in Spell.entries) {
             if (s.isClassic) continue
             try {
@@ -464,7 +565,7 @@ object SoundEngine {
     }
 
     /** Mixes sources, each starting at its own time (seconds), into a buffer [sec] long (or longer). */
-    private fun layer(sec: Float, vararg parts: Pair<FloatArray, Float>): FloatArray {
+    internal fun layer(sec: Float, vararg parts: Pair<FloatArray, Float>): FloatArray {
         var len = n(sec)
         for ((src, at) in parts) len = max(len, n(at) + src.size)
         val out = FloatArray(len)
@@ -479,7 +580,7 @@ object SoundEngine {
     }
 
     /** A gliding tone from [f0] to [f1] with optional vibrato (Hz). */
-    private fun sweep(sec: Float, f0: Float, f1: Float, amp: Float, vibrato: Float): FloatArray {
+    internal fun sweep(sec: Float, f0: Float, f1: Float, amp: Float, vibrato: Float): FloatArray {
         val len = n(sec)
         val out = FloatArray(len)
         var ph = 0.0
@@ -493,13 +594,13 @@ object SoundEngine {
     }
 
     /** Amplitude-wobbles a sound, as if spinning around the listener. */
-    private fun spin(x: FloatArray, hz: Float): FloatArray {
+    internal fun spin(x: FloatArray, hz: Float): FloatArray {
         for (i in x.indices) x[i] *= 0.6f + 0.4f * sin(2 * PI * hz * i / RATE).toFloat()
         return x
     }
 
     /** An electric buzz: a clipped low tone with random crackles. */
-    private fun buzz(sec: Float, f: Float, amp: Float): FloatArray {
+    internal fun buzz(sec: Float, f: Float, amp: Float): FloatArray {
         val len = n(sec)
         val out = FloatArray(len)
         for (i in 0 until len) {
@@ -511,7 +612,7 @@ object SoundEngine {
     }
 
     /** Howling wind: band-passed noise whose center drifts. */
-    private fun wind(sec: Float, amp: Float): FloatArray {
+    internal fun wind(sec: Float, amp: Float): FloatArray {
         val len = n(sec)
         val out = FloatArray(len)
         var low = 0f; var band = 0f
@@ -527,7 +628,7 @@ object SoundEngine {
     }
 
     /** A deep stone rumble. */
-    private fun rumble(sec: Float, amp: Float): FloatArray {
+    internal fun rumble(sec: Float, amp: Float): FloatArray {
         val len = n(sec)
         val out = FloatArray(len)
         var low = 0f
@@ -539,7 +640,7 @@ object SoundEngine {
     }
 
     /** Heart thumps at the given times. */
-    private fun heartbeat(times: FloatArray): FloatArray {
+    internal fun heartbeat(times: FloatArray): FloatArray {
         val len = n(times.last() + 0.5f)
         val out = FloatArray(len)
         for (at in times) {
@@ -563,7 +664,7 @@ object SoundEngine {
         return out
     }
 
-    private fun choirChord(freqs: FloatArray, sec: Float): FloatArray {
+    internal fun choirChord(freqs: FloatArray, sec: Float): FloatArray {
         val len = n(sec)
         val out = FloatArray(len)
         for (i in 0 until len) {
@@ -580,10 +681,10 @@ object SoundEngine {
     }
 
 
-    private fun n(sec: Float) = (sec * RATE).toInt()
-    private fun noise() = Random.nextFloat() * 2f - 1f
+    internal fun n(sec: Float) = (sec * RATE).toInt()
+    internal fun noise() = Random.nextFloat() * 2f - 1f
 
-    private fun env(i: Int, total: Int, attack: Float, curve: Float = 3f): Float {
+    internal fun env(i: Int, total: Int, attack: Float, curve: Float = 3f): Float {
         val t = i.toFloat() / total
         val a = if (t < attack) t / attack else 1f
         val r = (1f - t).coerceAtLeast(0f).pow(curve)
@@ -591,7 +692,7 @@ object SoundEngine {
     }
 
     /** Band-passed noise with a frequency sweep up then down. */
-    private fun whoosh(sec: Float, f0: Float, f1: Float): FloatArray {
+    internal fun whoosh(sec: Float, f0: Float, f1: Float): FloatArray {
         val len = n(sec)
         val out = FloatArray(len)
         var low = 0f; var band = 0f
@@ -607,7 +708,7 @@ object SoundEngine {
         return out
     }
 
-    private fun crackle(sec: Float, density: Float, amp: Float, shaped: Boolean = true): FloatArray {
+    internal fun crackle(sec: Float, density: Float, amp: Float, shaped: Boolean = true): FloatArray {
         val len = n(sec)
         val out = FloatArray(len)
         var i = 0
@@ -621,7 +722,7 @@ object SoundEngine {
         return out
     }
 
-    private fun lightning(): FloatArray {
+    internal fun lightning(): FloatArray {
         val len = n(0.9f)
         val out = crackle(0.9f, 220f, 0.9f)
         var ph = 0.0
@@ -635,7 +736,7 @@ object SoundEngine {
         return reverb(out, 0.25f)
     }
 
-    private fun boom(sec: Float, f0: Float, noiseAmt: Float): FloatArray {
+    internal fun boom(sec: Float, f0: Float, noiseAmt: Float): FloatArray {
         val len = n(sec)
         val out = FloatArray(len)
         var ph = 0.0
@@ -653,7 +754,7 @@ object SoundEngine {
         return out
     }
 
-    private fun shieldHum(): FloatArray {
+    internal fun shieldHum(): FloatArray {
         val len = n(1.3f)
         val out = FloatArray(len)
         val freqs = floatArrayOf(220f, 330f, 441f, 662f)
@@ -667,7 +768,7 @@ object SoundEngine {
         return out
     }
 
-    private fun clang(): FloatArray {
+    internal fun clang(): FloatArray {
         val len = n(0.9f)
         val out = FloatArray(len)
         val partials = floatArrayOf(523f, 1307f, 2011f, 3120f, 4410f)
@@ -680,7 +781,7 @@ object SoundEngine {
         return reverb(out, 0.25f)
     }
 
-    private fun ice(): FloatArray {
+    internal fun ice(): FloatArray {
         val len = n(0.8f)
         val out = FloatArray(len)
         repeat(14) {
@@ -698,7 +799,7 @@ object SoundEngine {
         return reverb(out, 0.3f)
     }
 
-    private fun chimes(freqs: FloatArray, spacing: Float, sec: Float, soft: Boolean = false): FloatArray {
+    internal fun chimes(freqs: FloatArray, spacing: Float, sec: Float, soft: Boolean = false): FloatArray {
         val len = n(sec)
         val out = FloatArray(len)
         for ((idx, f) in freqs.withIndex()) {
@@ -714,7 +815,7 @@ object SoundEngine {
         return out
     }
 
-    private fun vortex(): FloatArray {
+    internal fun vortex(): FloatArray {
         val len = n(1.0f)
         val out = FloatArray(len)
         var low = 0f; var band = 0f
@@ -732,7 +833,7 @@ object SoundEngine {
         return out
     }
 
-    private fun hit(): FloatArray {
+    internal fun hit(): FloatArray {
         val len = n(0.5f)
         val out = FloatArray(len)
         var ph = 0.0
@@ -744,7 +845,7 @@ object SoundEngine {
         return out
     }
 
-    private fun fizzle(): FloatArray {
+    internal fun fizzle(): FloatArray {
         val len = n(0.45f)
         val out = FloatArray(len)
         var low = 0f
@@ -755,7 +856,7 @@ object SoundEngine {
         return out
     }
 
-    private fun gong(): FloatArray {
+    internal fun gong(): FloatArray {
         val len = n(1.8f)
         val out = FloatArray(len)
         val partials = floatArrayOf(110f, 220.7f, 331f, 512f, 697f)
@@ -866,7 +967,7 @@ object SoundEngine {
     }
 
     /** Breaking glass: a sharp crack and a shower of bright detuned pings. */
-    private fun glassShatter(): FloatArray {
+    internal fun glassShatter(): FloatArray {
         val len = n(1.3f)
         val out = FloatArray(len)
         for (i in 0 until n(0.04f)) out[i] += noise() * (1f - i.toFloat() / n(0.04f))
@@ -887,7 +988,7 @@ object SoundEngine {
     }
 
     /** A roaring wall of fire: low band noise, dense crackle and a falling whoosh. */
-    private fun firestormRoar(): FloatArray {
+    internal fun firestormRoar(): FloatArray {
         val len = n(1.9f)
         val out = FloatArray(len)
         var low = 0f; var band = 0f
@@ -911,7 +1012,7 @@ object SoundEngine {
     }
 
     /** Shimmering bells with a slow chorus, like light bouncing between mirrors. */
-    private fun mirrorShimmer(): FloatArray {
+    internal fun mirrorShimmer(): FloatArray {
         val len = n(1.7f)
         val out = FloatArray(len)
         val freqs = floatArrayOf(1046f, 1318f, 1568f, 2093f)
@@ -1068,7 +1169,7 @@ object SoundEngine {
     }
 
     /** A water drop: a quick upward "plink". */
-    private fun drip(f: Float): FloatArray {
+    internal fun drip(f: Float): FloatArray {
         val len = n(0.18f)
         var ph = 0.0
         return FloatArray(len) { i ->
@@ -1078,13 +1179,13 @@ object SoundEngine {
         }
     }
 
-    private fun tick(f: Float): FloatArray {
+    internal fun tick(f: Float): FloatArray {
         val len = n(0.05f)
         return FloatArray(len) { i -> val t = i.toFloat() / RATE; (sin(2 * PI * f * t).toFloat() * 0.5f + noise() * 0.3f) * exp(-t * 120f) * 0.6f }
     }
 
     /** A page turning: a short swish of bright noise. */
-    private fun rustle(): FloatArray {
+    internal fun rustle(): FloatArray {
         val len = n(0.35f)
         var prev = 0f
         return FloatArray(len) { i ->
@@ -1094,7 +1195,7 @@ object SoundEngine {
     }
 
     /** A thick lava bubble popping. */
-    private fun bubble(f: Float): FloatArray {
+    internal fun bubble(f: Float): FloatArray {
         val len = n(0.14f)
         var ph = 0.0
         return FloatArray(len) { i ->
@@ -1125,7 +1226,7 @@ object SoundEngine {
         return out
     }
 
-    private fun mixOf(a: FloatArray, b: FloatArray, ga: Float, gb: Float): FloatArray {
+    internal fun mixOf(a: FloatArray, b: FloatArray, ga: Float, gb: Float): FloatArray {
         val out = FloatArray(max(a.size, b.size))
         for (i in a.indices) out[i] += a[i] * ga
         for (i in b.indices) out[i] += b[i] * gb
@@ -1133,7 +1234,7 @@ object SoundEngine {
     }
 
     /** Small Schroeder reverb: 4 parallel combs + 2 series all-passes. Adds a tail. */
-    private fun reverb(input: FloatArray, wet: Float): FloatArray {
+    internal fun reverb(input: FloatArray, wet: Float): FloatArray {
         val tail = n(0.8f)
         val len = input.size + tail
         val dry = FloatArray(len)

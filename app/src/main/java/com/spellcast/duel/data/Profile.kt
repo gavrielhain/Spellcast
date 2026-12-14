@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.spellcast.duel.game.Boss
 import com.spellcast.duel.game.Chapter
@@ -79,6 +80,10 @@ object WizardColors {
     }
 }
 
+const val DEFAULT_MUSIC_VOLUME = 0.7f
+const val DEFAULT_SFX_VOLUME = 1f
+const val DEFAULT_VOICE_VOLUME = 0.8f
+
 data class Profile(
     val name: String = tr(R.string.groupbattlescreen_wizard),
     val robe: Int = 0,
@@ -90,8 +95,10 @@ data class Profile(
     val castsRecognized: Int = 0,
     val spellCounts: Map<Int, Int> = emptyMap(),
     val inputMode: InputMode = InputMode.AUTO,
-    val sound: Boolean = true,
-    val music: Boolean = true,
+    /** Volumes 0..1: music, sound effects and voices (the old on/off switches map to 0 or the default). */
+    val musicVolume: Float = DEFAULT_MUSIC_VOLUME,
+    val sfxVolume: Float = DEFAULT_SFX_VOLUME,
+    val voiceVolume: Float = DEFAULT_VOICE_VOLUME,
     val haptics: Boolean = true,
     val debug: Boolean = false,
     /** Chosen arena for AI and local duels (Arena.ordinal). */
@@ -476,6 +483,9 @@ class ProfileRepository(private val context: Context) {
         val INPUT = stringPreferencesKey("input_mode")
         val SOUND = booleanPreferencesKey("sound")
         val MUSIC = booleanPreferencesKey("music")
+        val MUSIC_VOL = floatPreferencesKey("music_volume")
+        val SFX_VOL = floatPreferencesKey("sfx_volume")
+        val VOICE_VOL = floatPreferencesKey("voice_volume")
         val HAPTICS = booleanPreferencesKey("haptics")
         val DEBUG = booleanPreferencesKey("debug")
         val ARENA = intPreferencesKey("arena")
@@ -537,8 +547,10 @@ class ProfileRepository(private val context: Context) {
             castsRecognized = p[K.RECOGNIZED] ?: 0,
             spellCounts = decodeCounts(p[K.COUNTS]),
             inputMode = p[K.INPUT]?.let { runCatching { InputMode.valueOf(it) }.getOrNull() } ?: InputMode.AUTO,
-            sound = p[K.SOUND] ?: true,
-            music = p[K.MUSIC] ?: true,
+            // Saves from before the volume sliders only have on/off switches.
+            musicVolume = p[K.MUSIC_VOL] ?: if (p[K.MUSIC] == false) 0f else DEFAULT_MUSIC_VOLUME,
+            sfxVolume = p[K.SFX_VOL] ?: if (p[K.SOUND] == false) 0f else DEFAULT_SFX_VOLUME,
+            voiceVolume = p[K.VOICE_VOL] ?: if (p[K.SOUND] == false) 0f else DEFAULT_VOICE_VOLUME,
             haptics = p[K.HAPTICS] ?: true,
             debug = p[K.DEBUG] ?: false,
             arenaId = p[K.ARENA] ?: 0,
@@ -718,8 +730,9 @@ class ProfileRepository(private val context: Context) {
     }
 
     suspend fun setInputMode(mode: InputMode) = context.dataStore.edit { it[K.INPUT] = mode.name }
-    suspend fun setSound(on: Boolean) = context.dataStore.edit { it[K.SOUND] = on }
-    suspend fun setMusic(on: Boolean) = context.dataStore.edit { it[K.MUSIC] = on }
+    suspend fun setMusicVolume(v: Float) = context.dataStore.edit { it[K.MUSIC_VOL] = v.coerceIn(0f, 1f) }
+    suspend fun setSfxVolume(v: Float) = context.dataStore.edit { it[K.SFX_VOL] = v.coerceIn(0f, 1f) }
+    suspend fun setVoiceVolume(v: Float) = context.dataStore.edit { it[K.VOICE_VOL] = v.coerceIn(0f, 1f) }
     suspend fun setHaptics(on: Boolean) = context.dataStore.edit { it[K.HAPTICS] = on }
     suspend fun setDebug(on: Boolean) = context.dataStore.edit { it[K.DEBUG] = on }
     /** Wears item [id] in [slot]. */

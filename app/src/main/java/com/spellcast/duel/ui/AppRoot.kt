@@ -128,9 +128,8 @@ fun AppRoot() {
     // Recognition settings: precision and the player's own drawings ("למד את הצורות שלי").
     SpellRecognizer.precision = profile.precision
     SpellRecognizer.setPersonal(profile.customShapes)
-    LaunchedEffect(profile.sound, profile.music, profile.haptics) {
-        SoundEngine.soundOn = profile.sound
-        SoundEngine.musicOn = profile.music
+    LaunchedEffect(profile.sfxVolume, profile.musicVolume, profile.voiceVolume, profile.haptics) {
+        SoundEngine.setVolumes(profile.musicVolume, profile.sfxVolume, profile.voiceVolume)
         Haptics.enabled = profile.haptics
     }
 

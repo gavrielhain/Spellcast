@@ -25,8 +25,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             AppGraph.repo.migrate()
             val p = AppGraph.repo.profile.first()
-            SoundEngine.soundOn = p.sound
-            SoundEngine.musicOn = p.music
+            SoundEngine.setVolumes(p.musicVolume, p.sfxVolume, p.voiceVolume)
             Haptics.enabled = p.haptics
         }
         hideSystemBars()

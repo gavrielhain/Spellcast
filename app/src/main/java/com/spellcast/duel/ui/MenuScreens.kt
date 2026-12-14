@@ -36,6 +36,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.mutableFloatStateOf
+import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -476,8 +480,9 @@ fun SettingsScreen(
                 MagicButton(tr(R.string.loadoutscreens_my_spellbook), sub = tr(R.string.menuscreens_pick_the_7_spells_for_battle_up_to_3), color = Palette.violet, height = 60.dp, onClick = onLoadout)
                 GraphicsQualityPanel(profile)
                 Panel(Modifier.fillMaxWidth()) {
-                    ToggleRow(tr(R.string.menuscreens_sound_effects), profile.sound) { v -> scope.launch { AppGraph.repo.setSound(v) } }
-                    ToggleRow(tr(R.string.menuscreens_background_music), profile.music) { v -> scope.launch { AppGraph.repo.setMusic(v) } }
+                    VolumeRow(tr(R.string.menuscreens_background_music), profile.musicVolume, "musicVolume", preview = null) { v -> scope.launch { AppGraph.repo.setMusicVolume(v) } }
+                    VolumeRow(tr(R.string.menuscreens_sound_effects), profile.sfxVolume, "sfxVolume", preview = { SoundEngine.previewEffects() }) { v -> scope.launch { AppGraph.repo.setSfxVolume(v) } }
+                    VolumeRow(tr(R.string.menuscreens_voices), profile.voiceVolume, "voiceVolume", preview = { SoundEngine.previewVoice() }) { v -> scope.launch { AppGraph.repo.setVoiceVolume(v) } }
                     ToggleRow(tr(R.string.menuscreens_vibration), profile.haptics) { v -> scope.launch { AppGraph.repo.setHaptics(v) } }
                     ToggleRow(tr(R.string.menuscreens_debug_mode_fps_latency), profile.debug) { v -> scope.launch { AppGraph.repo.setDebug(v) } }
                 }
@@ -547,6 +552,31 @@ internal fun PrecisionPanel(profile: Profile) {
             color = Palette.dim, fontSize = 13.sp,
         )
         Text(tr(R.string.menuscreens_tip_in_training_with_the_teach_my_sh), color = Palette.dim, fontSize = 12.sp)
+    }
+}
+
+/**
+ * A volume slider. The engine follows the thumb while it moves, so the player hears the change;
+ * the value is saved when the thumb is let go, and a short sample plays.
+ */
+@Composable
+private fun VolumeRow(label: String, value: Float, tag: String, preview: (() -> Unit)?, onChange: (Float) -> Unit) {
+    var v by remember(value) { mutableFloatStateOf(value) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Palette.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Text(
+                if (v <= 0.001f) tr(R.string.menuscreens_volume_off) else tr(R.string.menuscreens_volume_x, (v * 100).roundToInt()),
+                color = Palette.dim, fontSize = 13.sp,
+            )
+        }
+        Slider(
+            value = v,
+            onValueChange = { v = it; SoundEngine.previewVolume(tag, it) },
+            onValueChangeFinished = { onChange(v); preview?.invoke() },
+            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Palette.violet),
+            modifier = Modifier.fillMaxWidth().testTag(tag),
+        )
     }
 }
 
