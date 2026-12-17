@@ -27,7 +27,8 @@ enum class Chapter(
     FOREST(tr(R.string.boss_forest_of_souls), tr(R.string.boss_ancient_trees_spirits_and_forest_cre), 0xFF5CE08A.toInt(), 0xFF03100A.toInt(), 0xFF0E2A18.toInt(), tr(R.string.boss_forest_guardian), "🌲"),
     DEPTHS(tr(R.string.boss_depths_of_the_sea), tr(R.string.boss_sirens_ghost_ships_and_monsters_of_t), 0xFF3AA8FF.toInt(), 0xFF020A18.toInt(), 0xFF06284A.toInt(), tr(R.string.boss_lord_of_the_depths), "🌊"),
     SKY_CITY(tr(R.string.boss_the_sky_city), tr(R.string.boss_magic_machines_runes_and_a_king_who), 0xFFFFE08A.toInt(), 0xFF0E0A1E.toInt(), 0xFF3A3050.toInt(), tr(R.string.boss_sky_guardian), "🏰"),
-    STARS(tr(R.string.boss_beyond_the_stars), tr(R.string.boss_the_void_beyond_the_world_and_the_en), 0xFFB08CFF.toInt(), 0xFF040210.toInt(), 0xFF180A30.toInt(), tr(R.string.boss_master_of_magic), "✨");
+    STARS(tr(R.string.boss_beyond_the_stars), tr(R.string.boss_the_void_beyond_the_world_and_the_en), 0xFFB08CFF.toInt(), 0xFF040210.toInt(), 0xFF180A30.toInt(), tr(R.string.boss_master_of_magic), "✨"),
+    CLOCKWORK(tr(R.string.w10_chapter), tr(R.string.w10_chapter_sub), 0xFFE8A048.toInt(), 0xFF0C0806.toInt(), 0xFF2E1E12.toInt(), tr(R.string.w10_chapter_title), "⚙");
 
     val number: Int get() = ordinal + 1
     val bosses: List<Boss> get() = Boss.campaign.filter { it.chapter == this }
@@ -466,7 +467,52 @@ enum class Boss(
         tr(R.string.boss_the_void_was_only_the_door_i_am_what),
         tr(R.string.boss_5_phases_all_the_abilities_of_the_wi),
         930f, 0xFF0A0418.toInt(), 0xFFE0C8FF.toInt(), 0xFFB08CFF.toInt(), 5000, 1000
+    ),
+
+    // ---------------- Chapter 10: the Clockwork Factory (after the first mega bosses: see [index]) ----------------
+    TINKER(
+        tr(R.string.w10_tinker), tr(R.string.w10_tinker_title),
+        tr(R.string.w10_tinker_intro),
+        tr(R.string.w10_tinker_how),
+        360f, 0xFF5A3A1A.toInt(), 0xFFFFC070.toInt(), 0xFFE8A048.toInt(), 2500, 440
+    ),
+    STEAM_GOLEM(
+        tr(R.string.w10_steam_golem), tr(R.string.w10_steam_golem_title),
+        tr(R.string.w10_steam_golem_intro),
+        tr(R.string.w10_steam_golem_how),
+        460f, 0xFF3A3430.toInt(), 0xFFE8F0FF.toInt(), 0xFFC8B090.toInt(), 2540, 445
+    ),
+    MUSIC_BOX(
+        tr(R.string.w10_music_box), tr(R.string.w10_music_box_title),
+        tr(R.string.w10_music_box_intro),
+        tr(R.string.w10_music_box_how),
+        400f, 0xFF6A2A4A.toInt(), 0xFFFFC8E8.toInt(), 0xFFFF9AC8.toInt(), 2580, 450
+    ),
+    FORGEMASTER(
+        tr(R.string.w10_forgemaster), tr(R.string.w10_forgemaster_title),
+        tr(R.string.w10_forgemaster_intro),
+        tr(R.string.w10_forgemaster_how),
+        420f, 0xFF3A1A0A.toInt(), 0xFFFF8A2A.toInt(), 0xFFFF7A30.toInt(), 2620, 455
+    ),
+    CUCKOO_OWL(
+        tr(R.string.w10_cuckoo), tr(R.string.w10_cuckoo_title),
+        tr(R.string.w10_cuckoo_intro),
+        tr(R.string.w10_cuckoo_how),
+        430f, 0xFF4A3018.toInt(), 0xFFFFE6A0.toInt(), 0xFFE0B060.toInt(), 2660, 460
+    ),
+    GRAND_CLOCKMAKER(
+        tr(R.string.w10_clockmaker), tr(R.string.w10_clockmaker_title),
+        tr(R.string.w10_clockmaker_intro),
+        tr(R.string.w10_clockmaker_how),
+        490f, 0xFF2A1E10.toInt(), 0xFFFFD080.toInt(), 0xFFE8A048.toInt(), 5400, 860
+    ),
+    MEGA_CLOCKWORK(
+        tr(R.string.w10_mega_clockwork), tr(R.string.w10_mega_clockwork_title),
+        tr(R.string.w10_mega_clockwork_intro),
+        tr(R.string.w10_mega_clockwork_how),
+        1000f, 0xFF2A1A0C.toInt(), 0xFFFFC060.toInt(), 0xFFE8A048.toInt(), 5400, 1080
     );
+
 
     /** 1-based place in the campaign (mega bosses: 0). */
     val number: Int get() = index + 1
@@ -489,6 +535,7 @@ enum class Boss(
         MEGA_SERPENT -> tr(R.string.boss_serpent_tamer)
         MEGA_COLOSSUS -> tr(R.string.boss_giant_feller)
         MEGA_TWILIGHT -> tr(R.string.boss_lord_of_twilight)
+        MEGA_CLOCKWORK -> tr(R.string.w10_mega_title)
         else -> null
     }
     val chapter: Chapter get() = if (isMega) Chapter.entries[megas.indexOf(this)] else Chapter.entries[index / BOSSES_PER_CHAPTER]
@@ -546,6 +593,11 @@ enum class Boss(
         MEGA_HEART, MEGA_COLOSSUS, MEGA_TWILIGHT -> listOf(Spell.SHIELD, Spell.HEAL)
         MEGA_WORLD_TREE -> listOf(Spell.FIREBALL, Spell.HEAL)
         MEGA_SERPENT -> listOf(Spell.SHIELD, Spell.LIGHTNING)
+        TINKER, CUCKOO_OWL -> listOf(Spell.SHIELD)
+        STEAM_GOLEM -> listOf(Spell.FIREBALL, Spell.SHIELD)
+        FORGEMASTER -> listOf(Spell.LIGHTNING)
+        GRAND_CLOCKMAKER -> listOf(Spell.ICE, Spell.SHIELD)
+        MEGA_CLOCKWORK -> listOf(Spell.SHIELD, Spell.ICE)
         else -> emptyList()
     }
 
@@ -613,6 +665,13 @@ enum class Boss(
         MEGA_SERPENT -> tr(R.string.boss_hint_when_it_dives_don_t_waste_mana)
         MEGA_COLOSSUS -> tr(R.string.boss_hint_destroy_the_turrets_with_runes)
         MEGA_TWILIGHT -> tr(R.string.boss_hint_mix_spells_save_mana_for_a_shie)
+        TINKER -> tr(R.string.w10_tinker_hint)
+        STEAM_GOLEM -> tr(R.string.w10_steam_golem_hint)
+        MUSIC_BOX -> tr(R.string.w10_music_box_hint)
+        FORGEMASTER -> tr(R.string.w10_forgemaster_hint)
+        CUCKOO_OWL -> tr(R.string.w10_cuckoo_hint)
+        GRAND_CLOCKMAKER -> tr(R.string.w10_clockmaker_hint)
+        MEGA_CLOCKWORK -> tr(R.string.w10_mega_clockwork_hint)
     }
 
     /** XP for a victory: Hard Mode pays more. */
@@ -635,6 +694,12 @@ enum class Boss(
         const val BOSSES_PER_CHAPTER = 6
         /** The first five chapters (up to the God of Chaos): beating them opens Hard Mode and the Boss Rush. */
         const val CLASSIC_COUNT = 30
+        /**
+         * The bosses (up to The Void) and mega bosses before the later worlds. Titles earned for
+         * "all of them" keep meaning these, so adding worlds never takes a title away.
+         */
+        const val EXPANSION_COUNT = 54
+        const val EXPANSION_MEGAS = 9
         /** The chapter finals: the short Boss Rush. */
         val finals: List<Boss> get() = entries.filter { it.isFinal }
         /** The campaign's bosses, in order (enum order without the mega bosses). */

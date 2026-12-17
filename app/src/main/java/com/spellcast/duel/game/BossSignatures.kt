@@ -142,6 +142,16 @@ object BossSignatures {
             s(tr(R.string.bosssignatures_final_judgment), SigPattern.HEAVY, ShotKind.DOOM), s(tr(R.string.bosssignatures_void_waves), SigPattern.ZIGZAG, ShotKind.DOOM),
             s(tr(R.string.bosssignatures_absolute_nothing), SigPattern.ORBIT, ShotKind.DOOM),
         ),
+        // Chapter 10.
+        Boss.TINKER to listOf(s(tr(R.string.w10_tinker_sig0), SigPattern.RAIN, ShotKind.BOLT), s(tr(R.string.w10_tinker_sig1), SigPattern.PINCER, ShotKind.SPRING)),
+        Boss.STEAM_GOLEM to listOf(s(tr(R.string.w10_steam_golem_sig0), SigPattern.FAN, ShotKind.STEAM), s(tr(R.string.w10_steam_golem_sig1), SigPattern.HEAVY, ShotKind.STEAM)),
+        Boss.MUSIC_BOX to listOf(s(tr(R.string.w10_music_box_sig0), SigPattern.SPIRAL, ShotKind.CHIME), s(tr(R.string.w10_music_box_sig1), SigPattern.FAN, ShotKind.CHIME)),
+        Boss.FORGEMASTER to listOf(s(tr(R.string.w10_forgemaster_sig0), SigPattern.CHAIN, ShotKind.INGOT), s(tr(R.string.w10_forgemaster_sig1), SigPattern.HEAVY, ShotKind.INGOT)),
+        Boss.CUCKOO_OWL to listOf(s(tr(R.string.w10_cuckoo_sig0), SigPattern.WAVE, ShotKind.CHIME), s(tr(R.string.w10_cuckoo_sig1), SigPattern.SNIPE, ShotKind.CHIME)),
+        Boss.GRAND_CLOCKMAKER to listOf(
+            s(tr(R.string.w10_clockmaker_sig0), SigPattern.ORBIT, ShotKind.BOLT), s(tr(R.string.w10_clockmaker_sig1), SigPattern.ZIGZAG, ShotKind.STEAM),
+            s(tr(R.string.w10_clockmaker_sig2), SigPattern.CROSS, ShotKind.CHIME),
+        ),
     )
 
     fun of(b: Boss): List<Signature> = all[b] ?: emptyList()

@@ -21,6 +21,7 @@ object BossStory {
         Chapter.DEPTHS -> R.string.story_ch_depths
         Chapter.SKY_CITY -> R.string.story_ch_sky
         Chapter.STARS -> R.string.story_ch_stars
+        Chapter.CLOCKWORK -> R.string.story_ch_clockwork
     })
 
     /** Where [b] came from. */
@@ -88,6 +89,13 @@ object BossStory {
         Boss.MEGA_SERPENT -> R.string.story_mega_serpent_back
         Boss.MEGA_COLOSSUS -> R.string.story_mega_colossus_back
         Boss.MEGA_TWILIGHT -> R.string.story_mega_twilight_back
+        Boss.TINKER -> R.string.story_tinker_back
+        Boss.STEAM_GOLEM -> R.string.story_steam_golem_back
+        Boss.MUSIC_BOX -> R.string.story_music_box_back
+        Boss.FORGEMASTER -> R.string.story_forgemaster_back
+        Boss.CUCKOO_OWL -> R.string.story_cuckoo_back
+        Boss.GRAND_CLOCKMAKER -> R.string.story_clockmaker_back
+        Boss.MEGA_CLOCKWORK -> R.string.story_mega_clockwork_back
     })
 
     /** Why the player has to beat [b]. */
@@ -155,5 +163,12 @@ object BossStory {
         Boss.MEGA_SERPENT -> R.string.story_mega_serpent_why
         Boss.MEGA_COLOSSUS -> R.string.story_mega_colossus_why
         Boss.MEGA_TWILIGHT -> R.string.story_mega_twilight_why
+        Boss.TINKER -> R.string.story_tinker_why
+        Boss.STEAM_GOLEM -> R.string.story_steam_golem_why
+        Boss.MUSIC_BOX -> R.string.story_music_box_why
+        Boss.FORGEMASTER -> R.string.story_forgemaster_why
+        Boss.CUCKOO_OWL -> R.string.story_cuckoo_why
+        Boss.GRAND_CLOCKMAKER -> R.string.story_clockmaker_why
+        Boss.MEGA_CLOCKWORK -> R.string.story_mega_clockwork_why
     })
 }

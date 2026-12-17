@@ -285,7 +285,7 @@ data class Profile(
         RUSH_FULL_TITLE.takeIf { rushFullComplete }, HARD_FULL_TITLE.takeIf { hardFullComplete },
     ) + Boss.megas.filter { bossDefeated(it) }.mapNotNull { it.megaTitle } + listOfNotNull(Boss.MEGA_SLAYER_TITLE.takeIf { megaSlayer })
     /** The "Mega Slayer" achievement: every mega boss defeated. */
-    val megaSlayer: Boolean get() = megaWins >= Boss.megas.size
+    val megaSlayer: Boolean get() = Boss.megas.take(Boss.EXPANSION_MEGAS).all { bossDefeated(it) }
     /** The emoji shown next to the title. */
     val titleEmoji: String get() = when {
         megaSlayer -> "☠"
@@ -314,10 +314,10 @@ data class Profile(
     val campaignAllComplete: Boolean get() = campaignProgress >= Boss.campaign.size
     /** The classic 30 in Hard Mode (the original title), and all of them. */
     val hardComplete: Boolean get() = hardProgress >= Boss.CLASSIC_COUNT
-    val hardFullComplete: Boolean get() = hardProgress >= Boss.campaign.size
+    val hardFullComplete: Boolean get() = hardProgress >= Boss.EXPANSION_COUNT
     /** A full Boss Rush of the classic 30 (saves from before the new chapters count), and of all 54. */
     val rushComplete: Boolean get() = rushBest >= Boss.CLASSIC_COUNT
-    val rushFullComplete: Boolean get() = rushBest >= Boss.campaign.size
+    val rushFullComplete: Boolean get() = rushBest >= Boss.EXPANSION_COUNT
     /** Hard Mode follows the campaign: a new-chapter boss needs its normal victory first. */
     fun hardUnlocked(b: Boss) = !b.isMega && campaignComplete && b.index <= hardProgress && (b.index < Boss.CLASSIC_COUNT || bossDefeated(b))
     /** The bosses of a full Boss Rush: every boss beaten in the campaign. */
@@ -1018,7 +1018,7 @@ class ProfileRepository(private val context: Context) {
                 rec = BossRecord(
                     firstClear = false, stars = stars, newThreeStars = false, chapterDone = null,
                     hardFirst = first,
-                    hardDone = first && (b.index == Boss.campaign.lastIndex || b.index == Boss.CLASSIC_COUNT - 1),
+                    hardDone = first && (b.index == Boss.EXPANSION_COUNT - 1 || b.index == Boss.CLASSIC_COUNT - 1),
                 )
                 return@edit
             }

@@ -354,7 +354,7 @@ class UiFlowTest {
         waitText("התחל!")
         toMenu()
 
-        // All 54 bosses beaten: Hard Mode and the Boss Rush open on the map.
+        // Every campaign boss beaten: Hard Mode and the Boss Rush open on the map.
         kotlinx.coroutines.runBlocking {
             for (b in com.spellcast.duel.game.Boss.campaign) com.spellcast.duel.ui.AppGraph.repo.recordBossWin(b)
         }

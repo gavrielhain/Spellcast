@@ -21,9 +21,9 @@ import com.spellcast.duel.game.MegaAbility.SUBMERGE
 import com.spellcast.duel.game.MegaAbility.SUMMON
 import com.spellcast.duel.game.MegaAbility.TIME_SLOW
 
-/** The nine mega bosses: phases, ability names and phase lines. */
+/** The mega bosses: phases, ability names and phase lines. */
 object MegaSpecs {
-    val all: Map<Boss, MegaSpec> by lazy { listOf(titan, night, winter, sphinx, heart, worldTree, serpent, colossus, twilight).associateBy { it.boss } }
+    val all: Map<Boss, MegaSpec> by lazy { listOf(titan, night, winter, sphinx, heart, worldTree, serpent, colossus, twilight, clockwork).associateBy { it.boss } }
 
     private val titan = MegaSpec(
         Boss.MEGA_TITAN,
@@ -218,5 +218,23 @@ object MegaSpecs {
             tr(R.string.megaspecs_final_phase_the_twilight_is_furious),
         ),
         minion = MechTarget.Kind.WISP, meteor = ShotKind.STAR, power = 1.25f,
+    )
+
+    private val clockwork = MegaSpec(
+        Boss.MEGA_CLOCKWORK,
+        listOf(
+            MegaPhase(listOf(SUMMON, BARRAGE, BEAM), Spell.FIREBALL, ShotKind.BOLT, 9f),
+            MegaPhase(listOf(ARMOR, TIME_SLOW, BARRAGE), Spell.FIREBALL, ShotKind.STEAM, 9.5f),
+            MegaPhase(listOf(SEAL, ECHO, SUMMON), Spell.FIREBALL, ShotKind.INGOT, 9.5f),
+            MegaPhase(listOf(BEAM, METEORS, ARMOR, TIME_SLOW), Spell.FIREBALL, ShotKind.BOLT, 10.5f, enraged = true),
+        ),
+        mapOf(
+            SUMMON to tr(R.string.w10_mega_ab_summon), BARRAGE to tr(R.string.w10_mega_ab_barrage), BEAM to tr(R.string.w10_mega_ab_beam),
+            ARMOR to tr(R.string.w10_mega_ab_armor), TIME_SLOW to tr(R.string.w10_mega_ab_time_slow), METEORS to tr(R.string.w10_mega_ab_meteors),
+            SEAL to tr(R.string.w10_mega_ab_seal), ECHO to tr(R.string.w10_mega_ab_echo),
+        ),
+        listOf(tr(R.string.w10_mega_line0), tr(R.string.w10_mega_line1), tr(R.string.w10_mega_line2)),
+        listOf(tr(R.string.w10_mega_warn0), tr(R.string.w10_mega_warn1), tr(R.string.w10_mega_warn2)),
+        minion = MechTarget.Kind.COG, meteor = ShotKind.INGOT, power = 1.3f,
     )
 }

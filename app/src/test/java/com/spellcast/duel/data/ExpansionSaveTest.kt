@@ -60,6 +60,6 @@ class ExpansionSaveTest {
             }
         }
         assertEquals(5, Boss.THE_VOID.phases)
-        assertEquals(9, Boss.finals.size)
+        assertEquals(Chapter.entries.size, Boss.finals.size)
     }
 }

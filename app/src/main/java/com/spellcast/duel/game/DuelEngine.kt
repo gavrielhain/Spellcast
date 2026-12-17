@@ -41,7 +41,9 @@ enum class ShotKind {
     THORN, ARROW, WEB, SPIRIT, LEAF, SEED,
     NOTE, CANNON, JOLT, CLAW, TIDE,
     GEAR, RUNE, FEATHER, POTION, KEY, DEBRIS,
-    STAR, VOID, DOOM, TIME_ECHO;
+    STAR, VOID, DOOM, TIME_ECHO,
+    /** Boss attacks of the later worlds (chapter 10: the Clockwork Factory). */
+    BOLT, STEAM, SPRING, CHIME, INGOT;
 
     /** Kept when the projectile is reflected (boss attacks turn into plain spells). */
     val keepsOnReflect: Boolean get() = this == TORNADO || this == PHOENIX || this == SHOWER || this == BLACK_HOLE ||

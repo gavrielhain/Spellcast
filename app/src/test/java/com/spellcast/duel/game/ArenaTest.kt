@@ -34,7 +34,8 @@ class ArenaTest {
         assertEquals(Arena.entries.toSet(), Chapter.entries.map { Arena.forChapter(it) }.toSet())
         assertEquals(Arena.TOWER, Arena.forBoss(Boss.campaign.first()))
         assertEquals(Arena.VOLCANO, Arena.forBoss(Boss.CHAOS_GOD))
-        assertEquals(Arena.SKY, Arena.forBoss(Boss.campaign.last()))
+        assertEquals(Arena.SKY, Arena.forBoss(Boss.THE_VOID))
+        assertEquals(Arena.VOLCANO, Arena.forBoss(Boss.GRAND_CLOCKMAKER))
         // Survival: five waves per arena, then it tours the next one and wraps around.
         assertEquals(Arena.TOWER, Arena.forWave(1))
         assertEquals(Arena.TOWER, Arena.forWave(5))

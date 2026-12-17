@@ -215,7 +215,7 @@ private fun RushResults(
                 if (newRecord) Text(tr(R.string.bossrushscreen_new_record), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
                 val newTitle = when {
                     short || mega || !full -> null
-                    total >= Boss.campaign.size && !profile.rushFullComplete -> RUSH_FULL_TITLE
+                    total >= Boss.EXPANSION_COUNT && !profile.rushFullComplete -> RUSH_FULL_TITLE
                     total >= Boss.CLASSIC_COUNT && !profile.rushComplete -> RUSH_TITLE
                     else -> null
                 }

@@ -772,9 +772,9 @@ private fun BossResults(
         Panel(Modifier.padding(24.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (won) Palette.gold else Palette.red) {
             if (won && hard && r?.hardDone == true) {
                 ResultHeader(tr(R.string.campaignscreens_legendary_victory), ResultMood.LEGEND)
-                val all = boss.index == Boss.campaign.lastIndex
+                val all = boss.index == Boss.EXPANSION_COUNT - 1
                 Text(
-                    if (all) tr(R.string.campaignscreens_you_finished_all) + ltr("${Boss.campaign.size}") + tr(R.string.campaignscreens_bosses_in_hard_mode) else tr(R.string.campaignscreens_you_finished_the_classic_journey_in),
+                    if (all) tr(R.string.campaignscreens_you_finished_all) + ltr("${Boss.EXPANSION_COUNT}") + tr(R.string.campaignscreens_bosses_in_hard_mode) else tr(R.string.campaignscreens_you_finished_the_classic_journey_in),
                     color = Palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
                 VerticalSpace(10.dp)

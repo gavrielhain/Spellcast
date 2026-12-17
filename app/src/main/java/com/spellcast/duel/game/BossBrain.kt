@@ -117,6 +117,8 @@ class BossBrain(
         BUILD(true), RUNE_SLAM, SCREECH(true), ELIXIR(true), GATE(true), DEBRIS, DECREE(true),
         // Chapter 9.
         STAR_BEAM, PROPHECY(true), DOOM, SWAP(true), AGE(true), SUPERNOVA, VOID_PULL(true),
+        // Chapter 10.
+        STEAM_VENT, FORGE(true), CLOCK_DOOR(true), CHIME, OVERCLOCK,
     }
 
     /** One-off mechanic moments for the scene (effects and sounds). */

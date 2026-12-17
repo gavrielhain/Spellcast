@@ -48,6 +48,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
     private var defeatT = -1f
     /** The mechanics of chapters 6-9. */
     private val ext = ExpansionBossLayer(sc, b)
+    private val worlds = WorldsBossLayer(sc, b)
 
     private val fx get() = sc.fx
     private val v get() = b.visuals
@@ -108,6 +109,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
         updateDesertAndIce(dt)
         updateChaos(dt)
         ext.update(dt)
+        worlds.update(dt)
     }
 
     /** A short mechanic text over the boss or the player. */
@@ -246,6 +248,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
             drawTentacles(canvas)
             drawOnBoss(canvas)
             ext.drawOnBoss(canvas)
+            worlds.drawOnBoss(canvas)
             return
         }
         for ((i, f) in b.figures.withIndex()) {
@@ -664,6 +667,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
         drawStrings(canvas)
         drawLatchedBats(canvas)
         ext.drawUnder(canvas)
+        worlds.drawUnder(canvas)
     }
 
     /** Puppeteer: strings from his hands to the player, and a copy of your stroke at his side. */
@@ -928,7 +932,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                     canvas.drawArc(rect, st, 70f, false, addStroke)
                 }
             }
-            else -> ext.drawShot(canvas, p, x, y)
+            else -> if (!ext.drawShot(canvas, p, x, y)) worlds.drawShot(canvas, p, x, y)
         }
     }
 
@@ -963,7 +967,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
             ShotKind.CHAOS -> if (Random.nextFloat() < 0.8f) {
                 ps.spawn(PK.GLOW, x + rnd(dp(10f)), y + rnd(dp(10f)), rnd(dp(30f)), -dp(20f), 0.5f, dp(8f), dp(2f), b.boss.glow, 0xFFB46CFF.toInt(), 1f, 0f)
             }
-            else -> ext.emitTrail(p, x, y, n)
+            else -> if (!ext.emitTrail(p, x, y, n)) worlds.emitTrail(p, x, y, n)
         }
     }
 
@@ -1120,7 +1124,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 SoundEngine.play(Sfx.WHOOSH, 0.7f, 0.5f)
                 Haptics.tick()
             } else SoundEngine.play(Sfx.WHOOSH, 1f, 0.8f)
-            else -> ext.onSpecial(sp, released)
+            else -> { ext.onSpecial(sp, released); worlds.onSpecial(sp, released) }
         }
     }
 
