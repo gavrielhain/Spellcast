@@ -925,7 +925,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         return true
     }
 
-    private fun stun(side: Side, seconds: Float) {
+    internal fun stun(side: Side, seconds: Float) {
         val w = wizard(side)
         if (w.invulnerable > 0f || w.divine > 0f) return
         if (guarded(side)) return
@@ -978,7 +978,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     }
 
     /** Slows [side]'s mana for [seconds] at [strength] (1 = half speed). */
-    private fun slowDown(side: Side, seconds: Float, strength: Float = 1f) {
+    internal fun slowDown(side: Side, seconds: Float, strength: Float = 1f) {
         val w = wizard(side)
         w.slowK = if (w.slow > 0f) max(w.slowK, strength) else strength
         w.slow = max(w.slow, seconds)

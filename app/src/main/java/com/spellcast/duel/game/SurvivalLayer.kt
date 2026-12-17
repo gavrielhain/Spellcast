@@ -142,6 +142,35 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
                 }
             }
             SurvivalDirector.Cue.COMBO -> fx.addText(w / 2f, h * 0.36f, "${t ?: tr(R.string.survivallayer_combo)}  +$amount", 0xFFFFC26A.toInt(), dp(20f), 1.2f, vy = -30f, pop = false)
+            SurvivalDirector.Cue.EVENT -> if (t != null) {
+                if (e != null) {
+                    fx.addText(x(e), y(e) - dp(110f), t, 0xFFFFE6B0.toInt(), dp(17f), 1.3f, vy = -22f, pop = false)
+                    fx.addRing(x(e), y(e), dp(16f), dp(90f), e.kind.glow, 0.5f, dp(4f))
+                    fx.particles.burst(x(e), y(e), 18, dp(180f), e.kind.glow, dp(7f), 0.5f)
+                } else {
+                    fx.addText(w / 2f, h * 0.62f, t, 0xFFFFB0B0.toInt(), dp(22f), 1.3f, vy = -16f, pop = false)
+                }
+            }
+            SurvivalDirector.Cue.BOOM -> if (e != null) {
+                val x = x(e); val y = y(e)
+                fx.particles.burst(x, y, 80, dp(520f), 0xFFFF8A2A.toInt(), dp(14f), 0.9f)
+                fx.particles.sparks(x, y, 40, dp(800f), 0xFFFFE070.toInt(), dp(3f), 0.6f)
+                fx.particles.smoke(x, y, 16, dp(34f), 0xFF2A1A10.toInt(), 1.3f)
+                fx.addRing(x, y, dp(20f), dp(200f), 0xFFFFA030.toInt(), 0.6f, dp(10f))
+                if (t != null) fx.addText(x, y - dp(70f), t, 0xFFFF8A5A.toInt(), dp(24f), 1.1f, vy = -30f)
+                SoundEngine.play(Sfx.BOOM, 1f)
+                Haptics.tick()
+                sc.screen.shake(dp(8f))
+            }
+            SurvivalDirector.Cue.MINI_BOSS -> {
+                if (t != null) fx.addText(w / 2f, h * 0.53f, t, 0xFFFF7A6A.toInt(), dp(30f), 2.6f, vy = -6f)
+                if (e != null) {
+                    fx.addRing(x(e), y(e), dp(30f), w * 0.7f, e.kind.glow, 1.4f, dp(9f))
+                    fx.particles.burst(x(e), y(e), 70, dp(400f), e.kind.glow, dp(12f), 1f)
+                }
+                SoundEngine.play(Sfx.GONG, 1f)
+                sc.screen.shake(dp(6f))
+            }
         }
     }
 
@@ -152,13 +181,19 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
     fun drawEnemies(canvas: Canvas, s0: Float) {
         val n = d.enemies.size
         val s = s0 * when { n >= 4 -> 0.74f; n == 3 -> 0.82f; else -> 0.92f }
+        // A living totem links every other creature (they take less damage).
+        for (tm in d.enemies) {
+            if (!tm.alive || tm.kind != EnemyKind.TOTEM) continue
+            for (o in d.enemies) if (o.alive && o !== tm) SurvivalArt.totemLink(canvas, x(tm), y(tm) - dp(50f) * s / s0, x(o), y(o), time + o.id, s)
+        }
         for (e in d.enemies) {
             if (!e.alive && e.dying <= 0f) continue
             val x = x(e); val y = y(e)
-            if (e.alive) MagicCircle.draw(canvas, x, y + dp(70f) * s / s0, dp(46f), dp(12f), e.kind.glow, time + e.id, 0.6f * e.appear)
+            val ks = e.kind.size
+            if (e.alive) MagicCircle.draw(canvas, x, y + dp(70f) * s / s0 * ks, dp(46f) * ks, dp(12f) * ks, e.kind.glow, time + e.id, 0.6f * e.appear)
             val a = if (e.alive) e.appear else e.dying
             val fade = a < 0.99f
-            if (fade) canvas.saveLayerAlpha(x - dp(120f), y - dp(140f), x + dp(120f), y + dp(140f), (a * 255).toInt())
+            if (fade) canvas.saveLayerAlpha(x - dp(120f) * ks, y - dp(150f) * ks, x + dp(120f) * ks, y + dp(140f) * ks, (a * 255).toInt())
             val jx = if (!e.alive) rnd(dp(6f)) else 0f
             val casting = e.drawProgress
             val t = time + e.id * 0.7f
@@ -180,6 +215,7 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
                 }
                 EnemyKind.IMP -> imp(canvas, x + jx, y, s, t, e.flash, casting)
                 EnemyKind.GOLEM -> golem(canvas, x + jx, y, s, t, e.flash, casting)
+                else -> SurvivalArt.draw(canvas, e, x + jx, y, s, t)
             }
             if (e.healed > 0f) WizardArt.glowSprite(canvas, x, y, dp(110f), 0xFF5CFF9A.toInt(), 0.5f * e.healed)
             if (fade) canvas.restore()
@@ -187,12 +223,13 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
             // The rune it is drawing (the tell before its spell).
             e.drawing?.let { sp ->
                 val c = if (sp == Spell.HEAL) Spell.HEAL.color else e.kind.glow
-                val ry = y - dp(96f) * s / s0
+                val ry = y - dp(96f) * s / s0 * ks
                 RuneArt.draw(canvas, sp, x, ry, dp(36f), c, dp(2.5f), e.drawProgress)
                 val (px, py) = RuneArt.tip(sp, x, ry, dp(36f), e.drawProgress)
                 WizardArt.glowSprite(canvas, px, py, dp(12f), c, 0.9f)
             }
-            hpBar(canvas, e, x, y + dp(78f) * s / s0)
+            hpBar(canvas, e, x, y + dp(78f) * s / s0 * ks)
+            if (e.kind == EnemyKind.BOMBER) SurvivalArt.fuseLabel(canvas, text, x, y - dp(64f) * s / s0, e.guard, sc.dp(1f))
         }
         drawMarker(canvas, s / s0)
     }
@@ -208,11 +245,20 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
         val icon = when (e.kind) {
             EnemyKind.GOLEM -> "⚡"
             EnemyKind.HEALER -> "✚"
-            else -> null
+            EnemyKind.STORM -> "❄"
+            EnemyKind.DRAKE -> "💧"
+            EnemyKind.MIRROR_KNIGHT -> if (e.guard > 0f) "🛡" else null
+            else -> if (e.kind.miniBoss) "👑" else null
         }
         if (icon != null) {
             text.textSize = dp(13f)
-            text.color = if (e.kind == EnemyKind.GOLEM) Spell.LIGHTNING.glow else 0xFF5CFF9A.toInt()
+            text.color = when (e.kind) {
+                EnemyKind.GOLEM -> Spell.LIGHTNING.glow
+                EnemyKind.STORM -> 0xFFB8F4FF.toInt()
+                EnemyKind.DRAKE -> 0xFF7AC8FF.toInt()
+                EnemyKind.HEALER -> 0xFF5CFF9A.toInt()
+                else -> 0xFFFFD27A.toInt()
+            }
             canvas.drawText(icon, x - bw / 2f - dp(10f), by + dp(8f), text)
         }
     }
@@ -375,7 +421,7 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
                 rect.set(x - dp(19f), y - dp(19f), x + dp(19f), y + dp(19f))
                 for (i in 0 until 3) canvas.drawArc(rect, (time * 300f + i * 120f) % 360f, 70f, false, addStroke)
             }
-            else -> Unit
+            else -> SurvivalArt.shot(canvas, p, x, y, dp(1f), time)
         }
     }
 
@@ -390,6 +436,18 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
             }
             ShotKind.FROST_ORB -> repeat(max(1, n / 2)) {
                 ps.spawn(PK.GLOW, x + rnd(dp(14f)), y + rnd(dp(14f)), rnd(dp(30f)), -dp(20f), 0.5f, dp(7f), dp(2f), 0xFFFFFFFF.toInt(), 0xFFB8E0FF.toInt(), 1f, 0f)
+            }
+            ShotKind.STINGER -> if (Random.nextFloat() < 0.6f) {
+                ps.spawn(PK.GLOW, x + rnd(dp(6f)), y, 0f, dp(40f), 0.5f, dp(6f), dp(2f), 0xFFB6FF5A.toInt(), 0xFF3A8A1A.toInt(), 1f, 0f)
+            }
+            ShotKind.FANG -> repeat(max(1, n / 2)) {
+                ps.spawn(PK.FIRE, x + rnd(dp(10f)), y + rnd(dp(10f)), rnd(dp(20f)), -dp(30f), 0.5f, dp(10f), dp(3f), 0xFFB0FFD8.toInt(), 0xFF1A8A5A.toInt(), 1f, 0f)
+            }
+            ShotKind.LAVA -> repeat(max(1, n / 2)) {
+                ps.spawn(PK.FIRE, x + rnd(dp(12f)), y + rnd(dp(12f)), rnd(dp(30f)), -dp(30f), 0.5f, dp(12f), dp(3f), 0xFFFFE070.toInt(), 0xFFFF3010.toInt(), 1f, 0f)
+            }
+            ShotKind.SCYTHE -> if (Random.nextFloat() < 0.5f) {
+                ps.spawn(PK.GLOW, x + rnd(dp(14f)), y + rnd(dp(14f)), 0f, 0f, 0.3f, dp(6f), dp(1f), 0xFFFFFFFF.toInt(), 0xFFB8D8FF.toInt(), 1f, 0f)
             }
             else -> Unit
         }

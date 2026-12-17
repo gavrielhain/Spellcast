@@ -58,6 +58,46 @@ class SnapshotTest {
         run(40); shot("6_wave_cleared")
     }
 
+    /** The creatures of the later waves, four at a time, then each mini-boss with its escort. */
+    @Test
+    fun survivalCreatureMoments() {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val groups = listOf(
+            listOf(EnemyKind.WISP, EnemyKind.SKELETON, EnemyKind.SLIME, EnemyKind.MIRROR_KNIGHT),
+            listOf(EnemyKind.FROST_WITCH, EnemyKind.BOMBER, EnemyKind.TOTEM, EnemyKind.NECROMANCER),
+            listOf(EnemyKind.STORM, EnemyKind.ASSASSIN, EnemyKind.DRAKE, EnemyKind.BATS),
+            listOf(EnemyKind.SKELETON, EnemyKind.TROLL_KING, EnemyKind.SLIME),
+            listOf(EnemyKind.WISP, EnemyKind.BANSHEE, EnemyKind.DRAKE),
+            listOf(EnemyKind.STORM, EnemyKind.BONE_DRAGON, EnemyKind.SKELETON),
+            listOf(EnemyKind.BATS, EnemyKind.DEMON_LORD, EnemyKind.MIRROR_KNIGHT),
+        )
+        for ((g, kinds) in groups.withIndex()) {
+            val engine = DuelEngine(Wizard("גבריאל", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 30), Wizard("הלגיון", 0, 0xFFB46CFF.toInt(), 10))
+            val d = SurvivalDirector(engine, kotlin.random.Random(5 + g))
+            val scene = DuelScene(context, engine, d, CastingSetup(null, InputMode.TOUCH), 30, false, {})
+            fun run(frames: Int) = repeat(frames) { engine.me.hp = 100f; engine.me.mana = 100f; engine.me.cooldowns.fill(0f); scene.update(1f / 60f, w, h) }
+            fun shot(name: String) { canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR); scene.draw(canvas, w, h); save(bmp, "creatures_${g + 1}_$name") }
+            run(360)
+            d.enemies.clear()
+            val lanes = SurvivalDirector.LANES[kinds.size - 1]
+            for ((i, k) in kinds.withIndex()) d.enemies.add(Enemy(50 + i, k, lanes[i], k.hp * 3f, if (k.miniBoss) 0f else if (i % 2 == 1) -0.5f else 0f).also {
+                it.appear = 1f
+                it.timer = 0.4f + i * 0.5f
+                if (k == EnemyKind.BOMBER) it.guard = 6f
+                if (k == EnemyKind.MIRROR_KNIGHT && g == 0) it.guard = 3f
+                if (k.miniBoss) it.attacks = 2
+            })
+            engine.foe.hp = d.enemies.sumOf { it.hp.toDouble() }.toFloat()
+            run(40); shot("a")
+            run(70); shot("b_casting")
+            run(50); shot("c_attacks")
+        }
+    }
+
     @Test
     fun arenaMoments() {
         val dm = context.resources.displayMetrics

@@ -150,8 +150,8 @@ Order: quick fixes first (10, 11, 12, 3, 2), then the rest. Every ticked line is
   - `UiFlowTest`: save and exit, continue from the map, save again, the overwrite warning, delete, retreat
 
 ## Part 4 – 10+ new survival creatures
-- [ ] 4a. First 5 creatures (look, behavior, attacks)
-- [ ] 4b. Next 5 creatures and mini-bosses every 10 waves
+- [x] 4a. 13 new creatures from wave 12 to 29, each drawn in code with its own animation, attack and shot look: wisp (jumps to another spot after each shot), skeleton archer (double arrow), acid slime (splits into two slimelings; acid poisons), mirror knight (raises a mirror: single spells bounce off, combos and dual casts get through), frost witch (her ice slows you), bomb beetle (never attacks; its fuse counts down and it explodes unless killed first), totem (never attacks; while it stands the others take 40% less damage), necromancer (raises one fallen creature once), storm cloud (lightning can't hurt it, ice deals ×1.5), assassin (can only be hit while it strikes), young dragon (pure fire can't hurt it; triple breath), bat swarm (bites heal the whole horde)
+- [x] 4b. A mini-boss leads every 10th wave with an escort: Troll King (every third blow a slam that stuns), Banshee (wail seals one of your spells for 5 s), Bone Dragon (ghost fire on all three lanes), Demon Lord (summons imps); big title + gong + ring; no-stuck rules kept (passive creatures never alone, one totem/beetle/necromancer/assassin at most, hiding always ends, legendary shots get through everything); `SurvivalCreaturesTest` (12 tests) + `creatures_*` snapshots
 - [ ] 4c. "New enemy" card on first sight, bestiary entries
 
 ## Part 6 – New worlds and story
