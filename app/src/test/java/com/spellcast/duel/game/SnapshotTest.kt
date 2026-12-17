@@ -367,6 +367,30 @@ class SnapshotTest {
     }
 
     @Test
+    fun bossIntro() {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        for (boss in listOf(Boss.ICE_WITCH, Boss.NIGHTMARE_KING, Boss.MEGA_STAR)) {
+            val engine = DuelEngine(
+                Wizard("גבריאל", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 10),
+                Wizard(boss.hebrewName, boss.robe, boss.glow, 10),
+            )
+            val brain = BossBrain(engine, boss)
+            val scene = DuelScene(context, engine, brain, CastingSetup(null, InputMode.TOUCH), 10, false, {})
+            var frame = 0
+            for (at in listOf(12, 50, 110, 200)) {
+                while (frame < at) { scene.update(1f / 60f, w, h); frame++ }
+                canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+                scene.draw(canvas, w, h)
+                save(bmp, "intro_${boss.number}_$at")
+            }
+        }
+    }
+
+    @Test
     fun bossMoments() {
         val dm = context.resources.displayMetrics
         val w = dm.widthPixels

@@ -331,7 +331,7 @@ class ArenaBackground {
     // Draw
     // ------------------------------------------------------------------
 
-    private fun parallaxNow() = parallax + 0.35f * sin(time * 0.12f)
+    fun parallaxNow() = parallax + 0.35f * sin(time * 0.12f)
 
     fun draw(canvas: Canvas, width: Int, height: Int) {
         if (width <= 0 || height <= 0) return

@@ -4,6 +4,8 @@ import com.spellcast.duel.R
 import com.spellcast.duel.tr
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -27,6 +29,7 @@ import com.spellcast.duel.fx.Scene
 import com.spellcast.duel.fx.ScreenFx
 import com.spellcast.duel.fx.ArenaBackground
 import com.spellcast.duel.fx.WizardArt
+import com.spellcast.duel.fx.Ease
 import com.spellcast.duel.input.CastInput
 import com.spellcast.duel.input.HandTracker
 import com.spellcast.duel.input.InputSource
@@ -332,6 +335,12 @@ class DuelScene(
     // Update
     // ------------------------------------------------------------------
 
+    private val atmosphere = com.spellcast.duel.fx.Atmosphere()
+
+    /** Seconds into the boss intro (the countdown, then a short settle after FIGHT). */
+    private var introT = 0f
+    private var lastIntroPhase: Phase? = null
+
     /** Seconds since the duel ended (the opponent cheers or slumps). */
     private var endT = 0f
     private var foeLookName = ""
@@ -340,6 +349,9 @@ class DuelScene(
     override fun update(dt: Float, width: Int, height: Int) {
         val ph = engine.phase.value
         endT = if (ph == Phase.KO || ph == Phase.OVER) endT + dt else 0f
+        if (ph == Phase.COUNTDOWN && lastIntroPhase != Phase.COUNTDOWN) introT = 0f
+        lastIntroPhase = ph
+        if (introT < INTRO_END) introT += dt
         w = width; h = height
         screen.update(dt)
         // During a hit-stop the picture freezes for a few frames. Offline the whole fight waits;
@@ -437,7 +449,7 @@ class DuelScene(
             is GameEvent.Healed -> onHealed(e)
             is GameEvent.Rejected -> onRejected(e)
             is GameEvent.Tick -> onTick(e)
-            is GameEvent.Countdown -> {
+            is GameEvent.Countdown -> if (e.n <= 3) {
                 fx.addText(w / 2f, h * 0.5f, e.n.toString(), 0xFFFFE08A.toInt(), dp(110f), 0.9f, vy = 0f)
                 fx.addRing(w / 2f, h * 0.47f, dp(20f), dp(160f), 0xFFFFE08A.toInt(), 0.7f, dp(4f))
                 SoundEngine.play(Sfx.TICK)
@@ -1767,6 +1779,10 @@ class DuelScene(
         w = width; h = height
         // The arena stays still so shaking never reveals bare edges.
         arenaBg.draw(canvas, w, h)
+        atmosphere.drawBack(
+            canvas, w, h, density, time, arena, graphics, arenaBg.camera,
+            foeX, foeY, if (survival == null) engine.foe.glow else null, meY, engine.me.glow,
+        )
         canvas.save()
         screen.apply(canvas)
 
@@ -1780,10 +1796,16 @@ class DuelScene(
         attackFx.drawUnder(canvas)
         drawBossTelegraph(canvas)
 
-        // Opponent.
+        // Opponent. In a boss intro it looms close, then steps back into place.
         val foe = engine.foe
         val s = density * 0.85f
         val b = boss
+        val zoom = introZoom()
+        canvas.save()
+        if (zoom != 1f) {
+            canvas.scale(zoom, zoom, foeX, foeGroundY)
+            introBurst(canvas, b)
+        }
         if (probeHideFoe) {
             // Tests draw the frame once without the opponent to see how much of it shows.
         } else if (survivalLayer != null) {
@@ -1807,6 +1829,7 @@ class DuelScene(
                 foePose, endK, foeLook,
             )
         }
+        canvas.restore()
         SpellColors.using(pal(Side.FOE)) {
             drawDefenses(canvas, Side.FOE)
             spellFx.drawStates(canvas, Side.FOE)
@@ -1841,9 +1864,69 @@ class DuelScene(
         input.drawHandCursors(canvas, density, add)
         canvas.restore()
         screen.drawBloom(canvas, w.toFloat(), h.toFloat())
+        atmosphere.drawFront(canvas, w, h, density, time, arena, graphics, arenaBg.camera, arenaBg.parallaxNow())
 
         drawHud(canvas)
+        drawIntro(canvas)
         screen.drawFlash(canvas, flashPaint)
+    }
+
+    // ---------------- Boss intro ----------------
+
+    private val introActive: Boolean get() = boss != null && survival == null && introT < INTRO_END
+
+    /** The boss starts close to the camera and steps back into place as the countdown runs. */
+    private fun introZoom(): Float {
+        if (!introActive) return 1f
+        val k = Ease.inOutSine((introT - 0.3f) / (DuelEngine.COUNTDOWN_SECONDS - 0.3f))
+        return 1f + 0.3f * (1f - k)
+    }
+
+    /** A burst of the boss's own light behind it as it appears. */
+    private fun introBurst(canvas: Canvas, b: BossBrain?) {
+        if (b == null || introT > 1.3f) return
+        val k = introT / 1.3f
+        WizardArt.glowSprite(canvas, foeX, foeY, dp(240f) * (0.5f + k), b.boss.glow, 0.55f * (1f - k) * Ease.outCubic(introT / 0.15f))
+    }
+
+    /** Letterbox bars and the boss's name card sliding in under the countdown. */
+    private fun drawIntro(canvas: Canvas) {
+        val b = boss ?: return
+        if (!introActive) return
+        val cd = DuelEngine.COUNTDOWN_SECONDS
+        val bars = Ease.envelope(introT / INTRO_END, 0.12f, 0.18f)
+        if (bars > 0f) {
+            paint.shader = null
+            paint.color = 0xFF000000.toInt()
+            val bh = h * 0.085f * bars
+            canvas.drawRect(0f, 0f, w.toFloat(), bh, paint)
+            canvas.drawRect(0f, h - bh, w.toFloat(), h.toFloat(), paint)
+        }
+        val inT = (introT - 0.25f) / 0.55f
+        val outT = ((introT - (cd - 0.3f)) / 0.45f).coerceIn(0f, 1f)
+        if (inT <= 0f || outT >= 1f) return
+        val leave = Ease.inCubic(outT)
+        val x = w / 2f + (1f - Ease.outBack(inT)) * w * 0.8f - leave * w * 0.9f
+        val y = h * 0.72f
+        val a = 1f - leave
+        val col = b.boss.glow
+        // A dark band behind the name, fading at both ends.
+        paint.shader = LinearGradient(
+            0f, 0f, w.toFloat(), 0f,
+            intArrayOf(0, ParticleSystem.withAlpha(0xFF000000.toInt(), 0.62f * a), 0), null, Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(0f, y - dp(48f), w.toFloat(), y + dp(36f), paint)
+        paint.shader = null
+        text.textSize = dp(if (b.boss.isMega) 38f else 34f)
+        text.color = ParticleSystem.withAlpha(WizardArt.lighten(col, 0.55f), a)
+        canvas.drawText(b.boss.hebrewName, x, y - dp(8f), text)
+        val sweep = Ease.outCubic((introT - 0.55f) / 0.6f)
+        addStroke.color = ParticleSystem.withAlpha(col, 0.9f * a)
+        addStroke.strokeWidth = dp(3f)
+        canvas.drawLine(x - w * 0.32f * sweep, y + dp(2f), x + w * 0.32f * sweep, y + dp(2f), addStroke)
+        text.textSize = dp(16f)
+        text.color = ParticleSystem.withAlpha(0xFFE8E0FF.toInt(), 0.9f * a)
+        canvas.drawText(if (b.boss.isMega) b.boss.megaTitle ?: b.boss.title else b.boss.title, x, y + dp(24f), text)
     }
 
     /** A ring that fills while the boss charges a special attack. */
@@ -2827,6 +2910,8 @@ class DuelScene(
     }
 
     companion object {
+        /** The boss intro runs through the countdown and settles just after FIGHT. */
+        val INTRO_END = DuelEngine.COUNTDOWN_SECONDS + 0.6f
         /** How close (dp) to a skull a stroke's center must be to aim at it. */
         const val SKULL_AIM_DP = 110f
     }

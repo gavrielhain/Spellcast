@@ -170,9 +170,9 @@ Order: quick fixes first (10, 11, 12, 3, 2), then the rest. Every ticked line is
 - [x] 8d. Boss animations shared by all 98 bosses (in `BossArt.draw`, around each portrait): breathing at rest, swelling and leaning in to attack (also while charging a special), recoil with a squash and a shudder when hit, a swell + shudder + color flash + widening ring on a new phase, sinking and tilting when beaten, a gloating bounce when it wins. Wizard-type bosses got the new full-body face. Snapshots: `WizardSnapshotTest` (wizard sheet and boss states), before/after in `docs/snapshots/characters_before_after.png`
 
 ## Part 9 – Graphics and animation
-- [ ] 9a. Richer backgrounds with depth and parallax, better lighting
-- [ ] 9b. Cinematic boss intros, easing everywhere, juicier feedback
-- [ ] 9c. Before/after snapshots of key screens
+- [x] 9a. Depth and lighting over every arena (`fx/Atmosphere.kt`): the opponent lights its part of the arena in its own color, a fill light rises from the player's side, slow shafts of light fall from above, big out-of-focus motes drift in front of everything with a stronger parallax than the arena's three layers, and a vignette pulls the eye to the middle. All of it scales with the graphics quality (and so with its automatic lowering)
+- [x] 9b. Cinematic boss intro during the countdown: letterbox bars, the boss looms close and eases back into place, a burst of its light, and a name card (name, title, a sweeping underline) that springs in and slides away at FIGHT. New `fx/Ease` curves (out-cubic, in-out-sine, out-back, out-elastic, envelopes) used by the intro and the character poses; the countdown no longer flashes a stray "4"; an old gendered boss greeting is neutral now
+- [x] 9c. Before/after snapshots: `docs/snapshots/characters_before_after.png` (wizards), `docs/snapshots/graphics_part9_before_after.png` (duel, boss, combo), `docs/snapshots/boss_intro.png` (intro frames)
 
 ## Final
 - [ ] README (Hebrew and English), full test run, CI
