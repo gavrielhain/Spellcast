@@ -1,6 +1,6 @@
 # Spellcast ✨ – דו־קרב קוסמים
 
-**Spellcast** הוא משחק אנדרואיד שבו אתה קוסם שמטיל לחשים על ידי **ציור סמלים קסומים באוויר** – מול המצלמה הקדמית, עם האצבע. אפשר גם לצייר על המסך באצבע.
+**Spellcast** הוא משחק אנדרואיד של דו־קרב קוסמים: מטילים לחשים על ידי **ציור סמלים קסומים באוויר** – מול המצלמה הקדמית, עם האצבע. אפשר גם לצייר על המסך באצבע.
 שני טלפונים יכולים להילחם זה בזה **בזמן אמת, בלי אינטרנט**, באמצעות Google Nearby Connections (בלוטות' + Wi‑Fi ישיר) –
 ועד **4 קוסמים** יכולים להילחם יחד בקרב קבוצתי, עם צופים.
 
@@ -157,6 +157,22 @@
   ולחשים **שמאירים את הזירה** בזמן שהם עפים. אם הטלפון לא עומד בקצב, האיכות יורדת לבד לאותו קרב כדי לשמור על משחק חלק.
   השוואה: `docs/graphics_before_after.png`.
 
+## מה חדש בעדכון הליטוש הגדול
+- **מראה חדש לתפריטים** 🏰: גופני כותרות (Suez One ו־Rubik), מסגרות מקושטות, סמל מצויר לכל אזור, כותרת שחקן במסך הראשי,
+  ומרכזים במקום תפריטים רבים: משחק, משחק עם חברים, ספר לחשים, חנות וארון בגדים.
+- **מטבעות זהב** 💰: מטבע חדש מבוסים, מהישרדות ומהאתגר היומי. קונים בו פריטים שאין בשום מקום אחר: סטים (שמש זהובה, זוהר צפוני),
+  מטות אגדיים (שביט, מנסרה) ושובלים מיוחדים ללחשים.
+- **שמירת קרב בוס** 💾: אפשר לעצור קרב בוס באמצע, לשמור אותו ולהמשיך מאוחר יותר ממפת המסע.
+- **הישרדות**: 13 יצורים חדשים ו־4 מיני־בוסים, עם כרטיס היכרות בפעם הראשונה ולשונית בבסטיארי; יותר מ־70 שדרוגים, דילוג והגרלה מחדש,
+  כך שריצה אף פעם לא נתקעת; נסיגה נחשבת כנפילה ושומרת את מה שכבר הורווח.
+- **סיפור ועולמות** 📜: הסיפור "המנסרה המנופצת" – פרולוג, פתיחה לכל עולם ורקע לכל בוס – וחמישה עולמות חדשים (10–14):
+  מפעל השעונים, הרי הקריסטל, קרקס המקוללים, ממלכת החלומות והשער השמימי. ‏30 בוסים ו־5 מגה בוסים, ולכל אחד מכניקה משלו.
+- **דמויות** 🧙: הקוסם מצויר עכשיו בגוף מלא – פנים, שיער, ידיים ומגפיים מתחת לבגדים – ועם תנועות: נשימה, הטלה, פגיעה, ניצחון ותבוסה.
+  לכל יריב מראה משלו. כל הבוסים נושמים, נדרכים להתקפה, נרתעים מפגיעה, מתנפחים במעבר שלב, שוקעים בתבוסה ושמחים בניצחון.
+- **גרפיקה** ✨: תאורה ועומק בזירות (אור היריב, קרני אור, חלקיקים קרובים שזזים עם הזירה, הצללה בפינות), פתיחה קולנועית לכל קרב בוס
+  ותנועות רכות. השוואות לפני ואחרי בתיקייה `docs/snapshots`.
+- **תיקונים**: הבונוס הנסתר לפי שם הוסר, אין יותר מספרי "+0" בריפוי, ובוסים לא נעלמים יותר בריצת הבוסים.
+
 ## איך מורידים ומתקינים (מהטלפון)
 1. פתח בדפדפן בטלפון את דף ה־Releases של הפרויקט:
    `https://github.com/gavrielhain/Spellcast/releases/tag/latest`
@@ -245,6 +261,16 @@ The game is in Hebrew by default; choose **English** in Settings → Language.
 - **Attacks in three stages** (charge-up, flight, layered impact), hit-stop, impact-scaled shake and vibration, bouncing damage numbers, boss warning zones, layered element sounds with voices, and separate music / effects / voices volume.
 - **Wardrobe**: 24 hats, 24 robes and 24 staffs in four rarities (common, rare, epic, legendary), drawn in code with folds, trims, glowing gems and gentle animation; legendary items bring floating runes and a golden cast trail, staffs color your casting, and 12 matching sets add an aura. Some are bought in the shop's Wardrobe tab (try on first, filters, a daily deal); the best are earned from mega bosses and hard challenges. Looks only. Plus a color for every spell. Five hand-drawn arenas.
 - **Guide** (main menu and Settings): 20 topics with search, animated pictures and "Try now", a page per spell with an animated shape demo, and "?" buttons on the main screens.
+
+### What's new in the big polish update
+- **A new look for the menus**: display fonts, ornate frames, a painted emblem for every section, a player header on the main screen, and hubs (Play, Multiplayer, Spellbook, Shop & Wardrobe) in place of many menus.
+- **Gold coins**: a new currency from bosses, survival and daily challenges, spent on items found nowhere else: outfit sets (Golden Sun, Aurora), legendary staffs (Comet, Prism) and spell trail effects.
+- **Save and resume boss fights**: pause a boss fight, save it, and continue later from the campaign map.
+- **Survival**: 13 new creatures and 4 mini-bosses, an intro card the first time each appears and a bestiary tab; 70+ upgrades, skip and reroll, so a run never gets stuck; retreating counts as a fall and keeps what was earned.
+- **Story and worlds**: "The Shattered Prism" (a prologue, an opening for every world and a backstory for every boss) and five new worlds (10–14): The Clockwork Factory, The Crystal Mountains, The Cursed Circus, The Kingdom of Dreams and The Celestial Gate – 30 bosses and 5 mega bosses, each with its own mechanic.
+- **Characters**: a full-body wizard (face, hair, hands and boots under the gear) with idle, cast, hit, victory and defeat poses; every opponent has its own look; every boss breathes, lunges, recoils, swells on a new phase, sinks when beaten and gloats when it wins.
+- **Graphics**: lighting and depth in the arenas, a cinematic intro for every boss fight and smooth easing; before/after pictures in `docs/snapshots`.
+- **Fixes**: the hidden name bonus is gone, no more "+0" heal numbers, and bosses no longer vanish in Boss Rush.
 
 ### Local duel
 1. Install the game on both phones (same version).
