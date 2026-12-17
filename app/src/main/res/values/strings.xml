@@ -3197,4 +3197,108 @@
     <string name="survivalscreens_retreat">"Retreat"</string>
     <string name="survivalscreens_retreat_note">"The run ends like a fall in battle: your score, XP and records still count."</string>
     <string name="survivalscreens_you_retreated">"You retreated"</string>
+    <string name="srvup_spell_name">"Empowered %1$s"</string>
+    <string name="srvup_spell_desc">"+15%% damage with %1$s"</string>
+    <string name="srvup_element_name">"%1$s mastery"</string>
+    <string name="srvup_element_desc">"+10%% damage with every %1$s spell"</string>
+    <string name="srvup_all_damage">"Raw Might"</string>
+    <string name="srvup_all_damage_d" formatted="false">"+6% damage with every spell"</string>
+    <string name="srvup_dual">"Twin Hands"</string>
+    <string name="srvup_dual_d" formatted="false">"+20% dual-cast damage"</string>
+    <string name="srvup_crit">"Keen Eye"</string>
+    <string name="srvup_crit_d" formatted="false">"6% chance to deal double damage"</string>
+    <string name="srvup_crit_power">"Devastation"</string>
+    <string name="srvup_crit_power_d" formatted="false">"Double-damage hits deal 25% more"</string>
+    <string name="srvup_execute">"Finishing Blow"</string>
+    <string name="srvup_execute_d" formatted="false">"+30% damage to enemies below 35% HP"</string>
+    <string name="srvup_first_strike">"First Strike"</string>
+    <string name="srvup_first_strike_d" formatted="false">"+35% damage to unhurt enemies"</string>
+    <string name="srvup_streak">"Momentum"</string>
+    <string name="srvup_streak_d" formatted="false">"+4% damage for every step of the score multiplier"</string>
+    <string name="srvup_last_stand">"Last Stand"</string>
+    <string name="srvup_last_stand_d" formatted="false">"+25% damage while below 35% HP"</string>
+    <string name="srvup_splash">"Splash"</string>
+    <string name="srvup_splash_d" formatted="false">"15% of every hit also strikes another enemy"</string>
+    <string name="srvup_golem_bane">"Stone Breaker"</string>
+    <string name="srvup_golem_bane_d" formatted="false">"+30% damage to golems"</string>
+    <string name="srvup_healer_bane">"Healer Hunter"</string>
+    <string name="srvup_healer_bane_d" formatted="false">"+40% damage to dark healers"</string>
+    <string name="srvup_imp_bane">"Imp Swatter"</string>
+    <string name="srvup_imp_bane_d" formatted="false">"+40% damage to imps"</string>
+    <string name="srvup_warlock_bane">"Warlock Bane"</string>
+    <string name="srvup_warlock_bane_d" formatted="false">"+30% damage to shadow sorcerers"</string>
+    <string name="srvup_apprentice_bane">"Hard Lesson"</string>
+    <string name="srvup_apprentice_bane_d" formatted="false">"+30% damage to dark apprentices"</string>
+    <string name="srvup_regen">"Regeneration"</string>
+    <string name="srvup_regen_d">"Heals 0.4 HP every second in battle"</string>
+    <string name="srvup_armor">"Iron Skin"</string>
+    <string name="srvup_armor_d" formatted="false">"Enemy spells deal 6% less damage"</string>
+    <string name="srvup_fizzle">"Confusion"</string>
+    <string name="srvup_fizzle_d" formatted="false">"5% of enemy spells fizzle out"</string>
+    <string name="srvup_thorns">"Thorn Ward"</string>
+    <string name="srvup_thorns_d" formatted="false">"An enemy that hits takes 30% of the damage back"</string>
+    <string name="srvup_combo_heal">"Mending Combos"</string>
+    <string name="srvup_combo_heal_d">"Every combo heals 4 HP"</string>
+    <string name="srvup_perfect_heal">"Flawless Reward"</string>
+    <string name="srvup_perfect_heal_d">"A wave cleared without a hit heals 10 HP"</string>
+    <string name="srvup_max_mana">"Deep Well"</string>
+    <string name="srvup_max_mana_d">"+15 max mana"</string>
+    <string name="srvup_mana_kill">"Mana Harvest"</string>
+    <string name="srvup_mana_kill_d">"Every kill restores 8 mana"</string>
+    <string name="srvup_haste">"Quick Hands"</string>
+    <string name="srvup_haste_d" formatted="false">"Cooldowns 8% shorter"</string>
+    <string name="srvup_kill_haste">"Rush"</string>
+    <string name="srvup_kill_haste_d">"Every kill takes 0.6 s off every cooldown"</string>
+    <string name="srvup_thrift">"Thrift"</string>
+    <string name="srvup_thrift_d" formatted="false">"Spells cost 8% less mana"</string>
+    <string name="srvup_score">"Glory"</string>
+    <string name="srvup_score_d" formatted="false">"+10% points"</string>
+    <string name="srvup_guard">"Steady Streak"</string>
+    <string name="srvup_guard_d">"The first hit taken each wave doesn\'t reset the multiplier"</string>
+    <string name="srvup_mult_cap">"Higher Stakes"</string>
+    <string name="srvup_mult_cap_d">"The score multiplier can climb one step higher"</string>
+    <string name="srvup_wave_bonus">"Bounty"</string>
+    <string name="srvup_wave_bonus_d" formatted="false">"+50% wave-clear bonus"</string>
+    <string name="srvup_slow">"Heavy Air"</string>
+    <string name="srvup_slow_d" formatted="false">"Enemies attack 6% less often"</string>
+    <string name="srvup_long_runes">"Clumsy Runes"</string>
+    <string name="srvup_long_runes_d" formatted="false">"Enemy runes take 10% longer to draw"</string>
+    <string name="srvup_frail">"Withering"</string>
+    <string name="srvup_frail_d" formatted="false">"New enemies arrive with 5% less HP"</string>
+    <string name="srvup_opening">"Opening Volley"</string>
+    <string name="srvup_opening_d">"Every wave opens with 6 damage to each enemy"</string>
+    <string name="srvup_phoenix">"Phoenix Feather"</string>
+    <string name="srvup_phoenix_d">"Once per run: rise again with half your HP"</string>
+    <string name="srvup_archmage">"High Magic"</string>
+    <string name="srvup_archmage_d" formatted="false">"+30% damage with every spell and +20 max mana"</string>
+    <string name="srvup_time_lord">"Master of Time"</string>
+    <string name="srvup_time_lord_d" formatted="false">"Every cooldown 25% shorter"</string>
+    <string name="srvup_chain_storm">"Chain Storm"</string>
+    <string name="srvup_chain_storm_d" formatted="false">"Every hit also strikes all other enemies for 25%"</string>
+    <string name="srvup_aegis">"Aegis"</string>
+    <string name="srvup_aegis_d">"The first enemy spell of every wave is blocked"</string>
+    <string name="srvup_midas">"Midas Touch"</string>
+    <string name="srvup_midas_d" formatted="false">"+50% points"</string>
+    <string name="srvup_soul_harvest">"Soul Harvest"</string>
+    <string name="srvup_soul_harvest_d" formatted="false">"Every kill adds 0.5% damage for the rest of the run"</string>
+    <string name="srvup_starfall">"Starfall"</string>
+    <string name="srvup_starfall_d">"Every wave opens with 25 damage to each enemy"</string>
+    <string name="srvup_everlasting">"Everlasting"</string>
+    <string name="srvup_everlasting_d">"Heals 2 HP every second in battle"</string>
+    <string name="srvup_full_heal">"Full Recovery"</string>
+    <string name="srvup_full_heal_d">"All your HP comes back"</string>
+    <string name="srvup_treasure">"Treasure"</string>
+    <string name="srvup_treasure_d">"Bonus points: 200 for every wave reached"</string>
+    <string name="srvup_power_shard">"Power Shard"</string>
+    <string name="srvup_power_shard_d" formatted="false">"+3% damage with every spell (no limit)"</string>
+    <string name="srvup_tier_rare">"Rare"</string>
+    <string name="srvup_tier_legendary">"Legendary"</string>
+    <string name="srvup_tier_bonus">"Bonus"</string>
+    <string name="srvup_reroll">"Reroll (%1$d)"</string>
+    <string name="srvup_skip">"Skip (+%1$d points)"</string>
+    <string name="srvup_diminishing">"Every extra level adds a little less"</string>
+    <string name="srvup_crit_hit">"Double damage!"</string>
+    <string name="srvup_fizzled">"Fizzled!"</string>
+    <string name="srvup_blocked">"Aegis!"</string>
+    <string name="srvup_reborn">"Reborn from the ashes!"</string>
 </resources>

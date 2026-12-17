@@ -3197,4 +3197,108 @@
     <string name="survivalscreens_retreat">"נסיגה"</string>
     <string name="survivalscreens_retreat_note">"הריצה תיגמר כמו נפילה בקרב: הניקוד, נקודות הניסיון והשיאים נשמרים."</string>
     <string name="survivalscreens_you_retreated">"נסיגה מהקרב"</string>
+    <string name="srvup_spell_name">"העצמת %1$s"</string>
+    <string name="srvup_spell_desc">"נזק גבוה יותר ב־15%% עם %1$s"</string>
+    <string name="srvup_element_name">"שליטה ב%1$s"</string>
+    <string name="srvup_element_desc">"נזק גבוה יותר ב־10%% לכל לחש %1$s"</string>
+    <string name="srvup_all_damage">"עוצמה גולמית"</string>
+    <string name="srvup_all_damage_d" formatted="false">"נזק גבוה יותר ב־6% לכל הלחשים"</string>
+    <string name="srvup_dual">"ידיים תאומות"</string>
+    <string name="srvup_dual_d" formatted="false">"נזק גבוה יותר ב־20% להטלה כפולה"</string>
+    <string name="srvup_crit">"עין חדה"</string>
+    <string name="srvup_crit_d" formatted="false">"סיכוי של 6% לנזק כפול"</string>
+    <string name="srvup_crit_power">"הרס"</string>
+    <string name="srvup_crit_power_d" formatted="false">"פגיעות כפולות חזקות ב־25% יותר"</string>
+    <string name="srvup_execute">"מכת חסד"</string>
+    <string name="srvup_execute_d" formatted="false">"נזק גבוה יותר ב־30% לאויבים מתחת ל־35% חיים"</string>
+    <string name="srvup_first_strike">"מכה ראשונה"</string>
+    <string name="srvup_first_strike_d" formatted="false">"נזק גבוה יותר ב־35% לאויבים שעוד לא נפגעו"</string>
+    <string name="srvup_streak">"תנופה"</string>
+    <string name="srvup_streak_d" formatted="false">"נזק גבוה יותר ב־4% לכל דרגה של מכפיל הנקודות"</string>
+    <string name="srvup_last_stand">"עמידה אחרונה"</string>
+    <string name="srvup_last_stand_d" formatted="false">"נזק גבוה יותר ב־25% כשהחיים מתחת ל־35%"</string>
+    <string name="srvup_splash">"התזה"</string>
+    <string name="srvup_splash_d" formatted="false">"גם אויב נוסף חוטף 15% מכל פגיעה"</string>
+    <string name="srvup_golem_bane">"שובר אבנים"</string>
+    <string name="srvup_golem_bane_d" formatted="false">"נזק גבוה יותר ב־30% לגולמים"</string>
+    <string name="srvup_healer_bane">"ציד מרפאים"</string>
+    <string name="srvup_healer_bane_d" formatted="false">"נזק גבוה יותר ב־40% למרפאי האופל"</string>
+    <string name="srvup_imp_bane">"מועך שדונים"</string>
+    <string name="srvup_imp_bane_d" formatted="false">"נזק גבוה יותר ב־40% לשדונים"</string>
+    <string name="srvup_warlock_bane">"מפלת המכשפים"</string>
+    <string name="srvup_warlock_bane_d" formatted="false">"נזק גבוה יותר ב־30% למכשפי הצללים"</string>
+    <string name="srvup_apprentice_bane">"שיעור קשה"</string>
+    <string name="srvup_apprentice_bane_d" formatted="false">"נזק גבוה יותר ב־30% לשוליות האופל"</string>
+    <string name="srvup_regen">"התחדשות"</string>
+    <string name="srvup_regen_d">"ריפוי של 0.4 חיים בכל שנייה בקרב"</string>
+    <string name="srvup_armor">"עור ברזל"</string>
+    <string name="srvup_armor_d" formatted="false">"לחשי האויבים פוגעים ב־6% פחות"</string>
+    <string name="srvup_fizzle">"בלבול"</string>
+    <string name="srvup_fizzle_d" formatted="false">"כ־5% מלחשי האויבים מתפוגגים"</string>
+    <string name="srvup_thorns">"שומר קוצים"</string>
+    <string name="srvup_thorns_d" formatted="false">"אויב שפוגע מקבל בחזרה 30% מהנזק"</string>
+    <string name="srvup_combo_heal">"קומבו מרפא"</string>
+    <string name="srvup_combo_heal_d">"כל קומבו מרפא 4 חיים"</string>
+    <string name="srvup_perfect_heal">"פרס מושלם"</string>
+    <string name="srvup_perfect_heal_d">"גל שנוקה בלי פגיעה מרפא 10 חיים"</string>
+    <string name="srvup_max_mana">"באר עמוקה"</string>
+    <string name="srvup_max_mana_d">"תוספת של 15 למאנה המרבית"</string>
+    <string name="srvup_mana_kill">"קציר מאנה"</string>
+    <string name="srvup_mana_kill_d">"כל חיסול ממלא 8 מאנה"</string>
+    <string name="srvup_haste">"ידיים זריזות"</string>
+    <string name="srvup_haste_d" formatted="false">"זמני ההמתנה קצרים ב־8%"</string>
+    <string name="srvup_kill_haste">"דהירה"</string>
+    <string name="srvup_kill_haste_d">"כל חיסול מקצר כל זמן המתנה ב־0.6 שניות"</string>
+    <string name="srvup_thrift">"חסכנות"</string>
+    <string name="srvup_thrift_d" formatted="false">"הלחשים עולים 8% פחות מאנה"</string>
+    <string name="srvup_score">"תהילה"</string>
+    <string name="srvup_score_d" formatted="false">"תוספת של 10% לנקודות"</string>
+    <string name="srvup_guard">"רצף יציב"</string>
+    <string name="srvup_guard_d">"הפגיעה הראשונה בכל גל לא מאפסת את המכפיל"</string>
+    <string name="srvup_mult_cap">"הימור גבוה"</string>
+    <string name="srvup_mult_cap_d">"מכפיל הנקודות יכול לטפס עוד דרגה"</string>
+    <string name="srvup_wave_bonus">"שלל"</string>
+    <string name="srvup_wave_bonus_d" formatted="false">"בונוס סיום הגל גבוה ב־50%"</string>
+    <string name="srvup_slow">"אוויר כבד"</string>
+    <string name="srvup_slow_d" formatted="false">"האויבים תוקפים 6% פחות"</string>
+    <string name="srvup_long_runes">"רונות מגושמות"</string>
+    <string name="srvup_long_runes_d" formatted="false">"לאויבים לוקח 10% יותר זמן לצייר רונות"</string>
+    <string name="srvup_frail">"קמילה"</string>
+    <string name="srvup_frail_d" formatted="false">"אויבים חדשים מגיעים עם 5% פחות חיים"</string>
+    <string name="srvup_opening">"מטח פתיחה"</string>
+    <string name="srvup_opening_d">"כל גל נפתח ב־6 נזק לכל אויב"</string>
+    <string name="srvup_phoenix">"נוצת עוף החול"</string>
+    <string name="srvup_phoenix_d">"פעם אחת בריצה: קימה מחדש עם חצי מהחיים"</string>
+    <string name="srvup_archmage">"קסם עליון"</string>
+    <string name="srvup_archmage_d" formatted="false">"נזק גבוה יותר ב־30% לכל הלחשים ועוד 20 מאנה מרבית"</string>
+    <string name="srvup_time_lord">"שליטה בזמן"</string>
+    <string name="srvup_time_lord_d" formatted="false">"כל זמני ההמתנה קצרים ב־25%"</string>
+    <string name="srvup_chain_storm">"סערת שרשרת"</string>
+    <string name="srvup_chain_storm_d" formatted="false">"כל פגיעה פוגעת גם בשאר האויבים ב־25% מהנזק"</string>
+    <string name="srvup_aegis">"מגן האלים"</string>
+    <string name="srvup_aegis_d">"הלחש הראשון של האויבים בכל גל נחסם"</string>
+    <string name="srvup_midas">"מגע הזהב"</string>
+    <string name="srvup_midas_d" formatted="false">"תוספת של 50% לנקודות"</string>
+    <string name="srvup_soul_harvest">"קציר נשמות"</string>
+    <string name="srvup_soul_harvest_d" formatted="false">"כל חיסול מוסיף 0.5% נזק עד סוף הריצה"</string>
+    <string name="srvup_starfall">"מטר כוכבים"</string>
+    <string name="srvup_starfall_d">"כל גל נפתח ב־25 נזק לכל אויב"</string>
+    <string name="srvup_everlasting">"נצחיות"</string>
+    <string name="srvup_everlasting_d">"ריפוי של 2 חיים בכל שנייה בקרב"</string>
+    <string name="srvup_full_heal">"החלמה מלאה"</string>
+    <string name="srvup_full_heal_d">"כל החיים חוזרים"</string>
+    <string name="srvup_treasure">"אוצר"</string>
+    <string name="srvup_treasure_d">"נקודות בונוס: 200 על כל גל שהושג"</string>
+    <string name="srvup_power_shard">"רסיס עוצמה"</string>
+    <string name="srvup_power_shard_d" formatted="false">"נזק גבוה יותר ב־3% לכל הלחשים (בלי הגבלה)"</string>
+    <string name="srvup_tier_rare">"נדיר"</string>
+    <string name="srvup_tier_legendary">"אגדי"</string>
+    <string name="srvup_tier_bonus">"בונוס"</string>
+    <string name="srvup_reroll">"הגרלה מחדש (%1$d)"</string>
+    <string name="srvup_skip">"דלג: בונוס של %1$d נקודות"</string>
+    <string name="srvup_diminishing">"כל רמה נוספת מוסיפה קצת פחות"</string>
+    <string name="srvup_crit_hit">"נזק כפול!"</string>
+    <string name="srvup_fizzled">"התפוגג!"</string>
+    <string name="srvup_blocked">"מגן האלים!"</string>
+    <string name="srvup_reborn">"קימה מהאפר!"</string>
 </resources>

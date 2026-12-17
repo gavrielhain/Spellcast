@@ -132,6 +132,15 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
                 fx.addText(w / 2f, h * 0.49f, "+$amount", 0xFFFFE08A.toInt(), dp(30f), 1.7f, vy = -10f)
                 SoundEngine.play(Sfx.VICTORY, 0.6f)
             }
+            SurvivalDirector.Cue.PERK -> if (t != null) {
+                val px = if (e != null) x(e) else w / 2f
+                val py = if (e != null) y(e) - dp(90f) else h * 0.4f
+                fx.addText(px, py, t, 0xFFFFD27A.toInt(), dp(if (e != null) 20f else 34f), 1.3f, vy = -25f, pop = e == null)
+                if (e == null) {
+                    fx.addRing(w / 2f, h * 0.7f, dp(30f), w * 0.7f, 0xFFFF8A3D.toInt(), 1.0f, dp(8f))
+                    SoundEngine.play(Sfx.LEVEL_UP, 0.8f)
+                }
+            }
             SurvivalDirector.Cue.COMBO -> fx.addText(w / 2f, h * 0.36f, "${t ?: tr(R.string.survivallayer_combo)}  +$amount", 0xFFFFC26A.toInt(), dp(20f), 1.2f, vy = -30f, pop = false)
         }
     }

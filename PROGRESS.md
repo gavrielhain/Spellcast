@@ -116,9 +116,9 @@ Order: quick fixes first (10, 11, 12, 3, 2), then the rest. Every ticked line is
 - [x] 3a. Quitting survival gives the score, XP, coins and records earned so far and shows the game over screen with stats. Done: the pause menu's "נסיגה" (with a note that it counts as a fall) and the back gesture both end the run with `SurvivalDirector.retreat()` / `DuelEngine.concede()`, from any moment (mid-wave, paused, while picking an upgrade); the game over screen records score, XP and leaderboard as usual and says "נסיגה מהקרב". Pause also works on the upgrade screen now. (Coins arrive with part 7.) Tests in `SurvivalTest`
 
 ## Part 2 – Survival never gets stuck
-- [ ] 2a. 60+ survival upgrades: stackable ones with diminishing returns and rare legendary ones
-- [ ] 2b. Always 3 valid choices (fallbacks when the pool runs out), "דלג" (skip), limited rerolls, pause and exit at any moment including the upgrade screen
-- [ ] 2c. Test: survival runs to wave 200 automatically and never gets stuck
+- [x] 2a. 60+ survival upgrades: stackable ones with diminishing returns and rare legendary ones. Done (`SurvivalUpgrades.kt`): 70+ upgrades from 54 perks, damage for every damaging spell and every element (only offered when the loadout has them), crits, execute, splash, banes per enemy kind, regeneration, armor, fizzle, thorns, mana, cooldowns, score perks, horde debuffs; 9 legendary ones from wave 5 (Phoenix Feather, High Magic, Master of Time, Chain Storm, Aegis, Midas Touch, Soul Harvest, Starfall, Everlasting). Each level adds 15% less than the one before; caps keep armor, crit, haste and the rest in check. Root cause of the wave-35 freeze: only 34 levels existed and `offers()` returned an empty list
+- [x] 2b. Always 3 valid choices (fallbacks when the pool runs out), "דלג" (skip), limited rerolls, pause and exit at any moment including the upgrade screen. Done: weighted by rarity, bonus choices that never run out (full recovery, treasure, power shard) fill in; "דלג" gives points; 2 rerolls plus one every 10 waves; rarity colors and labels on the cards
+- [x] 2c. Test: survival runs to wave 200 automatically and never gets stuck (`SurvivalUpgradeTest`, plus catalog, diminishing returns, maxed-out pool, skip / reroll and phoenix tests)
 
 ## Part 1 – Menus and UI redesign
 - [ ] 1a. Style kit: display font for titles with shadows and glow, ornate banner frames (metal/gold border, bevel, gradient, texture) with a theme per section, press animation

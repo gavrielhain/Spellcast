@@ -131,7 +131,7 @@ class SurvivalTest {
         d.stacks[Upgrade.FIRE.ordinal] = 2
         val hp = e.hp
         hit(engine, d, Spell.FIREBALL, 0f)
-        assertEquals(plain * 1.3f, hp - e.hp, 0.5f)
+        assertEquals(plain * (1f + Upgrade.FIRE.total(2)), hp - e.hp, 0.5f)
         d.stacks[Upgrade.SHIELD.ordinal] = 1
         step(engine, d, Spell.COMBO_WINDOW + 0.5f) // no Flame Shield combo
         engine.me.mana = DuelEngine.MAX_MANA

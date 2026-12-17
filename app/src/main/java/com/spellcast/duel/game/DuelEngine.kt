@@ -63,6 +63,8 @@ interface BossRules {
     fun onPlayerCast(spell: Spell, p: Projectile?, combo: Combo?) {}
     /** The boss's HP reached 0: return true to keep fighting (revives, phases, twins). */
     fun preventKnockout(): Boolean = false
+    /** The player's HP reached 0: return true (after giving some back) to keep fighting. */
+    fun rescuePlayer(): Boolean = false
 }
 
 enum class Phase { COUNTDOWN, FIGHT, KO, OVER }
@@ -1812,7 +1814,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     private fun checkKnockout() {
         if (_phase.value != Phase.FIGHT) return
         val loser = when {
-            me.hp <= 0f -> Side.ME
+            me.hp <= 0f -> if (rules?.rescuePlayer() == true) return else Side.ME
             foe.hp <= 0f -> if (rules?.preventKnockout() == true) return else Side.FOE
             else -> return
         }

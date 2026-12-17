@@ -55,6 +55,7 @@ import com.spellcast.duel.game.EnemyKind
 import com.spellcast.duel.game.Phase
 import com.spellcast.duel.game.SurvivalDirector
 import com.spellcast.duel.game.Upgrade
+import com.spellcast.duel.game.UpgradeTier
 import com.spellcast.duel.game.Wizard
 import com.spellcast.duel.input.HandTracker
 import java.time.LocalDate
@@ -189,7 +190,7 @@ fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
     }
 }
 
-/** Between waves: pick one of three upgrades. */
+/** Between waves: pick one of three upgrades, reroll them, or skip for a few points. */
 @Composable
 private fun UpgradeChoice(d: SurvivalDirector, offers: List<Upgrade>) {
     LaunchedEffect(offers) { SoundEngine.play(Sfx.LEVEL_UP, 0.6f) }
@@ -197,12 +198,20 @@ private fun UpgradeChoice(d: SurvivalDirector, offers: List<Upgrade>) {
         Column(Modifier.padding(20.dp).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(tr(R.string.survivalscreens_wave_x_complete, d.wave), style = glowStyle(Palette.green, 32))
             Text(tr(R.string.survivalscreens_pick_one_upgrade), color = Palette.dim, fontSize = 15.sp)
-            VerticalSpace(14.dp)
+            Text(tr(R.string.srvup_diminishing), color = Palette.dim.copy(alpha = 0.7f), fontSize = 12.sp)
+            VerticalSpace(12.dp)
             for (u in offers) {
                 val lvl = d.stack(u)
+                val color = when (u.tier) {
+                    UpgradeTier.LEGENDARY -> Palette.gold
+                    UpgradeTier.RARE -> Palette.violet
+                    UpgradeTier.BONUS -> Palette.cyan
+                    UpgradeTier.COMMON -> Palette.gold.copy(alpha = 0.55f)
+                }
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(18.dp))
-                        .background(Palette.panel).border(2.dp, Palette.gold.copy(alpha = 0.7f), RoundedCornerShape(18.dp))
+                        .background(if (u.tier == UpgradeTier.LEGENDARY) Color(0xFF2A1E08) else Palette.panel)
+                        .border(if (u.tier == UpgradeTier.LEGENDARY) 3.dp else 2.dp, color, RoundedCornerShape(18.dp))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             SoundEngine.play(Sfx.CLICK)
                             d.pick(u)
@@ -214,11 +223,32 @@ private fun UpgradeChoice(d: SurvivalDirector, offers: List<Upgrade>) {
                     Column(Modifier.weight(1f)) {
                         Text(u.hebrewName, color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text(u.description, color = Palette.dim, fontSize = 14.sp)
+                        val tier = when (u.tier) {
+                            UpgradeTier.LEGENDARY -> tr(R.string.srvup_tier_legendary)
+                            UpgradeTier.RARE -> tr(R.string.srvup_tier_rare)
+                            UpgradeTier.BONUS -> tr(R.string.srvup_tier_bonus)
+                            UpgradeTier.COMMON -> null
+                        }
+                        tier?.let { Text(it, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     }
                     Text(
-                        if (lvl == 0) tr(R.string.survivalscreens_new) else tr(R.string.survivalscreens_level) + ltr("${lvl + 1}/${u.maxStacks}"),
+                        when {
+                            lvl == 0 -> tr(R.string.survivalscreens_new)
+                            u.unlimited -> tr(R.string.survivalscreens_level) + ltr("${lvl + 1}")
+                            else -> tr(R.string.survivalscreens_level) + ltr("${lvl + 1}/${u.maxStacks}")
+                        },
                         color = if (lvl == 0) Palette.green else Palette.gold, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     )
+                }
+            }
+            VerticalSpace(10.dp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MagicButton(
+                    "🎲 " + tr(R.string.srvup_reroll, d.rerolls), Modifier.weight(1f), color = Palette.violet, height = 50.dp,
+                    enabled = d.rerolls > 0,
+                ) { SoundEngine.play(Sfx.CLICK); d.reroll() }
+                MagicButton(tr(R.string.srvup_skip, d.skipPoints), Modifier.weight(1f), color = Palette.cyan, height = 50.dp) {
+                    SoundEngine.play(Sfx.CLICK); d.skip()
                 }
             }
         }
