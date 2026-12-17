@@ -23,6 +23,7 @@ object BossStory {
         Chapter.STARS -> R.string.story_ch_stars
         Chapter.CLOCKWORK -> R.string.story_ch_clockwork
         Chapter.CRYSTAL -> R.string.story_ch_crystal
+        Chapter.CIRCUS -> R.string.story_ch_circus
     })
 
     /** Where [b] came from. */
@@ -104,6 +105,13 @@ object BossStory {
         Boss.SHARD_LORD -> R.string.story_shard_lord_back
         Boss.CRYSTAL_DRAGON -> R.string.story_crystal_dragon_back
         Boss.MEGA_CRYSTAL -> R.string.story_mega_crystal_back
+        Boss.TIGHTROPE_WALKER -> R.string.story_tightrope_back
+        Boss.FIRE_EATER -> R.string.story_fire_eater_back
+        Boss.BALLOON_CLOWN -> R.string.story_balloon_clown_back
+        Boss.STRONGMAN -> R.string.story_strongman_back
+        Boss.KNIFE_THROWER -> R.string.story_knife_thrower_back
+        Boss.RINGMASTER -> R.string.story_ringmaster_back
+        Boss.MEGA_CIRCUS -> R.string.story_mega_circus_back
     })
 
     /** Why the player has to beat [b]. */
@@ -185,5 +193,12 @@ object BossStory {
         Boss.SHARD_LORD -> R.string.story_shard_lord_why
         Boss.CRYSTAL_DRAGON -> R.string.story_crystal_dragon_why
         Boss.MEGA_CRYSTAL -> R.string.story_mega_crystal_why
+        Boss.TIGHTROPE_WALKER -> R.string.story_tightrope_why
+        Boss.FIRE_EATER -> R.string.story_fire_eater_why
+        Boss.BALLOON_CLOWN -> R.string.story_balloon_clown_why
+        Boss.STRONGMAN -> R.string.story_strongman_why
+        Boss.KNIFE_THROWER -> R.string.story_knife_thrower_why
+        Boss.RINGMASTER -> R.string.story_ringmaster_why
+        Boss.MEGA_CIRCUS -> R.string.story_mega_circus_why
     })
 }

@@ -153,6 +153,12 @@ abstract class BossMech(val brain: BossBrain) {
             Boss.CRYSTAL_WITCH -> CrystalWitchMech(b)
             Boss.SHARD_LORD -> ShardLordMech(b)
             Boss.CRYSTAL_DRAGON -> CrystalDragonMech(b)
+            Boss.TIGHTROPE_WALKER -> TightropeMech(b)
+            Boss.FIRE_EATER -> FireEaterMech(b)
+            Boss.BALLOON_CLOWN -> BalloonClownMech(b)
+            Boss.STRONGMAN -> StrongmanMech(b)
+            Boss.KNIFE_THROWER -> KnifeThrowerMech(b)
+            Boss.RINGMASTER -> RingmasterMech(b)
             else -> if (b.boss.isMega) MegaMech(b) else null
         }
     }

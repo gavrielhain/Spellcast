@@ -162,6 +162,16 @@ object BossSignatures {
             s(tr(R.string.w11_crystal_dragon_sig0), SigPattern.FAN, ShotKind.PRISM), s(tr(R.string.w11_crystal_dragon_sig1), SigPattern.RAIN, ShotKind.CRYSTAL),
             s(tr(R.string.w11_crystal_dragon_sig2), SigPattern.ORBIT, ShotKind.PRISM),
         ),
+        // Chapter 12.
+        Boss.TIGHTROPE_WALKER to listOf(s(tr(R.string.w12_tightrope_sig0), SigPattern.PINCER, ShotKind.BALL), s(tr(R.string.w12_tightrope_sig1), SigPattern.DELAYED, ShotKind.BALL)),
+        Boss.FIRE_EATER to listOf(s(tr(R.string.w12_fire_eater_sig0), SigPattern.FAN, ShotKind.TORCH), s(tr(R.string.w12_fire_eater_sig1), SigPattern.HEAVY, ShotKind.TORCH)),
+        Boss.BALLOON_CLOWN to listOf(s(tr(R.string.w12_balloon_clown_sig0), SigPattern.CHAIN, ShotKind.PIE), s(tr(R.string.w12_balloon_clown_sig1), SigPattern.WAVE, ShotKind.CONFETTI)),
+        Boss.STRONGMAN to listOf(s(tr(R.string.w12_strongman_sig0), SigPattern.HEAVY, ShotKind.DUMBBELL), s(tr(R.string.w12_strongman_sig1), SigPattern.RAIN, ShotKind.DUMBBELL)),
+        Boss.KNIFE_THROWER to listOf(s(tr(R.string.w12_knife_thrower_sig0), SigPattern.FAN, ShotKind.KNIFE), s(tr(R.string.w12_knife_thrower_sig1), SigPattern.ORBIT, ShotKind.KNIFE)),
+        Boss.RINGMASTER to listOf(
+            s(tr(R.string.w12_ringmaster_sig0), SigPattern.CROSS, ShotKind.CONFETTI), s(tr(R.string.w12_ringmaster_sig1), SigPattern.ZIGZAG, ShotKind.KNIFE),
+            s(tr(R.string.w12_ringmaster_sig2), SigPattern.SPIRAL, ShotKind.TORCH),
+        ),
     )
 
     fun of(b: Boss): List<Signature> = all[b] ?: emptyList()

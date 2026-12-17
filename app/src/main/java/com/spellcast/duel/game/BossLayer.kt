@@ -268,7 +268,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
             if (restore) canvas.restore()
         }
         // A boss that stands as one figure in any lane keeps its overlays (the crystal hoppers).
-        if (b.mech is CrystalMech) worlds.drawOnBoss(canvas)
+        if (b.mech is WorldHud) worlds.drawOnBoss(canvas)
     }
 
     /** The Twins, each in its lane with its own HP bar; a countdown over the survivor. */

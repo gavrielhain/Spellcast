@@ -23,7 +23,7 @@ import com.spellcast.duel.game.MegaAbility.TIME_SLOW
 
 /** The mega bosses: phases, ability names and phase lines. */
 object MegaSpecs {
-    val all: Map<Boss, MegaSpec> by lazy { listOf(titan, night, winter, sphinx, heart, worldTree, serpent, colossus, twilight, clockwork, crystal).associateBy { it.boss } }
+    val all: Map<Boss, MegaSpec> by lazy { listOf(titan, night, winter, sphinx, heart, worldTree, serpent, colossus, twilight, clockwork, crystal, circus).associateBy { it.boss } }
 
     private val titan = MegaSpec(
         Boss.MEGA_TITAN,
@@ -254,5 +254,23 @@ object MegaSpecs {
         listOf(tr(R.string.w11_mega_line0), tr(R.string.w11_mega_line1), tr(R.string.w11_mega_line2)),
         listOf(tr(R.string.w11_mega_warn0), tr(R.string.w11_mega_warn1), tr(R.string.w11_mega_warn2)),
         minion = MechTarget.Kind.CRYSTAL, meteor = ShotKind.SPLINTER, power = 1.32f,
+    )
+
+    private val circus = MegaSpec(
+        Boss.MEGA_CIRCUS,
+        listOf(
+            MegaPhase(listOf(SUMMON, BARRAGE, DARKNESS), Spell.FIREBALL, ShotKind.CONFETTI, 9.5f),
+            MegaPhase(listOf(SPLIT, MIRROR, METEORS), Spell.FIREBALL, ShotKind.PIE, 9.5f),
+            MegaPhase(listOf(DRAIN, SEAL, BEAM), Spell.FIREBALL, ShotKind.KNIFE, 10f),
+            MegaPhase(listOf(BARRAGE, METEORS, SPLIT, DARKNESS), Spell.FIREBALL, ShotKind.TORCH, 10.5f, enraged = true),
+        ),
+        mapOf(
+            SUMMON to tr(R.string.w12_mega_ab_summon), BARRAGE to tr(R.string.w12_mega_ab_barrage), DARKNESS to tr(R.string.w12_mega_ab_darkness),
+            SPLIT to tr(R.string.w12_mega_ab_split), MIRROR to tr(R.string.w12_mega_ab_mirror), METEORS to tr(R.string.w12_mega_ab_meteors),
+            DRAIN to tr(R.string.w12_mega_ab_drain), SEAL to tr(R.string.w12_mega_ab_seal), BEAM to tr(R.string.w12_mega_ab_beam),
+        ),
+        listOf(tr(R.string.w12_mega_line0), tr(R.string.w12_mega_line1), tr(R.string.w12_mega_line2)),
+        listOf(tr(R.string.w12_mega_warn0), tr(R.string.w12_mega_warn1), tr(R.string.w12_mega_warn2)),
+        minion = MechTarget.Kind.BALLOON_RED, meteor = ShotKind.PIE, power = 1.22f,
     )
 }

@@ -29,7 +29,8 @@ enum class Chapter(
     SKY_CITY(tr(R.string.boss_the_sky_city), tr(R.string.boss_magic_machines_runes_and_a_king_who), 0xFFFFE08A.toInt(), 0xFF0E0A1E.toInt(), 0xFF3A3050.toInt(), tr(R.string.boss_sky_guardian), "🏰"),
     STARS(tr(R.string.boss_beyond_the_stars), tr(R.string.boss_the_void_beyond_the_world_and_the_en), 0xFFB08CFF.toInt(), 0xFF040210.toInt(), 0xFF180A30.toInt(), tr(R.string.boss_master_of_magic), "✨"),
     CLOCKWORK(tr(R.string.w10_chapter), tr(R.string.w10_chapter_sub), 0xFFE8A048.toInt(), 0xFF0C0806.toInt(), 0xFF2E1E12.toInt(), tr(R.string.w10_chapter_title), "⚙"),
-    CRYSTAL(tr(R.string.w11_chapter), tr(R.string.w11_chapter_sub), 0xFF6AF0D0.toInt(), 0xFF040C10.toInt(), 0xFF10303A.toInt(), tr(R.string.w11_chapter_title), "💎");
+    CRYSTAL(tr(R.string.w11_chapter), tr(R.string.w11_chapter_sub), 0xFF6AF0D0.toInt(), 0xFF040C10.toInt(), 0xFF10303A.toInt(), tr(R.string.w11_chapter_title), "💎"),
+    CIRCUS(tr(R.string.w12_chapter), tr(R.string.w12_chapter_sub), 0xFFFF3A50.toInt(), 0xFF120410.toInt(), 0xFF3A0E24.toInt(), tr(R.string.w12_chapter_title), "🎪");
 
     val number: Int get() = ordinal + 1
     val bosses: List<Boss> get() = Boss.campaign.filter { it.chapter == this }
@@ -556,6 +557,50 @@ enum class Boss(
         tr(R.string.w11_mega_crystal_intro),
         tr(R.string.w11_mega_crystal_how),
         1020f, 0xFF0A2228.toInt(), 0xFFC8FFF4.toInt(), 0xFF6AF0D0.toInt(), 5600, 1100
+    ),
+
+    // ---------------- Chapter 12: the Cursed Circus ----------------
+    TIGHTROPE_WALKER(
+        tr(R.string.w12_tightrope), tr(R.string.w12_tightrope_title),
+        tr(R.string.w12_tightrope_intro),
+        tr(R.string.w12_tightrope_how),
+        400f, 0xFF5A2A4A.toInt(), 0xFFFFD0E8.toInt(), 0xFFFF8AC0.toInt(), 2900, 490
+    ),
+    FIRE_EATER(
+        tr(R.string.w12_fire_eater), tr(R.string.w12_fire_eater_title),
+        tr(R.string.w12_fire_eater_intro),
+        tr(R.string.w12_fire_eater_how),
+        360f, 0xFF5A1A0A.toInt(), 0xFFFFB060.toInt(), 0xFFFF7A30.toInt(), 2940, 495
+    ),
+    BALLOON_CLOWN(
+        tr(R.string.w12_balloon_clown), tr(R.string.w12_balloon_clown_title),
+        tr(R.string.w12_balloon_clown_intro),
+        tr(R.string.w12_balloon_clown_how),
+        420f, 0xFF3A2A5A.toInt(), 0xFFFFE070.toInt(), 0xFFFF5A7A.toInt(), 2980, 500
+    ),
+    STRONGMAN(
+        tr(R.string.w12_strongman), tr(R.string.w12_strongman_title),
+        tr(R.string.w12_strongman_intro),
+        tr(R.string.w12_strongman_how),
+        460f, 0xFF4A2A1A.toInt(), 0xFFFFD8A0.toInt(), 0xFFE0A060.toInt(), 3020, 505
+    ),
+    KNIFE_THROWER(
+        tr(R.string.w12_knife_thrower), tr(R.string.w12_knife_thrower_title),
+        tr(R.string.w12_knife_thrower_intro),
+        tr(R.string.w12_knife_thrower_how),
+        420f, 0xFF2A1A3A.toInt(), 0xFFE0C8FF.toInt(), 0xFFB070FF.toInt(), 3060, 510
+    ),
+    RINGMASTER(
+        tr(R.string.w12_ringmaster), tr(R.string.w12_ringmaster_title),
+        tr(R.string.w12_ringmaster_intro),
+        tr(R.string.w12_ringmaster_how),
+        500f, 0xFF5A0A14.toInt(), 0xFFFFE0A0.toInt(), 0xFFFF3A50.toInt(), 5800, 900
+    ),
+    MEGA_CIRCUS(
+        tr(R.string.w12_mega_circus), tr(R.string.w12_mega_circus_title),
+        tr(R.string.w12_mega_circus_intro),
+        tr(R.string.w12_mega_circus_how),
+        1040f, 0xFF3A0A1A.toInt(), 0xFFFFE0A0.toInt(), 0xFFFF3A50.toInt(), 5800, 1120
     );
 
 
@@ -582,6 +627,7 @@ enum class Boss(
         MEGA_TWILIGHT -> tr(R.string.boss_lord_of_twilight)
         MEGA_CLOCKWORK -> tr(R.string.w10_mega_title)
         MEGA_CRYSTAL -> tr(R.string.w11_mega_title)
+        MEGA_CIRCUS -> tr(R.string.w12_mega_title)
         else -> null
     }
     val chapter: Chapter get() = if (isMega) Chapter.entries[megas.indexOf(this)] else Chapter.entries[index / BOSSES_PER_CHAPTER]
@@ -649,6 +695,11 @@ enum class Boss(
         SHARD_LORD -> listOf(Spell.FIREBALL, Spell.SHIELD)
         CRYSTAL_DRAGON -> listOf(Spell.SHIELD, Spell.FIREBALL)
         MEGA_CRYSTAL -> listOf(Spell.SHIELD, Spell.LIGHTNING)
+        FIRE_EATER -> listOf(Spell.ICE, Spell.LIGHTNING)
+        STRONGMAN -> listOf(Spell.LIGHTNING, Spell.SHIELD)
+        KNIFE_THROWER -> listOf(Spell.SHIELD)
+        RINGMASTER -> listOf(Spell.LIGHTNING, Spell.SHIELD)
+        MEGA_CIRCUS -> listOf(Spell.SHIELD, Spell.FIREBALL)
         else -> emptyList()
     }
 
@@ -730,6 +781,13 @@ enum class Boss(
         SHARD_LORD -> tr(R.string.w11_shard_lord_hint)
         CRYSTAL_DRAGON -> tr(R.string.w11_crystal_dragon_hint)
         MEGA_CRYSTAL -> tr(R.string.w11_mega_crystal_hint)
+        TIGHTROPE_WALKER -> tr(R.string.w12_tightrope_hint)
+        FIRE_EATER -> tr(R.string.w12_fire_eater_hint)
+        BALLOON_CLOWN -> tr(R.string.w12_balloon_clown_hint)
+        STRONGMAN -> tr(R.string.w12_strongman_hint)
+        KNIFE_THROWER -> tr(R.string.w12_knife_thrower_hint)
+        RINGMASTER -> tr(R.string.w12_ringmaster_hint)
+        MEGA_CIRCUS -> tr(R.string.w12_mega_circus_hint)
     }
 
     /** XP for a victory: Hard Mode pays more. */

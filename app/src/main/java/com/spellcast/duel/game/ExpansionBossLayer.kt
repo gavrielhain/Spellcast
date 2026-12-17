@@ -398,7 +398,8 @@ internal class ExpansionBossLayer(private val sc: DuelScene, private val b: Boss
                 addStroke.color = a(0xFFFFE070.toInt(), 0.4f)
                 canvas.drawLine(x, y, sc.foeX, sc.foeY, addStroke)
             }
-            MechTarget.Kind.TOY, MechTarget.Kind.COG, MechTarget.Kind.CRYSTAL -> return // drawn by the later worlds' layer
+            MechTarget.Kind.TOY, MechTarget.Kind.COG, MechTarget.Kind.CRYSTAL,
+            MechTarget.Kind.BALLOON_RED, MechTarget.Kind.BALLOON_BLACK -> return // drawn by the later worlds' layer
             MechTarget.Kind.WISP -> {
                 val bob = sin(time * 3f + t.lane) * dp(8f)
                 WizardArt.glowSprite(canvas, x, y + bob, dp(70f) * s, 0xFFA0FFD8.toInt(), 0.6f)
