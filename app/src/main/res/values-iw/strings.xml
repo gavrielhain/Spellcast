@@ -3301,4 +3301,14 @@
     <string name="srvup_fizzled">"התפוגג!"</string>
     <string name="srvup_blocked">"מגן האלים!"</string>
     <string name="srvup_reborn">"קימה מהאפר!"</string>
+    <string name="hub_play">"משחק"</string>
+    <string name="hub_play_sub">"אימון, הישרדות, קרב נגד מחשב ואתגר יומי"</string>
+    <string name="hub_multi">"רב־משתתפים"</string>
+    <string name="hub_multi_sub">"דו־קרב מקומי וקרבות קבוצתיים · צפייה בקרבות"</string>
+    <string name="hub_spellbook_sub">"הלחשים, השילובים והשדרוגים שלך"</string>
+    <string name="hub_shop">"חנות וארון בגדים"</string>
+    <string name="hub_shop_sub">"שדרוגים, תלבושות, מטות וצבעי לחשים"</string>
+    <string name="hub_spells_sub">"כל הלחשים וספר השילובים"</string>
+    <string name="hub_colors_sub">"צבע ואפקט לכל לחש"</string>
+    <string name="hub_upgrades">"שדרוגי לחשים"</string>
 </resources>

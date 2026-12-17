@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -87,7 +88,7 @@ fun TitleText(text: String, color: Color, size: Int, modifier: Modifier = Modifi
                 color = Color(0xCC000000), fontSize = size.sp, fontFamily = Fonts.display, textAlign = align, fontSynthesis = FontSynthesis.None,
                 shadow = Shadow(Color.Black, Offset(0f, size * 0.12f), size * 0.25f),
             ),
-            modifier = Modifier.graphicsLayer { translationY = size * 0.10f * density },
+            modifier = Modifier.clearAndSetSemantics {}.graphicsLayer { translationY = size * 0.10f * density },
         )
         Text(text, style = glowStyle(color, size).copy(textAlign = align))
     }

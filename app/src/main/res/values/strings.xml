@@ -3301,4 +3301,14 @@
     <string name="srvup_fizzled">"Fizzled!"</string>
     <string name="srvup_blocked">"Aegis!"</string>
     <string name="srvup_reborn">"Reborn from the ashes!"</string>
+    <string name="hub_play">"Play"</string>
+    <string name="hub_play_sub">"Training, survival, vs computer and the daily challenge"</string>
+    <string name="hub_multi">"Multiplayer"</string>
+    <string name="hub_multi_sub">"Local duel and group battles · watch others fight"</string>
+    <string name="hub_spellbook_sub">"Your spells, combos and upgrades"</string>
+    <string name="hub_shop">"Shop &amp; Wardrobe"</string>
+    <string name="hub_shop_sub">"Upgrades, outfits, staffs and spell colors"</string>
+    <string name="hub_spells_sub">"Every spell and the combo book"</string>
+    <string name="hub_colors_sub">"A color and an effect for every spell"</string>
+    <string name="hub_upgrades">"Spell upgrades"</string>
 </resources>

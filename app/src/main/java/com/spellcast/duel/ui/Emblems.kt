@@ -46,6 +46,8 @@ enum class EmblemKind(val glow: Color) {
     COIN(Color(0xFFFFD050)),
     PLAY(Color(0xFFFF6A4A)),
     MULTIPLAYER(Color(0xFF5AA8FF)),
+    ORB(Color(0xFF9A7BFF)),
+    PALETTE(Color(0xFFFF7AC8)),
 }
 
 /** Draws [kind] filling [modifier]'s square; it breathes and flickers unless [animate] is off. */
@@ -88,6 +90,8 @@ fun DrawScope.drawEmblem(kind: EmblemKind, t: Float, halo: Boolean = true) {
                 EmblemKind.COIN -> coin(t, spin = false)
                 EmblemKind.PLAY -> play(t)
                 EmblemKind.MULTIPLAYER -> multiplayer(t)
+                EmblemKind.ORB -> orb(t)
+                EmblemKind.PALETTE -> palette(t)
             }
         }
     }
@@ -649,4 +653,61 @@ private fun DrawScope.multiplayer(t: Float) {
     val bolt = poly(54f, 22f, 42f, 50f, 50f, 50f, 44f, 74f, 60f, 42f, 51f, 42f, 58f, 22f)
     drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF0A0).copy(alpha = 0.7f * p), Color.Transparent), Offset(50f, 48f), 24f), 24f, Offset(50f, 48f))
     ink(bolt, v(Color(0xFFFFFBD0), Color(0xFFFFB020), 22f, 74f), 2.2f)
+}
+
+private fun DrawScope.orb(t: Float) {
+    // stand
+    ink(poly(30f, 92f, 70f, 92f, 64f, 80f, 36f, 80f), gold(80f, 92f))
+    ink(rr(24f, 90f, 76f, 96f, 2f), v(WOOD_L, WOOD_D, 90f, 96f), 2f)
+    for (d in listOf(-1f, 1f)) {
+        val claw = Path().apply { moveTo(50f + d * 12f, 82f); quadraticTo(50f + d * 26f, 76f, 50f + d * 24f, 62f) }
+        drawPath(claw, OUT, style = Stroke(5f, cap = StrokeCap.Round))
+        drawPath(claw, GOLD, style = Stroke(2.6f, cap = StrokeCap.Round))
+    }
+    // ball
+    val c = Offset(50f, 46f)
+    drawCircle(OUT, 33.5f, c)
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFD8C8FF), Color(0xFF6A3FD8), Color(0xFF1E0E58)), Offset(42f, 36f), 40f), 31.5f, c)
+    // swirling runes inside
+    for (k in 0 until 3) {
+        val a = t * (0.9f + k * 0.35f) + k * 2.1f
+        val r = 10f + k * 6f
+        val arc = Path().apply { addArc(Rect(c.x - r, c.y - r * 0.55f, c.x + r, c.y + r * 0.55f), a * 57.3f, 140f) }
+        drawPath(arc, listOf(Color(0xFF7FF3FF), Color(0xFFFF8AF0), GOLD_L)[k].copy(alpha = 0.85f), style = Stroke(2f, cap = StrokeCap.Round))
+        sparkle(c.x + cos(a) * r, c.y + sin(a) * r * 0.55f, 2.6f, Color.White)
+    }
+    sparkle(c.x, c.y, 6f * (0.8f + 0.2f * sin(t * 4f)), Color.White, 0.9f)
+    drawPath(Path().apply { addArc(Rect(24f, 20f, 76f, 72f), 200f, 55f) }, Color.White.copy(alpha = 0.7f), style = Stroke(3.2f, cap = StrokeCap.Round))
+    drawCircle(Color.White.copy(alpha = 0.8f), 2.4f, Offset(36f, 30f))
+}
+
+private fun DrawScope.palette(t: Float) {
+    val board = Path().apply {
+        moveTo(50f, 14f)
+        cubicTo(78f, 14f, 94f, 32f, 92f, 52f)
+        cubicTo(90f, 70f, 74f, 72f, 70f, 66f)
+        cubicTo(66f, 60f, 56f, 62f, 58f, 72f)
+        cubicTo(60f, 84f, 50f, 88f, 40f, 86f)
+        cubicTo(20f, 82f, 8f, 66f, 8f, 50f)
+        cubicTo(8f, 28f, 26f, 14f, 50f, 14f)
+        close()
+    }
+    ink(board, Brush.linearGradient(listOf(Color(0xFFE8C08A), Color(0xFF9A6630)), Offset(10f, 14f), Offset(90f, 86f)))
+    ink(oval(72f, 50f, 5f), Color(0xFF3A2010), 1.6f)
+    val blobs = listOf(Offset(30f, 30f) to Color(0xFFFF4A4A), Offset(50f, 26f) to Color(0xFFFFC83A), Offset(70f, 32f) to Color(0xFF4AE06A),
+        Offset(22f, 50f) to Color(0xFF4AA8FF), Offset(28f, 69f) to Color(0xFFB070FF), Offset(44f, 76f) to Color(0xFFFF7AC8))
+    for ((i, b) in blobs.withIndex()) {
+        val (o, col) = b
+        val pulse = 1f + 0.08f * sin(t * 3f + i)
+        ink(oval(o.x, o.y, 6.5f * pulse, 5.5f * pulse), v(col.copy(red = (col.red + 0.25f).coerceAtMost(1f), green = (col.green + 0.25f).coerceAtMost(1f), blue = (col.blue + 0.25f).coerceAtMost(1f)), col, o.y - 6f, o.y + 6f), 1.8f)
+        drawCircle(Color.White.copy(alpha = 0.6f), 1.6f, Offset(o.x - 2f, o.y - 2f))
+    }
+    // a wand painting a rainbow streak
+    val streak = Path().apply { moveTo(46f, 52f); quadraticTo(60f, 40f, 82f, 22f) }
+    for ((i, col) in listOf(Color(0xFFFF4A4A), Color(0xFFFFC83A), Color(0xFF4AE06A), Color(0xFF4AA8FF)).withIndex()) {
+        translate(i * 1.6f, i * 1.6f) { drawPath(streak, col.copy(alpha = 0.8f), style = Stroke(1.8f, cap = StrokeCap.Round)) }
+    }
+    line(40f, 58f, 62f, 40f, OUT, 5f)
+    line(40f, 58f, 62f, 40f, Color(0xFF2A1A3A), 3f)
+    sparkle(84f, 20f, 6f * (0.8f + 0.2f * sin(t * 5f)), Color.White)
 }

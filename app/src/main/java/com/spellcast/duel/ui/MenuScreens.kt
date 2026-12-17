@@ -113,69 +113,6 @@ fun SplashScreen(onDone: () -> Unit) {
 }
 
 @Composable
-fun MenuScreen(profile: Profile, nav: Navigator) {
-    val context = LocalContext.current
-    val scene = remember { MenuScene(context) }
-    Box(Modifier.fillMaxSize().background(Palette.night)) {
-        GameSurface(scene, Modifier.fillMaxSize())
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            VerticalSpace(48.dp)
-            Text("Spellcast", style = glowStyle(Palette.cyan, 50))
-            Text(tr(R.string.menuscreens_wizard_duel), style = glowStyle(Palette.violet, 20, FontWeight.Bold))
-            VerticalSpace(18.dp)
-            ProfileChip(profile) { nav.push(Screen.ProfileEdit(firstTime = false)) }
-            VerticalSpace(22.dp)
-            DailyMenuButton(profile) { nav.push(Screen.Daily) }
-            VerticalSpace(12.dp)
-            MagicButton(tr(R.string.duelscreens_training), sub = tr(R.string.menuscreens_practice_every_spell_with_a_demo_and), color = Palette.green) { nav.push(Screen.Training()) }
-            VerticalSpace(12.dp)
-            MagicButton(tr(R.string.campaignscreens_wizard_s_journey), sub = tr(R.string.menuscreens_a_journey_of) + ltr("${com.spellcast.duel.game.Boss.campaign.size}") + tr(R.string.menuscreens_bosses_in) + ltr("${com.spellcast.duel.game.Chapter.entries.size}") + tr(R.string.menuscreens_chapters_from_the_apprentice_to_the), color = Palette.gold) { nav.push(Screen.Campaign) }
-            VerticalSpace(12.dp)
-            MagicButton(
-                tr(R.string.menuscreens_survival),
-                sub = profile.survivalBest?.let { tr(R.string.menuscreens_endless_waves_best) + ltr("%,d".format(it.score)) + tr(R.string.menuscreens_wave) + ltr("${it.wave}") + ")" }
-                    ?: tr(R.string.menuscreens_endless_waves_of_enemies),
-                color = Palette.red,
-            ) { nav.push(Screen.SurvivalLobby) }
-            VerticalSpace(12.dp)
-            MagicButton(tr(R.string.menuscreens_fight_vs_computer), sub = tr(R.string.menuscreens_three_difficulty_levels), color = Palette.ember) { nav.push(Screen.AiSelect) }
-            VerticalSpace(12.dp)
-            MagicButton(tr(R.string.lobbyscreen_local_duel), sub = tr(R.string.menuscreens_two_phones_no_internet), color = Palette.cyan) { nav.push(Screen.Lobby) }
-            VerticalSpace(12.dp)
-            MagicButton(tr(R.string.grouplobbyscreen_group_battle), sub = tr(R.string.menuscreens_up_to_4_wizards_2_vs_2_or_free_for_a), color = Palette.green) { nav.push(Screen.GroupLobby) }
-            VerticalSpace(12.dp)
-            MagicButton(tr(R.string.loadoutscreens_my_spellbook), sub = tr(R.string.menuscreens_pick_7_spells_for_battle_x, profile.loadoutName(profile.activeLoadout)), color = Palette.violet) { nav.push(Screen.Loadout) }
-            VerticalSpace(12.dp)
-            MagicButton(
-                tr(R.string.menuscreens_magic_shop),
-                sub = tr(R.string.menuscreens_upgrade_your_spells) + ltr(String.format(java.util.Locale.US, "%,d", profile.magicPoints)) + tr(R.string.menuscreens_magic_points),
-                color = Palette.cyan, modifier = Modifier.testTag("menuShop"),
-            ) { nav.push(Screen.Shop) }
-            VerticalSpace(12.dp)
-            val newGear = profile.newGear.size
-            MagicButton(
-                tr(R.string.menuscreens_wardrobe) + (if (newGear > 0) " 🎁" else ""),
-                sub = if (newGear > 0) tr(R.string.menuscreens_new_items) + ltr("$newGear") else tr(R.string.menuscreens_hats_robes_and_staffs),
-                color = Palette.gold,
-            ) { nav.push(Screen.Wardrobe) }
-            VerticalSpace(12.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MagicButton(tr(R.string.menuscreens_spells_and_combos), Modifier.weight(1f), color = Palette.violet, height = 54.dp) { nav.push(Screen.Spellbook) }
-                MagicButton(tr(R.string.menuscreens_settings), Modifier.weight(1f), color = Palette.dim, height = 54.dp) { nav.push(Screen.Settings) }
-            }
-            VerticalSpace(12.dp)
-            MagicButton("📘 " + tr(R.string.guide_title), sub = tr(R.string.guide_menu_sub), color = Palette.cyan, height = 60.dp, modifier = Modifier.testTag("menuGuide")) { nav.push(Screen.Guide()) }
-            VerticalSpace(20.dp)
-            Text(tr(R.string.menuscreens_version_x, BuildConfig.VERSION_NAME), color = Palette.dim.copy(alpha = 0.6f), fontSize = 12.sp)
-            VerticalSpace(24.dp)
-        }
-    }
-}
-
-@Composable
 fun ProfileChip(profile: Profile, onClick: () -> Unit) {
     Panel(
         Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() },

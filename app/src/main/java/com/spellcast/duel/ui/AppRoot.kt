@@ -81,6 +81,7 @@ object AppGraph {
 sealed class Screen {
     object Splash : Screen()
     object Menu : Screen()
+    data class Hub(val hub: HubKind) : Screen()
     data class Training(val spell: com.spellcast.duel.game.Spell? = null) : Screen()
     object Loadout : Screen()
     object Shop : Screen()
@@ -171,6 +172,7 @@ fun AppRoot() {
                         if (!profile.created) nav.push(Screen.ProfileEdit(firstTime = true))
                     }
                     Screen.Menu -> MenuScreen(profile, nav)
+                    is Screen.Hub -> HubScreen(screen.hub, profile, nav)
                     is Screen.Training -> TrainingScreen(profile, screen.spell) { nav.back() }
                     Screen.Loadout -> LoadoutScreen(profile) { nav.back() }
                     Screen.Shop -> ShopScreen(profile) { nav.back() }

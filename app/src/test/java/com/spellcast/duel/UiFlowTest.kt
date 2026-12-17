@@ -67,6 +67,30 @@ class UiFlowTest {
         }
     }
 
+    private fun hasTag(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    /** Waits for the main screen. */
+    private fun waitMenu() {
+        dismissNewSpells()
+        rule.waitUntil(15_000) { hasTag("hub_PLAY") }
+    }
+
+    /** Goes back until the main screen shows. */
+    private fun toMenu() {
+        var guard = 0
+        while (!hasTag("hub_PLAY") && guard++ < 6) back()
+        waitMenu()
+    }
+
+    /** Opens one of the main screen's hubs. */
+    private fun hub(name: String) {
+        waitMenu()
+        println("STEP hub '$name'")
+        runCatching { rule.onNodeWithTag("hub_$name").performScrollTo() }
+        rule.onNodeWithTag("hub_$name").performClick()
+        rule.waitForIdle()
+    }
+
     private fun click(text: String) {
         if (text != "תרגל עכשיו") dismissNewSpells()
         waitText(text)
@@ -112,9 +136,13 @@ class UiFlowTest {
         click("צא להרפתקה!")
 
         // Menu.
-        waitText("אימון")
+        waitMenu()
         runFrames(1)
         shot("menu")
+        hub("PLAY")
+        waitText("אימון")
+        runFrames(1)
+        shot("hub_play")
 
         // Training: the camera explanation appears; choose touch.
         click("אימון")
@@ -130,6 +158,11 @@ class UiFlowTest {
         shot("training_teach")
         rule.onNodeWithTag("teachToggle").performClick()
         back()
+        toMenu()
+        hub("SPELLBOOK")
+        waitText("ספר הלחשים שלי")
+        runFrames(1)
+        shot("hub_spellbook")
 
         // My spells: three loadouts of seven.
         click("ספר הלחשים שלי")
@@ -154,6 +187,7 @@ class UiFlowTest {
         click("אגדיים")
         waitText("שילוב סודי")
         back()
+        toMenu()
 
         // Settings.
         click("הגדרות")
@@ -183,6 +217,7 @@ class UiFlowTest {
         click("שמור")
 
         // AI duel: countdown, a bit of fighting, pause, exit.
+        hub("PLAY")
         click("קרב נגד מחשב")
         waitText("מורבק")
         shot("ai_select")
@@ -206,7 +241,7 @@ class UiFlowTest {
         runFrames(2)
         click("II")
         click("יציאה לתפריט")
-        waitText("דו־קרב מקומי")
+        waitMenu()
 
         // Campaign: map, a locked boss, the intro, a few seconds of the fight, pause, back to the map.
         click("מסע הקוסם")
@@ -241,11 +276,12 @@ class UiFlowTest {
         waitText("🐉 קוטל הדרקון 🐉")
         shot("campaign_done")
         back()
-        waitText("דו־קרב מקומי")
+        waitMenu()
         waitText("🐉 קוטל הדרקון")
         shot("menu_title")
 
         // Survival: the lobby, a few seconds of the first wave, pause and leave.
+        hub("PLAY")
         click("הישרדות")
         waitText("התחל!")
         shot("survival_lobby")
@@ -260,8 +296,7 @@ class UiFlowTest {
         shot("survival_retreat")
         click("לטבלת השיאים")
         waitText("התחל!")
-        back()
-        waitText("דו־קרב מקומי")
+        toMenu()
 
         // All 54 bosses beaten: Hard Mode and the Boss Rush open on the map.
         kotlinx.coroutines.runBlocking {
@@ -294,10 +329,11 @@ class UiFlowTest {
         click("פרישה (הריצה תאבד)")
         waitText("⚔ קרב בוסים מלא")
         back()
-        waitText("דו־קרב מקומי")
+        waitMenu()
 
         // Beating bosses unlocked spells early (introduced on the menu); equip one.
         dismissNewSpells()
+        hub("SPELLBOOK")
         click("ספר הלחשים שלי")
         waitText("שם הערכה")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("ברק"))
@@ -317,7 +353,12 @@ class UiFlowTest {
         back()
 
         // The wardrobe: every boss is beaten, so the new gear waits there.
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("ארון הבגדים 🎁"))
+        toMenu()
+        runFrames(1)
+        shot("menu_gift")
+        hub("SHOP")
+        runFrames(1)
+        shot("hub_shop")
         click("ארון הבגדים 🎁")
         waitText("חדש!")
         runFrames(2)
@@ -351,7 +392,10 @@ class UiFlowTest {
         back()
         back()
         waitText("ארון הבגדים")
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("דו־קרב מקומי"))
+        toMenu()
+        hub("MULTI")
+        runFrames(1)
+        shot("hub_multi")
 
         // Local duel: permission explanation first, then the lobby.
         click("דו־קרב מקומי")
@@ -369,10 +413,9 @@ class UiFlowTest {
         waitText("פתח זירה")
         shot("lobby")
         back()
-        waitText("קרב נגד מחשב")
+        waitText("קרב קבוצתי")
 
         // Group battle: a practice room with bots, both modes, a few seconds of battle and targeting.
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("קרב קבוצתי"))
         click("קרב קבוצתי")
         waitText("פתח חדר")
         shot("group_menu")
@@ -404,7 +447,7 @@ class UiFlowTest {
         back()
         waitText("לצאת מהקרב?")
         click("צא מהקרב")
-        waitText("קרב נגד מחשב")
+        waitMenu()
         org.junit.Assert.assertNull(com.spellcast.duel.ui.AppGraph.groupSession)
     }
 }
