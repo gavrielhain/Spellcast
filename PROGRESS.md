@@ -96,5 +96,5 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 
 ## Part 2 – More detailed gear
 - [x] 2a. Catalog: 20+ hats, robes and staffs, rarity tiers, sets, prices and unlock sources
-- [ ] 2b. Detailed animated drawing, legendary particles and cast trails, staff casting look, set auras
+- [x] 2b. Detailed animated drawing, legendary particles and cast trails, staff casting look, set auras
 - [ ] 2c. "ארון בגדים" shop tab: preview, try-on, filters, how to get, daily deal; outfit sent in multiplayer

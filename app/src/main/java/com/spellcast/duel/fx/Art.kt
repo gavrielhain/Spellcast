@@ -81,8 +81,10 @@ object WizardArt {
         val sw = (54f - bob * 4f) * s
         rect.set(cx - sw, cy0 + 50f * s, cx + sw, cy0 + 64f * s)
         canvas.drawBitmap(FxAssets.glow, null, rect, shadow)
-        // Aura.
+        // Aura, and a full matching set's own aura behind it.
+        gear.fullSet?.let { GearArt.setAura(canvas, it, cx, cy, cy0, s, time) }
         glowSprite(canvas, cx, cy, 110f * s, glow, 0.16f + 0.08f * sin(time * 3f) + casting * 0.2f)
+        GearArt.legendary(canvas, gear, cx, cy, s, glow, time, front = false)
 
         // Cape, robe body and belt.
         GearArt.back(canvas, gear.robe, cx, cy, s, robe, glow, time)
@@ -110,6 +112,8 @@ object WizardArt {
 
         GearArt.hat(canvas, gear.hat, cx, cy, s, robe, glow, time)
         GearArt.staff(canvas, gear.staff, cx, cy, s, glow, time, casting)
+
+        GearArt.legendary(canvas, gear, cx, cy, s, glow, time, front = true)
 
         // Casting lights the robe from the front: the glow color creeps over the chest.
         if (casting > 0f) glowSprite(canvas, cx, cy + 6f * s, 46f * s, glow, casting * 0.28f)

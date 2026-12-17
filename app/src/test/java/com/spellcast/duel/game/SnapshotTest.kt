@@ -308,6 +308,11 @@ class SnapshotTest {
         sheet("hats", Hat.entries.size) { c, i, x, y -> com.spellcast.duel.fx.WizardArt.draw(c, x, y, 1.1f, robe, glow, 1.3f, 0f, 0f, Gear(hat = Hat.entries[i])) }
         sheet("robes", RobeStyle.entries.size) { c, i, x, y -> com.spellcast.duel.fx.WizardArt.draw(c, x, y, 1.1f, robe, glow, 1.3f, 0f, 0f, Gear(robe = RobeStyle.entries[i])) }
         sheet("staffs", Staff.entries.size) { c, i, x, y -> com.spellcast.duel.fx.WizardArt.draw(c, x, y, 1.1f, robe, glow, 1.3f, 0f, 0f, Gear(staff = Staff.entries[i])) }
+        // Every matching set worn whole (with its aura), at a moment where the runes are spread out.
+        sheet("sets", GearSet.entries.size) { c, i, x, y ->
+            val set = GearSet.entries[i]
+            com.spellcast.duel.fx.WizardArt.draw(c, x, y, 1.1f, robe, glow, 2.1f, 0f, 0f, Gear(set.hat, set.robe, set.staff))
+        }
     }
 
     @Test

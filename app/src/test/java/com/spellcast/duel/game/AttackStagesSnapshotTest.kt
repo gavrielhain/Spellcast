@@ -40,7 +40,17 @@ class AttackStagesSnapshotTest {
         for (spell in if (only == "BOSS") emptyList() else listOf(Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING, Spell.SHADOW_BOLT, Spell.EARTHQUAKE, Spell.LIGHT_BEAM)) {
             if (only != null && spell.name != only) continue
             GameRandom.source = kotlin.random.Random(3)
-            val engine = DuelEngine(Wizard("A", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 40), Wizard("B", 0xFF9E1F3A.toInt(), 0xFFFF5C8A.toInt(), 40))
+            // Each spell is cast in a different matching set, to show the staffs' casting looks.
+            val set = when (spell) {
+                Spell.FIREBALL -> GearSet.FIRE
+                Spell.ICE -> GearSet.ICE
+                Spell.LIGHTNING -> GearSet.ARCHMAGE
+                Spell.SHADOW_BOLT -> GearSet.SHADOW
+                Spell.LIGHT_BEAM -> GearSet.PHOENIX
+                else -> null
+            }
+            val gear = set?.let { Gear(it.hat, it.robe, it.staff) } ?: Gear.DEFAULT
+            val engine = DuelEngine(Wizard("A", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 40, gear), Wizard("B", 0xFF9E1F3A.toInt(), 0xFFFF5C8A.toInt(), 40))
             val scene = DuelScene(context, engine, null, CastingSetup(null, InputMode.TOUCH), 60, false, {})
             scene.graphics = GraphicsQuality.HIGH
             scene.arena = Arena.TOWER

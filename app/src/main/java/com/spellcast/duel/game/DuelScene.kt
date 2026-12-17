@@ -568,6 +568,15 @@ class DuelScene(
         val heavy = e.named != null || e.partner != null || spell == Spell.METEOR || spell == Spell.NOVA || (e.projectile?.power ?: 1f) > 1.3f
         attackFx.charge(x, y, spell.element, c, if (heavy) 1f else if (e.projectile != null) 0.55f else 0.3f)
         SoundEngine.castLayers(spell.element, if (heavy) 1f else if (e.projectile != null) 0.6f else 0.35f, travel = e.projectile != null)
+        // The staff's own tip color flares at the hand (looks only); legendary gear adds a golden ring.
+        if (!own) staffOf(e.side)?.let { st ->
+            fx.particles.burst(x, y, 14, dp(150f), st.tip, dp(9f), 0.5f)
+            fx.addRing(x, y, dp(6f), dp(54f), st.tip, 0.35f, dp(2.5f))
+            if (engine.wizard(e.side).gear.topRarity == Rarity.LEGENDARY) {
+                fx.addRing(x, y, dp(14f), dp(130f), Rarity.LEGENDARY.color, 0.55f, dp(3f))
+                fx.particles.sparks(x, y, 18, dp(420f), Rarity.LEGENDARY.color, dp(2f), 0.45f, 0f)
+            }
+        }
         if (heavy && spell == e.spell) grunt(e.side, Vocal.EFFORT, 0.8f)
         when (spell) {
             Spell.FIREBALL -> SoundEngine.play(Sfx.FIRE_CAST)
@@ -1298,6 +1307,7 @@ class DuelScene(
             projectilePos(p, pos)
             val x = pos[0]; val y = pos[1]
             attackFx.travelMotes(x, y, pal(p.from).color(p.spell), p.spell.element, dt)
+            staffOf(p.from)?.let { staffTrail(it, engine.wizard(p.from).gear.topRarity == Rarity.LEGENDARY, x, y, dt) }
             val n = max(1, (dt * 240f).toInt())
             val k = if (p.dual) 1.5f else 1f
             if (p.combo?.isClassic == false && comboFx.trail(p, x, y, n)) continue
@@ -1578,6 +1588,58 @@ class DuelScene(
     }
 
     private fun rnd(v: Float) = (Random.nextFloat() - 0.5f) * 2f * v
+
+    /** The staff of a side drawn as a wizard (bosses and survival foes have none). */
+    private fun staffOf(side: Side): Staff? =
+        if (side == Side.ME || (boss == null && survival == null)) engine.wizard(side).gear.staff else null
+
+    /**
+     * The staff's own sparkle left along a spell's path, in the staff's tip color. Legendary gear
+     * adds a golden spiral ribbon. Purely a look: gear never changes a fight.
+     */
+    private fun staffTrail(st: Staff, legendary: Boolean, x: Float, y: Float, dt: Float) {
+        val ps = fx.particles
+        val want = dt * 26f
+        val n = want.toInt() + if (Random.nextFloat() < want - want.toInt()) 1 else 0
+        val c = st.tip
+        val lite = WizardArt.lighten(c, 0.5f)
+        repeat(n) {
+            val px = x + rnd(dp(12f)); val py = y + rnd(dp(12f))
+            when (st.sparkle) {
+                Staff.Sparkle.DOTS -> ps.spawn(PK.GLOW, px, py, rnd(dp(20f)), rnd(dp(20f)), 0.5f, dp(6f), dp(1f), c)
+                Staff.Sparkle.DIAMONDS -> for (k in 0 until 4) {
+                    val a = k * 1.5708f + 0.785f
+                    ps.spawn(PK.SPARK, px, py, cos(a) * dp(70f), sin(a) * dp(70f), 0.22f, dp(2f), dp(0.5f), lite, c, 4f)
+                }
+                Staff.Sparkle.STARS -> {
+                    ps.spawn(PK.GLOW, px, py, 0f, 0f, 0.45f, dp(11f), 0f, lite, c)
+                    ps.spawn(PK.SPARK, px, py, 0f, -dp(80f), 0.2f, dp(1.5f), dp(0.5f), lite, c, 3f)
+                    ps.spawn(PK.SPARK, px, py, dp(80f), 0f, 0.2f, dp(1.5f), dp(0.5f), lite, c, 3f)
+                }
+                Staff.Sparkle.WISPS -> ps.spawn(PK.GLOW, px, py, rnd(dp(15f)), -dp(45f), 0.9f, dp(10f), dp(2f), c, lite, 1.5f)
+                Staff.Sparkle.SNOW -> ps.spawn(PK.GLOW, px, py, rnd(dp(25f)), dp(20f), 0.9f, dp(5f), dp(3f), 0xFFFFFFFF.toInt(), c, 1f, dp(50f))
+                Staff.Sparkle.BUBBLES -> ps.spawn(PK.GLOW, px, py, rnd(dp(15f)), -dp(50f), 0.7f, dp(4f), dp(8f), lite, c, 1f)
+                Staff.Sparkle.LEAVES -> ps.spawn(PK.FIRE, px, py, rnd(dp(50f)), dp(10f), 0.8f, dp(7f), dp(4f), c, 0xFF5AA83A.toInt(), 1f, dp(80f))
+                Staff.Sparkle.SAND -> ps.spawn(PK.SPARK, px, py, rnd(dp(60f)), -dp(20f), 0.5f, dp(1.8f), dp(1f), c, 0xFFB8862A.toInt(), 0.5f, dp(300f))
+                Staff.Sparkle.ZAPS -> {
+                    val a = Random.nextFloat() * 6.283f
+                    ps.spawn(PK.SPARK, px, py, cos(a) * dp(280f), sin(a) * dp(280f), 0.12f, dp(2f), dp(1f), 0xFFFFFFFF.toInt(), c, 2f)
+                }
+                Staff.Sparkle.EMBERS -> ps.spawn(PK.FIRE, px, py, rnd(dp(25f)), -dp(60f), 0.6f, dp(6f), dp(1f), lite, 0xFFFF3A10.toInt(), 1f)
+                Staff.Sparkle.FEATHERS -> ps.spawn(PK.GLOW, px, py, rnd(dp(40f)), dp(25f), 1f, dp(8f), dp(5f), lite, c, 1f)
+                Staff.Sparkle.RUNES -> {
+                    ps.spawn(PK.GLOW, px, py, 0f, -dp(15f), 0.6f, dp(12f), 0f, c, lite)
+                    ps.spawn(PK.SPARK, px, py, dp(40f), dp(40f), 0.25f, dp(1.5f), dp(0.5f), lite, c, 3f)
+                }
+            }
+        }
+        if (legendary) {
+            // Two strands twisting around the spell: gold and the staff's tip color.
+            val a = time * 14f
+            ps.spawn(PK.GLOW, x + cos(a) * dp(6f), y + sin(a) * dp(18f), 0f, 0f, 0.45f, dp(8f), dp(1f), Rarity.LEGENDARY.color)
+            ps.spawn(PK.GLOW, x - cos(a) * dp(6f), y - sin(a) * dp(18f), 0f, 0f, 0.45f, dp(8f), dp(1f), lite, c)
+        }
+    }
 
     // ------------------------------------------------------------------
     // Draw

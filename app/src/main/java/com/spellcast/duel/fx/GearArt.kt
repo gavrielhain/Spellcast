@@ -7,10 +7,14 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import com.spellcast.duel.game.Gear
+import com.spellcast.duel.game.GearSet
 import com.spellcast.duel.game.Hat
+import com.spellcast.duel.game.Rarity
 import com.spellcast.duel.game.RobeStyle
 import com.spellcast.duel.game.Staff
 import kotlin.math.abs
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -91,7 +95,9 @@ object GearArt {
         path.moveTo(cx - 20f * s, cy - 18f * s)
         path.lineTo(cx + 20f * s, cy - 18f * s)
         val hw = if (robe == RobeStyle.SHORT) 36f else 46f
-        path.quadTo(cx + 36f * s, cy + 30f * s, cx + hw * s, cy + bottom * s)
+        // The hem sways gently, as if in a breeze.
+        val sway = sin(time * 1.6f) * 5f * s
+        path.quadTo(cx + 36f * s + sway * 0.3f, cy + 30f * s, cx + hw * s + sway * 0.5f, cy + bottom * s)
         when (robe) {
             RobeStyle.SHADOW -> {
                 // A torn, ragged hem.
@@ -111,9 +117,9 @@ object GearArt {
                     path.quadTo((x0 + x1) / 2f, cy + (bottom + 14f) * s + sin(time * 2.5f + i) * 3f * s, x1, cy + (bottom + 4f) * s)
                 }
             }
-            else -> path.quadTo(cx, cy + (bottom + 10f) * s, cx - hw * s, cy + bottom * s)
+            else -> path.quadTo(cx + sway, cy + (bottom + 10f) * s, cx - hw * s + sway * 0.5f, cy + bottom * s)
         }
-        path.quadTo(cx - 36f * s, cy + 30f * s, cx - 20f * s, cy - 18f * s)
+        path.quadTo(cx - 36f * s + sway * 0.3f, cy + 30f * s, cx - 20f * s, cy - 18f * s)
         path.close()
         if (robe == RobeStyle.COSMIC || robe == RobeStyle.ENDLESS_NIGHT) {
             paint.shader = LinearGradient(cx, cy - 20f * s, cx, cy + 80f * s, 0xFF2A1A5A.toInt(), 0xFF07041A.toInt(), Shader.TileMode.CLAMP)
@@ -129,6 +135,7 @@ object GearArt {
         }
         c.drawPath(path, paint)
         paint.shader = null
+        fabric(c, robe, cx, cy, s, glowC, time, bottom, hw, sway)
 
         // Belt.
         val belt = when (robe) {
@@ -1251,11 +1258,197 @@ object GearArt {
                 glow(c, ox, oy, 20f * s, FIRE, 0.7f)
             }
         }
-        // The orb (or the staff's own glow).
+        // The orb (or the staff's own glow), with the staff's own tip color pulsing in its heart.
         glow(c, ox, oy, 46f * s * pulse * orb, glowC, 0.6f)
         glow(c, ox, oy, 18f * s * pulse * orb, glowC, 1f)
+        val beat = 0.5f + 0.5f * sin(time * 3.3f)
+        glow(c, ox, oy, 11f * s * orb * (1f + 0.25f * beat), staff.tip, 0.45f + 0.35f * beat)
+        if (casting > 0f) glow(c, ox, oy, 70f * s * casting, staff.tip, 0.55f * casting)
+        // Epic and legendary staffs: sparks circling the crystal.
+        val sparks = when (staff.rarity) { Rarity.EPIC -> 2; Rarity.LEGENDARY -> 4; else -> 0 }
+        for (i in 0 until sparks) {
+            val a = time * 2.6f + i * (2f * PI.toFloat() / sparks)
+            val r = (15f + 3f * sin(time * 4f + i)) * s * orb.coerceAtLeast(0.7f)
+            val front = sin(a) > 0f
+            glow(c, ox + cos(a) * r, oy + sin(a) * r * 0.4f, (if (front) 4.5f else 3f) * s, lighten(staff.tip, 0.3f), if (front) 0.95f else 0.5f)
+        }
         add.color = 0xFFFFFFFF.toInt()
         c.drawCircle(ox, oy, 4.5f * s * pulse * orb, add)
+    }
+
+    /** Silver, gold or glowing gold trim: each rarity is finer than the last. */
+    private fun trimColor(r: Rarity): Int = when (r) {
+        Rarity.COMMON -> 0
+        Rarity.RARE -> 0xFFC8D4E8.toInt()
+        Rarity.EPIC, Rarity.LEGENDARY -> GOLD
+    }
+
+    /** A point on the quadratic curve p0 → p1 → p2 at [t]. */
+    private fun quad(p0: Float, p1: Float, p2: Float, t: Float) = (1 - t) * (1 - t) * p0 + 2 * (1 - t) * t * p1 + t * t * p2
+
+    /**
+     * Cloth detail over the robe body (still in [path]): shading at the sides, folds falling from the
+     * belt and swaying with the hem, and the rarity's trim: silver for rare, gold with embroidery for
+     * epic, and glowing runes along the hem for legendary.
+     */
+    private fun fabric(c: Canvas, robe: RobeStyle, cx: Float, cy: Float, s: Float, glowC: Int, time: Float, bottom: Float, hw: Float, sway: Float) {
+        c.save()
+        c.clipPath(path)
+        // Light from the front-left: the cloth turns away at both edges.
+        paint.shader = LinearGradient(
+            cx - hw * s, 0f, cx + hw * s, 0f,
+            intArrayOf(0x70000000, 0x00000000, 0x1CFFFFFF, 0x00000000, 0x8C000000.toInt()),
+            floatArrayOf(0f, 0.28f, 0.42f, 0.6f, 1f), Shader.TileMode.CLAMP,
+        )
+        c.drawRect(cx - (hw + 8f) * s, cy - 20f * s, cx + (hw + 8f) * s, cy + (bottom + 30f) * s, paint)
+        paint.shader = null
+        // Folds: a shadow crease with a lit edge beside it.
+        for (i in intArrayOf(-2, -1, 1, 2)) {
+            val x0 = cx + i * 8f * s
+            val x1 = cx + i * 17f * s + sway * (0.7f + 0.12f * i)
+            path.rewind()
+            path.moveTo(x0, cy + 24f * s)
+            path.quadTo(x0 + (x1 - x0) * 0.25f, cy + bottom * 0.62f * s, x1, cy + (bottom + 8f) * s)
+            stroke.strokeWidth = 2.6f * s
+            stroke.color = 0x40000000
+            c.drawPath(path, stroke)
+            path.offset(2.2f * s, 0f)
+            stroke.strokeWidth = 1.2f * s
+            stroke.color = 0x22FFFFFF
+            c.drawPath(path, stroke)
+        }
+        // Chest creases under the collar.
+        stroke.strokeWidth = 1.6f * s
+        stroke.color = 0x30000000
+        for (i in intArrayOf(-1, 1)) {
+            path.rewind()
+            path.moveTo(cx + i * 6f * s, cy - 4f * s)
+            path.quadTo(cx + i * 12f * s, cy + 4f * s, cx + i * 10f * s, cy + 14f * s)
+            c.drawPath(path, stroke)
+        }
+        val trim = trimColor(robe.rarity)
+        if (trim != 0) {
+            val wavyHem = robe == RobeStyle.SHADOW || robe == RobeStyle.TIDE
+            if (!wavyHem) {
+                // The hem band follows the swaying hem.
+                val lx = cx - hw * s + sway * 0.5f; val rx = cx + hw * s + sway * 0.5f
+                val ey = cy + (bottom - 5f) * s; val my = cy + (bottom + 5f) * s
+                path.rewind()
+                path.moveTo(rx, ey); path.quadTo(cx + sway, my, lx, ey)
+                stroke.strokeWidth = (if (robe.rarity == Rarity.RARE) 3.5f else 5f) * s
+                stroke.color = trim
+                c.drawPath(path, stroke)
+                stroke.strokeWidth = 1f * s
+                stroke.color = darken(trim, 0.45f)
+                path.offset(0f, -3.4f * s)
+                c.drawPath(path, stroke)
+                if (robe.rarity >= Rarity.EPIC) {
+                    // Embroidery: a row of little diamonds above the band.
+                    paint.color = trim
+                    val n = 9
+                    for (k in 1 until n) {
+                        val t = k / n.toFloat()
+                        val x = quad(rx, cx + sway, lx, t)
+                        val y = quad(ey, my, ey, t) - 9f * s
+                        path.rewind()
+                        path.moveTo(x, y - 2.6f * s); path.lineTo(x + 2f * s, y); path.lineTo(x, y + 2.6f * s); path.lineTo(x - 2f * s, y); path.close()
+                        c.drawPath(path, paint)
+                    }
+                }
+                if (robe.rarity == Rarity.LEGENDARY) {
+                    // Glowing runes woven into the band, lighting up one after another.
+                    addStroke.strokeWidth = 1.5f * s
+                    val n = 7
+                    for (k in 1 until n) {
+                        val t = k / n.toFloat()
+                        val x = quad(rx, cx + sway, lx, t)
+                        val y = quad(ey, my, ey, t) + 0.5f * s
+                        val lit = 0.45f + 0.55f * (0.5f + 0.5f * sin(time * 2.4f - k * 0.9f))
+                        addStroke.color = alpha(lighten(glowC, 0.4f), lit)
+                        rune(c, x, y, 3.2f * s, k)
+                        glow(c, x, y, 7f * s, glowC, lit * 0.35f)
+                    }
+                }
+            }
+            // The collar: a V of trim, with a glowing gem for epic and legendary.
+            stroke.strokeWidth = 2.6f * s
+            stroke.color = trim
+            path.rewind()
+            path.moveTo(cx - 19f * s, cy - 16f * s); path.lineTo(cx, cy + 4f * s); path.lineTo(cx + 19f * s, cy - 16f * s)
+            c.drawPath(path, stroke)
+            if (robe.rarity >= Rarity.EPIC) {
+                paint.color = robe.rarity.color
+                c.drawCircle(cx, cy + 4f * s, 2.8f * s, paint)
+                glow(c, cx, cy + 4f * s, 9f * s, robe.rarity.color, 0.55f + 0.3f * sin(time * 3f))
+            }
+        }
+        c.restore()
+    }
+
+    /** A small glowing rune glyph (one of four shapes), drawn with [addStroke]. */
+    private fun rune(c: Canvas, x: Float, y: Float, r: Float, kind: Int) {
+        when (kind % 4) {
+            0 -> { c.drawLine(x, y - r, x, y + r, addStroke); c.drawLine(x, y - r * 0.2f, x + r * 0.8f, y - r, addStroke) }
+            1 -> { c.drawCircle(x, y, r * 0.7f, addStroke); c.drawLine(x - r, y, x + r, y, addStroke) }
+            2 -> { path.rewind(); path.moveTo(x, y - r); path.lineTo(x + r, y + r); path.lineTo(x - r, y + r); path.close(); c.drawPath(path, addStroke) }
+            else -> { c.drawLine(x - r, y - r, x + r, y + r, addStroke); c.drawLine(x + r, y - r, x - r, y + r, addStroke); c.drawLine(x - r, y, x + r, y, addStroke) }
+        }
+    }
+
+    /**
+     * A matching set's aura, drawn behind the wizard: a two-colored ring turning at the feet and
+     * soft flames of the set's colors rising around the body.
+     */
+    fun setAura(c: Canvas, set: GearSet, cx: Float, cy: Float, footY: Float, s: Float, time: Float) {
+        glow(c, cx, cy + 10f * s, 120f * s, set.aura, 0.22f + 0.06f * sin(time * 2f))
+        rect.set(cx - 74f * s, footY + 44f * s, cx + 74f * s, footY + 70f * s)
+        addStroke.strokeWidth = 3f * s
+        val turn = time * 70f
+        for (k in 0 until 3) {
+            addStroke.color = alpha(set.aura, 0.75f)
+            c.drawArc(rect, turn + k * 120f, 70f, false, addStroke)
+            addStroke.color = alpha(set.aura2, 0.6f)
+            c.drawArc(rect, -turn * 1.3f + k * 120f + 40f, 30f, false, addStroke)
+        }
+        for (i in 0 until 7) {
+            val t = ((time * 0.45f + i / 7f) % 1f)
+            val x = cx + sin(i * 2.3f) * 46f * s + sin(time * 2f + i) * 5f * s
+            val y = footY + 58f * s - t * 160f * s
+            val a = 0.55f * sin(t * PI.toFloat())
+            glow(c, x, y, (16f - 9f * t) * s, if (i % 2 == 0) set.aura else set.aura2, a)
+        }
+    }
+
+    /**
+     * Floating runes circling legendary gear and motes rising from it. Pieces behind the wizard are
+     * drawn first ([front] false), the rest over the body. Epic gear gets a few motes only.
+     */
+    fun legendary(c: Canvas, gear: Gear, cx: Float, cy: Float, s: Float, glowC: Int, time: Float, front: Boolean) {
+        val top = gear.topRarity
+        if (top < Rarity.EPIC) return
+        val gold = Rarity.LEGENDARY.color
+        if (top == Rarity.LEGENDARY) {
+            val n = 6
+            addStroke.strokeWidth = 1.8f * s
+            for (i in 0 until n) {
+                val a = time * 0.9f + i * (2f * PI.toFloat() / n)
+                if ((sin(a) > 0f) != front) continue
+                val x = cx + cos(a) * 66f * s
+                val y = cy + 10f * s + sin(a) * 18f * s + sin(time * 2f + i) * 6f * s
+                val depth = if (front) 1f else 0.5f
+                addStroke.color = alpha(if (i % 2 == 0) gold else lighten(glowC, 0.3f), 0.85f * depth)
+                rune(c, x, y, 5f * s * (0.8f + 0.2f * depth), i)
+                glow(c, x, y, 12f * s, if (i % 2 == 0) gold else glowC, 0.35f * depth)
+            }
+        }
+        if (!front) return
+        val motes = if (top == Rarity.LEGENDARY) 9 else 4
+        for (i in 0 until motes) {
+            val t = ((time * 0.33f + i / motes.toFloat()) % 1f)
+            val x = cx + sin(i * 1.9f) * 40f * s + sin(time * 1.5f + i * 2f) * 8f * s
+            val y = cy + 76f * s - t * 140f * s
+            glow(c, x, y, (5f - 2f * t) * s, if (i % 3 == 0) gold else glowC, 0.8f * sin(t * PI.toFloat()))
+        }
     }
 
     /** Robes with cloth of their own color, whatever the wizard's robe color (top, bottom). */
