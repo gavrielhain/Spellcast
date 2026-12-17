@@ -356,7 +356,7 @@ fun HubScreen(hub: HubKind, profile: Profile, nav: Navigator) {
     Box(Modifier.fillMaxSize()) {
         MagicBackdrop(tint = hub.tint)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(hub.title, onBack = { nav.back() })
+            ScreenHeader(hub.title, onBack = { nav.back() }, tint = hub.tint)
             Column(Modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Emblem(hub.emblem, Modifier.size(132.dp))
                 Text(hub.sub, color = Palette.text.copy(alpha = 0.8f), fontSize = 14.sp, textAlign = TextAlign.Center)

@@ -169,24 +169,31 @@ fun Panel(modifier: Modifier = Modifier, border: Color = Palette.panelBorder, co
     )
 }
 
-/** Title bar with a back button (RTL: the arrow points right, at the start edge). */
+/**
+ * Title bar with a back button (RTL: the arrow points right, at the start edge), the screen's
+ * emblem when it has one, and an ornamental line under it.
+ */
 @Composable
-fun ScreenHeader(title: String, onBack: () -> Unit, help: String? = null) {
+fun ScreenHeader(title: String, onBack: () -> Unit, help: String? = null, emblem: EmblemKind? = null, tint: Color = Palette.violet) {
     val guide = LocalGuide.current
-    Row(
-        Modifier.fillMaxWidth().padding(top = 28.dp, start = 4.dp, end = 4.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = { SoundEngine.play(Sfx.CLICK, 0.6f); onBack() }) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.theme_back), tint = Palette.text)
-        }
-        TitleText(title, Palette.violet, 26, Modifier.weight(1f), align = TextAlign.Start)
-        if (help != null && guide != null) {
-            // "?" opens the guide at this screen's topic.
-            IconButton(onClick = { SoundEngine.play(Sfx.CLICK, 0.6f); guide(help) }, modifier = Modifier.testTag("help_$help")) {
-                Text("?", style = glowStyle(Palette.cyan, 24), modifier = Modifier.semantics { contentDescription = tr(R.string.guide_help) })
+    Column(Modifier.fillMaxWidth().padding(top = 28.dp, start = 4.dp, end = 4.dp, bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { SoundEngine.play(Sfx.CLICK, 0.6f); onBack() }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.theme_back), tint = Palette.text)
             }
-        } else Spacer(Modifier.width(48.dp))
+            if (emblem != null) {
+                Emblem(emblem, Modifier.size(44.dp))
+                Spacer(Modifier.width(6.dp))
+            }
+            TitleText(title, androidx.compose.ui.graphics.lerp(tint, Color.White, 0.25f), 26, Modifier.weight(1f), align = TextAlign.Start)
+            if (help != null && guide != null) {
+                // "?" opens the guide at this screen's topic.
+                IconButton(onClick = { SoundEngine.play(Sfx.CLICK, 0.6f); guide(help) }, modifier = Modifier.testTag("help_$help")) {
+                    Text("?", style = glowStyle(Palette.cyan, 24), modifier = Modifier.semantics { contentDescription = tr(R.string.guide_help) })
+                }
+            } else Spacer(Modifier.width(48.dp))
+        }
+        OrnateDivider(androidx.compose.ui.graphics.lerp(tint, Palette.gold, 0.6f), Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(12.dp))
     }
 }
 

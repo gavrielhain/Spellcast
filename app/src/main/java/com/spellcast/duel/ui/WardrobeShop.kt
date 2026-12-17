@@ -248,8 +248,7 @@ private fun <T> FilterRow(label: String, options: List<Pair<String, T>>, selecte
             Text(
                 o.first, color = if (sel) Palette.text else Palette.dim, fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                    .background(if (sel) Palette.violet.copy(alpha = 0.4f) else Color(0x44000000))
-                    .border(1.dp, if (sel) Palette.gold else Palette.panelBorder, RoundedCornerShape(12.dp))
+                    .tabFrame(sel, Palette.violet, 12.dp)
                     .clickable { SoundEngine.play(Sfx.CLICK, 0.4f); onPick(o.second) }
                     .padding(horizontal = 8.dp, vertical = 5.dp)
                     .testTag("${tag}_$i"),

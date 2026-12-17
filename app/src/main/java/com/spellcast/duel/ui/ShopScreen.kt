@@ -63,15 +63,14 @@ fun ShopScreen(profile: Profile, onBack: () -> Unit) {
     var wardrobe by remember { mutableStateOf(false) }
     FullScreenBox {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader(tr(R.string.menuscreens_magic_shop), onBack, help = "shop")
+            ScreenHeader(tr(R.string.menuscreens_magic_shop), onBack, help = "shop", emblem = EmblemKind.SHOP, tint = SectionTint.shop)
             // Two tabs: spell upgrades and the wardrobe.
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((i, label) in listOf("💎 " + tr(R.string.shop_tab_upgrades), "🎩 " + tr(R.string.shop_tab_wardrobe)).withIndex()) {
                     val sel = wardrobe == (i == 1)
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                            .background(if (sel) Palette.violet.copy(alpha = 0.35f) else Color(0x55000000))
-                            .border(if (sel) 2.dp else 1.dp, if (sel) Palette.gold else Palette.violet, RoundedCornerShape(14.dp))
+                            .tabFrame(sel, Palette.violet, 14.dp)
                             .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); wardrobe = i == 1 }
                             .padding(vertical = 10.dp)
                             .testTag(if (i == 1) "shopTab_wardrobe" else "shopTab_upgrades"),

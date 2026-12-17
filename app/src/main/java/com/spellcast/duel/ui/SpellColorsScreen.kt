@@ -74,7 +74,7 @@ fun SpellColorsScreen(profile: Profile, onBack: () -> Unit) {
     val palette = profile.spellLooks
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.spellcolorsscreen_spell_colors), onBack, help = "wardrobe")
+            ScreenHeader(tr(R.string.spellcolorsscreen_spell_colors), onBack, help = "wardrobe", emblem = EmblemKind.PALETTE, tint = SectionTint.colors)
             Text(
                 tr(R.string.spellcolorsscreen_pick_a_color_for_each_spell_the_proj),
                 color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center,
@@ -120,8 +120,7 @@ private fun SpellChip(s: Spell, palette: SpellPalette, selected: Boolean, modifi
     val look = palette.look(s)
     Column(
         modifier.clip(RoundedCornerShape(14.dp))
-            .background(if (selected) Palette.gold.copy(alpha = 0.15f) else Color(0x66000000))
-            .border(if (selected) 2.dp else 1.dp, if (selected) Palette.gold else if (!look.isDefault) Palette.cyan else Palette.violet.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+            .tabFrame(selected, if (selected) Palette.gold else if (!look.isDefault) Palette.cyan else Palette.violet, 14.dp)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() }
             .padding(vertical = 6.dp)
             .testTag("spellColor_${s.name}"),
@@ -224,8 +223,7 @@ private fun SpellColorEditor(profile: Profile, s: Spell, saved: SpellLook, onDon
                 val sel = look.effect == e
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(if (sel) Palette.gold.copy(alpha = 0.2f) else Color(0x55000000))
-                        .border(if (sel) 2.dp else 1.dp, if (sel) Palette.gold else if (open) Palette.violet else Palette.dim.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        .tabFrame(sel, if (sel) Palette.gold else if (open) Palette.violet else Palette.dim, 12.dp)
                         .clickable {
                             if (open) {
                                 SoundEngine.play(Sfx.CLICK, 0.5f)

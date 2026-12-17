@@ -58,7 +58,7 @@ fun BestiaryScreen(profile: Profile, start: Boss? = null, onBack: () -> Unit) {
     val chTheme = Color(chapter.theme)
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(chapter.skyTop), Color(chapter.skyBottom), Palette.night)))) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.bestiaryscreen_bestiary), onBack, help = "bestiary")
+            ScreenHeader(tr(R.string.bestiaryscreen_bestiary), onBack, help = "bestiary", emblem = EmblemKind.RANK, tint = SectionTint.survival)
             val met = Boss.entries.count { profile.metBoss(it) }
             Text(
                 tr(R.string.bestiaryscreen_you_ve_met) + ltr("$met / ${Boss.entries.size}") + tr(R.string.bestiaryscreen_bosses_tap_a_boss_to_read_about_it),
@@ -75,8 +75,7 @@ fun BestiaryScreen(profile: Profile, start: Boss? = null, onBack: () -> Unit) {
                         "${c.emoji} ${c.hebrewName}",
                         color = if (sel) Palette.text else Palette.dim, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                            .background(if (sel) col.copy(alpha = 0.35f) else Color(0x55000000))
-                            .border(if (sel) 2.dp else 1.dp, col.copy(alpha = if (sel) 1f else 0.4f), RoundedCornerShape(12.dp))
+                            .tabFrame(sel, col, 12.dp)
                             .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); chapter = c; open = null }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )

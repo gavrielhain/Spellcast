@@ -80,7 +80,7 @@ fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () 
     val preview = trying?.on(gear) ?: gear
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.menuscreens_wardrobe), onBack, help = "wardrobe")
+            ScreenHeader(tr(R.string.menuscreens_wardrobe), onBack, help = "wardrobe", emblem = EmblemKind.WARDROBE, tint = SectionTint.wardrobe)
             if (onColors != null) {
                 MagicButton(
                     tr(R.string.wardrobescreen_spell_colors), color = Palette.cyan, height = 52.dp,
@@ -117,8 +117,7 @@ fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () 
                     val newHere = list.any { it.key in fresh }
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                            .background(if (sel) Palette.violet.copy(alpha = 0.35f) else Color(0x55000000))
-                            .border(if (sel) 2.dp else 1.dp, if (sel) Palette.gold else Palette.violet, RoundedCornerShape(14.dp))
+                            .tabFrame(sel, Palette.violet, 14.dp)
                             .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); tab = s; trying = null }
                             .padding(vertical = 8.dp)
                             .testTag("tab_${s.name}"),
@@ -167,8 +166,7 @@ private fun GearCard(profile: Profile, item: GearEntry, gear: Gear, selected: Bo
     }
     Column(
         modifier.clip(RoundedCornerShape(16.dp))
-            .background(if (selected) Palette.gold.copy(alpha = 0.15f) else Color(0x66000000))
-            .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(16.dp))
+            .tabFrame(selected, border, 16.dp)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() }
             .padding(6.dp)
             .testTag("gear_${item.key}"),

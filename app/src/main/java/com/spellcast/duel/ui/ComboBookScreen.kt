@@ -119,8 +119,7 @@ fun ComboBook(profile: Profile) {
                     val sel = spell == s
                     Box(
                         Modifier.size(46.dp).clip(RoundedCornerShape(10.dp))
-                            .background(if (sel) Color(s.color).copy(alpha = 0.35f) else Color(0x33000000))
-                            .border(1.dp, if (sel) Color(s.color) else Palette.panelBorder, RoundedCornerShape(10.dp))
+                            .tabFrame(sel, Color(s.color), 10.dp)
                             .clickable { SoundEngine.play(Sfx.CLICK, 0.4f); spell = if (sel) null else s }
                             .testTag("bookSpell${s.id}"),
                         contentAlignment = Alignment.Center,
@@ -147,8 +146,7 @@ fun ComboBook(profile: Profile) {
 private fun Chip(label: String, selected: Boolean, color: Color = Palette.cyan, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(16.dp))
-            .background(if (selected) color.copy(alpha = 0.35f) else Color(0x33000000))
-            .border(1.dp, if (selected) color else Palette.panelBorder, RoundedCornerShape(16.dp))
+            .tabFrame(selected, color, 16.dp)
             .clickable { SoundEngine.play(Sfx.CLICK, 0.4f); onClick() }
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {

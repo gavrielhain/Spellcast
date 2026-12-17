@@ -114,15 +114,14 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
         CastingCamera(casting)
         GameSurface(scene, Modifier.fillMaxSize())
         Column(Modifier.fillMaxWidth()) {
-            ScreenHeader(tr(R.string.duelscreens_training), onBack, help = "basics")
+            ScreenHeader(tr(R.string.duelscreens_training), onBack, help = "basics", emblem = EmblemKind.TRAINING, tint = SectionTint.training)
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column(
                     Modifier.clip(RoundedCornerShape(14.dp))
-                        .background(if (dualLesson) Palette.gold.copy(alpha = 0.3f) else Color(0x55000000))
-                        .border(1.dp, if (dualLesson) Palette.gold else Color(0x33FFFFFF), RoundedCornerShape(14.dp))
+                        .tabFrame(dualLesson, Palette.gold, 14.dp)
                         .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); comboLesson = false; dualLesson = true }
                         .padding(6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -135,8 +134,7 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
                 }
                 Column(
                     Modifier.clip(RoundedCornerShape(14.dp))
-                        .background(if (comboLesson) Color(0xFFFF6AD5).copy(alpha = 0.3f) else Color(0x55000000))
-                        .border(1.dp, if (comboLesson) Color(0xFFFF6AD5) else Color(0x33FFFFFF), RoundedCornerShape(14.dp))
+                        .tabFrame(comboLesson, Color(0xFFFF6AD5), 14.dp)
                         .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); dualLesson = false; comboLesson = true }
                         .padding(6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -151,8 +149,7 @@ fun TrainingScreen(profile: Profile, initial: Spell? = null, onBack: () -> Unit)
                     val sel = s == target && !dualLesson && !comboLesson
                     Column(
                         Modifier.clip(RoundedCornerShape(14.dp))
-                            .background(if (sel) Color(s.color).copy(alpha = 0.3f) else Color(0x55000000))
-                            .border(1.dp, if (sel) Color(s.glow) else Color(0x33FFFFFF), RoundedCornerShape(14.dp))
+                            .tabFrame(sel, Color(s.color), 14.dp)
                             .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); target = s; dualLesson = false; comboLesson = false }
                             .padding(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,

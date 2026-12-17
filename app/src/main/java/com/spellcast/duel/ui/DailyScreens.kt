@@ -111,7 +111,7 @@ fun DailyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> Unit)? =
     val streak = profile.streakNow(day)
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.dailyscreens_daily_challenge), onBack, help = "daily")
+            ScreenHeader(tr(R.string.dailyscreens_daily_challenge), onBack, help = "daily", emblem = EmblemKind.DAILY, tint = SectionTint.daily)
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Flame(streak)
                 Text(

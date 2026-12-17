@@ -87,7 +87,7 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
     Box(Modifier.fillMaxSize().background(Palette.night)) {
         GameSurface(scene, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.lobbyscreen_local_duel), onBack = { nearby.stop(); onBack() }, help = "local")
+            ScreenHeader(tr(R.string.lobbyscreen_local_duel), onBack = { nearby.stop(); onBack() }, help = "local", emblem = EmblemKind.DUEL, tint = SectionTint.duel)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (val s = state) {
                     LinkState.Idle, is LinkState.Failed, is LinkState.Disconnected -> {

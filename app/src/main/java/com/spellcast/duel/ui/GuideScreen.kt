@@ -134,7 +134,7 @@ fun GuideScreen(profile: Profile, topicId: String?, open: (Screen) -> Unit, onBa
     val spells = Guide.searchSpells(query)
     FullScreenBox {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader(tr(R.string.guide_title), onBack)
+            ScreenHeader(tr(R.string.guide_title), onBack, emblem = EmblemKind.GUIDE, tint = SectionTint.guide)
             LazyColumn(
                 Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("guide_list"),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

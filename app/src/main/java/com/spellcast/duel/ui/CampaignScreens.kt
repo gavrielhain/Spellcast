@@ -127,7 +127,7 @@ fun CampaignMapScreen(
         )
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.campaignscreens_wizard_s_journey), onBack, help = "campaign")
+            ScreenHeader(tr(R.string.campaignscreens_wizard_s_journey), onBack, help = "campaign", emblem = EmblemKind.JOURNEY, tint = SectionTint.journey)
             Text(
                 tr(R.string.campaignscreens_defeated) + ltr("${profile.campaignProgress} / ${Boss.campaign.size}") + tr(R.string.campaignscreens_bosses) +
                     ltr("${profile.totalStars} / ${Boss.campaign.size * 3}"),
@@ -161,8 +161,7 @@ fun CampaignMapScreen(
                         val col = if (h) Palette.red else Palette.cyan
                         Box(
                             Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                                .background(if (sel) col.copy(alpha = 0.3f) else Color(0x55000000))
-                                .border(if (sel) 2.dp else 1.dp, col, RoundedCornerShape(14.dp))
+                                .tabFrame(sel, col, 14.dp)
                                 .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); hardMapMode = h }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center,
@@ -219,8 +218,7 @@ fun CampaignMapScreen(
                     Column(
                         Modifier
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (sel) col.copy(alpha = 0.35f) else Color(0x55000000))
-                            .border(if (sel) 2.dp else 1.dp, if (open) col else Color(0x55A99BC4), RoundedCornerShape(14.dp))
+                            .tabFrame(sel, if (open) col else Palette.dim, 14.dp)
                             .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); chapter = c }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -352,10 +350,17 @@ private fun ChapterPath(profile: Profile, bosses: List<Boss>, pulse: Float, flow
                     unlocked -> theme.copy(alpha = 0.5f + 0.5f * pulse)
                     else -> Color(0x55A99BC4)
                 }
+                val metal = when {
+                    defeated -> if (hard) Palette.red else Palette.gold
+                    unlocked -> theme
+                    else -> Color(0xFF5A5470)
+                }
                 Box(
-                    Modifier.size(if (b.isFinal) nodeSize + 10.dp else nodeSize).clip(CircleShape)
+                    Modifier.size(if (b.isFinal) nodeSize + 10.dp else nodeSize)
+                        .medallion(metal, glow = if (unlocked && !defeated) pulse else if (defeated) 0.35f else 0f)
+                        .padding(7.dp).clip(CircleShape)
                         .background(Brush.radialGradient(listOf(theme.copy(alpha = if (unlocked) 0.45f else 0.1f), Color(0xF00A0614))))
-                        .border(if (unlocked && !defeated) 3.dp else 2.dp, ring, CircleShape),
+                        .border(if (unlocked && !defeated) 2.dp else 0.dp, ring, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     BossPortrait(b, Modifier.fillMaxSize().alpha(if (unlocked) 1f else 0.12f), zoom = 0.9f)

@@ -106,7 +106,7 @@ fun ArenaSelectScreen(profile: Profile, onBack: () -> Unit) {
     val current = profile.arena
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.arenascreens_choose_an_arena), onBack, help = "settings")
+            ScreenHeader(tr(R.string.arenascreens_choose_an_arena), onBack, help = "settings", emblem = EmblemKind.PLAY, tint = SectionTint.ai)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 for (a in Arena.entries) {
                     val unlocked = a.unlocked(profile.level)
@@ -179,8 +179,7 @@ fun GraphicsQualityPanel(profile: Profile) {
                 val sel = profile.graphics == q
                 Box(
                     Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(if (sel) Palette.violet.copy(alpha = 0.5f) else Color(0x33000000))
-                        .border(1.dp, if (sel) Palette.cyan else Palette.panelBorder, RoundedCornerShape(12.dp))
+                        .tabFrame(sel, Palette.violet, 12.dp)
                         .testTag("gfx_${q.name}")
                         .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); scope.launch { AppGraph.repo.setGraphics(q) } }
                         .padding(vertical = 12.dp),

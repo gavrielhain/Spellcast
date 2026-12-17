@@ -93,7 +93,7 @@ fun LoadoutScreen(profile: Profile, onBack: () -> Unit) {
     }
     FullScreenBox {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader(tr(R.string.loadoutscreens_my_spellbook), onBack, help = "loadout")
+            ScreenHeader(tr(R.string.loadoutscreens_my_spellbook), onBack, help = "loadout", emblem = EmblemKind.SPELLBOOK, tint = SectionTint.spellbook)
             Column(Modifier.padding(horizontal = 16.dp)) {
                 // Loadout tabs.
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,8 +102,7 @@ fun LoadoutScreen(profile: Profile, onBack: () -> Unit) {
                         val active = i == profile.activeLoadout
                         Box(
                             Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                .background(if (sel) Palette.violet.copy(alpha = 0.45f) else Color(0x33000000))
-                                .border(1.dp, if (sel) Palette.cyan else Palette.panelBorder, RoundedCornerShape(12.dp))
+                                .tabFrame(sel, Palette.violet, 12.dp)
                                 .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); load(i) }
                                 .padding(vertical = 10.dp).testTag("loadoutTab$i"),
                             contentAlignment = Alignment.Center,
@@ -187,8 +186,7 @@ private fun LoadoutSpellRow(s: Spell, unlocked: Boolean, picked: Boolean, onTogg
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape)
-            .background(if (picked) Color(s.color).copy(alpha = 0.2f) else Palette.panel)
-            .border(if (picked) 2.dp else 1.dp, if (picked) Color(s.glow) else if (unlocked) Palette.panelBorder else Color(0x33FFFFFF), shape)
+            .tabFrame(picked, if (unlocked) Color(s.color) else Palette.dim)
             .clickable(enabled = unlocked || picked) { onToggle() }
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -230,8 +228,7 @@ fun LoadoutQuickSwitch(profile: Profile, onEdit: (() -> Unit)? = null) {
                 val sel = i == profile.activeLoadout
                 Box(
                     Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                        .background(if (sel) Palette.violet.copy(alpha = 0.45f) else Color(0x33000000))
-                        .border(1.dp, if (sel) Palette.cyan else Palette.panelBorder, RoundedCornerShape(10.dp))
+                        .tabFrame(sel, Palette.violet, 10.dp)
                         .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); scope.launch { AppGraph.repo.setActiveLoadout(i) } }
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,

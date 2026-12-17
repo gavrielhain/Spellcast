@@ -153,7 +153,7 @@ fun WizardPortrait(robe: Int, glow: Int, modifier: Modifier, gear: com.spellcast
 fun AiSelectScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit = {}, onLoadout: (() -> Unit)? = null, onPick: (Difficulty) -> Unit) {
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.menuscreens_choose_an_opponent), onBack, help = "ai")
+            ScreenHeader(tr(R.string.menuscreens_choose_an_opponent), onBack, help = "ai", emblem = EmblemKind.AI, tint = SectionTint.ai)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ArenaChip(profile, onClick = onArena)
                 LoadoutQuickSwitch(profile, onLoadout)
@@ -188,14 +188,13 @@ fun SpellbookScreen(profile: Profile, onBack: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     FullScreenBox {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader(tr(R.string.menuscreens_spellbook), onBack, help = "combos")
+            ScreenHeader(tr(R.string.menuscreens_spellbook), onBack, help = "combos", emblem = EmblemKind.ORB, tint = SectionTint.spells)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((i, label) in listOf(tr(R.string.menuscreens_spells), tr(R.string.menuscreens_combo_book)).withIndex()) {
                     val sel = i == tab
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                            .background(if (sel) Palette.violet.copy(alpha = 0.45f) else Color(0x33000000))
-                            .border(1.dp, if (sel) Palette.cyan else Palette.panelBorder, RoundedCornerShape(12.dp))
+                            .tabFrame(sel, Palette.violet, 12.dp)
                             .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); tab = i }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center,
@@ -380,7 +379,7 @@ fun SettingsScreen(
     val modelOk = remember { HandTracker.modelAvailable(context) }
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.menuscreens_settings), onBack, help = "settings")
+            ScreenHeader(tr(R.string.menuscreens_settings), onBack, help = "settings", emblem = EmblemKind.SETTINGS, tint = SectionTint.settings)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 LanguagePanel()
                 LocalGuide.current?.let { g ->
@@ -394,8 +393,7 @@ fun SettingsScreen(
                             val sel = profile.inputMode == m
                             Box(
                                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                    .background(if (sel) Palette.violet.copy(alpha = 0.5f) else Color(0x33000000))
-                                    .border(1.dp, if (sel) Palette.cyan else Palette.panelBorder, RoundedCornerShape(12.dp))
+                                    .tabFrame(sel, Palette.violet, 12.dp)
                                     .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); scope.launch { AppGraph.repo.setInputMode(m) } }
                                     .padding(vertical = 12.dp),
                                 contentAlignment = Alignment.Center,
@@ -443,8 +441,7 @@ internal fun LanguagePanel() {
                 val sel = com.spellcast.duel.Lang.current == code
                 Box(
                     Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(if (sel) Palette.violet.copy(alpha = 0.5f) else Color(0x33000000))
-                        .border(1.dp, if (sel) Palette.cyan else Palette.panelBorder, RoundedCornerShape(12.dp))
+                        .tabFrame(sel, Palette.violet, 12.dp)
                         .clickable {
                             SoundEngine.play(Sfx.CLICK, 0.5f)
                             (context as? android.app.Activity)?.let { com.spellcast.duel.Lang.change(it, code) }
@@ -471,8 +468,7 @@ internal fun PrecisionPanel(profile: Profile) {
                 val sel = profile.precision == p
                 Box(
                     Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(if (sel) Palette.violet.copy(alpha = 0.5f) else Color(0x33000000))
-                        .border(1.dp, if (sel) Palette.cyan else Palette.panelBorder, RoundedCornerShape(12.dp))
+                        .tabFrame(sel, Palette.violet, 12.dp)
                         .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); scope.launch { AppGraph.repo.setPrecision(p) } }
                         .padding(vertical = 12.dp).testTag("precision_${p.name}"),
                     contentAlignment = Alignment.Center,

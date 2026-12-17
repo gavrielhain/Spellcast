@@ -104,7 +104,7 @@ fun GroupLobbyScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit, 
                 GroupSearch(profile, nearbyAction!!, onCancel = leave)
             }
             else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                ScreenHeader(tr(R.string.grouplobbyscreen_group_battle), onBack = onBack, help = "group")
+                ScreenHeader(tr(R.string.grouplobbyscreen_group_battle), onBack = onBack, help = "group", emblem = EmblemKind.GROUP, tint = SectionTint.group)
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(tr(R.string.grouplobbyscreen_your_wizard_x_level_x, profile.name, profile.level), color = Palette.text, fontSize = 17.sp)
                     MagicButton(tr(R.string.grouplobbyscreen_open_a_room), sub = tr(R.string.grouplobbyscreen_friends_join_you_with_the_room_code), color = Palette.ember, height = 72.dp) { nearbyAction = "host" }
@@ -236,8 +236,7 @@ private fun GroupRoom(profile: Profile, session: GroupSession, onLeave: () -> Un
                     val sel = c.mode == m
                     Column(
                         Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                            .background(if (sel) Palette.gold.copy(alpha = 0.18f) else Color(0x66000000))
-                            .border(if (sel) 2.dp else 1.dp, if (sel) Palette.gold else Palette.violet.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                            .tabFrame(sel, Palette.gold, 16.dp)
                             .alpha(if (sel || host != null) 1f else 0.5f)
                             .clickable(enabled = host != null) { SoundEngine.play(Sfx.CLICK, 0.5f); session.hostAction { setMode(m) } }
                             .padding(vertical = 10.dp, horizontal = 6.dp)

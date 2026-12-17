@@ -235,3 +235,40 @@ fun BackdropBox(tint: Color = Palette.violet, content: @Composable () -> Unit) {
         content()
     }
 }
+
+/**
+ * The frame of a tab or a choice chip: an ornate metal frame in [tint] when [selected], a dark
+ * inset well with a thin rim otherwise.
+ */
+fun Modifier.tabFrame(selected: Boolean, tint: Color, radius: Dp = 12.dp): Modifier = drawBehind {
+    if (selected) {
+        drawOrnateFrame(tint, radius.toPx(), glow = 0.6f, studs = false)
+    } else {
+        val r = CornerRadius(radius.toPx())
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0x77000000), Color(0x44000000))), cornerRadius = r)
+        drawRoundRect(lerp(tint, Color(0xFF8A80A0), 0.55f).copy(alpha = 0.5f), cornerRadius = r, style = Stroke(1.dp.toPx()))
+        drawLine(Color.White.copy(alpha = 0.06f), Offset(radius.toPx(), 1.5.dp.toPx()), Offset(size.width - radius.toPx(), 1.5.dp.toPx()), 1.dp.toPx())
+    }
+}
+
+/**
+ * A round medallion behind the content (campaign nodes, portraits): a halo when [glow] > 0, a
+ * drop shadow, a beveled metal ring in [tint] set with studs, and an engraved inner edge.
+ * Pad the content by about 7.dp so it sits inside the ring.
+ */
+fun Modifier.medallion(tint: Color, glow: Float = 0f): Modifier = drawBehind {
+    val m = Metal(tint)
+    val r = size.minDimension / 2f
+    val c = Offset(size.width / 2f, size.height / 2f)
+    val rim = 7.dp.toPx()
+    if (glow > 0f) drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.55f * glow), Color.Transparent), c, r * 1.35f), r * 1.35f, c)
+    drawCircle(Color(0x99000000), r, c + Offset(0f, 3.dp.toPx()))
+    drawCircle(Brush.verticalGradient(listOf(m.light, m.mid, m.dark, m.mid), c.y - r, c.y + r), r, c)
+    drawCircle(Color.Black.copy(alpha = 0.55f), r - 0.5f, c, style = Stroke(1.dp.toPx()))
+    drawCircle(m.light.copy(alpha = 0.7f), r - rim * 0.25f, c, style = Stroke(1.dp.toPx()))
+    for (k in 0 until 12) {
+        val a = k * PI.toFloat() / 6f
+        stud(c.x + kotlin.math.cos(a) * (r - rim / 2f), c.y + kotlin.math.sin(a) * (r - rim / 2f), 1.6.dp.toPx(), m)
+    }
+    drawCircle(Color.Black.copy(alpha = 0.7f), r - rim, c, style = Stroke(1.5.dp.toPx()))
+}

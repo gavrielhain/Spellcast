@@ -68,7 +68,7 @@ import java.time.LocalDate
 fun SurvivalLobbyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> Unit)? = null, onStart: () -> Unit) {
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.menuscreens_survival), onBack, help = "survival")
+            ScreenHeader(tr(R.string.menuscreens_survival), onBack, help = "survival", emblem = EmblemKind.SURVIVAL, tint = SectionTint.survival)
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(tr(R.string.survivalscreens_how_many_waves_will_you_survive), style = glowStyle(Palette.red, 26))
                 VerticalSpace(10.dp)
