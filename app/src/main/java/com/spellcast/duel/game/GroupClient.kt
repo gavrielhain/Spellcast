@@ -271,17 +271,13 @@ class GroupBridge(val client: GroupClient) : DuelNet {
     private fun upgradesOf(id: Int): UpgradeSet =
         if (client.upgradesCount) UpgradeSet.parse(client.member(id)?.upgrades) else UpgradeSet.NONE
 
-    private fun attunementOf(id: Int): Attunement =
-        if (client.upgradesCount) Attunement.of(client.member(id)?.name) else Attunement.NONE
 
     /** The player's own upgrades (set by the screen); they count only when the room allows them. */
     var myUpgrades: UpgradeSet = UpgradeSet.NONE
 
     fun onStart() {
         engine.me.upgrades = if (client.upgradesCount) myUpgrades else UpgradeSet.NONE
-        engine.me.attunement = attunementOf(myId)
         engine.foe.upgrades = UpgradeSet.NONE
-        engine.foe.attunement = Attunement.NONE
         engine.restart()
         engine.setIdBase(GroupIds.base(myId))
         supportTarget = null
@@ -317,17 +313,15 @@ class GroupBridge(val client: GroupClient) : DuelNet {
         when {
             c.target == myId && enemy && attacks -> {
                 engine.foe.upgrades = upgradesOf(c.from)
-                engine.foe.attunement = attunementOf(c.from)
                 engine.remoteCast(c.projId, spell, partner, c.comboCode, ELAPSED)
                 lastAttacker = c.from
                 lastAttackedAt = client.time
             }
-            c.target == myId && !enemy -> engine.grantSupport(spell, c.projId, SpellPower(upgradesOf(c.from), attunementOf(c.from)))
+            c.target == myId && !enemy -> engine.grantSupport(spell, c.projId, SpellPower(upgradesOf(c.from)))
             // The wizard we aim at raised a defense: show it on the stand-in.
             !attacks && partner == null && c.from == attackTarget && spell in GroupRules.MIRRORED &&
                 (c.target == c.from || client.enemies(c.from, c.target)) -> {
                     engine.foe.upgrades = upgradesOf(c.from)
-                    engine.foe.attunement = attunementOf(c.from)
                     engine.remoteCast(c.projId, spell, null, c.comboCode, 0f)
                 }
         }

@@ -112,7 +112,7 @@ class GroupHost(
 
     /** Everything a member's spells are multiplied by, as the host applies it. */
     fun powerOf(id: Int): SpellPower =
-        if (roster().upgradesCount) SpellPower(upgradesOf(id), Attunement.of(member(id)?.name)) else SpellPower.NONE
+        if (roster().upgradesCount) SpellPower(upgradesOf(id)) else SpellPower.NONE
     val fighters: List<GroupMember> get() = members.filter { it.fighter }.sortedBy { it.id }
     val spectators: List<GroupMember> get() = members.filter { !it.fighter }
 

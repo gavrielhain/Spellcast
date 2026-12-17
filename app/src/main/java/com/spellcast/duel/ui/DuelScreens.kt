@@ -647,6 +647,4 @@ private fun applyNetUpgrades(engine: DuelEngine, nearby: com.spellcast.duel.net.
     val on = nearby.upgradesCount
     engine.me.upgrades = if (on) profile.upgrades else com.spellcast.duel.game.UpgradeSet.NONE
     engine.foe.upgrades = if (on) com.spellcast.duel.game.UpgradeSet.parse(nearby.peer.value?.upgrades) else com.spellcast.duel.game.UpgradeSet.NONE
-    engine.me.attunement = if (on) com.spellcast.duel.game.Attunement.of(profile.name) else com.spellcast.duel.game.Attunement.NONE
-    engine.foe.attunement = if (on) com.spellcast.duel.game.Attunement.of(nearby.peer.value?.name) else com.spellcast.duel.game.Attunement.NONE
 }

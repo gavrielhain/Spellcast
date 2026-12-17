@@ -105,11 +105,9 @@ class Wizard(
     val cooldowns = FloatArray(Spell.ID_SLOTS)
     /** "חנות הקסם" upgrades this wizard fights with (none for AI, bosses and fair PvP). Kept across rematches. */
     var upgrades: UpgradeSet = UpgradeSet.NONE
-        set(v) { field = v; power = SpellPower(v, attunement) }
-    var attunement: Attunement = Attunement.of(name)
-        set(v) { field = v; power = SpellPower(upgrades, v) }
+        set(v) { field = v; power = SpellPower(v) }
     /** What this wizard's spells are multiplied by (see [SpellPower]). */
-    var power: SpellPower = SpellPower(upgrades, attunement)
+    var power: SpellPower = SpellPower(upgrades)
         private set
     /** How strongly this wizard's Gravity Well slows enemy spells. */
     var gravityK = 1f

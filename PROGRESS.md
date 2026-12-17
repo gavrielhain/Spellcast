@@ -98,3 +98,68 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 - [x] 2a. Catalog: 24 hats, 24 robes and 24 staffs (7 + 8 + 6 new; old ids and unlocks kept), four rarities (common / rare / epic / legendary), 12 matching sets, shop prices by rarity (400 / 1,200 / 3,000 magic points, weighed against spell upgrades; legendaries are never sold) and new unlock goals: finishing a chapter, 3 stars on N bosses, hard mode, the full boss rush, all the giants. Bought items are saved as `gear_owned`; old saves keep everything they had
 - [x] 2b. Drawing: cloth shading and folds that sway with the hem; trims by rarity (silver for rare, gold with embroidery for epic, glowing runes woven into the hem for legendary) and a collar with a glowing gem; staff crystals pulse in the staff's own tip color, with sparks circling epic and legendary ones; legendary gear has runes orbiting the wizard and rising motes; a full set adds a turning two-colored ring and rising aura flames. In a fight the staff flares its tip color at the hand and leaves its own sparkle along the spell (dots, diamonds, stars, wisps, snow, bubbles, leaves, sand, zaps, embers, feathers, runes); legendary gear adds a golden ring on cast and a two-strand spiral trail. All looks only
 - [x] 2c. The Magic Shop has two tabs; "ארון בגדים" has a big animated preview, try-on of any item, a buy button (the item is worn right away), how to get every earned item, the daily deal (3 shop items at 25–50% off, new each day) and filters by type, rarity and mine / locked. The wardrobe screen shows rarities too. The full outfit already travels in the Hello message (1 vs 1 and group battles), and auras, runes and staff trails come from the item ids, so friends see all of it
+
+# Big polish update – progress
+Order: quick fixes first (10, 11, 12, 3, 2), then the rest. Every ticked line is committed and pushed.
+
+## Part 10 – Remove the hidden bonus
+- [x] 10a. The personal bonus is gone: its hash, its logic and its test. `SpellPower` now only applies shop upgrades; a test checks that every name (including the old one) gets exactly the same results for every spell
+
+## Part 11 – "+0" heal numbers
+- [ ] 11a. No heal or damage number below 1 (full HP, absorbed heals, shields); correct rounding; heal-over-time and small ticks merged into one number about every 0.6 s, for bosses and for me
+
+## Part 12 – Boss Rush: invisible bosses
+- [ ] 12a. Root cause found and fixed; every Boss Rush fight starts from a fresh boss state and scene (only the player's HP carries over), every temporary effect cleared
+- [ ] 12b. Safety rule: a boss can't stay hidden or untargetable for more than a few seconds by mistake; on-purpose hiding always has a visual hint and a limit. Test: the full Boss Rush and Mega Rush, every boss visible, on screen and hittable at the start and after every phase change
+
+## Part 3 – Retreating in survival counts as death
+- [ ] 3a. Quitting survival gives the score, XP, coins and records earned so far and shows the game over screen with stats
+
+## Part 2 – Survival never gets stuck
+- [ ] 2a. 60+ survival upgrades: stackable ones with diminishing returns and rare legendary ones
+- [ ] 2b. Always 3 valid choices (fallbacks when the pool runs out), "דלג" (skip), limited rerolls, pause and exit at any moment including the upgrade screen
+- [ ] 2c. Test: survival runs to wave 200 automatically and never gets stuck
+
+## Part 1 – Menus and UI redesign
+- [ ] 1a. Style kit: display font for titles with shadows and glow, ornate banner frames (metal/gold border, bevel, gradient, texture) with a theme per section, press animation
+- [ ] 1b. Emblems drawn in code (layered, gradients, highlights, outlines, shadows) for every section
+- [ ] 1c. Main screen: player header (avatar, name, title, level, wins, XP bar, rank emblem, coins) and big banners; bottom bar with Settings and Guide
+- [ ] 1d. Fewer menus: hubs for Play, Multiplayer, Spellbook, Shop & Wardrobe; in-between screens merged
+- [ ] 1e. New style on the campaign map, shop, wardrobe, spellbook, settings and guide
+- [ ] 1f. New style on results, lobby, survival upgrade picker and dialogs; screen transitions and animated parallax backgrounds
+
+## Part 7 – Gold coins
+- [ ] 7a. "מטבעות זהב": a new currency (saved, migrated as 0), dropped by bosses (more for harder bosses, mega bosses, 3 stars and first kills), survival and daily challenges; shown in the header with an animated coin
+- [ ] 7b. Coin-only shop items: exclusive outfit sets, legendary staffs and special spell trail effects
+
+## Part 5 – Save and resume boss fights
+- [ ] 5a. Full fight state saved (boss HP and phase, my HP and mana, cooldowns, effects, time); one saved fight, with a warning before overwriting
+- [ ] 5b. "שמור ויצא" and "פרוש" on quitting a boss fight; "המשך קרב" on the campaign map
+
+## Part 4 – 10+ new survival creatures
+- [ ] 4a. First 5 creatures (look, behavior, attacks)
+- [ ] 4b. Next 5 creatures and mini-bosses every 10 waves
+- [ ] 4c. "New enemy" card on first sight, bestiary entries
+
+## Part 6 – New worlds and story
+- [ ] 6a. The campaign story, and for every existing boss a backstory, a reason to fight, intro and defeat lines
+- [ ] 6b. Story card before the fight and in the bestiary; world intro cards
+- [ ] 6c. World 10: "מפעל השעונים" (6 bosses + mega boss)
+- [ ] 6d. World 11: "הרי הקריסטל"
+- [ ] 6e. World 12: "קרקס המקוללים"
+- [ ] 6f. World 13: "ממלכת החלומות"
+- [ ] 6g. World 14: "השער השמימי"; balance simulation on all new bosses
+
+## Part 8 – Real character designs
+- [ ] 8a. My wizard as a full-body character (face and eyes, hair, arms and hands, draping robe, boots, staff); gear layered on the body
+- [ ] 8b. Animations: idle breathing, casting, hit, victory, defeat
+- [ ] 8c. AI wizards and opponents redesigned
+- [ ] 8d. Bosses redesigned as detailed creatures with idle, attack, hurt and phase-change animations
+
+## Part 9 – Graphics and animation
+- [ ] 9a. Richer backgrounds with depth and parallax, better lighting
+- [ ] 9b. Cinematic boss intros, easing everywhere, juicier feedback
+- [ ] 9c. Before/after snapshots of key screens
+
+## Final
+- [ ] README (Hebrew and English), full test run, CI
