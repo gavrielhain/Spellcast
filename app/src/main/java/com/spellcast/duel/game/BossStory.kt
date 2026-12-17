@@ -1,0 +1,159 @@
+package com.spellcast.duel.game
+
+import com.spellcast.duel.R
+import com.spellcast.duel.tr
+
+/**
+ * The story of the journey: the shattered Prism, an opening for every world, and for every boss
+ * where it came from and why it has to be beaten. Shown before a fight and in the bestiary.
+ */
+object BossStory {
+    val prologue: String get() = tr(R.string.story_prologue)
+
+    /** The opening of [c] (the world intro card). */
+    fun chapter(c: Chapter): String = tr(when (c) {
+        Chapter.ELEMENTS -> R.string.story_ch_elements
+        Chapter.SHADOWS -> R.string.story_ch_shadows
+        Chapter.FROZEN -> R.string.story_ch_frozen
+        Chapter.TIME -> R.string.story_ch_time
+        Chapter.CHAOS -> R.string.story_ch_chaos
+        Chapter.FOREST -> R.string.story_ch_forest
+        Chapter.DEPTHS -> R.string.story_ch_depths
+        Chapter.SKY_CITY -> R.string.story_ch_sky
+        Chapter.STARS -> R.string.story_ch_stars
+    })
+
+    /** Where [b] came from. */
+    fun backstory(b: Boss): String = tr(when (b) {
+        Boss.FIRE_APPRENTICE -> R.string.story_fire_apprentice_back
+        Boss.ICE_WITCH -> R.string.story_ice_witch_back
+        Boss.LIGHTNING_LORD -> R.string.story_lightning_lord_back
+        Boss.MIRROR_SPIRIT -> R.string.story_mirror_spirit_back
+        Boss.NECROMANCER -> R.string.story_necromancer_back
+        Boss.DRAGON -> R.string.story_dragon_back
+        Boss.SHADOW_THIEF -> R.string.story_shadow_thief_back
+        Boss.PUPPETEER -> R.string.story_puppeteer_back
+        Boss.ILLUSIONIST -> R.string.story_illusionist_back
+        Boss.VAMPIRE -> R.string.story_vampire_back
+        Boss.BAT_KING -> R.string.story_bat_king_back
+        Boss.SHADOW_LORD -> R.string.story_shadow_lord_back
+        Boss.SNOW_GIANT -> R.string.story_snow_giant_back
+        Boss.STORM_SPIRIT -> R.string.story_storm_spirit_back
+        Boss.FROST_WOLF -> R.string.story_frost_wolf_back
+        Boss.ICE_QUEEN -> R.string.story_ice_queen_back
+        Boss.ICE_GOLEM -> R.string.story_ice_golem_back
+        Boss.FROZEN_KRAKEN -> R.string.story_frozen_kraken_back
+        Boss.SAND_GUARDIAN -> R.string.story_sand_guardian_back
+        Boss.MIRROR_DEMON -> R.string.story_mirror_demon_back
+        Boss.TIME_WIZARD -> R.string.story_time_wizard_back
+        Boss.MUMMY -> R.string.story_mummy_back
+        Boss.GIANT_SCORPION -> R.string.story_giant_scorpion_back
+        Boss.PHARAOH -> R.string.story_pharaoh_back
+        Boss.LAVA_DEMON -> R.string.story_lava_demon_back
+        Boss.TWINS -> R.string.story_twins_back
+        Boss.SPELL_MIMIC -> R.string.story_spell_mimic_back
+        Boss.BLIND_PROPHET -> R.string.story_blind_prophet_back
+        Boss.DEATH_KNIGHT -> R.string.story_death_knight_back
+        Boss.CHAOS_GOD -> R.string.story_chaos_god_back
+        Boss.DRYAD -> R.string.story_dryad_back
+        Boss.GHOST_HUNTER -> R.string.story_ghost_hunter_back
+        Boss.SPIDER_QUEEN -> R.string.story_spider_queen_back
+        Boss.SHAMAN -> R.string.story_shaman_back
+        Boss.ANCIENT_TREANT -> R.string.story_ancient_treant_back
+        Boss.FOREST_SPIRIT -> R.string.story_forest_spirit_back
+        Boss.SIREN -> R.string.story_siren_back
+        Boss.GHOST_PIRATE -> R.string.story_ghost_pirate_back
+        Boss.ELECTRIC_JELLYFISH -> R.string.story_electric_jellyfish_back
+        Boss.CRAB_KING -> R.string.story_crab_king_back
+        Boss.MAELSTROM -> R.string.story_maelstrom_back
+        Boss.LEVIATHAN -> R.string.story_leviathan_back
+        Boss.ARCANE_ENGINEER -> R.string.story_arcane_engineer_back
+        Boss.RUNE_GOLEM -> R.string.story_rune_golem_back
+        Boss.GRIFFIN -> R.string.story_griffin_back
+        Boss.ALCHEMIST -> R.string.story_alchemist_back
+        Boss.GATEKEEPER -> R.string.story_gatekeeper_back
+        Boss.SKY_KING -> R.string.story_sky_king_back
+        Boss.COSMIC_DEVOURER -> R.string.story_cosmic_devourer_back
+        Boss.VOID_ORACLE -> R.string.story_void_oracle_back
+        Boss.DARK_DOPPELGANGER -> R.string.story_dark_doppelganger_back
+        Boss.CHRONOMANCER -> R.string.story_chronomancer_back
+        Boss.NEWBORN_STAR -> R.string.story_newborn_star_back
+        Boss.THE_VOID -> R.string.story_the_void_back
+        Boss.MEGA_TITAN -> R.string.story_mega_titan_back
+        Boss.MEGA_NIGHT -> R.string.story_mega_night_back
+        Boss.MEGA_WINTER -> R.string.story_mega_winter_back
+        Boss.MEGA_SPHINX -> R.string.story_mega_sphinx_back
+        Boss.MEGA_HEART -> R.string.story_mega_heart_back
+        Boss.MEGA_WORLD_TREE -> R.string.story_mega_world_tree_back
+        Boss.MEGA_SERPENT -> R.string.story_mega_serpent_back
+        Boss.MEGA_COLOSSUS -> R.string.story_mega_colossus_back
+        Boss.MEGA_TWILIGHT -> R.string.story_mega_twilight_back
+    })
+
+    /** Why the player has to beat [b]. */
+    fun reason(b: Boss): String = tr(when (b) {
+        Boss.FIRE_APPRENTICE -> R.string.story_fire_apprentice_why
+        Boss.ICE_WITCH -> R.string.story_ice_witch_why
+        Boss.LIGHTNING_LORD -> R.string.story_lightning_lord_why
+        Boss.MIRROR_SPIRIT -> R.string.story_mirror_spirit_why
+        Boss.NECROMANCER -> R.string.story_necromancer_why
+        Boss.DRAGON -> R.string.story_dragon_why
+        Boss.SHADOW_THIEF -> R.string.story_shadow_thief_why
+        Boss.PUPPETEER -> R.string.story_puppeteer_why
+        Boss.ILLUSIONIST -> R.string.story_illusionist_why
+        Boss.VAMPIRE -> R.string.story_vampire_why
+        Boss.BAT_KING -> R.string.story_bat_king_why
+        Boss.SHADOW_LORD -> R.string.story_shadow_lord_why
+        Boss.SNOW_GIANT -> R.string.story_snow_giant_why
+        Boss.STORM_SPIRIT -> R.string.story_storm_spirit_why
+        Boss.FROST_WOLF -> R.string.story_frost_wolf_why
+        Boss.ICE_QUEEN -> R.string.story_ice_queen_why
+        Boss.ICE_GOLEM -> R.string.story_ice_golem_why
+        Boss.FROZEN_KRAKEN -> R.string.story_frozen_kraken_why
+        Boss.SAND_GUARDIAN -> R.string.story_sand_guardian_why
+        Boss.MIRROR_DEMON -> R.string.story_mirror_demon_why
+        Boss.TIME_WIZARD -> R.string.story_time_wizard_why
+        Boss.MUMMY -> R.string.story_mummy_why
+        Boss.GIANT_SCORPION -> R.string.story_giant_scorpion_why
+        Boss.PHARAOH -> R.string.story_pharaoh_why
+        Boss.LAVA_DEMON -> R.string.story_lava_demon_why
+        Boss.TWINS -> R.string.story_twins_why
+        Boss.SPELL_MIMIC -> R.string.story_spell_mimic_why
+        Boss.BLIND_PROPHET -> R.string.story_blind_prophet_why
+        Boss.DEATH_KNIGHT -> R.string.story_death_knight_why
+        Boss.CHAOS_GOD -> R.string.story_chaos_god_why
+        Boss.DRYAD -> R.string.story_dryad_why
+        Boss.GHOST_HUNTER -> R.string.story_ghost_hunter_why
+        Boss.SPIDER_QUEEN -> R.string.story_spider_queen_why
+        Boss.SHAMAN -> R.string.story_shaman_why
+        Boss.ANCIENT_TREANT -> R.string.story_ancient_treant_why
+        Boss.FOREST_SPIRIT -> R.string.story_forest_spirit_why
+        Boss.SIREN -> R.string.story_siren_why
+        Boss.GHOST_PIRATE -> R.string.story_ghost_pirate_why
+        Boss.ELECTRIC_JELLYFISH -> R.string.story_electric_jellyfish_why
+        Boss.CRAB_KING -> R.string.story_crab_king_why
+        Boss.MAELSTROM -> R.string.story_maelstrom_why
+        Boss.LEVIATHAN -> R.string.story_leviathan_why
+        Boss.ARCANE_ENGINEER -> R.string.story_arcane_engineer_why
+        Boss.RUNE_GOLEM -> R.string.story_rune_golem_why
+        Boss.GRIFFIN -> R.string.story_griffin_why
+        Boss.ALCHEMIST -> R.string.story_alchemist_why
+        Boss.GATEKEEPER -> R.string.story_gatekeeper_why
+        Boss.SKY_KING -> R.string.story_sky_king_why
+        Boss.COSMIC_DEVOURER -> R.string.story_cosmic_devourer_why
+        Boss.VOID_ORACLE -> R.string.story_void_oracle_why
+        Boss.DARK_DOPPELGANGER -> R.string.story_dark_doppelganger_why
+        Boss.CHRONOMANCER -> R.string.story_chronomancer_why
+        Boss.NEWBORN_STAR -> R.string.story_newborn_star_why
+        Boss.THE_VOID -> R.string.story_the_void_why
+        Boss.MEGA_TITAN -> R.string.story_mega_titan_why
+        Boss.MEGA_NIGHT -> R.string.story_mega_night_why
+        Boss.MEGA_WINTER -> R.string.story_mega_winter_why
+        Boss.MEGA_SPHINX -> R.string.story_mega_sphinx_why
+        Boss.MEGA_HEART -> R.string.story_mega_heart_why
+        Boss.MEGA_WORLD_TREE -> R.string.story_mega_world_tree_why
+        Boss.MEGA_SERPENT -> R.string.story_mega_serpent_why
+        Boss.MEGA_COLOSSUS -> R.string.story_mega_colossus_why
+        Boss.MEGA_TWILIGHT -> R.string.story_mega_twilight_why
+    })
+}

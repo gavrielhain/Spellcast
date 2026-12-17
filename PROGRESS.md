@@ -155,8 +155,8 @@ Order: quick fixes first (10, 11, 12, 3, 2), then the rest. Every ticked line is
 - [x] 4c. The first time a player ever meets a new creature or a mini-boss, the game holds on a card (picture, what it does, how to beat it; several new ones in a wave come in turn); met creatures are saved in the profile (`seen_creatures`, nothing else touched). The bestiary has a new "⚔ Survival" tab with all 22 creatures (shadows until met; the first five count once a run reached their wave) – stats, description and how to beat it. Tests: `SeenCreaturesTest`, card test in `SurvivalCreaturesTest`, `BestiaryTest` (card + tab, snapshots)
 
 ## Part 6 – New worlds and story
-- [ ] 6a. The campaign story, and for every existing boss a backstory, a reason to fight, intro and defeat lines
-- [ ] 6b. Story card before the fight and in the bestiary; world intro cards
+- [x] 6a. The campaign story ("The Shattered Prism": the God of Chaos smashed the Prism of Ages, a shard in every world twisted its guardian; the player gathers them): a prologue, an opening for each world, and for all 63 bosses a backstory and a reason to fight (`BossStory`, English + gender-neutral Hebrew). Intro lines and defeat lines already existed for every boss (`introLine`, `BossLines` LOSE); `BossStoryTest`
+- [x] 6b. Story panel on the boss intro screen and in the bestiary; the bestiary shows each world's opening; on the map the prologue and each newly opened world's card open by themselves once (saved as `seen_stories`), and "📜 Story" rereads it
 - [ ] 6c. World 10: "מפעל השעונים" (6 bosses + mega boss)
 - [ ] 6d. World 11: "הרי הקריסטל"
 - [ ] 6e. World 12: "קרקס המקוללים"

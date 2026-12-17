@@ -114,6 +114,15 @@ fun CampaignMapScreen(
     var hint by remember { mutableStateOf<String?>(null) }
     val hard = hardMapMode && profile.campaignComplete
     var chapter by remember { mutableStateOf(currentChapter(profile)) }
+    // Story cards open by themselves once: the prologue, then each new world as it opens.
+    // (Follows the profile as it loads and changes; read cards are dropped at once.)
+    var readNow by remember { mutableStateOf(emptySet<String>()) }
+    val storyQueue = listOfNotNull(
+        StoryKeys.PROLOGUE,
+        currentChapter(profile).takeIf { profile.chapterUnlocked(it) }?.let { StoryKeys.of(it) },
+    ).filter { it !in profile.seenStories && it !in readNow }
+    var rereading by remember { mutableStateOf<Chapter?>(null) }
+    val storyScope = rememberCoroutineScope()
     // Switching between the normal and Hard Mode maps jumps to where that journey stands.
     LaunchedEffect(hard) {
         chapter = if (hard) (Boss.campaign.getOrNull(profile.hardProgress) ?: Boss.campaign.last()).chapter else currentChapter(profile)
@@ -245,6 +254,12 @@ fun CampaignMapScreen(
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${chapter.emoji} ${chapter.hebrewName} ${chapter.emoji}", style = glowStyle(chTheme, 26))
                 Text(chapter.subtitle, color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center)
+                if (profile.chapterUnlocked(chapter)) {
+                    Text(
+                        "📜 " + tr(R.string.story_backstory), color = chTheme, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.testTag("readStory").clickable { SoundEngine.play(Sfx.CLICK, 0.5f); rereading = chapter }.padding(4.dp),
+                    )
+                }
                 if (bosses.isNotEmpty()) {
                     val st = bosses.sumOf { profile.stars(it) }
                     Text("⭐ " + ltr("$st / ${bosses.size * 3}") + tr(R.string.campaignscreens_title) + chapter.title + (if (profile.chapterDone(chapter)) " ✓" else ""),
@@ -297,6 +312,13 @@ fun CampaignMapScreen(
                 }
             }
         }
+        val story = storyQueue.firstOrNull()
+        if (story != null) {
+            WorldStoryCard(Chapter.entries.firstOrNull { StoryKeys.of(it) == story }) {
+                storyScope.launch { AppGraph.repo.markStoriesSeen(listOf(story)) }
+                readNow = readNow + story
+            }
+        } else rereading?.let { c -> WorldStoryCard(c) { rereading = null } }
     }
 }
 
@@ -443,6 +465,8 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                VerticalSpace(12.dp)
+                StoryPanel(boss, theme)
                 VerticalSpace(12.dp)
                 Panel(Modifier.fillMaxWidth()) {
                     Text(tr(R.string.bestiaryscreen_how_to_win), style = glowStyle(Palette.gold, 18).copy(textAlign = TextAlign.Start))

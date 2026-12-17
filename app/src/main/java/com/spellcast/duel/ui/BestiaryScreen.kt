@@ -41,6 +41,7 @@ import com.spellcast.duel.audio.SoundEngine
 import com.spellcast.duel.data.Profile
 import com.spellcast.duel.game.Boss
 import com.spellcast.duel.game.BossSignatures
+import com.spellcast.duel.game.BossStory
 import com.spellcast.duel.game.Chapter
 import com.spellcast.duel.game.EnemyKind
 import com.spellcast.duel.game.MegaSpec
@@ -108,6 +109,12 @@ fun BestiaryScreen(profile: Profile, start: Boss? = null, onBack: () -> Unit) {
                 }
             } else {
                 Text(chapter.subtitle, color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                if (profile.chapterUnlocked(chapter)) {
+                    Text(
+                        BossStory.chapter(chapter), color = Palette.text.copy(alpha = 0.85f), fontSize = 14.sp, lineHeight = 21.sp,
+                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+                    )
+                }
                 for (b in chapter.bosses + chapter.mega) {
                     BestiaryCard(profile, b, open == b, chTheme) {
                         SoundEngine.play(Sfx.CLICK, 0.5f)
@@ -160,6 +167,8 @@ private fun BestiaryCard(profile: Profile, b: Boss, expanded: Boolean, chTheme: 
             }
             VerticalSpace(8.dp)
             Text("„${b.introLine}“", color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            VerticalSpace(8.dp)
+            StoryPanel(b, theme)
             VerticalSpace(8.dp)
             Text(if (b.isMega) tr(R.string.bestiaryscreen_abilities) else tr(R.string.bestiaryscreen_special_attacks), style = glowStyle(chTheme, 17, FontWeight.Bold).copy(textAlign = TextAlign.Start))
             if (b.isMega) {

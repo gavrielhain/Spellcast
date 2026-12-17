@@ -60,6 +60,13 @@ class MegaGateTest {
             }
         }
         rule.waitUntil(5000) { runCatching { rule.onNodeWithText("פרק 1").assertExists() }.isSuccess }
+        // The prologue and the new world's story open first.
+        repeat(2) {
+            rule.waitUntil(5000) { runCatching { rule.onNodeWithTag("storyContinue").assertExists() }.isSuccess }
+            if (it == 1) shot("story_world_2")
+            rule.onNodeWithTag("storyContinue").performScrollTo().performClick()
+            rule.waitForIdle()
+        }
         rule.onNodeWithText("פרק 1").performClick()
         rule.onNodeWithTag("megaGate").performScrollTo()
         shot("mega_gate_open")

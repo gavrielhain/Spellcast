@@ -101,6 +101,16 @@ class UiFlowTest {
         rule.waitForIdle()
     }
 
+    /** Closes the story cards the map opens by itself (the prologue, a new world). */
+    private fun dismissStories(shotName: String? = null) {
+        var n = 0
+        while (runCatching { rule.waitUntil(1_500) { hasTag("storyContinue") } }.isSuccess && n < 4) {
+            runFrames(1)
+            if (shotName != null) shot("${shotName}_${++n}") else n++
+            tagClick("storyContinue")
+        }
+    }
+
     private fun tagClick(tag: String) {
         rule.waitUntil(10_000) { hasTag(tag) }
         println("STEP tag '$tag'")
@@ -253,6 +263,7 @@ class UiFlowTest {
 
         // Campaign: map, a locked boss, the intro, a few seconds of the fight, pause, back to the map.
         click("מסע הקוסם")
+        dismissStories("story_card")
         waitText("שוליית האש")
         runFrames(1)
         shot("campaign_map")
@@ -348,6 +359,7 @@ class UiFlowTest {
             for (b in com.spellcast.duel.game.Boss.campaign) com.spellcast.duel.ui.AppGraph.repo.recordBossWin(b)
         }
         click("מסע הקוסם")
+        dismissStories()
         waitText("⚔ קרב בוסים מלא")
         waitText("⚡ קרב בוסים קצר")
         runFrames(1)
