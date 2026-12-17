@@ -19,6 +19,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
@@ -193,6 +198,7 @@ fun MagicBackdrop(modifier: Modifier = Modifier.fillMaxSize(), tint: Color = Pal
         drawRect(Brush.verticalGradient(listOf(Color(0xFF0B0620), Palette.night, Color(0xFF05030B))))
         drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.16f), Color.Transparent), Offset(size.width * 0.75f, size.height * 0.18f), size.width * 0.8f), size.width * 0.8f, Offset(size.width * 0.75f, size.height * 0.18f))
         drawCircle(Brush.radialGradient(listOf(Palette.cyan.copy(alpha = 0.08f), Color.Transparent), Offset(size.width * 0.1f, size.height * 0.8f), size.width * 0.7f), size.width * 0.7f, Offset(size.width * 0.1f, size.height * 0.8f))
+        drawScenery(t, tint)
         for (m in motes) {
             // Far layers move slowly, near ones faster and bigger (parallax).
             val speed = 4f + m.depth * 18f
@@ -271,4 +277,110 @@ fun Modifier.medallion(tint: Color, glow: Float = 0f): Modifier = drawBehind {
         stud(c.x + kotlin.math.cos(a) * (r - rim / 2f), c.y + kotlin.math.sin(a) * (r - rim / 2f), 1.6.dp.toPx(), m)
     }
     drawCircle(Color.Black.copy(alpha = 0.7f), r - rim, c, style = Stroke(1.5.dp.toPx()))
+}
+
+enum class ResultMood { WIN, LEGEND, LOSS, NEUTRAL }
+
+/**
+ * The top of a results screen: the emblem pops in over turning rays of light (a win) or a
+ * dark red haze (a loss), with the title in the display font.
+ */
+@Composable
+fun ResultHeader(title: String, mood: ResultMood, textSize: Int = 42) {
+    val t by rememberInfiniteTransition(label = "result").animateFloat(
+        0f, 360f, infiniteRepeatable(tween(36_000, easing = LinearEasing)), label = "t",
+    )
+    val pop = remember { androidx.compose.animation.core.Animatable(0.3f) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 240f)) }
+    val color = when (mood) {
+        ResultMood.WIN, ResultMood.LEGEND -> Palette.gold
+        ResultMood.LOSS -> Palette.red
+        ResultMood.NEUTRAL -> Palette.violet
+    }
+    val emblem = when (mood) {
+        ResultMood.WIN -> EmblemKind.TROPHY
+        ResultMood.LEGEND -> EmblemKind.RANK
+        ResultMood.LOSS -> EmblemKind.SURVIVAL
+        ResultMood.NEUTRAL -> EmblemKind.MULTIPLAYER
+    }
+    Box(Modifier.fillMaxWidth().height(156.dp), contentAlignment = Alignment.TopCenter) {
+        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val r = size.height * 0.95f
+            if (mood == ResultMood.WIN || mood == ResultMood.LEGEND) {
+                val n = 16
+                for (k in 0 until n) {
+                    val a = Math.toRadians((t + k * 360f / n).toDouble())
+                    val a2 = Math.toRadians((t + k * 360f / n + 9f).toDouble())
+                    val p = Path().apply {
+                        moveTo(c.x, c.y)
+                        lineTo(c.x + (kotlin.math.cos(a) * r).toFloat(), c.y + (kotlin.math.sin(a) * r).toFloat())
+                        lineTo(c.x + (kotlin.math.cos(a2) * r).toFloat(), c.y + (kotlin.math.sin(a2) * r).toFloat())
+                        close()
+                    }
+                    drawPath(p, Brush.radialGradient(listOf(color.copy(alpha = 0.35f), Color.Transparent), c, r))
+                }
+            }
+            drawCircle(Brush.radialGradient(listOf(color.copy(alpha = if (mood == ResultMood.LOSS) 0.35f else 0.45f), Color.Transparent), c, r * 0.7f), r * 0.7f, c)
+        }
+        Emblem(emblem, Modifier.size(104.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value })
+        Box(Modifier.align(Alignment.BottomCenter).graphicsLayer { scaleX = pop.value; scaleY = pop.value }) {
+            TitleText(title, color, textSize)
+        }
+    }
+}
+
+/**
+ * The far scenery of the backdrop: a moon, a mountain ridge with a castle and nearer hills,
+ * each layer drifting sideways at its own speed (parallax), with mist between them.
+ */
+private fun DrawScope.drawScenery(t: Float, tint: Color) {
+    val w = size.width
+    val h = size.height
+    val tau = 2f * PI.toFloat()
+    // Moon.
+    val moon = Offset(w * 0.82f, h * 0.11f)
+    val mr = w * 0.06f
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF2D0).copy(alpha = 0.25f), Color.Transparent), moon, mr * 4f), mr * 4f, moon)
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF6E0), Color(0xFFD8C8A8)), moon - Offset(mr * 0.3f, mr * 0.3f), mr * 1.3f), mr, moon, alpha = 0.55f)
+    for ((dx, dy, cr) in listOf(Triple(0.3f, 0.15f, 0.16f), Triple(-0.25f, 0.35f, 0.1f), Triple(0.05f, -0.35f, 0.08f))) {
+        drawCircle(Color(0xFFB8A888).copy(alpha = 0.22f), mr * cr, moon + Offset(mr * dx, mr * dy))
+    }
+    // A periodic ridge (seamless when it wraps around).
+    fun ridge(base: Float, amp: Float, shift: Float, k1: Int, k2: Int, k3: Int): Path = Path().apply {
+        moveTo(0f, h)
+        val steps = 48
+        for (i in 0..steps) {
+            val x = w * i / steps
+            val u = (x + shift) / w
+            val y = base - amp * (0.55f * sin(tau * k1 * u) + 0.3f * sin(tau * k2 * u + 1.3f) + 0.15f * sin(tau * k3 * u + 2.1f))
+            lineTo(x, y)
+        }
+        lineTo(w, h)
+        close()
+    }
+    val farShift = (t * 3.dp.toPx()) % w
+    val far = ridge(h * 0.80f, h * 0.06f, farShift, 2, 5, 9)
+    drawPath(far, Brush.verticalGradient(listOf(lerp(tint, Color(0xFF1A1030), 0.75f).copy(alpha = 0.55f), Color(0xFF0A0618).copy(alpha = 0.7f)), h * 0.7f, h))
+    // A castle on the far ridge, drifting with it.
+    val cx = ((w * 0.25f - farShift) % w + w) % w
+    val base = h * 0.80f
+    val castle = Path()
+    for ((dx, tw, th) in listOf(Triple(-0.05f, 0.022f, 0.07f), Triple(0f, 0.03f, 0.1f), Triple(0.045f, 0.02f, 0.06f))) {
+        val l = cx + dx * w
+        val tt = base - th * h
+        castle.addRect(androidx.compose.ui.geometry.Rect(l, tt, l + tw * w, base + 4f))
+        castle.moveTo(l - tw * w * 0.2f, tt); castle.lineTo(l + tw * w * 0.5f, tt - th * h * 0.45f); castle.lineTo(l + tw * w * 1.2f, tt); castle.close()
+    }
+    castle.addRect(androidx.compose.ui.geometry.Rect(cx - 0.04f * w, base - 0.035f * h, cx + 0.06f * w, base + 4f))
+    drawPath(castle, Color(0xFF0E0820).copy(alpha = 0.8f))
+    // Lit windows.
+    val flicker = 0.6f + 0.4f * sin(t * 2.3f)
+    for ((dx, dy) in listOf(0.012f to 0.07f, 0.012f to 0.045f, -0.042f to 0.045f, 0.05f to 0.035f)) {
+        drawRect(Color(0xFFFFC870).copy(alpha = 0.55f * flicker), Offset(cx + dx * w, base - dy * h), Size(2.dp.toPx(), 3.dp.toPx()))
+    }
+    // Mist, then nearer hills that drift faster.
+    drawRect(Brush.verticalGradient(listOf(Color.Transparent, tint.copy(alpha = 0.08f), Color.Transparent), h * 0.74f, h * 0.9f))
+    val near = ridge(h * 0.9f, h * 0.045f, (t * 8.dp.toPx()) % w, 3, 7, 11)
+    drawPath(near, Brush.verticalGradient(listOf(Color(0xFF0C0718).copy(alpha = 0.85f), Color(0xFF040209)), h * 0.84f, h))
 }

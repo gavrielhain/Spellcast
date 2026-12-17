@@ -48,6 +48,7 @@ enum class EmblemKind(val glow: Color) {
     MULTIPLAYER(Color(0xFF5AA8FF)),
     ORB(Color(0xFF9A7BFF)),
     PALETTE(Color(0xFFFF7AC8)),
+    TROPHY(Color(0xFFFFD050)),
 }
 
 /** Draws [kind] filling [modifier]'s square; it breathes and flickers unless [animate] is off. */
@@ -92,6 +93,7 @@ fun DrawScope.drawEmblem(kind: EmblemKind, t: Float, halo: Boolean = true) {
                 EmblemKind.MULTIPLAYER -> multiplayer(t)
                 EmblemKind.ORB -> orb(t)
                 EmblemKind.PALETTE -> palette(t)
+                EmblemKind.TROPHY -> trophy(t)
             }
         }
     }
@@ -710,4 +712,37 @@ private fun DrawScope.palette(t: Float) {
     line(40f, 58f, 62f, 40f, OUT, 5f)
     line(40f, 58f, 62f, 40f, Color(0xFF2A1A3A), 3f)
     sparkle(84f, 20f, 6f * (0.8f + 0.2f * sin(t * 5f)), Color.White)
+}
+
+private fun DrawScope.trophy(t: Float) {
+    for (d in listOf(-1f, 1f)) {
+        val handle = Path().apply { moveTo(50f + d * 22f, 22f); cubicTo(50f + d * 40f, 20f, 50f + d * 40f, 46f, 50f + d * 18f, 50f) }
+        drawPath(handle, OUT, style = Stroke(8f, cap = StrokeCap.Round))
+        drawPath(handle, GOLD, style = Stroke(4.4f, cap = StrokeCap.Round))
+    }
+    val cup = Path().apply {
+        moveTo(24f, 14f); lineTo(76f, 14f)
+        cubicTo(76f, 44f, 64f, 58f, 50f, 58f)
+        cubicTo(36f, 58f, 24f, 44f, 24f, 14f); close()
+    }
+    ink(cup, Brush.linearGradient(listOf(GOLD_L, GOLD, GOLD_D), Offset(24f, 14f), Offset(76f, 58f)), 2.8f)
+    ink(oval(50f, 14f, 26f, 4.5f), v(GOLD_D, GOLD, 10f, 18f), 2.2f)
+    ink(rr(45f, 57f, 55f, 72f, 1.5f), gold(57f, 72f), 2.2f)
+    ink(rr(34f, 70f, 66f, 78f, 2f), gold(70f, 78f), 2.2f)
+    ink(rr(28f, 77f, 72f, 90f, 2.5f), v(Color(0xFF7A3A1A), Color(0xFF3A1A08), 77f, 90f), 2.4f)
+    ink(rr(40f, 80f, 60f, 87f, 1f), gold(80f, 87f), 1.4f)
+    // a star on the cup
+    val star = Path()
+    for (i in 0 until 10) {
+        val a = -PI.toFloat() / 2f + i * PI.toFloat() / 5f
+        val r = if (i % 2 == 0) 11f else 4.6f
+        val x = 50f + cos(a) * r
+        val y = 33f + sin(a) * r
+        if (i == 0) star.moveTo(x, y) else star.lineTo(x, y)
+    }
+    star.close()
+    ink(star, v(Color(0xFFFFF8D0), GOLD, 22f, 44f), 1.6f)
+    shine(31f, 20f, 34f, 40f, 2.6f, 0.6f)
+    sparkle(70f, 22f, 6f, Color.White, twinkle(t, 0f))
+    sparkle(30f, 60f, 4f, Color.White, twinkle(t, 2f))
 }

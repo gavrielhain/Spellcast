@@ -615,7 +615,7 @@ private fun BossResults(
     Box(Modifier.fillMaxSize().background(Color(if (chapterDone != null) 0x5005020C else 0xB005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(24.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (won) Palette.gold else Palette.red) {
             if (won && hard && r?.hardDone == true) {
-                Text(tr(R.string.campaignscreens_legendary_victory), style = glowStyle(Palette.gold, 42), modifier = Modifier.fillMaxWidth())
+                ResultHeader(tr(R.string.campaignscreens_legendary_victory), ResultMood.LEGEND)
                 val all = boss.ordinal == Boss.campaign.lastIndex
                 Text(
                     if (all) tr(R.string.campaignscreens_you_finished_all) + ltr("${Boss.campaign.size}") + tr(R.string.campaignscreens_bosses_in_hard_mode) else tr(R.string.campaignscreens_you_finished_the_classic_journey_in),
@@ -626,14 +626,14 @@ private fun BossResults(
                 if (all) Text("👑 $HARD_FULL_TITLE 👑", style = glowStyle(Palette.gold, 32), modifier = Modifier.fillMaxWidth())
                 else Text("💀 $HARD_TITLE 💀", style = glowStyle(Palette.red, 32), modifier = Modifier.fillMaxWidth())
             } else if (won && chapterDone != null) {
-                Text(tr(R.string.campaignscreens_legendary_victory), style = glowStyle(Palette.gold, 42), modifier = Modifier.fillMaxWidth())
+                ResultHeader(tr(R.string.campaignscreens_legendary_victory), ResultMood.LEGEND)
                 Text(tr(R.string.bossrushscreen_x_defeated, boss.hebrewName), color = Palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Text(tr(R.string.campaignscreens_you_finished_x, chapterDone.hebrewName), color = Color(chapterDone.theme), fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 VerticalSpace(10.dp)
                 Text(tr(R.string.bossrushscreen_you_earned_the_title), color = Palette.dim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Text("${chapterDone.emoji} ${chapterDone.title} ${chapterDone.emoji}", style = glowStyle(Palette.ember, 32), modifier = Modifier.fillMaxWidth())
             } else {
-                Text(if (won) tr(R.string.campaignscreens_victory) else tr(R.string.campaignscreens_defeat), style = glowStyle(if (won) Palette.gold else Palette.red, 44), modifier = Modifier.fillMaxWidth())
+                ResultHeader(if (won) tr(R.string.campaignscreens_victory) else tr(R.string.campaignscreens_defeat), if (won) ResultMood.WIN else ResultMood.LOSS, 44)
                 Text(
                     if (won) tr(R.string.bossrushscreen_x_defeated, boss.hebrewName) else tr(R.string.campaignscreens_x_won_this_time, boss.hebrewName),
                     color = Palette.text, fontSize = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),

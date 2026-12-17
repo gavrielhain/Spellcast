@@ -114,10 +114,13 @@ class Navigator(initial: Screen) {
     var stack by mutableStateOf(listOf(initial))
         private set
     val current: Screen get() = stack.last()
-    fun push(s: Screen) { stack = stack + s }
-    fun replace(s: Screen) { stack = stack.dropLast(1) + s }
-    fun back() { if (stack.size > 1) stack = stack.dropLast(1) }
-    fun home() { stack = listOf(Screen.Menu) }
+    /** Whether the last move went deeper (push) or back; screen transitions slide accordingly. */
+    var forward = true
+        private set
+    fun push(s: Screen) { forward = true; stack = stack + s }
+    fun replace(s: Screen) { forward = true; stack = stack.dropLast(1) + s }
+    fun back() { if (stack.size > 1) { forward = false; stack = stack.dropLast(1) } }
+    fun home() { forward = false; stack = listOf(Screen.Menu) }
 }
 
 @Composable
@@ -158,8 +161,15 @@ fun AppRoot() {
                     // Between menus the new screen also grows in slightly (a soft "zoom" into it); screens with
                     // a camera or a game surface only fade, since scaling a live surface can stutter.
                     if (initialState.isMenu() && targetState.isMenu()) {
-                        (fadeIn(tween(320)) + androidx.compose.animation.scaleIn(tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.96f)) togetherWith
-                            (fadeOut(tween(220)) + androidx.compose.animation.scaleOut(tween(220), targetScale = 1.02f))
+                        // Deeper screens slide in from the reading direction's end, going back slides the other way.
+                        val sign = (if (nav.forward) 1 else -1) * (if (com.spellcast.duel.Lang.isHebrew) -1 else 1)
+                        val ease = androidx.compose.animation.core.FastOutSlowInEasing
+                        (fadeIn(tween(300)) +
+                            androidx.compose.animation.slideInHorizontally(tween(360, easing = ease)) { w -> sign * w / 5 } +
+                            androidx.compose.animation.scaleIn(tween(360, easing = ease), initialScale = 0.97f)) togetherWith
+                            (fadeOut(tween(220)) +
+                                androidx.compose.animation.slideOutHorizontally(tween(300, easing = ease)) { w -> -sign * w / 6 } +
+                                androidx.compose.animation.scaleOut(tween(300), targetScale = 0.98f))
                     } else {
                         fadeIn(tween(350)) togetherWith fadeOut(tween(250))
                     }

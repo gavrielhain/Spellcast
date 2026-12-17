@@ -33,17 +33,17 @@ enum class Perk(val icon: String, val tier: UpgradeTier, val maxStacks: Int, val
     EXECUTE("🗡", UpgradeTier.COMMON, 4, 0.3f),
     FIRST_STRIKE("⚔", UpgradeTier.COMMON, 4, 0.35f),
     STREAK("🔗", UpgradeTier.COMMON, 4, 0.04f),
-    LAST_STAND("🩸", UpgradeTier.COMMON, 3, 0.25f),
+    LAST_STAND("💔", UpgradeTier.COMMON, 3, 0.25f),
     SPLASH("💦", UpgradeTier.RARE, 4, 0.15f),
-    GOLEM_BANE("🪓", UpgradeTier.COMMON, 3, 0.3f),
+    GOLEM_BANE("⛏", UpgradeTier.COMMON, 3, 0.3f),
     HEALER_BANE("✚", UpgradeTier.COMMON, 3, 0.4f),
-    IMP_BANE("🪰", UpgradeTier.COMMON, 3, 0.4f),
+    IMP_BANE("🐞", UpgradeTier.COMMON, 3, 0.4f),
     WARLOCK_BANE("🌘", UpgradeTier.COMMON, 3, 0.3f),
     APPRENTICE_BANE("📕", UpgradeTier.COMMON, 3, 0.3f),
 
     // Staying alive.
     REGEN("🌱", UpgradeTier.COMMON, 5, 0.4f),
-    ARMOR("🪖", UpgradeTier.COMMON, 6, 0.06f),
+    ARMOR("⛑", UpgradeTier.COMMON, 6, 0.06f),
     FIZZLE("🌀", UpgradeTier.COMMON, 5, 0.05f),
     THORNS("🌵", UpgradeTier.COMMON, 4, 0.3f),
     COMBO_HEAL("💗", UpgradeTier.COMMON, 3, 4f),
@@ -54,11 +54,11 @@ enum class Perk(val icon: String, val tier: UpgradeTier, val maxStacks: Int, val
     MANA_KILL("🔹", UpgradeTier.COMMON, 4, 8f),
     HASTE("⌛", UpgradeTier.COMMON, 5, 0.08f),
     KILL_HASTE("⏱", UpgradeTier.RARE, 3, 0.6f),
-    THRIFT("🪙", UpgradeTier.COMMON, 4, 0.08f),
+    THRIFT("💎", UpgradeTier.COMMON, 4, 0.08f),
 
     // Score.
     SCORE("⭐", UpgradeTier.COMMON, 5, 0.1f),
-    GUARD("🧿", UpgradeTier.RARE, 2, 1f),
+    GUARD("🔱", UpgradeTier.RARE, 2, 1f),
     MULT_CAP("📈", UpgradeTier.RARE, 3, 1f),
     WAVE_BONUS("🏁", UpgradeTier.COMMON, 4, 0.5f),
 
@@ -69,7 +69,7 @@ enum class Perk(val icon: String, val tier: UpgradeTier, val maxStacks: Int, val
     OPENING("💫", UpgradeTier.COMMON, 4, 6f),
 
     // Legendary: once each.
-    PHOENIX("🪶", UpgradeTier.LEGENDARY, 1, 0.5f),
+    PHOENIX("🦅", UpgradeTier.LEGENDARY, 1, 0.5f),
     ARCHMAGE("🧙", UpgradeTier.LEGENDARY, 1, 0.3f),
     TIME_LORD("⏳", UpgradeTier.LEGENDARY, 1, 0.25f),
     CHAIN_STORM("🌩", UpgradeTier.LEGENDARY, 1, 0.25f),

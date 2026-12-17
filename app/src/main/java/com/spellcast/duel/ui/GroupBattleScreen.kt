@@ -512,13 +512,14 @@ fun GroupResults(c: GroupClient, over: GroupMsg.Over, session: GroupSession?, on
     val won = player && c.iWon(over)
     Box(Modifier.fillMaxSize().background(Color(0xD805020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(14.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (won) Palette.gold else Palette.violet) {
-            Text(
+            ResultHeader(
                 when {
                     !player -> tr(R.string.groupbattlescreen_the_fight_is_over)
                     won -> tr(R.string.campaignscreens_victory)
                     else -> tr(R.string.campaignscreens_defeat)
                 },
-                style = glowStyle(if (won || !player) Palette.gold else Palette.red, 38), modifier = Modifier.fillMaxWidth(),
+                when { !player -> ResultMood.NEUTRAL; won -> ResultMood.WIN; else -> ResultMood.LOSS },
+                38,
             )
             Text(c.winnerLine(over), color = Palette.text, fontSize = 17.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             if (player) Text(ltr("+${if (won) XP_GROUP_WIN else XP_GROUP_LOSS} XP"), style = glowStyle(Palette.cyan, 22), modifier = Modifier.fillMaxWidth())

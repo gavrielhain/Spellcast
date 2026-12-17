@@ -38,6 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -192,15 +196,15 @@ fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
 
 /** Between waves: pick one of three upgrades, reroll them, or skip for a few points. */
 @Composable
-private fun UpgradeChoice(d: SurvivalDirector, offers: List<Upgrade>) {
+internal fun UpgradeChoice(d: SurvivalDirector, offers: List<Upgrade>) {
     LaunchedEffect(offers) { SoundEngine.play(Sfx.LEVEL_UP, 0.6f) }
     Box(Modifier.fillMaxSize().background(Color(0xB005020C)), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(20.dp).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(tr(R.string.survivalscreens_wave_x_complete, d.wave), style = glowStyle(Palette.green, 32))
+            TitleText(tr(R.string.survivalscreens_wave_x_complete, d.wave), Palette.green, 32)
             Text(tr(R.string.survivalscreens_pick_one_upgrade), color = Palette.dim, fontSize = 15.sp)
             Text(tr(R.string.srvup_diminishing), color = Palette.dim.copy(alpha = 0.7f), fontSize = 12.sp)
             VerticalSpace(12.dp)
-            for (u in offers) {
+            for ((idx, u) in offers.withIndex()) {
                 val lvl = d.stack(u)
                 val color = when (u.tier) {
                     UpgradeTier.LEGENDARY -> Palette.gold
@@ -208,18 +212,42 @@ private fun UpgradeChoice(d: SurvivalDirector, offers: List<Upgrade>) {
                     UpgradeTier.BONUS -> Palette.cyan
                     UpgradeTier.COMMON -> Palette.gold.copy(alpha = 0.55f)
                 }
+                val frame = when (u.tier) {
+                    UpgradeTier.LEGENDARY -> Palette.gold
+                    UpgradeTier.RARE -> Palette.violet
+                    UpgradeTier.BONUS -> Palette.cyan
+                    UpgradeTier.COMMON -> Color(0xFF8A90A8)
+                }
+                // The cards rise in one after another.
+                val appear = remember(offers) { androidx.compose.animation.core.Animatable(0f) }
+                LaunchedEffect(offers) {
+                    kotlinx.coroutines.delay(idx * 110L)
+                    appear.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.68f, stiffness = 260f))
+                }
+                val interaction = remember { MutableInteractionSource() }
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(18.dp))
-                        .background(if (u.tier == UpgradeTier.LEGENDARY) Color(0xFF2A1E08) else Palette.panel)
-                        .border(if (u.tier == UpgradeTier.LEGENDARY) 3.dp else 2.dp, color, RoundedCornerShape(18.dp))
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                        .graphicsLayer { alpha = appear.value.coerceIn(0f, 1f); translationY = (1f - appear.value) * 70.dp.toPx() }
+                        .pressScale(interaction)
+                        .ornateFrame(
+                            frame, 18.dp,
+                            glow = when (u.tier) { UpgradeTier.LEGENDARY -> 1f; UpgradeTier.RARE -> 0.55f; else -> 0.25f },
+                            fill = if (u.tier == UpgradeTier.LEGENDARY) Color(0xF02A1E08) else null,
+                            studs = false,
+                        )
+                        .clickable(interactionSource = interaction, indication = null) {
                             SoundEngine.play(Sfx.CLICK)
                             d.pick(u)
                         }
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(u.icon, fontSize = 34.sp, modifier = Modifier.width(54.dp), textAlign = TextAlign.Center)
+                    Box(
+                        Modifier.size(58.dp).medallion(frame).padding(7.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(Brush.radialGradient(listOf(frame.copy(alpha = 0.45f), Color(0xFF0A0614)))),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(u.icon, fontSize = 24.sp, textAlign = TextAlign.Center) }
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(u.hebrewName, color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text(u.description, color = Palette.dim, fontSize = 14.sp)
@@ -282,11 +310,11 @@ private fun SurvivalGameOver(engine: DuelEngine, d: SurvivalDirector, profile: P
     Box(Modifier.fillMaxSize().background(Color(0xC005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(20.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (record) Palette.gold else Palette.red) {
             if (record) {
-                Text(tr(R.string.survivalscreens_new_record), style = glowStyle(Palette.gold, 40), modifier = Modifier.fillMaxWidth().scale(pulse))
+                Box(Modifier.fillMaxWidth().scale(pulse)) { ResultHeader(tr(R.string.survivalscreens_new_record), ResultMood.WIN, 40) }
             } else {
-                Text(
+                ResultHeader(
                     if (d.retreated) tr(R.string.survivalscreens_you_retreated) else tr(R.string.survivalscreens_you_fell_in_battle),
-                    style = glowStyle(Palette.red, 38), modifier = Modifier.fillMaxWidth(),
+                    ResultMood.LOSS, 36,
                 )
             }
             Text(ltr("%,d".format(d.score)) + tr(R.string.survivalscreens_points), style = glowStyle(Palette.gold, 28), modifier = Modifier.fillMaxWidth())
