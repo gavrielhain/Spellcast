@@ -198,9 +198,9 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
             val casting = e.drawProgress
             val t = time + e.id * 0.7f
             when (e.kind) {
-                EnemyKind.APPRENTICE -> WizardArt.draw(canvas, x + jx, y, s, e.kind.robe, e.kind.glow, t, e.flash, casting)
+                EnemyKind.APPRENTICE -> WizardArt.draw(canvas, x + jx, y, s, e.kind.robe, e.kind.glow, t, e.flash, casting, look = com.spellcast.duel.fx.WizardLook.of(e.id), pose = if (e.alive) null else com.spellcast.duel.fx.WizardPose.DEFEAT)
                 EnemyKind.HEALER -> {
-                    WizardArt.draw(canvas, x + jx, y, s, e.kind.robe, e.kind.glow, t, e.flash, casting)
+                    WizardArt.draw(canvas, x + jx, y, s, e.kind.robe, e.kind.glow, t, e.flash, casting, look = com.spellcast.duel.fx.WizardLook.of(e.id), pose = if (e.alive) null else com.spellcast.duel.fx.WizardPose.DEFEAT)
                     // A halo and a cross on the hat.
                     addStroke.strokeWidth = dp(3f)
                     addStroke.color = ParticleSystem.withAlpha(0xFFB6FFC8.toInt(), 0.8f)
@@ -210,7 +210,7 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
                 }
                 EnemyKind.WARLOCK -> {
                     WizardArt.glowSprite(canvas, x, y, dp(150f) * s / s0, e.kind.glow, 0.22f + 0.1f * sin(t * 4f))
-                    WizardArt.draw(canvas, x + jx, y, s, e.kind.robe, e.kind.glow, t, e.flash, casting)
+                    WizardArt.draw(canvas, x + jx, y, s, e.kind.robe, e.kind.glow, t, e.flash, casting, look = com.spellcast.duel.fx.WizardLook.of(e.id), pose = if (e.alive) null else com.spellcast.duel.fx.WizardPose.DEFEAT)
                     SurvivalArt.horns(canvas, x + jx, y - dp(58f) * s / s0, s)
                 }
                 EnemyKind.IMP -> SurvivalArt.imp(canvas, x + jx, y, s, t, e.flash, casting)

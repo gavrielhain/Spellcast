@@ -332,7 +332,14 @@ class DuelScene(
     // Update
     // ------------------------------------------------------------------
 
+    /** Seconds since the duel ended (the opponent cheers or slumps). */
+    private var endT = 0f
+    private var foeLookName = ""
+    private var foeLook = com.spellcast.duel.fx.WizardLook.PLAYER
+
     override fun update(dt: Float, width: Int, height: Int) {
+        val ph = engine.phase.value
+        endT = if (ph == Phase.KO || ph == Phase.OVER) endT + dt else 0f
         w = width; h = height
         screen.update(dt)
         // During a hit-stop the picture freezes for a few frames. Offline the whole fight waits;
@@ -1324,6 +1331,10 @@ class DuelScene(
         pose.breath = b.special == BossBrain.Special.BREATH
         pose.enraged = b.enraged
         pose.altitude = b.altitude
+        pose.trackPhase(b.phase, dt)
+        val win = engine.winner.value
+        pose.defeated = if (endT > 0f && win == Side.ME) min(1f, endT / 1.4f).let { 1f - (1f - it) * (1f - it) } else 0f
+        pose.won = if (endT > 0f && win == Side.FOE) min(1f, endT / 0.5f) else 0f
         val warning = b.warning
         if (warning != null && warning != lastWarning) {
             SoundEngine.play(Sfx.TICK)
@@ -1783,7 +1794,18 @@ class DuelScene(
             else BossArt.draw(canvas, b.boss, foeX, foeY, s, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f, pose, fx)
             drawBossCharge(canvas, b)
         } else {
-            WizardArt.draw(canvas, foeX, foeY, s, foe.robe, foe.glow, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f, foe.gear)
+            if (foe.name != foeLookName) { foeLookName = foe.name; foeLook = com.spellcast.duel.fx.WizardLook.of(foe.name.hashCode()) }
+            val win = engine.winner.value
+            val foePose = when {
+                endT <= 0f || win == null -> null
+                win == Side.FOE -> com.spellcast.duel.fx.WizardPose.VICTORY
+                else -> com.spellcast.duel.fx.WizardPose.DEFEAT
+            }
+            val endK = min(1f, endT / 0.7f).let { 1f - (1f - it) * (1f - it) }
+            WizardArt.draw(
+                canvas, foeX, foeY, s, foe.robe, foe.glow, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f, foe.gear,
+                foePose, endK, foeLook,
+            )
         }
         SpellColors.using(pal(Side.FOE)) {
             drawDefenses(canvas, Side.FOE)

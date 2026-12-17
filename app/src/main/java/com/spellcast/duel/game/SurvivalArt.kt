@@ -243,7 +243,7 @@ internal object SurvivalArt {
     /** A frost witch: a wizard with an ice crown and snowflakes circling her. */
     private fun witch(c: Canvas, e: Enemy, x: Float, y: Float, s: Float, t: Float, hit: Float, cast: Float) {
         glow(c, x, y, 140f * s, 0xFFB8F4FF.toInt(), 0.18f + 0.25f * cast)
-        WizardArt.draw(c, x, y, s, e.kind.robe, e.kind.glow, t, hit, cast)
+        WizardArt.draw(c, x, y, s, e.kind.robe, e.kind.glow, t, hit, cast, look = com.spellcast.duel.fx.WizardLook.of(e.id))
         paint.color = 0xEEDFFBFF.toInt()
         for (i in -2..2) {
             val h = (18f - kotlin.math.abs(i) * 4f) * s
@@ -356,7 +356,7 @@ internal object SurvivalArt {
     private fun necromancer(c: Canvas, e: Enemy, x: Float, y: Float, s: Float, t: Float, hit: Float, cast: Float) {
         val green = 0xFF8AFF6A.toInt()
         glow(c, x, y + 50f * s, 120f * s, green, 0.18f + 0.3f * cast)
-        WizardArt.draw(c, x, y, s, e.kind.robe, e.kind.glow, t, hit, cast)
+        WizardArt.draw(c, x, y, s, e.kind.robe, e.kind.glow, t, hit, cast, look = com.spellcast.duel.fx.WizardLook.of(e.id))
         BossArt.skull(c, x + 52f * s, y - 52f * s + sin(t * 2f) * 5f * s, 14f * s, t, cast)
         for (i in 0 until 3) {
             val k = ((t * 0.4f + i / 3f) % 1f)
@@ -420,7 +420,7 @@ internal object SurvivalArt {
         }
         if (seen <= 0.15f) return
         c.saveLayerAlpha(x - 140f * s, y - 160f * s, x + 140f * s, y + 140f * s, (seen * 255).toInt())
-        WizardArt.draw(c, x, y, s, e.kind.robe, e.kind.glow, t, hit, cast)
+        WizardArt.draw(c, x, y, s, e.kind.robe, e.kind.glow, t, hit, cast, look = com.spellcast.duel.fx.WizardLook.of(e.id))
         // Daggers crossed at the waist, lifting as it strikes.
         for (side in intArrayOf(-1, 1)) {
             c.save()

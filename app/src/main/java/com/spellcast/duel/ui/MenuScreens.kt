@@ -144,7 +144,10 @@ fun WizardPortrait(robe: Int, glow: Int, modifier: Modifier, gear: com.spellcast
     androidx.compose.foundation.Canvas(modifier) {
         drawIntoCanvas { c ->
             val s = size.minDimension / 220f
-            WizardArt.draw(c.nativeCanvas, size.width / 2f - 10f * s, size.height / 2f + 10f * s, s, robe, glow, t, 0f, 0f, gear)
+            // Now and then a small flourish: the free hand gathers a spark.
+            val f = t % 9f
+            val flourish = if (f < 1.6f) kotlin.math.sin(f / 1.6f * Math.PI.toFloat()) else 0f
+            WizardArt.draw(c.nativeCanvas, size.width / 2f - 10f * s, size.height / 2f + 10f * s, s, robe, glow, t, 0f, flourish, gear)
         }
     }
 }

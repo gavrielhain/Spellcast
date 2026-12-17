@@ -344,7 +344,11 @@ fun SpectatorView(session: GroupSession, modifier: Modifier) {
                         val glow = WizardColors.allGlows.getOrElse(m.glow) { WizardColors.allGlows[0] }
                         if (c.mode == GroupMode.TEAMS) WizardArt.glowSprite(nc, x, y + 70f * s, 90f * s, GroupClient.TEAM_COLORS[m.team.coerceIn(0, 1)], 0.35f)
                         val hit = c.bursts.filter { it.target == m.id && it.damage > 0f }.maxOfOrNull { 1f - (c.time - it.at) / 0.5f } ?: 0f
-                        if (alive) WizardArt.draw(nc, x, y, s, robe, glow, c.time + m.id, hit.coerceIn(0f, 1f), 0f, Gear.of(m.hat, m.robeStyle, m.staff))
+                        if (alive) WizardArt.draw(
+                            nc, x, y, s, robe, glow, c.time + m.id, hit.coerceIn(0f, 1f), 0f, Gear.of(m.hat, m.robeStyle, m.staff),
+                            if (c.phase == GroupClient.Phase.OVER) com.spellcast.duel.fx.WizardPose.VICTORY else null, 1f,
+                            com.spellcast.duel.fx.WizardLook.of(m.id * 31 + m.robe),
+                        )
                         else { label.textSize = 54f * s; nc.drawText("☠", x, y + 10f * s, label) }
                         // Name and HP.
                         label.textSize = 26f * s

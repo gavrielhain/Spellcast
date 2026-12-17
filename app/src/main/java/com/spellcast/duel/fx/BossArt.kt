@@ -9,6 +9,7 @@ import android.graphics.Shader
 import com.spellcast.duel.game.Boss
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 /** What a boss is doing, as far as its portrait cares. */
@@ -25,7 +26,26 @@ class BossPose(
     var enraged: Boolean = false,
     /** Dragon altitude 0..1. */
     var altitude: Float = 0f,
-)
+) {
+    /** 1 when the boss has just entered a new phase, fading to 0 (it swells and shudders). */
+    var phaseFlash: Float = 0f
+    /** 0..1 how far the beaten boss has sunk; 0..1 how much the winning boss gloats. */
+    var defeated: Float = 0f
+    var won: Float = 0f
+    /** The phase the portrait has already announced. */
+    var phaseSeen: Int = 1
+
+    /** Call every frame with the boss's current phase. */
+    fun trackPhase(phase: Int, dt: Float) {
+        if (phase > phaseSeen) phaseFlash = 1f
+        phaseSeen = phase
+        phaseFlash = (phaseFlash - dt / PHASE_TIME).coerceAtLeast(0f)
+    }
+
+    companion object {
+        const val PHASE_TIME = 1.2f
+    }
+}
 
 /** Procedural boss portraits: no image files, just paths and glow sprites. */
 object BossArt {
@@ -43,6 +63,50 @@ object BossArt {
      * [fx] is used for crackling lightning.
      */
     fun draw(canvas: Canvas, boss: Boss, cx: Float, cy: Float, s: Float, time: Float, hitFlash: Float, casting: Float, pose: BossPose, fx: EffectLayer? = null) {
+        // Body language shared by every boss, around its feet: it breathes at rest, swells and
+        // leans in to attack, recoils and squashes when hit, and swells with a shudder on a new phase.
+        val foot = cy + 80f * s
+        val breath = sin(time * 1.9f + boss.ordinal)
+        val attack = max(casting.coerceIn(0f, 1f), if (pose.charging) pose.charge.coerceIn(0f, 1f) * 0.6f else 0f)
+        val hurt = hitFlash.coerceIn(0f, 1f)
+        val pf = pose.phaseFlash
+        canvas.save()
+        canvas.scale(
+            (1f - 0.006f * breath) * (1f + 0.05f * attack) * (1f + 0.06f * hurt),
+            (1f + 0.012f * breath) * (1f + 0.05f * attack) * (1f - 0.06f * hurt),
+            cx, foot,
+        )
+        if (hurt > 0f) canvas.rotate(sin(time * 40f) * 3f * hurt, cx, foot)
+        canvas.translate(0f, (4f * attack - 7f * hurt) * s)
+        if (pose.defeated > 0f) {
+            val d = pose.defeated
+            canvas.rotate(10f * d, cx, foot)
+            canvas.scale(1f + 0.06f * d, 1f - 0.22f * d, cx, foot)
+            canvas.translate(0f, 14f * s * d)
+        }
+        if (pose.won > 0f) {
+            val laugh = abs(sin(time * 6f)) * pose.won
+            canvas.scale(1f + 0.04f * pose.won, 1f + 0.04f * pose.won + 0.03f * laugh, cx, foot)
+            canvas.translate(0f, -6f * s * laugh)
+        }
+        if (pf > 0f) {
+            val swell = sin((1f - pf) * Math.PI.toFloat())
+            canvas.scale(1f + 0.12f * swell, 1f + 0.12f * swell, cx, cy)
+            canvas.translate(sin(time * 55f) * 4f * s * pf, 0f)
+        }
+        portrait(canvas, boss, cx, cy, s, time, hitFlash, casting, pose, fx)
+        canvas.restore()
+        if (pf > 0f) {
+            // The new phase bursts out of it: a flash of its color and a widening ring.
+            val wf = widthFactor(boss)
+            glow(canvas, cx, cy, 170f * s * wf * (1.5f - 0.5f * pf), boss.glow, 0.55f * pf)
+            addStroke.color = ParticleSystem.withAlpha(boss.glow, 0.8f * pf)
+            addStroke.strokeWidth = 5f * s * pf
+            canvas.drawCircle(cx, cy, (60f + 160f * (1f - pf)) * s * wf, addStroke)
+        }
+    }
+
+    private fun portrait(canvas: Canvas, boss: Boss, cx: Float, cy: Float, s: Float, time: Float, hitFlash: Float, casting: Float, pose: BossPose, fx: EffectLayer?) {
         when (boss) {
             Boss.FIRE_APPRENTICE -> fireApprentice(canvas, cx, cy, s, time, hitFlash, casting)
             Boss.ICE_WITCH -> iceWitch(canvas, cx, cy, s, time, hitFlash, casting)

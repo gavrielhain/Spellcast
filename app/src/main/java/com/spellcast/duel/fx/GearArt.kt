@@ -551,15 +551,8 @@ object GearArt {
     // ------------------------------------------------------------------
 
     /** Draws the face again on top of a hood or a headdress. */
-    private fun face(c: Canvas, cx: Float, cy: Float, s: Float, glowC: Int, r: Float = 13f) {
-        paint.color = 0xFF0A0610.toInt()
-        c.drawCircle(cx, cy - 26f * s, r * s, paint)
-        glow(c, cx - 5.5f * s, cy - 26f * s, 9f * s, glowC, 0.9f)
-        glow(c, cx + 5.5f * s, cy - 26f * s, 9f * s, glowC, 0.9f)
-        add.color = alpha(glowC, 0.95f)
-        c.drawCircle(cx - 5.5f * s, cy - 26f * s, 2f * s, add)
-        c.drawCircle(cx + 5.5f * s, cy - 26f * s, 2f * s, add)
-    }
+    private fun face(c: Canvas, cx: Float, cy: Float, s: Float, glowC: Int, r: Float = 13f) =
+        WizardArt.face(c, cx, cy, s, glowC, 0.28f, r)
 
     fun hat(c: Canvas, hat: Hat, cx: Float, cy: Float, s: Float, color: Int, glowC: Int, time: Float) {
         val sway = sin(time * 1.3f) * 5f * s
