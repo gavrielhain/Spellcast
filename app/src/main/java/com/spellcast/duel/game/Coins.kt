@@ -55,7 +55,7 @@ object Coins {
     fun backfill(stars: Map<Boss, Int>, campaignProgress: Int): Int {
         var total = 0
         for (b in Boss.entries) {
-            val s = stars[b] ?: if (!b.isMega && b.ordinal < campaignProgress) 1 else 0
+            val s = stars[b] ?: if (!b.isMega && b.index < campaignProgress) 1 else 0
             if (s <= 0) continue
             total += bossBase(b) * 3 + (if (s >= 3) bossBase(b) else 0)
         }

@@ -188,11 +188,11 @@ class BossBalanceTest {
         for (c in Chapter.entries) {
             val bs = c.bosses
             if (bs.size < 2) continue
-            assertTrue("${c.name}: the final should be harder than the first boss", rates[bs.last().ordinal] < rates[bs.first().ordinal])
+            assertTrue("${c.name}: the final should be harder than the first boss", rates[bs.last().index] < rates[bs.first().index])
         }
         // Each chapter starts no easier than the last one's start (a smooth ramp). With 40 games a
         // win rate wobbles by about 0.08 between runs, so two of them need a margin of 0.15.
-        val firsts = Chapter.entries.mapNotNull { it.bosses.firstOrNull() }.map { rates[it.ordinal] }
+        val firsts = Chapter.entries.mapNotNull { it.bosses.firstOrNull() }.map { rates[it.index] }
         for (i in 1 until firsts.size) assertTrue("chapter ${i + 1} should start harder than chapter $i", firsts[i] <= firsts[i - 1] + 0.15f)
     }
 

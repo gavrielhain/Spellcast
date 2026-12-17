@@ -468,9 +468,16 @@ enum class Boss(
         930f, 0xFF0A0418.toInt(), 0xFFE0C8FF.toInt(), 0xFFB08CFF.toInt(), 5000, 1000
     );
 
-    val number: Int get() = ordinal + 1
+    /** 1-based place in the campaign (mega bosses: 0). */
+    val number: Int get() = index + 1
     /** An optional giant after a chapter's final (not part of the campaign's order). */
-    val isMega: Boolean get() = ordinal >= CAMPAIGN_COUNT
+    val isMega: Boolean get() = name.startsWith("MEGA_")
+    /**
+     * Place in the campaign's order (0-based; -1 for a mega boss). The saved progress counts
+     * bosses in this order. It equals [ordinal] for the first 54; later worlds' bosses come
+     * after the mega bosses in the enum, so never use [ordinal] for the campaign order.
+     */
+    val index: Int get() = campaignIndex[this] ?: -1
     /** The title a mega boss's first defeat gives (null for the campaign bosses). */
     val megaTitle: String? get() = when (this) {
         MEGA_TITAN -> tr(R.string.boss_titan_breaker)
@@ -484,9 +491,9 @@ enum class Boss(
         MEGA_TWILIGHT -> tr(R.string.boss_lord_of_twilight)
         else -> null
     }
-    val chapter: Chapter get() = if (isMega) Chapter.entries[ordinal - CAMPAIGN_COUNT] else Chapter.entries[ordinal / BOSSES_PER_CHAPTER]
+    val chapter: Chapter get() = if (isMega) Chapter.entries[megas.indexOf(this)] else Chapter.entries[index / BOSSES_PER_CHAPTER]
     /** 1..6 inside its chapter (a mega boss is the seventh). */
-    val numberInChapter: Int get() = if (isMega) BOSSES_PER_CHAPTER + 1 else ordinal % BOSSES_PER_CHAPTER + 1
+    val numberInChapter: Int get() = if (isMega) BOSSES_PER_CHAPTER + 1 else index % BOSSES_PER_CHAPTER + 1
 
     /**
      * Spells up to this unlock level are available in this fight even for a lower-level
@@ -630,11 +637,11 @@ enum class Boss(
         const val CLASSIC_COUNT = 30
         /** The chapter finals: the short Boss Rush. */
         val finals: List<Boss> get() = entries.filter { it.isFinal }
-        /** The campaign's bosses, in order (the mega bosses come after them in the enum). */
-        const val CAMPAIGN_COUNT = 54
-        val campaign: List<Boss> by lazy { entries.take(CAMPAIGN_COUNT) }
-        /** The optional mega bosses, one per chapter. */
-        val megas: List<Boss> by lazy { entries.drop(CAMPAIGN_COUNT) }
+        /** The campaign's bosses, in order (enum order without the mega bosses). */
+        val campaign: List<Boss> by lazy { entries.filter { !it.isMega } }
+        private val campaignIndex: Map<Boss, Int> by lazy { campaign.withIndex().associate { it.value to it.index } }
+        /** The optional mega bosses, one per chapter, in chapter order. */
+        val megas: List<Boss> by lazy { entries.filter { it.isMega } }
         /** The mega boss of [c]. */
         fun megaOf(c: Chapter): Boss = megas[c.ordinal]
         /** Title for beating every mega boss. */

@@ -27,7 +27,7 @@ class CoinsTest {
         assertTrue(Coins.bossBase(mega) > Coins.bossBase(late))
         // A chapter's final pays more than the boss before it.
         val final = Boss.campaign.first { it.isFinal }
-        assertTrue(Coins.bossBase(final) > Coins.bossBase(Boss.campaign[final.ordinal - 1]))
+        assertTrue(Coins.bossBase(final) > Coins.bossBase(Boss.campaign[final.index - 1]))
     }
 
     @Test

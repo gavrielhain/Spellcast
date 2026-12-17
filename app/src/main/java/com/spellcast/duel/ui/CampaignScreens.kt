@@ -287,8 +287,8 @@ fun CampaignMapScreen(
                         onPick(b, hard)
                     } else {
                         SoundEngine.play(Sfx.FIZZLE, 0.6f)
-                        hint = if (hard && b.ordinal >= Boss.CLASSIC_COUNT && !profile.bossDefeated(b)) tr(R.string.campaignscreens_first_beat_x_in_the_normal_journey, b.hebrewName)
-                        else tr(R.string.campaignscreens_beat_x_to_unlock_this_boss, Boss.campaign[b.ordinal - 1].hebrewName)
+                        hint = if (hard && b.index >= Boss.CLASSIC_COUNT && !profile.bossDefeated(b)) tr(R.string.campaignscreens_first_beat_x_in_the_normal_journey, b.hebrewName)
+                        else tr(R.string.campaignscreens_beat_x_to_unlock_this_boss, Boss.campaign[b.index - 1].hebrewName)
                     }
                 }
                 if (!hard && bosses.size == Boss.BOSSES_PER_CHAPTER) {
@@ -772,7 +772,7 @@ private fun BossResults(
         Panel(Modifier.padding(24.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (won) Palette.gold else Palette.red) {
             if (won && hard && r?.hardDone == true) {
                 ResultHeader(tr(R.string.campaignscreens_legendary_victory), ResultMood.LEGEND)
-                val all = boss.ordinal == Boss.campaign.lastIndex
+                val all = boss.index == Boss.campaign.lastIndex
                 Text(
                     if (all) tr(R.string.campaignscreens_you_finished_all) + ltr("${Boss.campaign.size}") + tr(R.string.campaignscreens_bosses_in_hard_mode) else tr(R.string.campaignscreens_you_finished_the_classic_journey_in),
                     color = Palette.text, fontSize = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
@@ -813,12 +813,12 @@ private fun BossResults(
             levelUp?.let { lvl ->
                 Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
             }
-            if (won && !hard && r?.firstClear == true && boss.ordinal == Boss.CLASSIC_COUNT - 1) {
+            if (won && !hard && r?.firstClear == true && boss.index == Boss.CLASSIC_COUNT - 1) {
                 VerticalSpace(6.dp)
                 Text(tr(R.string.campaignscreens_you_completed_the_classic_wizard_s_j), style = glowStyle(Palette.gold, 20, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
                 Text(tr(R.string.campaignscreens_unlocked_hard_mode_and_boss_rush), style = glowStyle(Palette.ember, 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
             }
-            if (won && !hard && r?.firstClear == true && boss.ordinal == Boss.campaign.lastIndex) {
+            if (won && !hard && r?.firstClear == true && boss.index == Boss.campaign.lastIndex) {
                 VerticalSpace(6.dp)
                 Text(tr(R.string.campaignscreens_you_completed_the_whole_wizard_s_jou) + ltr("${Boss.campaign.size}") + tr(R.string.campaignscreens_bosses_3), style = glowStyle(Palette.gold, 20, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
             }
@@ -847,7 +847,7 @@ private fun BossResults(
                 }
             }
             if (won && !boss.isMega && (if (hard) r?.hardFirst == true else r?.firstClear == true)) {
-                val next = Boss.campaign.getOrNull(boss.ordinal + 1)
+                val next = Boss.campaign.getOrNull(boss.index + 1)
                 if (next != null) {
                     VerticalSpace(6.dp)
                     val msg = if (next.chapter != boss.chapter) tr(R.string.campaignscreens_new_chapter_unlocked_x, next.chapter.hebrewName) else tr(R.string.campaignscreens_new_boss_unlocked_x, next.hebrewName)

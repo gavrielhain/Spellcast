@@ -93,7 +93,7 @@ class GearTest {
         val seen = done.copy(seenGear = done.newGearKeys.toSet())
         assertTrue(seen.newGear.isEmpty())
         // A single boss win opens its own items only.
-        val dragon = Profile(campaignProgress = Boss.DRAGON.ordinal + 1)
+        val dragon = Profile(campaignProgress = Boss.DRAGON.index + 1)
         assertTrue(dragon.hatUnlocked(Hat.DRAGON_CROWN))
         assertFalse(dragon.hatUnlocked(Hat.HORNS))
         assertEquals(listOf(GearSlot.HAT to Hat.DRAGON_CROWN.hebrewName), Gear.rewardsOf(Boss.DRAGON))
