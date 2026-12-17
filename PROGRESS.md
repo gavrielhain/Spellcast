@@ -122,7 +122,7 @@ Order: quick fixes first (10, 11, 12, 3, 2), then the rest. Every ticked line is
 
 ## Part 1 – Menus and UI redesign
 - [x] 1a. Style kit: display font for titles with shadows and glow, ornate banner frames (metal/gold border, bevel, gradient, texture) with a theme per section, press animation. Suez One (titles) and Rubik (body), both OFL, licenses in assets/licenses. `ui/Ornate.kt`: `Fonts`, `TitleText`, `pressScale`, `ornateFrame`/`drawOrnateFrame`, `MagicBackdrop` (animated night sky with parallax motes, used by every FullScreenBox), `OrnateDivider`. MagicButton and Panel use the frame
-- [ ] 1b. Emblems drawn in code (layered, gradients, highlights, outlines, shadows) for every section
+- [x] 1b. Emblems drawn in code (layered, gradients, highlights, outlines, shadows) for every section. `ui/Emblems.kt`: `Emblem(EmblemKind)` with 16 animated emblems (daily hourglass on fire + trophy, training dummy + target, journey book, survival shield + swords, AI brain + crystals, duel phones + swords, group wizards + flags, spellbook, shop chest + money bag, wardrobe robe, settings gear, guide scroll, rank skull crown, gold coin with spin, play staff + sword, multiplayer hats + bolt). Test `EmblemSheetTest` (saves `emblems.png`)
 - [ ] 1c. Main screen: player header (avatar, name, title, level, wins, XP bar, rank emblem, coins) and big banners; bottom bar with Settings and Guide
 - [ ] 1d. Fewer menus: hubs for Play, Multiplayer, Spellbook, Shop & Wardrobe; in-between screens merged
 - [ ] 1e. New style on the campaign map, shop, wardrobe, spellbook, settings and guide
