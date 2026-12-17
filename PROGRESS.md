@@ -95,6 +95,6 @@ with level-3 upgrades; Shadow Lord normal 7/20 → 16/20. Hard Mode intro sugges
 - [x] 1d. Boss telegraphs: every big boss attack (all chapters and mega bosses) shows a glowing warning zone where it will land, hazard rings closing in, a fill line for the charge and chevrons running down from the boss, pulsing faster as it fills; a rising charge-up sound stretched to the wind-up, a roar, and an impact burst when it lands. Performance: particles and attack effects live in fixed pools (no allocation in a fight); the share of particles made follows the graphics quality (55% / 80% / 100%) and halves when the pool is nearly full; the existing `QualityGovernor` still lowers the quality for the fight when FPS stays low
 
 ## Part 2 – More detailed gear
-- [ ] 2a. Catalog: 20+ hats, robes and staffs, rarity tiers, sets, prices and unlock sources
+- [x] 2a. Catalog: 20+ hats, robes and staffs, rarity tiers, sets, prices and unlock sources
 - [ ] 2b. Detailed animated drawing, legendary particles and cast trails, staff casting look, set auras
 - [ ] 2c. "ארון בגדים" shop tab: preview, try-on, filters, how to get, daily deal; outfit sent in multiplayer

@@ -26,6 +26,8 @@ import com.spellcast.duel.game.SpellPalette
 import com.spellcast.duel.game.GearProgress
 import com.spellcast.duel.game.GearSlot
 import com.spellcast.duel.game.GearUnlock
+import com.spellcast.duel.game.GearFeat
+import com.spellcast.duel.game.GearItem
 import com.spellcast.duel.game.Hat
 import com.spellcast.duel.game.RobeStyle
 import com.spellcast.duel.game.Staff
@@ -156,6 +158,8 @@ data class Profile(
     val robeStyleId: Int = 0,
     val staffId: Int = 0,
     val seenGear: Set<String> = emptySet(),
+    /** Gear bought in the shop ("h17", "r16", "s18"). */
+    val ownedGear: Set<String> = emptySet(),
     /** Custom spell colors as saved (see [spellPalette] for what is usable). */
     val spellLooks: SpellPalette = SpellPalette.DEFAULT,
     /** Recognition strictness ("רמת דיוק"): [Precision] ordinal, easy by default. */
@@ -178,9 +182,19 @@ data class Profile(
     override fun gearBossBeaten(b: Boss): Boolean = bossDefeated(b)
     override val gearBestStreak: Int get() = dailyBestStreak
     override val gearBestWave: Int get() = survivalScores.maxOfOrNull { it.wave } ?: 0
-    fun hatUnlocked(h: Hat) = Gear.unlocked(h.unlock, this)
-    fun robeStyleUnlocked(r: RobeStyle) = Gear.unlocked(r.unlock, this)
-    fun staffUnlocked(s: Staff) = Gear.unlocked(s.unlock, this)
+    override fun gearChapterDone(c: Chapter): Boolean = chapterDone(c)
+    override val gearThreeStars: Int get() = Boss.entries.count { stars(it) >= 3 }
+    override fun gearFeat(f: GearFeat): Boolean = when (f) {
+        GearFeat.HARD_CLASSIC -> hardComplete
+        GearFeat.HARD_FULL -> hardFullComplete
+        GearFeat.RUSH_FULL -> rushFullComplete
+        GearFeat.MEGA_SLAYER -> megaSlayer
+    }
+    override fun gearOwned(key: String): Boolean = key in ownedGear
+    fun gearUnlocked(item: GearItem) = Gear.unlocked(item, this)
+    fun hatUnlocked(h: Hat) = gearUnlocked(h)
+    fun robeStyleUnlocked(r: RobeStyle) = gearUnlocked(r)
+    fun staffUnlocked(s: Staff) = gearUnlocked(s)
     /** The outfit worn, with anything locked swapped for the classic item. */
     val gear: Gear get() = Gear(
         Hat.byId(hatId).takeIf { hatUnlocked(it) } ?: Hat.CLASSIC,
@@ -188,10 +202,7 @@ data class Profile(
         Staff.byId(staffId).takeIf { staffUnlocked(it) } ?: Staff.CLASSIC,
     )
     /** Unlocked items not yet seen in the wardrobe (the free ones never count). */
-    val newGearKeys: List<String> get() =
-        Hat.entries.filter { it.unlock != GearUnlock.Free && hatUnlocked(it) }.map { "h${it.id}" } +
-            RobeStyle.entries.filter { it.unlock != GearUnlock.Free && robeStyleUnlocked(it) }.map { "r${it.id}" } +
-            Staff.entries.filter { it.unlock != GearUnlock.Free && staffUnlocked(it) }.map { "s${it.id}" }
+    val newGearKeys: List<String> get() = Gear.all.filter { it.unlock != GearUnlock.Free && gearUnlocked(it) }.map { it.key }
     val newGear: List<String> get() = newGearKeys.filter { it !in seenGear }
 
     /** Rainbow, shadow and gold are earned; plain colors are always free. */
@@ -523,6 +534,7 @@ class ProfileRepository(private val context: Context) {
         val GEAR_ROBE = intPreferencesKey("gear_robe")
         val GEAR_STAFF = intPreferencesKey("gear_staff")
         val GEAR_SEEN = stringPreferencesKey("gear_seen")
+        val GEAR_OWNED = stringPreferencesKey("gear_owned")
         val SPELL_COLORS = stringPreferencesKey("spell_colors")
         val PRECISION = intPreferencesKey("precision")
         val MY_SHAPES = stringPreferencesKey("my_shapes")
@@ -588,6 +600,7 @@ class ProfileRepository(private val context: Context) {
             robeStyleId = p[K.GEAR_ROBE] ?: 0,
             staffId = p[K.GEAR_STAFF] ?: 0,
             seenGear = p[K.GEAR_SEEN]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            ownedGear = p[K.GEAR_OWNED]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             spellLooks = SpellPalette.decode(p[K.SPELL_COLORS]),
             precisionId = (p[K.PRECISION] ?: 0).coerceIn(0, Precision.entries.size - 1),
             customShapes = PersonalShapes.decode(p[K.MY_SHAPES]),
@@ -641,6 +654,24 @@ class ProfileRepository(private val context: Context) {
 
     /** What happened when buying an upgrade. */
     enum class BuyResult { BOUGHT, NOT_ENOUGH, LOCKED }
+
+    /**
+     * Buys a shop item for [price] magic points (the daily deal's price, or the full one). It is
+     * marked as seen, since the player just chose it.
+     */
+    suspend fun buyGear(item: GearItem, price: Int): BuyResult {
+        var result = BuyResult.LOCKED
+        context.dataStore.edit { prefs ->
+            val profile = read(prefs)
+            if (item.unlock !is GearUnlock.Shop || profile.gearUnlocked(item)) { result = BuyResult.LOCKED; return@edit }
+            if (profile.magicPoints < price) { result = BuyResult.NOT_ENOUGH; return@edit }
+            prefs[K.GEAR_OWNED] = (profile.ownedGear + item.key).joinToString(",")
+            prefs[K.GEAR_SEEN] = (profile.seenGear + item.key).joinToString(",")
+            prefs[K.MAGIC_POINTS] = profile.magicPoints - price
+            result = BuyResult.BOUGHT
+        }
+        return result
+    }
 
     /** Buys the next upgrade level of [spell] with magic points. */
     suspend fun buyUpgrade(spell: Spell): BuyResult {
