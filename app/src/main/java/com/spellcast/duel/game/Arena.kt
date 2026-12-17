@@ -73,6 +73,7 @@ enum class Arena(
             Chapter.CLOCKWORK -> VOLCANO
             Chapter.CRYSTAL -> CAVE
             Chapter.CIRCUS -> LIBRARY
+            Chapter.DREAMS -> TOWER
         }
 
         fun forBoss(b: Boss): Arena = forChapter(b.chapter)

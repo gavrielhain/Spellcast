@@ -123,6 +123,8 @@ class BossBrain(
         CRYSTAL_GROW(true), SHARD_VOLLEY,
         // Chapter 12.
         FIRE_BREATH, LIFT,
+        // Chapter 13.
+        SAND_CLOUD, HUG, SCARE,
     }
 
     /** One-off mechanic moments for the scene (effects and sounds). */
@@ -142,6 +144,8 @@ class BossBrain(
         DUG_IN, TOOK_WING, POPPED_UP, CRYSTAL_GROWN, CRYSTALS_SHATTERED, SHARD_MADE, SHARD_MELTED, RESONANCE, LOCK_STEP, LOCK_BROKEN,
         // Chapter 12.
         WOBBLE, SWALLOWED, DOUSED, RELIT, BALLOON_BOOM, BALLOON_TRAP, LIFT_DROPPED, BLINDFOLD_ON, BLINDFOLD_OFF,
+        // Chapter 13.
+        DOZED, WOKE, SHEEP_JUMPED, CUSHIONED, SEAMS_TORN, DAY_CAME, NIGHT_CAME,
         /** A signature attack was released ([amount] = its pattern's ordinal). */
         SIGNATURE,
     }

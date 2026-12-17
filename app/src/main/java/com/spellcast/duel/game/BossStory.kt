@@ -24,6 +24,7 @@ object BossStory {
         Chapter.CLOCKWORK -> R.string.story_ch_clockwork
         Chapter.CRYSTAL -> R.string.story_ch_crystal
         Chapter.CIRCUS -> R.string.story_ch_circus
+        Chapter.DREAMS -> R.string.story_ch_dreams
     })
 
     /** Where [b] came from. */
@@ -112,6 +113,13 @@ object BossStory {
         Boss.KNIFE_THROWER -> R.string.story_knife_thrower_back
         Boss.RINGMASTER -> R.string.story_ringmaster_back
         Boss.MEGA_CIRCUS -> R.string.story_mega_circus_back
+        Boss.SANDMAN -> R.string.story_sandman_back
+        Boss.SHEPHERDESS -> R.string.story_shepherdess_back
+        Boss.GIANT_TEDDY -> R.string.story_teddy_back
+        Boss.DAY_NIGHT_DANCER -> R.string.story_day_night_back
+        Boss.UNDER_BED -> R.string.story_under_bed_back
+        Boss.NIGHTMARE_KING -> R.string.story_nightmare_king_back
+        Boss.MEGA_DREAM -> R.string.story_mega_dream_back
     })
 
     /** Why the player has to beat [b]. */
@@ -200,5 +208,12 @@ object BossStory {
         Boss.KNIFE_THROWER -> R.string.story_knife_thrower_why
         Boss.RINGMASTER -> R.string.story_ringmaster_why
         Boss.MEGA_CIRCUS -> R.string.story_mega_circus_why
+        Boss.SANDMAN -> R.string.story_sandman_why
+        Boss.SHEPHERDESS -> R.string.story_shepherdess_why
+        Boss.GIANT_TEDDY -> R.string.story_teddy_why
+        Boss.DAY_NIGHT_DANCER -> R.string.story_day_night_why
+        Boss.UNDER_BED -> R.string.story_under_bed_why
+        Boss.NIGHTMARE_KING -> R.string.story_nightmare_king_why
+        Boss.MEGA_DREAM -> R.string.story_mega_dream_why
     })
 }

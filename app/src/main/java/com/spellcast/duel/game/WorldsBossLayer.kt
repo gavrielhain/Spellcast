@@ -8,6 +8,7 @@ import com.spellcast.duel.audio.Haptics
 import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
 import com.spellcast.duel.fx.CrystalBossArt
+import com.spellcast.duel.fx.DreamBossArt
 import com.spellcast.duel.fx.FxAssets
 import com.spellcast.duel.fx.PK
 import com.spellcast.duel.fx.ParticleSystem
@@ -59,6 +60,11 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
             }
             else -> Unit
         }
+        // Sleepy sparkles drift around a drowsy player.
+        val dm = m as? DreamMech
+        if (dm != null && Random.nextFloat() < dt * (4f + 26f * dm.drowsy)) {
+            ps.spawn(PK.GLOW, sc.meX + rnd(dp(70f)), sc.meY + rnd(dp(50f)), rnd(dp(15f)), -dp(20f), 1.2f, dp(6f), dp(2f), 0xFFFFE6A0.toInt(), DreamBossArt.LAVENDER, 1f, 0f)
+        }
     }
 
     // ------------------------------------------------------------------
@@ -72,6 +78,7 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
             MechTarget.Kind.COG -> drawCog(canvas, t)
             MechTarget.Kind.CRYSTAL -> drawCrystalTarget(canvas, t)
             MechTarget.Kind.BALLOON_RED, MechTarget.Kind.BALLOON_BLACK -> drawBalloon(canvas, t)
+            MechTarget.Kind.SHEEP -> drawSheep(canvas, t, (mm as? DreamMech)?.let { DreamMech.SHEEP_JUMP } ?: 0f)
             else -> Unit
         }
         if (mm is CrystalMech && mm.hopping) drawCracks(canvas, mm)
@@ -116,6 +123,38 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
         addStroke.color = a(if (red) 0xFFFFC04A.toInt() else 0xFFB070FF.toInt(), 0.7f)
         rect.set(x - dp(32f), y - dp(34f), x + dp(32f), y + dp(30f))
         canvas.drawArc(rect, -90f, 360f * k, false, addStroke)
+    }
+
+    /**
+     * A dream sheep trotting toward a little fence; the ring shows how long until it leaps.
+     * [jump] = 0 for a mega boss's minion (it doesn't leap).
+     */
+    private fun drawSheep(canvas: Canvas, t: MechTarget, jump: Float) {
+        val s = targetScale(t)
+        if (s <= 0.02f) return
+        val x = laneX(t.lane)
+        val y = sc.foeY + dp(40f)
+        val dir = if (t.lane < 0f) -1f else 1f
+        val k = if (jump > 0f) (t.age / jump).coerceIn(0f, 1f) else 0f
+        // The fence it will leap, on the outside of the lane.
+        val fx0 = x + dir * dp(42f)
+        stroke.strokeWidth = dp(3f)
+        stroke.color = 0xFFB89A70.toInt()
+        canvas.drawLine(fx0, y + dp(6f), fx0, y + dp(34f), stroke)
+        canvas.drawLine(fx0 + dir * dp(14f), y + dp(6f), fx0 + dir * dp(14f), y + dp(34f), stroke)
+        canvas.drawLine(fx0 - dir * dp(4f), y + dp(14f), fx0 + dir * dp(18f), y + dp(14f), stroke)
+        canvas.drawLine(fx0 - dir * dp(4f), y + dp(26f), fx0 + dir * dp(18f), y + dp(26f), stroke)
+        // The last second it crouches and starts to hop.
+        val hop = if (k > 0.82f) ((k - 0.82f) / 0.18f) * (0.6f + 0.4f * sin(time * 14f)) else 0.15f * kotlin.math.abs(sin(time * 5f + t.lane))
+        WizardArt.glowSprite(canvas, x, y, dp(54f) * s, DreamBossArt.LAVENDER, 0.25f + 0.35f * k)
+        DreamBossArt.sheep(canvas, x + dir * k * dp(14f), y + dp(8f), dp(26f) * s, time + t.lane, dir, hop)
+        if (t.hitFlash > 0f) WizardArt.glowSprite(canvas, x, y, dp(50f), 0xFFFFFFFF.toInt(), t.hitFlash * 0.6f)
+        if (jump > 0f) {
+            addStroke.strokeWidth = dp(3f)
+            addStroke.color = a(if (k > 0.75f) 0xFFFF7A9A.toInt() else 0xFFE8E0FF.toInt(), 0.75f)
+            rect.set(x - dp(34f), y - dp(28f), x + dp(34f), y + dp(40f))
+            canvas.drawArc(rect, -90f, 360f * (1f - k), false, addStroke)
+        }
     }
 
     /** Light cracks in the ground where a hopping boss comes up; brighter as it gets close. */
@@ -352,8 +391,23 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
             }
             is StrongmanMech -> if (mm.stunned > 0f) stars(canvas, x, y - dp(100f))
             is RingmasterMech -> if (mm.stunned > 0f) stars(canvas, x, y - dp(140f))
+            is TeddyMech -> {
+                // The ring of the second hit: closes as the chance to tear the seams runs out.
+                val w = mm.pairWindow / TeddyMech.PAIR_WINDOW
+                if (w > 0f) {
+                    addStroke.strokeWidth = dp(4f)
+                    addStroke.color = a(0xFFFF8AB0.toInt(), 0.4f + 0.5f * w)
+                    rect.set(x - dp(90f), y - dp(130f), x + dp(90f), y + dp(80f))
+                    canvas.drawArc(rect, -90f, 360f * w, false, addStroke)
+                }
+                if (mm.torn > 0f) {
+                    // Stuffing bursts from the seam.
+                    WizardArt.glowSprite(canvas, x, y, dp(60f), 0xFFFFF0F4.toInt(), mm.torn * 0.6f)
+                }
+            }
             else -> Unit
         }
+        if (m is DreamMech) drawDreamExtras(canvas, m as DreamMech, x, y)
         if (m is CrystalMech) drawCrystalExtras(canvas, m as CrystalMech, x, y)
         val hud = m as? WorldHud ?: return
         hud.gauge?.let { drawGauge(canvas, it) }
@@ -367,6 +421,49 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
             text.textSize = dp(18f)
             text.color = 0xFFFFFFFF.toInt()
             canvas.drawText(badge, bx, by, text)
+        }
+    }
+
+    /** The sky over a day-and-night boss, fear's darkness, and sleep around the player. */
+    private fun drawDreamExtras(canvas: Canvas, mm: DreamMech, x: Float, y: Float) {
+        if (mm.skyOn) {
+            // The sun or the moon beside the boss; it sinks while the sky is about to turn.
+            val k = (mm.turnIn / 1.6f).coerceIn(0f, 1f)
+            val sy = y - dp(84f) + (1f - k) * dp(40f)
+            val x = x - dp(84f)
+            if (mm.night) {
+                WizardArt.glowSprite(canvas, x, sy, dp(70f), 0xFF9AA8FF.toInt(), 0.4f * k)
+                DreamBossArt.crescent(canvas, x, sy, dp(16f), a(DreamBossArt.MOON, k))
+            } else if (k > 0.05f) {
+                canvas.saveLayerAlpha(x - dp(60f), sy - dp(60f), x + dp(60f), sy + dp(60f), (255 * k).toInt())
+                DreamBossArt.sun(canvas, x, sy, dp(14f), time)
+                canvas.restore()
+            }
+        }
+        if (mm.fear > 0.05f) {
+            // Fear closes in from the edges of the screen.
+            val f = mm.fear
+            for (i in 0 until 4) {
+                val ex = if (i % 2 == 0) 0f else sc.w.toFloat()
+                val ey = if (i < 2) sc.meY else sc.foeY
+                WizardArt.glowSprite(canvas, ex, ey, dp(160f + 160f * f), 0xFF06020C.toInt(), 0.55f * f)
+            }
+            // Eyes open in the dark as it grows.
+            val eyes = (f * 6f).toInt()
+            for (i in 0 until eyes) {
+                val ex = if (i % 2 == 0) dp(30f + (i * 13) % 40) else sc.w - dp(30f + (i * 17) % 40)
+                val ey = sc.foeY + dp(40f + i * 70f)
+                val blink = if ((time + i) % 3.5f < 0.15f) 0.15f else 1f
+                paint.color = a(0xFFE0C8FF.toInt(), 0.5f + 0.4f * f)
+                canvas.drawOval(ex - dp(6f), ey - dp(3f) * blink, ex - dp(1f), ey + dp(3f) * blink, paint)
+                canvas.drawOval(ex + dp(1f), ey - dp(3f) * blink, ex + dp(6f), ey + dp(3f) * blink, paint)
+            }
+        }
+        if (mm.dozing > 0f || mm.drowsy > 0.4f) {
+            // A sleepy veil over the player, and z's rising.
+            val k = if (mm.dozing > 0f) 1f else (mm.drowsy - 0.4f) / 0.6f
+            WizardArt.glowSprite(canvas, sc.meX, sc.meY, dp(140f), 0xFF3A2A70.toInt(), 0.35f * k)
+            if (mm.dozing > 0f) DreamBossArt.zzz(canvas, sc.meX + dp(30f), sc.meY - dp(60f), dp(1.4f), time, 0xFFE8E0FF.toInt())
         }
     }
 
@@ -599,6 +696,58 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
                 canvas.drawCircle(x + dp(16f), y, dp(10f), paint)
                 canvas.restore()
             }
+            ShotKind.DREAM_SAND -> {
+                // A swirl of glittering sleep sand.
+                WizardArt.glowSprite(canvas, x, y, dp(40f), 0xFFFFE6A0.toInt(), 0.45f)
+                for (i in 0 until 8) {
+                    val an = spin * 0.8f + i * 0.785f
+                    val r = dp(6f + (i % 3) * 4f)
+                    paint.color = if (i % 2 == 0) 0xFFFFF0C0.toInt() else 0xFFE8C880.toInt()
+                    canvas.drawCircle(x + cos(an) * r, y + sin(an) * r, dp(2.4f), paint)
+                }
+            }
+            ShotKind.WOOL -> {
+                // A bouncing puff of dream wool.
+                WizardArt.glowSprite(canvas, x, y, dp(36f), DreamBossArt.LAVENDER, 0.35f)
+                paint.color = 0xFFF6F2FF.toInt()
+                for (i in 0 until 5) {
+                    val an = spin * 0.5f + i * 1.256f
+                    canvas.drawCircle(x + cos(an) * dp(7f), y + sin(an) * dp(7f), dp(7f), paint)
+                }
+                canvas.drawCircle(x, y, dp(8f), paint)
+            }
+            ShotKind.COTTON -> {
+                // A soft pillow, tumbling.
+                canvas.save()
+                canvas.rotate(spin * 15f, x, y)
+                paint.color = 0xFFF4EEFF.toInt()
+                rect.set(x - dp(16f), y - dp(11f), x + dp(16f), y + dp(11f))
+                canvas.drawRoundRect(rect, dp(9f), dp(9f), paint)
+                stroke.strokeWidth = dp(1.5f)
+                stroke.color = 0xFFC8B8E8.toInt()
+                canvas.drawRoundRect(rect, dp(9f), dp(9f), stroke)
+                canvas.restore()
+                WizardArt.glowSprite(canvas, x, y, dp(30f), 0xFFE8E0FF.toInt(), 0.25f)
+            }
+            ShotKind.MOONBEAM -> {
+                WizardArt.glowSprite(canvas, x, y, dp(46f), 0xFF9AA8FF.toInt(), 0.55f)
+                canvas.save()
+                canvas.rotate(spin * 20f, x, y)
+                DreamBossArt.crescent(canvas, x, y, dp(11f), DreamBossArt.MOON)
+                canvas.restore()
+            }
+            ShotKind.DREAD -> {
+                // A clawed shadow with two eyes.
+                WizardArt.glowSprite(canvas, x, y, dp(46f), 0xFF8A5AC8.toInt(), 0.35f)
+                paint.color = 0xF00A0614.toInt()
+                canvas.drawCircle(x, y, dp(13f), paint)
+                stroke.strokeWidth = dp(2.5f)
+                stroke.color = 0xFF0A0614.toInt()
+                for (i in -1..1) canvas.drawLine(x + i * dp(6f), y + dp(10f), x + i * dp(9f), y + dp(22f) + sin(spin + i) * dp(3f), stroke)
+                paint.color = 0xFFE0C8FF.toInt()
+                canvas.drawCircle(x - dp(4f), y - dp(2f), dp(2.2f), paint)
+                canvas.drawCircle(x + dp(4f), y - dp(2f), dp(2.2f), paint)
+            }
             ShotKind.GEODE -> {
                 // A tumbling rock split open on a crystal heart.
                 canvas.save()
@@ -651,6 +800,18 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
             }
             ShotKind.TORCH -> repeat(max(1, n / 2)) {
                 ps.spawn(PK.FIRE, x + rnd(dp(8f)), y + rnd(dp(8f)), rnd(dp(30f)), -dp(40f), 0.45f, dp(10f), dp(3f), 0xFFFFC040.toInt(), 0xFFFF3010.toInt(), 0f, 0f)
+            }
+            ShotKind.DREAM_SAND -> repeat(max(1, n / 2)) {
+                ps.spawn(PK.SPARK, x + rnd(dp(8f)), y + rnd(dp(8f)), rnd(dp(30f)), dp(20f), 0.6f, dp(2.5f), dp(1f), 0xFFFFF0C0.toInt(), 0xFFE8C880.toInt(), 1f, dp(150f))
+            }
+            ShotKind.WOOL, ShotKind.COTTON -> if (Random.nextFloat() < 0.6f) {
+                ps.spawn(PK.SMOKE, x + rnd(dp(6f)), y + rnd(dp(6f)), rnd(dp(15f)), -dp(10f), 0.5f, dp(6f), dp(12f), 0xFFF6F2FF.toInt(), 0xFFD8D0F0.toInt(), 0.7f, 0f)
+            }
+            ShotKind.MOONBEAM -> if (Random.nextFloat() < 0.8f) {
+                ps.spawn(PK.GLOW, x + rnd(dp(6f)), y + rnd(dp(6f)), 0f, 0f, 0.45f, dp(8f), dp(2f), 0xFFE8ECFF.toInt(), 0xFF9AA8FF.toInt(), 1f, 0f)
+            }
+            ShotKind.DREAD -> repeat(max(1, n / 2)) {
+                ps.spawn(PK.SMOKE, x + rnd(dp(8f)), y + rnd(dp(8f)), rnd(dp(20f)), -dp(10f), 0.6f, dp(8f), dp(20f), 0xFF1A1028.toInt(), 0xFF06020C.toInt(), 0.9f, 0f)
             }
             ShotKind.GEODE -> if (Random.nextFloat() < 0.6f) {
                 ps.spawn(PK.SMOKE, x + rnd(dp(8f)), y + rnd(dp(8f)), rnd(dp(20f)), -dp(15f), 0.5f, dp(6f), dp(16f), 0xFF8A7A68.toInt(), 0xFF5A4A3C.toInt(), 0.8f, 0f)
@@ -719,6 +880,29 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
                 sc.screen.shake(dp(14f))
                 SoundEngine.play(Sfx.BIG_BOOM, 1f, 0.8f)
                 Haptics.tick()
+            }
+            BossBrain.Special.SAND_CLOUD -> if (!released) {
+                ps.burst(sc.foeX - dp(48f), sc.foeY - dp(10f), 20, dp(120f), 0xFFFFE6A0.toInt(), dp(8f), 0.8f)
+                SoundEngine.play(Sfx.WHOOSH, 0.5f, 0.6f)
+            } else {
+                ps.smoke(sc.foeX, sc.foeY, 26, dp(80f), 0xFFFFE6A0.toInt(), 1.2f)
+                SoundEngine.play(Sfx.VORTEX, 0.7f, 1.4f)
+            }
+            BossBrain.Special.HUG -> if (!released) {
+                SoundEngine.play(Sfx.RUMBLE, 0.5f, 1.3f)
+                fx.addRing(sc.foeX, sc.foeY, dp(140f), dp(40f), 0xFFFF8AB0.toInt(), 0.9f, dp(5f))
+            } else {
+                sc.screen.shake(dp(10f))
+                SoundEngine.play(Sfx.BOOM, 0.8f, 0.7f)
+            }
+            BossBrain.Special.SCARE -> if (!released) {
+                sc.screen.flash(0xFF06020C.toInt(), 0.5f)
+                SoundEngine.play(Sfx.RUMBLE, 0.9f, 0.5f)
+                Haptics.tick()
+            } else {
+                sc.screen.shake(dp(16f))
+                ps.smoke(sc.foeX, sc.foeY + dp(30f), 30, dp(120f), 0xFF1A1028.toInt(), 1.2f)
+                SoundEngine.play(Sfx.BIG_BOOM, 1f, 0.6f)
             }
             BossBrain.Special.SHARD_VOLLEY -> if (!released) {
                 SoundEngine.play(Sfx.CRYSTAL, 0.8f, 1.4f)
@@ -821,6 +1005,44 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
                 sc.screen.flash(0xFFFFF0A0.toInt(), 0.25f)
                 ps.burst(sc.foeX, sc.foeY - dp(28f), 20, dp(220f), 0xFFFFF0A0.toInt(), dp(10f), 0.5f)
                 SoundEngine.play(Sfx.CRYSTAL, 0.7f, 1.6f)
+            }
+            BossBrain.Cue.DOZED -> {
+                ps.smoke(sc.meX, sc.meY, 24, dp(80f), 0xFF5A4A9A.toInt(), 1.4f)
+                sc.screen.flash(0xFF2A1A60.toInt(), 0.4f)
+                SoundEngine.play(Sfx.VORTEX, 0.8f, 0.5f)
+                Haptics.tick()
+            }
+            BossBrain.Cue.WOKE -> {
+                ps.sparks(sc.meX, sc.meY, 24, dp(500f), 0xFFFFF08A.toInt(), dp(3f), 0.5f, 0f)
+                fx.addRing(sc.meX, sc.meY, dp(20f), dp(130f), 0xFFFFF08A.toInt(), 0.45f, dp(5f))
+                SoundEngine.play(Sfx.CRYSTAL, 0.7f, 1.7f)
+            }
+            BossBrain.Cue.SHEEP_JUMPED -> {
+                val x = laneX(lane)
+                ps.burst(x, sc.foeY + dp(30f), 14, dp(160f), 0xFFF6F2FF.toInt(), dp(10f), 0.6f)
+                stream(x, sc.foeY + dp(30f), sc.meX, sc.meY, DreamBossArt.LAVENDER)
+                fx.addText(x, sc.foeY - dp(10f), "🐑", 0xFFFFFFFF.toInt(), dp(24f), 0.9f)
+                SoundEngine.play(Sfx.WHOOSH, 0.6f, 1.6f)
+            }
+            BossBrain.Cue.CUSHIONED -> {
+                ps.smoke(laneX(lane), sc.foeY, 8, dp(40f), 0xFFF6F2FF.toInt(), 0.6f)
+                SoundEngine.play(Sfx.BLOCK, 0.4f, 0.6f)
+            }
+            BossBrain.Cue.SEAMS_TORN -> {
+                ps.burst(sc.foeX, sc.foeY, 26, dp(320f), 0xFFFFF6FA.toInt(), dp(12f), 0.7f)
+                fx.addRing(sc.foeX, sc.foeY, dp(20f), dp(120f), 0xFFFF8AB0.toInt(), 0.4f, dp(5f))
+                SoundEngine.play(Sfx.COMBO, 0.8f, 1.2f)
+                sc.screen.shake(dp(6f))
+            }
+            BossBrain.Cue.DAY_CAME -> {
+                sc.screen.flash(0xFFFFE08A.toInt(), 0.3f)
+                fx.addRing(sc.foeX, sc.foeY - dp(140f), dp(10f), dp(160f), 0xFFFFD060.toInt(), 0.6f, dp(5f))
+                SoundEngine.play(Sfx.GONG, 0.6f, 1.6f)
+            }
+            BossBrain.Cue.NIGHT_CAME -> {
+                sc.screen.flash(0xFF1A1A60.toInt(), 0.4f)
+                ps.sparks(sc.foeX, sc.foeY - dp(140f), 20, dp(300f), 0xFFE8ECFF.toInt(), dp(2f), 0.8f, 0f)
+                SoundEngine.play(Sfx.GONG, 0.6f, 0.9f)
             }
             BossBrain.Cue.LOCK_STEP -> SoundEngine.play(Sfx.CRYSTAL, 0.7f, 1.2f + amount * 0.25f)
             BossBrain.Cue.LOCK_BROKEN -> {

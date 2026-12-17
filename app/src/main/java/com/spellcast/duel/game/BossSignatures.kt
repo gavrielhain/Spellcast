@@ -172,6 +172,15 @@ object BossSignatures {
             s(tr(R.string.w12_ringmaster_sig0), SigPattern.CROSS, ShotKind.CONFETTI), s(tr(R.string.w12_ringmaster_sig1), SigPattern.ZIGZAG, ShotKind.KNIFE),
             s(tr(R.string.w12_ringmaster_sig2), SigPattern.SPIRAL, ShotKind.TORCH),
         ),
+        Boss.SANDMAN to listOf(s(tr(R.string.w13_sandman_sig0), SigPattern.RAIN, ShotKind.DREAM_SAND), s(tr(R.string.w13_sandman_sig1), SigPattern.WAVE, ShotKind.DREAM_SAND)),
+        Boss.SHEPHERDESS to listOf(s(tr(R.string.w13_shepherdess_sig0), SigPattern.CHAIN, ShotKind.WOOL), s(tr(R.string.w13_shepherdess_sig1), SigPattern.DELAYED, ShotKind.WOOL)),
+        Boss.GIANT_TEDDY to listOf(s(tr(R.string.w13_teddy_sig0), SigPattern.PINCER, ShotKind.COTTON), s(tr(R.string.w13_teddy_sig1), SigPattern.HEAVY, ShotKind.COTTON)),
+        Boss.DAY_NIGHT_DANCER to listOf(s(tr(R.string.w13_day_night_sig0), SigPattern.FAN, ShotKind.SUNBEAM), s(tr(R.string.w13_day_night_sig1), SigPattern.ORBIT, ShotKind.MOONBEAM)),
+        Boss.UNDER_BED to listOf(s(tr(R.string.w13_under_bed_sig0), SigPattern.ZIGZAG, ShotKind.DREAD), s(tr(R.string.w13_under_bed_sig1), SigPattern.SNIPE, ShotKind.DREAD)),
+        Boss.NIGHTMARE_KING to listOf(
+            s(tr(R.string.w13_nightmare_king_sig0), SigPattern.SPIRAL, ShotKind.MOONBEAM), s(tr(R.string.w13_nightmare_king_sig1), SigPattern.HEAVY, ShotKind.DREAM_SAND),
+            s(tr(R.string.w13_nightmare_king_sig2), SigPattern.CROSS, ShotKind.DREAD),
+        ),
     )
 
     fun of(b: Boss): List<Signature> = all[b] ?: emptyList()
