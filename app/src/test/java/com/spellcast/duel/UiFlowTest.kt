@@ -254,7 +254,11 @@ class UiFlowTest {
         shot("survival")
         click("II")
         waitText("ההישרדות מושהית")
-        click("סיום הריצה")
+        // Retreating counts as a fall: the run's results, then back to the lobby.
+        click("נסיגה")
+        waitText("נסיגה מהקרב")
+        shot("survival_retreat")
+        click("לטבלת השיאים")
         waitText("התחל!")
         back()
         waitText("דו־קרב מקומי")
