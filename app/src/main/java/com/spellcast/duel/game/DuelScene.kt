@@ -33,6 +33,7 @@ import com.spellcast.duel.input.InputSource
 import com.spellcast.duel.input.TwoHandPen
 import com.spellcast.duel.recognition.Pt
 import com.spellcast.duel.recognition.SpellRecognizer
+import kotlin.math.roundToInt
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -382,6 +383,7 @@ class DuelScene(
         attackFx.quality = graphics
         fx.particles.density = when (graphics) { GraphicsQuality.LOW -> 0.55f; GraphicsQuality.MEDIUM -> 0.8f; GraphicsQuality.HIGH -> 1f }
         attackFx.update(sdt)
+        numbers.update(sdt)
         spellFx.update(sdt)
         if (runeLife > 0f) runeLife -= dt
         if (speechLife > 0f) speechLife -= dt
@@ -915,23 +917,66 @@ class DuelScene(
     }
 
     private fun onTick(e: GameEvent.Tick) {
-        target(e.side, pos)
-        val ox = rnd(dp(50f))
-        if (e.amount < 0.5f) return
-        if (e.heal) {
-            val c = when (e.kind) { TickKind.DRAIN -> Combo.LIFE_DRAIN.color; TickKind.DIVINE -> Combo.DIVINE_PROTECTION.color; else -> Combo.SANCTUARY.color }
-            fx.addText(pos[0] + dp(50f) + ox, pos[1] - dp(40f), "+${e.amount.toInt()}", c, dp(20f), 0.9f, pop = false)
-        } else {
-            val c = when (e.kind) {
-                TickKind.PLASMA -> Combo.PLASMA_STORM.color
-                TickKind.POISON -> 0xFF9CFF5A.toInt()
-                TickKind.DRAIN -> Combo.LIFE_DRAIN.color
-                else -> 0xFFFF8A3D.toInt()
+        numbers.add(e.side, e.kind, e.heal, e.amount)
+        if (!e.heal && e.side == Side.ME && e.amount >= 0.5f) { screen.shake(dp(3f)); Haptics.hitDealt() }
+    }
+
+    /**
+     * Small numbers over time (heal and damage ticks, trickle heals) are summed per side and kind
+     * and shown as one number about every 0.6 s. A number is only ever shown when it rounds to 1 or more.
+     */
+    internal inner class NumberMerger {
+        private val n = TickKind.entries.size * 2
+        private val acc = Array(2) { FloatArray(n) }
+        private val age = Array(2) { FloatArray(n) }
+
+        fun add(side: Side, kind: TickKind, heal: Boolean, amount: Float) {
+            if (amount <= 0f) return
+            val i = kind.ordinal * 2 + if (heal) 1 else 0
+            acc[side.ordinal][i] += amount
+        }
+
+        fun update(dt: Float) {
+            for (s in 0 until 2) for (i in 0 until n) {
+                if (acc[s][i] <= 0f) continue
+                age[s][i] += dt
+                if (age[s][i] < 0.6f) continue
+                val value = acc[s][i].roundToInt()
+                if (value >= 1) {
+                    show(Side.entries[s], TickKind.entries[i / 2], i % 2 == 1, value)
+                    acc[s][i] = 0f; age[s][i] = 0f
+                } else if (age[s][i] > 4f) {
+                    acc[s][i] = 0f; age[s][i] = 0f // a crumb that never adds up to 1
+                }
             }
-            fx.addText(pos[0] + ox, pos[1] - dp(50f), "-${e.amount.toInt()}", c, dp(22f), 0.9f, pop = false)
-            if (e.side == Side.ME) { screen.shake(dp(3f)); Haptics.hitDealt() }
+        }
+
+        fun clear() { for (a in acc) a.fill(0f); for (a in age) a.fill(0f) }
+
+        private fun show(side: Side, kind: TickKind, heal: Boolean, value: Int) {
+            target(side, pos)
+            val ox = rnd(dp(50f))
+            if (heal) {
+                val c = when (kind) {
+                    TickKind.DRAIN -> Combo.LIFE_DRAIN.color
+                    TickKind.DIVINE -> Combo.DIVINE_PROTECTION.color
+                    TickKind.BOSS -> Spell.HEAL.color
+                    else -> Combo.SANCTUARY.color
+                }
+                fx.addText(pos[0] + dp(50f) + ox, pos[1] - dp(40f), "+$value", c, dp(20f + min(10, value) * 0.8f), 0.9f, pop = false)
+            } else {
+                val c = when (kind) {
+                    TickKind.PLASMA -> Combo.PLASMA_STORM.color
+                    TickKind.POISON, TickKind.VENOM -> 0xFF9CFF5A.toInt()
+                    TickKind.DRAIN -> Combo.LIFE_DRAIN.color
+                    else -> 0xFFFF8A3D.toInt()
+                }
+                fx.addText(pos[0] + ox, pos[1] - dp(50f), "-$value", c, dp(22f), 0.9f, pop = false)
+            }
         }
     }
+
+    internal val numbers = NumberMerger()
 
     /** Glass breaking: shards with gravity, crack lines and a cold flash. */
     private fun shatterBurst(x: Float, y: Float) {
@@ -958,6 +1003,14 @@ class DuelScene(
     private fun onHealed(e: GameEvent.Healed) {
         target(e.side, pos)
         val x = pos[0]; val y = pos[1]
+        if (e.amount < 3f) {
+            // A trickle (a boss regenerating bit by bit): a few motes, and the number is summed up.
+            repeat(3) {
+                fx.particles.spawn(PK.GLOW, x + rnd(dp(50f)), y + rnd(dp(20f)), 0f, -dp(80f), 0.8f, dp(8f), dp(2f), Spell.HEAL.color, Spell.HEAL.color, 0.5f, 0f)
+            }
+            numbers.add(e.side, TickKind.BOSS, true, e.amount)
+            return
+        }
         repeat(70) {
             val a = Random.nextFloat() * 6.283f
             val r = dp(30f + Random.nextFloat() * 60f)
@@ -965,7 +1018,7 @@ class DuelScene(
                 0.9f + Random.nextFloat() * 0.6f, dp(8f + Random.nextFloat() * 8f), dp(2f), Spell.HEAL.color, Spell.HEAL.color, 0.5f, 0f)
         }
         fx.addRing(x, y, dp(20f), dp(120f), Spell.HEAL.color, 0.6f, dp(5f))
-        fx.addText(x + dp(40f), y - dp(30f), "+${e.amount.toInt()}", Spell.HEAL.color, dp(30f), 1.2f)
+        fx.addText(x + dp(40f), y - dp(30f), "+${e.amount.roundToInt()}", Spell.HEAL.color, dp(30f), 1.2f)
         SoundEngine.play(Sfx.HEAL)
     }
 
@@ -1130,11 +1183,12 @@ class DuelScene(
 
     /** A damage number that jumps out of the hit and bounces; big hits are bigger and golden. */
     private fun damageText(x: Float, y: Float, dmg: Float, prefix: String) {
-        if (dmg <= 0f) return
+        // Never a "-0": a hit under half a point shows no number.
+        if (dmg.roundToInt() < 1) return
         val st = strength(dmg)
         val ox = (Random.nextFloat() - 0.5f) * dp(60f)
         val color = if (st >= 0.7f) 0xFFFFB03A.toInt() else 0xFFFF4A5A.toInt()
-        fx.addBounceText(x + ox, y - dp(60f), "$prefix-${dmg.toInt()}", color, dp(30f + 26f * st), st)
+        fx.addBounceText(x + ox, y - dp(60f), "$prefix-${dmg.roundToInt()}", color, dp(30f + 26f * st), st)
     }
 
     /** How hard a hit is for sound, shake and haptics: 0 (a scratch) to 1 (a huge hit). */

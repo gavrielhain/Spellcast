@@ -11,6 +11,7 @@ import com.spellcast.duel.fx.FxAssets
 import com.spellcast.duel.fx.PK
 import com.spellcast.duel.fx.ParticleSystem
 import com.spellcast.duel.fx.WizardArt
+import kotlin.math.roundToInt
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -438,7 +439,7 @@ class ComboVisuals(private val s: DuelScene) {
                 ps.burst(x, y, 160, dp(700f), glow, dp(16f), 0.9f, PK.GLOW, col)
                 fx.addRing(x, y, dp(20f), dp(220f), col, 0.6f, dp(10f))
                 if (c == Combo.ECLIPSE || c == Combo.DARK_PACT || c == Combo.ETERNAL_NIGHT) ps.smoke(x, y, 14, dp(50f), 0xFF1A0A2A.toInt(), 1.2f)
-                if (e.amount > 0f) fx.addText(x + rnd(dp(30f)), y - dp(60f), "-${e.amount.toInt()}", 0xFFFF4A5A.toInt(), dp(38f), 1.2f)
+                if (e.amount.roundToInt() >= 1) fx.addText(x + rnd(dp(30f)), y - dp(60f), "-${e.amount.roundToInt()}", 0xFFFF4A5A.toInt(), dp(38f), 1.2f)
                 s.screen.shake(dp(if (onMe) 14f else 8f))
                 if (onMe) s.screen.flash(0xFFFF1A30.toInt(), 0.45f)
                 SoundEngine.play(Sfx.BOOM, 0.8f, 0.9f)

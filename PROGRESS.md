@@ -106,7 +106,7 @@ Order: quick fixes first (10, 11, 12, 3, 2), then the rest. Every ticked line is
 - [x] 10a. The personal bonus is gone: its hash, its logic and its test. `SpellPower` now only applies shop upgrades; a test checks that every name (including the old one) gets exactly the same results for every spell
 
 ## Part 11 – "+0" heal numbers
-- [ ] 11a. No heal or damage number below 1 (full HP, absorbed heals, shields); correct rounding; heal-over-time and small ticks merged into one number about every 0.6 s, for bosses and for me
+- [x] 11a. Root cause: some bosses heal a little every frame and each crumb showed its own number (cut down to "+0"), and a heal at full HP showed the amount asked for, not the amount healed. Now heal events carry only what was really healed (none at full HP), small heals and every tick (heal or damage) are summed per side and kind and shown about every 0.6 s, numbers are rounded and never below 1 (damage, combo, expansion boss and group battle numbers too). Test: `NumberPopupTest`
 
 ## Part 12 – Boss Rush: invisible bosses
 - [ ] 12a. Root cause found and fixed; every Boss Rush fight starts from a fresh boss state and scene (only the player's HP carries over), every temporary effect cleared

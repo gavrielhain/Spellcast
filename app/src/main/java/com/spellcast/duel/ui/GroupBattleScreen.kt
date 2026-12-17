@@ -384,10 +384,10 @@ fun SpectatorView(session: GroupSession, modifier: Modifier) {
                         val age = c.time - bu.at
                         val blocked = bu.damage <= 0f && bu.outcome != Outcome.HIT
                         WizardArt.glowSprite(nc, fx * w, fy * h, (40f + 160f * age) * s, if (blocked) 0xFF9AD8FF.toInt() else bu.color, (1f - age / 1.2f).coerceIn(0f, 1f))
-                        if (bu.damage > 0f && age < 1f) {
+                        if (bu.damage >= 0.5f && age < 1f) {
                             label.textSize = 34f * s
                             label.color = 0xFFFF6A6A.toInt()
-                            nc.drawText("-${bu.damage.toInt()}", fx * w, fy * h - (90f + 60f * age) * s, label)
+                            nc.drawText("-${kotlin.math.round(bu.damage).toInt()}", fx * w, fy * h - (90f + 60f * age) * s, label)
                             label.color = 0xFFF2EAFF.toInt()
                         }
                     }

@@ -14,6 +14,7 @@ import com.spellcast.duel.fx.PK
 import com.spellcast.duel.fx.ParticleSystem
 import com.spellcast.duel.fx.RuneArt
 import com.spellcast.duel.fx.WizardArt
+import kotlin.math.roundToInt
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -754,7 +755,7 @@ internal class ExpansionBossLayer(private val sc: DuelScene, private val b: Boss
             BossBrain.Cue.TARGET_HIT -> {
                 val x = laneX(lane)
                 ps.sparks(x, sc.foeY + dp(30f), 14, dp(400f), 0xFFFFFFFF.toInt(), dp(2.5f), 0.4f, dp(300f))
-                fx.addText(x, sc.foeY - dp(30f), ExpansionMech.ltr("-${amount.toInt()}"), 0xFFFFE08A.toInt(), dp(20f), 0.8f)
+                if (amount.roundToInt() >= 1) fx.addText(x, sc.foeY - dp(30f), ExpansionMech.ltr("-${amount.roundToInt()}"), 0xFFFFE08A.toInt(), dp(20f), 0.8f)
                 SoundEngine.play(Sfx.HIT, 0.5f, 1.4f)
             }
             BossBrain.Cue.TARGET_DOWN -> {
@@ -779,7 +780,7 @@ internal class ExpansionBossLayer(private val sc: DuelScene, private val b: Boss
             }
             BossBrain.Cue.ABSORBED -> if (resistCooldown <= 0f) {
                 resistCooldown = 1.2f
-                fx.addText(laneX(lane), sc.foeY + dp(110f), if (amount > 0f) ExpansionMech.ltr("+${amount.toInt()}") + tr(R.string.expansionbosslayer_swallowed) else tr(R.string.expansionbosslayer_went_right_through), glow, dp(22f), 0.9f)
+                fx.addText(laneX(lane), sc.foeY + dp(110f), if (amount.roundToInt() >= 1) ExpansionMech.ltr("+${amount.roundToInt()}") + tr(R.string.expansionbosslayer_swallowed) else tr(R.string.expansionbosslayer_went_right_through), glow, dp(22f), 0.9f)
                 SoundEngine.play(Sfx.FIZZLE, 0.6f, 1.2f)
             }
             BossBrain.Cue.SNATCHED -> {

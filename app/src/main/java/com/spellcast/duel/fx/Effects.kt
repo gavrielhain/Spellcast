@@ -116,7 +116,11 @@ class EffectLayer {
         return if (w <= maxWidth) size else size * maxWidth / w
     }
 
+    /** Tests listen here to every floating text shown. */
+    internal var onText: ((String) -> Unit)? = null
+
     fun addText(x: Float, y: Float, text: String, color: Int, size: Float, life: Float = 1.1f, vy: Float = -90f, pop: Boolean = true) {
+        onText?.invoke(text)
         texts.add(FloatText(x, y, text, color, size, life, life, vy, pop))
     }
 
@@ -128,6 +132,7 @@ class EffectLayer {
         val t = FloatText(x, y, text, color, size, life, life, -size * 0.6f, pop = true, bounce = true)
         t.bvy = -size * (9f + 5f * strength)
         t.bvx = (Random.nextFloat() - 0.5f) * size * 4f
+        onText?.invoke(text)
         texts.add(t)
     }
 

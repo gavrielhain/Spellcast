@@ -829,8 +829,11 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
 
     fun healFoe(amount: Float) {
         if (_phase.value != Phase.FIGHT) return
+        // Only what was really healed is reported: nothing at full health.
+        val before = foe.hp
         foe.hp = min(foe.maxHp, foe.hp + amount)
-        events.add(GameEvent.Healed(Side.FOE, amount))
+        val gained = foe.hp - before
+        if (gained > 0.001f) events.add(GameEvent.Healed(Side.FOE, gained))
     }
 
     /** Takes up to [amount] mana from [side] and returns how much was taken. */
@@ -899,9 +902,14 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val w = wizard(side)
         val a = amount * (if (combo) healFactor(w) else 1f)
         if (a <= 0f) return 0f
+        val before = w.hp
         w.hp = min(w.maxHp, w.hp + a)
+        val gained = w.hp - before
         if (w.poison > 0f) { w.poison = 0f; events.add(GameEvent.Effect(Fx.CLEANSE, side)) }
-        if (tick != null) events.add(GameEvent.Tick(side, a, heal = true, kind = tick)) else events.add(GameEvent.Healed(side, a))
+        // The event carries what was really healed (nothing at full health); the amount is still returned.
+        if (gained > 0.001f) {
+            if (tick != null) events.add(GameEvent.Tick(side, gained, heal = true, kind = tick)) else events.add(GameEvent.Healed(side, gained))
+        }
         hpChanged()
         return a
     }
