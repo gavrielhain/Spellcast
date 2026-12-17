@@ -9,6 +9,7 @@ import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
 import com.spellcast.duel.fx.CrystalBossArt
 import com.spellcast.duel.fx.DreamBossArt
+import com.spellcast.duel.fx.GateBossArt
 import com.spellcast.duel.fx.FxAssets
 import com.spellcast.duel.fx.PK
 import com.spellcast.duel.fx.ParticleSystem
@@ -79,8 +80,10 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
             MechTarget.Kind.CRYSTAL -> drawCrystalTarget(canvas, t)
             MechTarget.Kind.BALLOON_RED, MechTarget.Kind.BALLOON_BLACK -> drawBalloon(canvas, t)
             MechTarget.Kind.SHEEP -> drawSheep(canvas, t, (mm as? DreamMech)?.let { DreamMech.SHEEP_JUMP } ?: 0f)
+            MechTarget.Kind.STAR_NODE -> drawStarNode(canvas, t)
             else -> Unit
         }
+        if (mm is GateMech && mm.line > 0f) drawConstellation(canvas, mm)
         if (mm is CrystalMech && mm.hopping) drawCracks(canvas, mm)
         if (mm is CircusMech && mm.swaying) drawWire(canvas, mm)
     }
@@ -155,6 +158,42 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
             rect.set(x - dp(34f), y - dp(28f), x + dp(34f), y + dp(40f))
             canvas.drawArc(rect, -90f, 360f * (1f - k), false, addStroke)
         }
+    }
+
+    private fun starNodeY() = sc.foeY - dp(10f)
+
+    /** A star hung in a side lane, twinkling. */
+    private fun drawStarNode(canvas: Canvas, t: MechTarget) {
+        val s = targetScale(t)
+        if (s <= 0.02f) return
+        val x = laneX(t.lane)
+        val y = starNodeY() + sin(time * 1.4f + t.lane) * dp(5f)
+        val tw = 0.5f + 0.5f * sin(time * 6f + t.lane * 2f)
+        WizardArt.glowSprite(canvas, x, y, dp(60f) * s, GateBossArt.WHITE_GOLD, 0.35f + 0.25f * tw)
+        GateBossArt.star(canvas, x, y, dp(18f + 3f * tw) * s, GateBossArt.WHITE_GOLD, time * 0.6f + t.lane)
+        GateBossArt.star(canvas, x, y, dp(8f) * s, 0xFFFFFFFF.toInt(), -time + t.lane)
+        if (t.hitFlash > 0f) WizardArt.glowSprite(canvas, x, y, dp(50f), 0xFFFFFFFF.toInt(), t.hitFlash * 0.6f)
+    }
+
+    /** The line of light growing from star to star; the brighter part is how close it is to striking. */
+    private fun drawConstellation(canvas: Canvas, mm: GateMech) {
+        val stars = mm.laneTargets.filter { it.alive && it.kind == MechTarget.Kind.STAR_NODE }
+        if (stars.size < 2) return
+        val x0 = laneX(stars[0].lane); val x1 = laneX(stars[1].lane)
+        val y = starNodeY()
+        val k = mm.line
+        // The full path, faint, through the boss.
+        addStroke.strokeWidth = dp(2f)
+        addStroke.color = a(GateBossArt.WHITE_GOLD, 0.25f)
+        canvas.drawLine(x0, y, x1, y, addStroke)
+        // Both ends grow toward the middle.
+        val mid = (x0 + x1) / 2f
+        addStroke.strokeWidth = dp(4f + 4f * k)
+        addStroke.color = a(if (k > 0.7f && sin(time * 16f) > 0f) 0xFFFF8A6A.toInt() else GateBossArt.GOLD, 0.6f + 0.4f * k)
+        canvas.drawLine(x0, y, x0 + (mid - x0) * k, y, addStroke)
+        canvas.drawLine(x1, y, x1 + (mid - x1) * k, y, addStroke)
+        WizardArt.glowSprite(canvas, x0 + (mid - x0) * k, y, dp(26f), GateBossArt.GOLD, 0.6f)
+        WizardArt.glowSprite(canvas, x1 + (mid - x1) * k, y, dp(26f), GateBossArt.GOLD, 0.6f)
     }
 
     /** Light cracks in the ground where a hopping boss comes up; brighter as it gets close. */
@@ -408,6 +447,7 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
             else -> Unit
         }
         if (m is DreamMech) drawDreamExtras(canvas, m as DreamMech, x, y)
+        if (m is GateMech) drawGateExtras(canvas, m as GateMech, x, y)
         if (m is CrystalMech) drawCrystalExtras(canvas, m as CrystalMech, x, y)
         val hud = m as? WorldHud ?: return
         hud.gauge?.let { drawGauge(canvas, it) }
@@ -464,6 +504,74 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
             val k = if (mm.dozing > 0f) 1f else (mm.drowsy - 0.4f) / 0.6f
             WizardArt.glowSprite(canvas, sc.meX, sc.meY, dp(140f), 0xFF3A2A70.toInt(), 0.35f * k)
             if (mm.dozing > 0f) DreamBossArt.zzz(canvas, sc.meX + dp(30f), sc.meY - dp(60f), dp(1.4f), time, 0xFFE8E0FF.toInt())
+        }
+    }
+
+    /** Scales over the judge, the barrier of light, a star's heat, the archer's sight line. */
+    private fun drawGateExtras(canvas: Canvas, mm: GateMech, x: Float, y: Float) {
+        val judging = mm is JudgeMech || (mm is ArchonMech && mm.phase == 1)
+        if (judging) {
+            // Great golden scales over the head, tipped toward the heavier element.
+            val sy = y - dp(80f)
+            val sx = x - dp(112f)
+            val tip = (mm.tilt / mm.tipAt.toFloat()).coerceIn(-1f, 1f) * 0.45f + sin(time * 1.5f) * 0.03f
+            val arm = dp(40f)
+            stroke.strokeWidth = dp(3f)
+            stroke.color = GateBossArt.GOLD
+            canvas.drawLine(sx, sy, sx, sy + dp(46f), stroke)
+            val lx = sx - arm * cos(tip); val ly = sy + arm * sin(tip)
+            val rx = sx + arm * cos(tip); val ry = sy - arm * sin(tip)
+            canvas.drawLine(lx, ly, rx, ry, stroke)
+            for ((px, py, col) in listOf(Triple(lx, ly, 0xFFFF6A30.toInt()), Triple(rx, ry, 0xFF7FD8FF.toInt()))) {
+                stroke.strokeWidth = dp(1.5f)
+                canvas.drawLine(px, py, px - dp(10f), py + dp(18f), stroke)
+                canvas.drawLine(px, py, px + dp(10f), py + dp(18f), stroke)
+                paint.color = GateBossArt.GOLD
+                rect.set(px - dp(14f), py + dp(10f), px + dp(14f), py + dp(26f))
+                canvas.drawArc(rect, 0f, 180f, true, paint)
+                WizardArt.glowSprite(canvas, px, py + dp(18f), dp(22f), col, 0.35f)
+            }
+            text.textSize = dp(14f)
+            text.color = 0xFFFFFFFF.toInt()
+            canvas.drawText("🔥", lx, ly + dp(8f), text)
+            canvas.drawText("❄", rx, ry + dp(8f), text)
+        }
+        if (mm.barrierOn) {
+            // A dome of hexagons in front of the boss, fading as it weakens.
+            val k = mm.barrier / mm.barrierMax
+            val r = dp(110f)
+            WizardArt.glowSprite(canvas, x, y, r * 1.3f, 0xFFE8F0FF.toInt(), 0.12f + 0.12f * k)
+            addStroke.strokeWidth = dp(3f)
+            addStroke.color = a(0xFFE8F4FF.toInt(), 0.35f + 0.5f * k)
+            rect.set(x - r, y - r, x + r, y + r)
+            canvas.drawArc(rect, 180f, 360f, false, addStroke)
+            addStroke.strokeWidth = dp(1.5f)
+            addStroke.color = a(0xFFC8E0FF.toInt(), 0.25f + 0.35f * k)
+            for (row in -2..2) for (col in -3..3) {
+                val hx = x + col * dp(30f) + (if (row % 2 == 0) 0f else dp(15f))
+                val hy = y + row * dp(26f)
+                if ((hx - x) * (hx - x) + (hy - y) * (hy - y) > (r - dp(12f)) * (r - dp(12f))) continue
+                path.reset()
+                for (i in 0 until 6) {
+                    val an = i * 1.047f
+                    val px = hx + cos(an) * dp(13f); val py = hy + sin(an) * dp(13f)
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                path.close()
+                canvas.drawPath(path, addStroke)
+            }
+        } else if (mm.exposed > 0f) stars(canvas, x, y - dp(110f))
+        if (mm is NovaMech && mm.heat > 0.05f) {
+            val flicker = if (mm.heat > 0.75f) 0.15f * sin(time * 20f) else 0f
+            WizardArt.glowSprite(canvas, x, y - dp(20f), dp(120f + 80f * mm.heat), 0xFFFF6A20.toInt(), 0.2f + 0.4f * mm.heat + flicker)
+        }
+        if (b.special == BossBrain.Special.AIM) {
+            // The archer's sight line to the player, brightening as the arrow is drawn.
+            val k = b.charge
+            addStroke.strokeWidth = dp(1.5f + 2f * k)
+            addStroke.color = a(if (k > 0.8f && sin(time * 18f) > 0f) 0xFFFF6A6A.toInt() else GateBossArt.SKY, 0.3f + 0.6f * k)
+            canvas.drawLine(x + dp(40f), y - dp(26f), sc.meX, sc.meY, addStroke)
+            WizardArt.glowSprite(canvas, sc.meX, sc.meY, dp(40f + 40f * (1f - k)), 0xFFFF6A6A.toInt(), 0.25f * k)
         }
     }
 
@@ -748,6 +856,51 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
                 canvas.drawCircle(x - dp(4f), y - dp(2f), dp(2.2f), paint)
                 canvas.drawCircle(x + dp(4f), y - dp(2f), dp(2.2f), paint)
             }
+            ShotKind.COMET -> {
+                WizardArt.glowSprite(canvas, x, y, dp(46f), GateBossArt.WHITE_GOLD, 0.55f)
+                GateBossArt.star(canvas, x, y, dp(12f), GateBossArt.WHITE_GOLD, spin * 0.5f)
+                GateBossArt.star(canvas, x, y, dp(5f), 0xFFFFFFFF.toInt(), -spin)
+            }
+            ShotKind.STAR_ARROW -> {
+                val big = p.curve == 0f
+                val k = if (big) 1.8f else 1f
+                WizardArt.glowSprite(canvas, x, y, dp(34f) * k, GateBossArt.SKY, 0.5f)
+                stroke.strokeWidth = dp(2.5f) * k
+                stroke.color = GateBossArt.WHITE_GOLD
+                canvas.drawLine(x, y - dp(18f) * k, x, y + dp(10f) * k, stroke)
+                GateBossArt.star(canvas, x, y + dp(12f) * k, dp(6f) * k, 0xFFFFFFFF.toInt(), 0f, 4)
+            }
+            ShotKind.WEIGHT -> {
+                // A golden weight from the scales.
+                WizardArt.glowSprite(canvas, x, y, dp(36f), GateBossArt.GOLD, 0.4f)
+                paint.color = GateBossArt.GOLD
+                path.reset()
+                path.moveTo(x - dp(8f), y - dp(10f)); path.lineTo(x + dp(8f), y - dp(10f))
+                path.lineTo(x + dp(14f), y + dp(10f)); path.lineTo(x - dp(14f), y + dp(10f)); path.close()
+                canvas.drawPath(path, paint)
+                stroke.strokeWidth = dp(2.5f)
+                stroke.color = 0xFFC89A30.toInt()
+                canvas.drawCircle(x, y - dp(14f), dp(4f), stroke)
+            }
+            ShotKind.SOLAR -> {
+                val big = p.curve == 0f
+                val r = if (big) dp(22f) else dp(12f)
+                WizardArt.glowSprite(canvas, x, y, r * 3.5f, 0xFFFF8A2A.toInt(), 0.65f)
+                paint.color = 0xFFFFF0B0.toInt()
+                canvas.drawCircle(x, y, r, paint)
+                paint.color = 0xFFFFB040.toInt()
+                canvas.drawCircle(x, y, r * 0.6f, paint)
+            }
+            ShotKind.LIGHT_SPEAR -> {
+                WizardArt.glowSprite(canvas, x, y, dp(40f), GateBossArt.GOLD, 0.45f)
+                stroke.strokeWidth = dp(3f)
+                stroke.color = GateBossArt.WHITE_GOLD
+                canvas.drawLine(x, y - dp(26f), x, y + dp(6f), stroke)
+                paint.color = 0xFFFFFFFF.toInt()
+                path.reset()
+                path.moveTo(x, y + dp(18f)); path.lineTo(x + dp(6f), y + dp(4f)); path.lineTo(x - dp(6f), y + dp(4f)); path.close()
+                canvas.drawPath(path, paint)
+            }
             ShotKind.GEODE -> {
                 // A tumbling rock split open on a crystal heart.
                 canvas.save()
@@ -812,6 +965,15 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
             }
             ShotKind.DREAD -> repeat(max(1, n / 2)) {
                 ps.spawn(PK.SMOKE, x + rnd(dp(8f)), y + rnd(dp(8f)), rnd(dp(20f)), -dp(10f), 0.6f, dp(8f), dp(20f), 0xFF1A1028.toInt(), 0xFF06020C.toInt(), 0.9f, 0f)
+            }
+            ShotKind.COMET, ShotKind.STAR_ARROW, ShotKind.LIGHT_SPEAR -> if (Random.nextFloat() < 0.85f) {
+                ps.spawn(PK.SPARK, x + rnd(dp(5f)), y + rnd(dp(5f)), rnd(dp(40f)), rnd(dp(40f)), 0.4f, dp(3f), dp(1f), 0xFFFFFFFF.toInt(), GateBossArt.GOLD, 1f, 0f)
+            }
+            ShotKind.WEIGHT -> if (Random.nextFloat() < 0.6f) {
+                ps.spawn(PK.GLOW, x + rnd(dp(6f)), y + rnd(dp(6f)), 0f, 0f, 0.35f, dp(8f), dp(2f), GateBossArt.GOLD, 0xFFC89A30.toInt(), 1f, 0f)
+            }
+            ShotKind.SOLAR -> repeat(max(1, n / 2)) {
+                ps.spawn(PK.FIRE, x + rnd(dp(10f)), y + rnd(dp(10f)), rnd(dp(30f)), -dp(30f), 0.5f, dp(12f), dp(3f), 0xFFFFE080.toInt(), 0xFFFF4A10.toInt(), 0f, 0f)
             }
             ShotKind.GEODE -> if (Random.nextFloat() < 0.6f) {
                 ps.spawn(PK.SMOKE, x + rnd(dp(8f)), y + rnd(dp(8f)), rnd(dp(20f)), -dp(15f), 0.5f, dp(6f), dp(16f), 0xFF8A7A68.toInt(), 0xFF5A4A3C.toInt(), 0.8f, 0f)
@@ -903,6 +1065,23 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
                 sc.screen.shake(dp(16f))
                 ps.smoke(sc.foeX, sc.foeY + dp(30f), 30, dp(120f), 0xFF1A1028.toInt(), 1.2f)
                 SoundEngine.play(Sfx.BIG_BOOM, 1f, 0.6f)
+            }
+            BossBrain.Special.AIM -> if (!released) {
+                SoundEngine.play(Sfx.SHIELD_HUM, 0.6f, 1.6f)
+            } else {
+                SoundEngine.play(Sfx.WHOOSH, 1f, 1.8f)
+                ps.sparks(sc.foeX + dp(80f), sc.foeY - dp(26f), 14, dp(300f), GateBossArt.SKY, dp(2.5f), 0.4f, 0f)
+            }
+            BossBrain.Special.NOVA_BURST -> if (!released) {
+                SoundEngine.play(Sfx.RUMBLE, 1f, 0.8f)
+                fx.addRing(sc.foeX, sc.foeY, dp(200f), dp(40f), 0xFFFF8A2A.toInt(), 1.8f, dp(6f))
+                Haptics.tick()
+            } else {
+                sc.screen.flash(0xFFFFF0B0.toInt(), 0.6f)
+                sc.screen.shake(dp(16f))
+                for (i in 0 until 3) fx.addRing(sc.foeX, sc.foeY, dp(30f), dp(220f + i * 60f), 0xFFFFB040.toInt(), 0.5f + i * 0.15f, dp(8f))
+                ps.burst(sc.foeX, sc.foeY, 40, dp(500f), 0xFFFFE080.toInt(), dp(14f), 0.8f, PK.FIRE, 0xFFFF4A10.toInt())
+                SoundEngine.play(Sfx.BIG_BOOM, 1f, 0.9f)
             }
             BossBrain.Special.SHARD_VOLLEY -> if (!released) {
                 SoundEngine.play(Sfx.CRYSTAL, 0.8f, 1.4f)
@@ -1043,6 +1222,49 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
                 sc.screen.flash(0xFF1A1A60.toInt(), 0.4f)
                 ps.sparks(sc.foeX, sc.foeY - dp(140f), 20, dp(300f), 0xFFE8ECFF.toInt(), dp(2f), 0.8f, 0f)
                 SoundEngine.play(Sfx.GONG, 0.6f, 0.9f)
+            }
+            BossBrain.Cue.LINE_BROKEN -> {
+                ps.sparks(laneX(lane), starNodeY(), 22, dp(400f), GateBossArt.WHITE_GOLD, dp(3f), 0.5f, dp(300f))
+                SoundEngine.play(Sfx.COMBO_SHATTER, 0.7f, 1.6f)
+            }
+            BossBrain.Cue.LINE_STRUCK -> {
+                sc.screen.flash(GateBossArt.WHITE_GOLD, 0.35f)
+                SoundEngine.play(Sfx.LIGHTNING, 0.8f, 1.3f)
+            }
+            BossBrain.Cue.PARRIED -> {
+                stream(sc.meX, sc.meY, sc.foeX, sc.foeY, GateBossArt.SKY)
+                fx.addRing(sc.meX, sc.meY, dp(20f), dp(140f), GateBossArt.WHITE_GOLD, 0.45f, dp(6f))
+                sc.screen.flash(0xFFFFFFFF.toInt(), 0.3f)
+                SoundEngine.play(Sfx.REFLECT, 1f, 1.2f)
+                Haptics.tick()
+            }
+            BossBrain.Cue.BALANCED -> {
+                fx.addRing(sc.foeX, sc.foeY - dp(150f), dp(10f), dp(80f), 0xFFB0FFB0.toInt(), 0.45f, dp(4f))
+                SoundEngine.play(Sfx.CRYSTAL, 0.6f, 1.5f)
+            }
+            BossBrain.Cue.SCALES_FELL -> {
+                ps.sparks(sc.foeX, sc.foeY - dp(150f), 24, dp(400f), GateBossArt.GOLD, dp(3f), 0.6f, dp(700f))
+                sc.screen.shake(dp(10f))
+                SoundEngine.play(Sfx.GONG, 1f, 0.7f)
+            }
+            BossBrain.Cue.COOLED -> {
+                ps.smoke(sc.foeX, sc.foeY - dp(20f), 16, dp(50f), 0xFFD8F0FF.toInt(), 0.9f)
+                SoundEngine.play(Sfx.COMBO_STEAM, 0.6f, 1.3f)
+            }
+            BossBrain.Cue.BARRIER_HIT -> {
+                fx.addRing(sc.foeX + lane * dp(30f), sc.foeY, dp(30f), dp(90f), 0xFFE8F4FF.toInt(), 0.3f, dp(3f))
+                SoundEngine.play(Sfx.BLOCK, 0.5f, 1.4f)
+            }
+            BossBrain.Cue.BARRIER_BROKEN -> {
+                ps.sparks(sc.foeX, sc.foeY, 40, dp(600f), 0xFFE8F4FF.toInt(), dp(3f), 0.7f, dp(400f))
+                sc.screen.flash(0xFFE8F4FF.toInt(), 0.35f)
+                sc.screen.shake(dp(10f))
+                SoundEngine.play(Sfx.COMBO_SHATTER, 1f, 1f)
+                Haptics.tick()
+            }
+            BossBrain.Cue.BARRIER_BACK -> {
+                fx.addRing(sc.foeX, sc.foeY, dp(140f), dp(110f), 0xFFE8F4FF.toInt(), 0.5f, dp(5f))
+                SoundEngine.play(Sfx.SHIELD_HUM, 0.8f, 1f)
             }
             BossBrain.Cue.LOCK_STEP -> SoundEngine.play(Sfx.CRYSTAL, 0.7f, 1.2f + amount * 0.25f)
             BossBrain.Cue.LOCK_BROKEN -> {

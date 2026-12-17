@@ -165,6 +165,12 @@ abstract class BossMech(val brain: BossBrain) {
             Boss.DAY_NIGHT_DANCER -> DayNightMech(b)
             Boss.UNDER_BED -> UnderBedMech(b)
             Boss.NIGHTMARE_KING -> NightmareKingMech(b)
+            Boss.STAR_WEAVER -> WeaverMech(b)
+            Boss.CELESTIAL_ARCHER -> ArcherMech(b)
+            Boss.SCALES_JUDGE -> JudgeMech(b)
+            Boss.NOVA -> NovaMech(b)
+            Boss.GATE_GUARDIAN -> GuardianMech(b)
+            Boss.ARCHON -> ArchonMech(b)
             else -> if (b.boss.isMega) MegaMech(b) else null
         }
     }

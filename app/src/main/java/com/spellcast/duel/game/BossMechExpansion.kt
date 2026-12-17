@@ -7,7 +7,7 @@ import kotlin.random.Random
 
 /** Something in a side lane that the player can shoot: healing flowers, egg sacs, turrets, crown jewels, wisps. */
 class MechTarget(val lane: Float, val maxHp: Float, val kind: Kind) {
-    enum class Kind { FLOWER, EGG, TURRET, JEWEL, WISP, TOY, COG, CRYSTAL, BALLOON_RED, BALLOON_BLACK, SHEEP }
+    enum class Kind { FLOWER, EGG, TURRET, JEWEL, WISP, TOY, COG, CRYSTAL, BALLOON_RED, BALLOON_BLACK, SHEEP, STAR_NODE }
 
     var hp = maxHp
     val alive: Boolean get() = hp > 0f

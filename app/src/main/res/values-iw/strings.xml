@@ -2220,7 +2220,7 @@
     <string name="megamech_x_raise_a_shield_or_your_mana_will_b">"%1$s – הרם מגן, או שהמאנה שלך תישאב!"</string>
     <string name="megamech_x_poisoned_heal_yourself">"%1$s! מורעל? רפא את עצמך"</string>
     <string name="megamech_x_don_t_cast_everything_will_come_ba">"%1$s! אל תטיל – הכול יחזור אליך"</string>
-    <string name="megamech_x_your_favorite_spell_will_be_sealed">"%1$s! הלחש שאתה הכי אוהב ייחתם"</string>
+    <string name="megamech_x_your_favorite_spell_will_be_sealed">"זהירות – %1$s! הלחש האהוב ביותר ייחתם"</string>
     <string name="megamech_x_lightning_zigzag_will_light_up_the">"%1$s! ברק (זיגזג) יאיר את הזירה"</string>
     <string name="megamech_x_only_a_combo_gets_through_the_armo">"%1$s! רק קומבו חודר את השריון"</string>
     <string name="megamech_x_your_time_is_slowed_an_ice_shard_v">"%1$s! הזמן שלך מואט – חוד קרח (V) עליו ישבור את הכישוף"</string>
@@ -2228,7 +2228,7 @@
     <string name="megamech_x_his_spells_are_hidden_raise_a_shie">"%1$s! הלחשים שלו מוסתרים – הרם מגן כשהם מופיעים"</string>
     <string name="megamech_x_save_mana_he_ll_come_back_with_a_g">"%1$s! שמור מאנה – הוא יחזור עם גל ענק"</string>
     <string name="megamech_the_ritual_is_complete">"הטקס הושלם"</string>
-    <string name="megamech_is_sealed_use_other_spells">" נחתם – השתמש בלחשים אחרים!"</string>
+    <string name="megamech_is_sealed_use_other_spells">" נחתם – זמן ללחשים אחרים!"</string>
     <string name="megamech_you_broke_the_ritual_he_s_stunned_at">"שברת את הטקס! הוא המום – תקוף!"</string>
     <string name="megamech_the_prophecy_wasn_t_fulfilled_raise">"הנבואה לא התגשמה – הרם מגן!"</string>
     <string name="megamech_giant_wave_raise_a_shield">"גל ענק – הרם מגן!"</string>
@@ -2923,7 +2923,7 @@
     <string name="duelscene_dual_cast_is_still_recharging">"כישוף כפול עוד נטען..."</string>
     <string name="duelscene_meteor_can_t_be_used_in_a_dual_cast">"מטאור לא נכנס לכישוף כפול"</string>
     <string name="duelscene_the_device_is_busy_switching_to_trac">"המכשיר עמוס – עוברים למעקב אחרי יד אחת"</string>
-    <string name="duelscene_fight">"הילחמו!"</string>
+    <string name="duelscene_fight">"לקרב!"</string>
     <string name="duelscene_shattered">"נופץ!"</string>
     <string name="duelscene_mirror_mode_don_t_cast">"מצב מראה – אל תטיל!"</string>
     <string name="duelscene_the_necromancer_is_healing">"הנקרומנסר מתרפא"</string>

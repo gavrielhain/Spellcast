@@ -181,6 +181,15 @@ object BossSignatures {
             s(tr(R.string.w13_nightmare_king_sig0), SigPattern.SPIRAL, ShotKind.MOONBEAM), s(tr(R.string.w13_nightmare_king_sig1), SigPattern.HEAVY, ShotKind.DREAM_SAND),
             s(tr(R.string.w13_nightmare_king_sig2), SigPattern.CROSS, ShotKind.DREAD),
         ),
+        Boss.STAR_WEAVER to listOf(s(tr(R.string.w14_weaver_sig0), SigPattern.WAVE, ShotKind.COMET), s(tr(R.string.w14_weaver_sig1), SigPattern.RAIN, ShotKind.COMET)),
+        Boss.CELESTIAL_ARCHER to listOf(s(tr(R.string.w14_archer_sig0), SigPattern.FAN, ShotKind.STAR_ARROW), s(tr(R.string.w14_archer_sig1), SigPattern.SNIPE, ShotKind.STAR_ARROW)),
+        Boss.SCALES_JUDGE to listOf(s(tr(R.string.w14_judge_sig0), SigPattern.PINCER, ShotKind.WEIGHT), s(tr(R.string.w14_judge_sig1), SigPattern.HEAVY, ShotKind.WEIGHT)),
+        Boss.NOVA to listOf(s(tr(R.string.w14_nova_sig0), SigPattern.SPIRAL, ShotKind.SOLAR), s(tr(R.string.w14_nova_sig1), SigPattern.ORBIT, ShotKind.SOLAR)),
+        Boss.GATE_GUARDIAN to listOf(s(tr(R.string.w14_guardian_sig0), SigPattern.CHAIN, ShotKind.LIGHT_SPEAR), s(tr(R.string.w14_guardian_sig1), SigPattern.HEAVY, ShotKind.LIGHT_SPEAR)),
+        Boss.ARCHON to listOf(
+            s(tr(R.string.w14_archon_sig0), SigPattern.CROSS, ShotKind.WEIGHT), s(tr(R.string.w14_archon_sig1), SigPattern.ZIGZAG, ShotKind.LIGHT_SPEAR),
+            s(tr(R.string.w14_archon_sig2), SigPattern.SPIRAL, ShotKind.COMET),
+        ),
     )
 
     fun of(b: Boss): List<Signature> = all[b] ?: emptyList()

@@ -31,7 +31,8 @@ enum class Chapter(
     CLOCKWORK(tr(R.string.w10_chapter), tr(R.string.w10_chapter_sub), 0xFFE8A048.toInt(), 0xFF0C0806.toInt(), 0xFF2E1E12.toInt(), tr(R.string.w10_chapter_title), "⚙"),
     CRYSTAL(tr(R.string.w11_chapter), tr(R.string.w11_chapter_sub), 0xFF6AF0D0.toInt(), 0xFF040C10.toInt(), 0xFF10303A.toInt(), tr(R.string.w11_chapter_title), "💎"),
     CIRCUS(tr(R.string.w12_chapter), tr(R.string.w12_chapter_sub), 0xFFFF3A50.toInt(), 0xFF120410.toInt(), 0xFF3A0E24.toInt(), tr(R.string.w12_chapter_title), "🎪"),
-    DREAMS(tr(R.string.w13_chapter), tr(R.string.w13_chapter_sub), 0xFFB89CFF.toInt(), 0xFF070616.toInt(), 0xFF231A44.toInt(), tr(R.string.w13_chapter_title), "🌙");
+    DREAMS(tr(R.string.w13_chapter), tr(R.string.w13_chapter_sub), 0xFFB89CFF.toInt(), 0xFF070616.toInt(), 0xFF231A44.toInt(), tr(R.string.w13_chapter_title), "🌙"),
+    GATE(tr(R.string.w14_chapter), tr(R.string.w14_chapter_sub), 0xFFFFE6A8.toInt(), 0xFF060818.toInt(), 0xFF1A2A5A.toInt(), tr(R.string.w14_chapter_title), "🌟");
 
     val number: Int get() = ordinal + 1
     val bosses: List<Boss> get() = Boss.campaign.filter { it.chapter == this }
@@ -646,6 +647,50 @@ enum class Boss(
         tr(R.string.w13_mega_dream_intro),
         tr(R.string.w13_mega_dream_how),
         1060f, 0xFF1E1840.toInt(), 0xFFF0E8FF.toInt(), 0xFFB89CFF.toInt(), 6000, 1150
+    ),
+
+    // ---------------- Chapter 14: the Celestial Gate ----------------
+    STAR_WEAVER(
+        tr(R.string.w14_weaver), tr(R.string.w14_weaver_title),
+        tr(R.string.w14_weaver_intro),
+        tr(R.string.w14_weaver_how),
+        380f, 0xFF1E2870.toInt(), 0xFFFFF4D0.toInt(), 0xFF8AA8FF.toInt(), 3300, 540
+    ),
+    CELESTIAL_ARCHER(
+        tr(R.string.w14_archer), tr(R.string.w14_archer_title),
+        tr(R.string.w14_archer_intro),
+        tr(R.string.w14_archer_how),
+        400f, 0xFF2A5AA0.toInt(), 0xFFE8F4FF.toInt(), 0xFF8AD8FF.toInt(), 3340, 545
+    ),
+    SCALES_JUDGE(
+        tr(R.string.w14_judge), tr(R.string.w14_judge_title),
+        tr(R.string.w14_judge_intro),
+        tr(R.string.w14_judge_how),
+        420f, 0xFFC8C0B0.toInt(), 0xFFFFE8A0.toInt(), 0xFFFFD86A.toInt(), 3380, 550
+    ),
+    NOVA(
+        tr(R.string.w14_nova), tr(R.string.w14_nova_title),
+        tr(R.string.w14_nova_intro),
+        tr(R.string.w14_nova_how),
+        400f, 0xFF8A2A0A.toInt(), 0xFFFFE0A0.toInt(), 0xFFFF8A3A.toInt(), 3420, 555
+    ),
+    GATE_GUARDIAN(
+        tr(R.string.w14_guardian), tr(R.string.w14_guardian_title),
+        tr(R.string.w14_guardian_intro),
+        tr(R.string.w14_guardian_how),
+        330f, 0xFF5A6478.toInt(), 0xFFF0F4FF.toInt(), 0xFFC8D8F0.toInt(), 3460, 560
+    ),
+    ARCHON(
+        tr(R.string.w14_archon), tr(R.string.w14_archon_title),
+        tr(R.string.w14_archon_intro),
+        tr(R.string.w14_archon_how),
+        480f, 0xFF6A5420.toInt(), 0xFFFFF8E0.toInt(), 0xFFFFE6A8.toInt(), 6200, 960
+    ),
+    MEGA_STAR(
+        tr(R.string.w14_mega_star), tr(R.string.w14_mega_star_title),
+        tr(R.string.w14_mega_star_intro),
+        tr(R.string.w14_mega_star_how),
+        1080f, 0xFF2A3A6A.toInt(), 0xFFFFFFF0.toInt(), 0xFFFFE6A8.toInt(), 6200, 1180
     );
 
 
@@ -674,6 +719,7 @@ enum class Boss(
         MEGA_CRYSTAL -> tr(R.string.w11_mega_title)
         MEGA_CIRCUS -> tr(R.string.w12_mega_title)
         MEGA_DREAM -> tr(R.string.w13_mega_title)
+        MEGA_STAR -> tr(R.string.w14_mega_title)
         else -> null
     }
     val chapter: Chapter get() = if (isMega) Chapter.entries[megas.indexOf(this)] else Chapter.entries[index / BOSSES_PER_CHAPTER]
@@ -753,6 +799,13 @@ enum class Boss(
         UNDER_BED -> listOf(Spell.SHIELD, Spell.LIGHTNING)
         NIGHTMARE_KING -> listOf(Spell.LIGHTNING, Spell.ICE)
         MEGA_DREAM -> listOf(Spell.SHIELD, Spell.LIGHTNING)
+        STAR_WEAVER -> listOf(Spell.FIREBALL, Spell.LIGHTNING)
+        CELESTIAL_ARCHER -> listOf(Spell.SHIELD, Spell.FIREBALL)
+        SCALES_JUDGE -> listOf(Spell.FIREBALL, Spell.ICE)
+        NOVA -> listOf(Spell.ICE, Spell.SHIELD)
+        GATE_GUARDIAN -> listOf(Spell.FIREBALL, Spell.LIGHTNING)
+        ARCHON -> listOf(Spell.ICE, Spell.SHIELD)
+        MEGA_STAR -> listOf(Spell.SHIELD, Spell.ICE)
         else -> emptyList()
     }
 
@@ -848,6 +901,13 @@ enum class Boss(
         UNDER_BED -> tr(R.string.w13_under_bed_hint)
         NIGHTMARE_KING -> tr(R.string.w13_nightmare_king_hint)
         MEGA_DREAM -> tr(R.string.w13_mega_dream_hint)
+        STAR_WEAVER -> tr(R.string.w14_weaver_hint)
+        CELESTIAL_ARCHER -> tr(R.string.w14_archer_hint)
+        SCALES_JUDGE -> tr(R.string.w14_judge_hint)
+        NOVA -> tr(R.string.w14_nova_hint)
+        GATE_GUARDIAN -> tr(R.string.w14_guardian_hint)
+        ARCHON -> tr(R.string.w14_archon_hint)
+        MEGA_STAR -> tr(R.string.w14_mega_star_hint)
     }
 
     /** XP for a victory: Hard Mode pays more. */

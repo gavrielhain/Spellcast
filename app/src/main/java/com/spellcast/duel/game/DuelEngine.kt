@@ -49,7 +49,9 @@ enum class ShotKind {
     /** Chapter 12: the Cursed Circus. */
     PIE, KNIFE, BALL, CONFETTI, TORCH, DUMBBELL,
     /** Chapter 13: the Kingdom of Dreams. */
-    DREAM_SAND, WOOL, COTTON, MOONBEAM, DREAD;
+    DREAM_SAND, WOOL, COTTON, MOONBEAM, DREAD,
+    /** Chapter 14: the Celestial Gate. */
+    COMET, STAR_ARROW, WEIGHT, SOLAR, LIGHT_SPEAR;
 
     /** Kept when the projectile is reflected (boss attacks turn into plain spells). */
     val keepsOnReflect: Boolean get() = this == TORNADO || this == PHOENIX || this == SHOWER || this == BLACK_HOLE ||

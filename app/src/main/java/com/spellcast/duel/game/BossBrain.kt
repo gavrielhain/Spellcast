@@ -125,6 +125,8 @@ class BossBrain(
         FIRE_BREATH, LIFT,
         // Chapter 13.
         SAND_CLOUD, HUG, SCARE,
+        // Chapter 14.
+        AIM, NOVA_BURST,
     }
 
     /** One-off mechanic moments for the scene (effects and sounds). */
@@ -146,6 +148,8 @@ class BossBrain(
         WOBBLE, SWALLOWED, DOUSED, RELIT, BALLOON_BOOM, BALLOON_TRAP, LIFT_DROPPED, BLINDFOLD_ON, BLINDFOLD_OFF,
         // Chapter 13.
         DOZED, WOKE, SHEEP_JUMPED, CUSHIONED, SEAMS_TORN, DAY_CAME, NIGHT_CAME,
+        // Chapter 14.
+        LINE_BROKEN, LINE_STRUCK, PARRIED, BALANCED, SCALES_FELL, COOLED, BARRIER_HIT, BARRIER_BROKEN, BARRIER_BACK,
         /** A signature attack was released ([amount] = its pattern's ordinal). */
         SIGNATURE,
     }

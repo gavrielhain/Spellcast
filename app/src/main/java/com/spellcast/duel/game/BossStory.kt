@@ -25,6 +25,7 @@ object BossStory {
         Chapter.CRYSTAL -> R.string.story_ch_crystal
         Chapter.CIRCUS -> R.string.story_ch_circus
         Chapter.DREAMS -> R.string.story_ch_dreams
+        Chapter.GATE -> R.string.story_ch_gate
     })
 
     /** Where [b] came from. */
@@ -120,6 +121,13 @@ object BossStory {
         Boss.UNDER_BED -> R.string.story_under_bed_back
         Boss.NIGHTMARE_KING -> R.string.story_nightmare_king_back
         Boss.MEGA_DREAM -> R.string.story_mega_dream_back
+        Boss.STAR_WEAVER -> R.string.story_weaver_back
+        Boss.CELESTIAL_ARCHER -> R.string.story_archer_back
+        Boss.SCALES_JUDGE -> R.string.story_judge_back
+        Boss.NOVA -> R.string.story_nova_back
+        Boss.GATE_GUARDIAN -> R.string.story_guardian_back
+        Boss.ARCHON -> R.string.story_archon_back
+        Boss.MEGA_STAR -> R.string.story_mega_star_back
     })
 
     /** Why the player has to beat [b]. */
@@ -215,5 +223,12 @@ object BossStory {
         Boss.UNDER_BED -> R.string.story_under_bed_why
         Boss.NIGHTMARE_KING -> R.string.story_nightmare_king_why
         Boss.MEGA_DREAM -> R.string.story_mega_dream_why
+        Boss.STAR_WEAVER -> R.string.story_weaver_why
+        Boss.CELESTIAL_ARCHER -> R.string.story_archer_why
+        Boss.SCALES_JUDGE -> R.string.story_judge_why
+        Boss.NOVA -> R.string.story_nova_why
+        Boss.GATE_GUARDIAN -> R.string.story_guardian_why
+        Boss.ARCHON -> R.string.story_archon_why
+        Boss.MEGA_STAR -> R.string.story_mega_star_why
     })
 }

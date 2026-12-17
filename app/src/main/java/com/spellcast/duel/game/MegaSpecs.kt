@@ -23,7 +23,7 @@ import com.spellcast.duel.game.MegaAbility.TIME_SLOW
 
 /** The mega bosses: phases, ability names and phase lines. */
 object MegaSpecs {
-    val all: Map<Boss, MegaSpec> by lazy { listOf(titan, night, winter, sphinx, heart, worldTree, serpent, colossus, twilight, clockwork, crystal, circus, dream).associateBy { it.boss } }
+    val all: Map<Boss, MegaSpec> by lazy { listOf(titan, night, winter, sphinx, heart, worldTree, serpent, colossus, twilight, clockwork, crystal, circus, dream, star).associateBy { it.boss } }
 
     private val titan = MegaSpec(
         Boss.MEGA_TITAN,
@@ -291,5 +291,24 @@ object MegaSpecs {
         listOf(tr(R.string.w13_mega_line0), tr(R.string.w13_mega_line1), tr(R.string.w13_mega_line2)),
         listOf(tr(R.string.w13_mega_warn0), tr(R.string.w13_mega_warn1), tr(R.string.w13_mega_warn2)),
         minion = MechTarget.Kind.SHEEP, meteor = ShotKind.STAR, power = 1.36f,
+    )
+
+    private val star = MegaSpec(
+        Boss.MEGA_STAR,
+        listOf(
+            MegaPhase(listOf(BEAM, SUMMON, SEAL), Spell.FIREBALL, ShotKind.COMET, 9.5f),
+            MegaPhase(listOf(SPLIT, MIRROR, METEORS), Spell.FIREBALL, ShotKind.STAR_ARROW, 9.5f),
+            MegaPhase(listOf(TIME_SLOW, PROPHECY, GALE), Spell.FIREBALL, ShotKind.LIGHT_SPEAR, 10f),
+            MegaPhase(listOf(METEORS, BEAM, SPLIT, DARKNESS), Spell.FIREBALL, ShotKind.SOLAR, 10.5f, enraged = true),
+        ),
+        mapOf(
+            BEAM to tr(R.string.w14_mega_ab_beam), SUMMON to tr(R.string.w14_mega_ab_summon), SEAL to tr(R.string.w14_mega_ab_seal),
+            SPLIT to tr(R.string.w14_mega_ab_split), MIRROR to tr(R.string.w14_mega_ab_mirror), METEORS to tr(R.string.w14_mega_ab_meteors),
+            TIME_SLOW to tr(R.string.w14_mega_ab_time_slow), PROPHECY to tr(R.string.w14_mega_ab_prophecy), GALE to tr(R.string.w14_mega_ab_gale),
+            DARKNESS to tr(R.string.w14_mega_ab_darkness), BARRAGE to tr(R.string.w14_mega_ab_barrage),
+        ),
+        listOf(tr(R.string.w14_mega_line0), tr(R.string.w14_mega_line1), tr(R.string.w14_mega_line2)),
+        listOf(tr(R.string.w14_mega_warn0), tr(R.string.w14_mega_warn1), tr(R.string.w14_mega_warn2)),
+        minion = MechTarget.Kind.STAR_NODE, meteor = ShotKind.STAR, power = 1.42f,
     )
 }
