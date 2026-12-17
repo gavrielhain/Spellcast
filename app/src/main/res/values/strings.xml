@@ -3415,4 +3415,17 @@
     <string name="srv_cue_sealed">"Spell frozen!"</string>
     <string name="srv_cue_summon">"An imp joins!"</string>
     <string name="srv_cue_shielded">"Shielded by the totem"</string>
+    <string name="srv_card_new">"⚠ New creature!"</string>
+    <string name="srv_card_mini">"👑 Mini-boss!"</string>
+    <string name="srv_card_how">"How to beat it"</string>
+    <string name="srv_card_got_it">"Got it – fight!"</string>
+    <string name="srv_card_next">"Next creature ›"</string>
+    <string name="srv_card_saved">"It is now in the bestiary."</string>
+    <string name="srv_first_wave">"First seen in wave %1$d"</string>
+    <string name="srv_stat_damage">"Damage"</string>
+    <string name="srv_stat_points">"Points"</string>
+    <string name="bestiary_survival_tab">"⚔ Survival"</string>
+    <string name="bestiary_survival_sub">"The creatures of Survival mode. Ones you haven\'t met yet are shadows."</string>
+    <string name="bestiary_creatures_met">"You\'ve met %1$d of %2$d creatures"</string>
+    <string name="bestiary_creature_unknown">"You haven\'t met this creature yet"</string>
 </resources>

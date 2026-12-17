@@ -3415,4 +3415,17 @@
     <string name="srv_cue_sealed">"כישוף קפוא!"</string>
     <string name="srv_cue_summon">"שד קטן מצטרף!"</string>
     <string name="srv_cue_shielded">"מוגן בידי הטוטם"</string>
+    <string name="srv_card_new">"⚠ יצור חדש!"</string>
+    <string name="srv_card_mini">"👑 מיני-בוס!"</string>
+    <string name="srv_card_how">"איך לנצח"</string>
+    <string name="srv_card_got_it">"הבנתי – לקרב!"</string>
+    <string name="srv_card_next">"ליצור הבא ›"</string>
+    <string name="srv_card_saved">"היצור נוסף לספר המפלצות."</string>
+    <string name="srv_first_wave">"מופיע לראשונה בגל %1$d"</string>
+    <string name="srv_stat_damage">"נזק"</string>
+    <string name="srv_stat_points">"נקודות"</string>
+    <string name="bestiary_survival_tab">"⚔ הישרדות"</string>
+    <string name="bestiary_survival_sub">"היצורים של מצב ההישרדות. יצור שעוד לא פגשת מופיע כצל."</string>
+    <string name="bestiary_creatures_met">"פגשת %1$d מתוך %2$d יצורים"</string>
+    <string name="bestiary_creature_unknown">"עוד לא פגשת את היצור הזה"</string>
 </resources>

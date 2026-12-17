@@ -172,6 +172,8 @@ data class Profile(
     val goldCoins: Int = 0,
     /** The boss fight kept with "שמור ויצא" (at most one), or null. */
     val savedFight: com.spellcast.duel.game.FightSave.Summary? = null,
+    /** Survival creatures met so far (names of [com.spellcast.duel.game.EnemyKind]). */
+    val seenCreatures: Set<String> = emptySet(),
     /** Upgrade level (0..5) of each spell. */
     val upgradeLevels: Map<Spell, Int> = emptyMap(),
     /** Epoch day of the last free "reset upgrades" (once a day). */
@@ -180,6 +182,10 @@ data class Profile(
     val fairPlay: Boolean = false,
 ) : GearProgress {
     val survivalBest: SurvivalScore? get() = survivalScores.firstOrNull()
+
+    /** In the bestiary: met in a run (the first five count once a run got as far as their wave). */
+    fun metCreature(k: com.spellcast.duel.game.EnemyKind): Boolean =
+        k.name in seenCreatures || (!k.hasCard && survivalScores.any { it.wave >= k.firstWave })
 
     // Gear: unlocks follow progress, so nothing has to be stored when an item is earned.
     override val gearLevel: Int get() = level
@@ -547,6 +553,7 @@ class ProfileRepository(private val context: Context) {
         val MAGIC_POINTS = intPreferencesKey("magic_points")
         val GOLD_COINS = intPreferencesKey("gold_coins")
         val SAVED_FIGHT = stringPreferencesKey("saved_fight")
+        val SEEN_CREATURES = stringPreferencesKey("seen_creatures")
         val UPGRADES = stringPreferencesKey("spell_upgrades")
         val UPGRADE_RESET = longPreferencesKey("upgrade_reset_day")
         val FAIR_PLAY = booleanPreferencesKey("fair_play")
@@ -614,6 +621,7 @@ class ProfileRepository(private val context: Context) {
             magicPoints = p[K.MAGIC_POINTS] ?: 0,
             goldCoins = p[K.GOLD_COINS] ?: 0,
             savedFight = com.spellcast.duel.game.FightSave.summary(p[K.SAVED_FIGHT]),
+            seenCreatures = p[K.SEEN_CREATURES]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             upgradeLevels = com.spellcast.duel.game.UpgradeSet.decode(p[K.UPGRADES]),
             upgradeResetDay = p[K.UPGRADE_RESET] ?: -10L,
             fairPlay = p[K.FAIR_PLAY] ?: false,
@@ -707,6 +715,12 @@ class ProfileRepository(private val context: Context) {
     }
 
     suspend fun clearSavedFight() = context.dataStore.edit { it.remove(K.SAVED_FIGHT) }
+
+    /** Remembers survival creatures the player has met (their "new enemy" card won't show again). */
+    suspend fun markCreaturesSeen(kinds: Collection<com.spellcast.duel.game.EnemyKind>) = context.dataStore.edit {
+        val seen = it[K.SEEN_CREATURES]?.split(',')?.filter { x -> x.isNotBlank() }?.toSet() ?: emptySet()
+        it[K.SEEN_CREATURES] = (seen + kinds.map { k -> k.name }).joinToString(",")
+    }
 
     /** Buys a coin-only wardrobe item with gold coins. */
     suspend fun buyWithCoins(item: GearItem): BuyResult {

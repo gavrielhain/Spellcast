@@ -91,6 +91,8 @@ enum class EnemyKind(
 
     /** Doesn't cast spells (the totem; the beetle only explodes). */
     val passive: Boolean get() = this == TOTEM || this == BOMBER
+    /** Gets a "new enemy" card (with how to beat it) the first time a player ever meets it. */
+    val hasCard: Boolean get() = miniBoss || (firstWave > 10 && firstWave < NEVER_WAVE)
 
     companion object {
         val miniBosses: List<EnemyKind> get() = entries.filter { it.miniBoss }
@@ -192,6 +194,25 @@ class SurvivalDirector(val engine: DuelEngine, private val rnd: Random = GameRan
     /** Non-null while the player picks an upgrade (the engine is paused). */
     val choice: StateFlow<List<Upgrade>?> = _choice
 
+    /**
+     * Creatures the player has met before, in any run. Null: no "new enemy" cards (tests, demos).
+     * When a wave brings one that is not in it, the game pauses on [firstSight] until [dismissSighting].
+     */
+    var knownKinds: MutableSet<EnemyKind>? = null
+    private val _firstSight = MutableStateFlow<List<EnemyKind>>(emptyList())
+    val firstSight: StateFlow<List<EnemyKind>> = _firstSight
+    /** True while a card or the upgrade choice holds the game. */
+    val holding: Boolean get() = _choice.value != null || _firstSight.value.isNotEmpty()
+
+    /** The player read the card: the wave goes on. */
+    fun dismissSighting() {
+        val shown = _firstSight.value
+        if (shown.isEmpty()) return
+        knownKinds?.addAll(shown)
+        _firstSight.value = emptyList()
+        engine.paused = _choice.value != null
+    }
+
     /** Seconds until any enemy may attack again (the horde takes turns). */
     private var attackGap = 0f
     private var nextId = 1
@@ -248,6 +269,13 @@ class SurvivalDirector(val engine: DuelEngine, private val rnd: Random = GameRan
         enemies.firstOrNull { it.kind.miniBoss }?.let { onCue?.invoke(Cue.MINI_BOSS, it, 0, tr(R.string.srv_cue_mini_boss, it.kind.hebrewName)) }
         val fresh = EnemyKind.entries.firstOrNull { it.firstWave == n && it != EnemyKind.APPRENTICE && !it.miniBoss }
         if (fresh != null) onCue?.invoke(Cue.NEW_KIND, enemies.firstOrNull { it.kind == fresh }, 0, fresh.intro)
+        knownKinds?.let { known ->
+            val unseen = enemies.map { it.kind }.distinct().filter { it.hasCard && it !in known }
+            if (unseen.isNotEmpty()) {
+                _firstSight.value = unseen
+                engine.paused = true
+            }
+        }
     }
 
     /** Starting timers of the kinds that have them. */
@@ -869,6 +897,7 @@ class SurvivalDirector(val engine: DuelEngine, private val rnd: Random = GameRan
         if (engine.phase.value == Phase.OVER) return
         retreated = true
         _choice.value = null
+        _firstSight.value = emptyList()
         engine.concede(Side.ME)
     }
 

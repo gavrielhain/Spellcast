@@ -211,10 +211,10 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
                 EnemyKind.WARLOCK -> {
                     WizardArt.glowSprite(canvas, x, y, dp(150f) * s / s0, e.kind.glow, 0.22f + 0.1f * sin(t * 4f))
                     WizardArt.draw(canvas, x + jx, y, s, e.kind.robe, e.kind.glow, t, e.flash, casting)
-                    horns(canvas, x + jx, y - dp(58f) * s / s0, s)
+                    SurvivalArt.horns(canvas, x + jx, y - dp(58f) * s / s0, s)
                 }
-                EnemyKind.IMP -> imp(canvas, x + jx, y, s, t, e.flash, casting)
-                EnemyKind.GOLEM -> golem(canvas, x + jx, y, s, t, e.flash, casting)
+                EnemyKind.IMP -> SurvivalArt.imp(canvas, x + jx, y, s, t, e.flash, casting)
+                EnemyKind.GOLEM -> SurvivalArt.golem(canvas, x + jx, y, s, t, e.flash, casting)
                 else -> SurvivalArt.draw(canvas, e, x + jx, y, s, t)
             }
             if (e.healed > 0f) WizardArt.glowSprite(canvas, x, y, dp(110f), 0xFF5CFF9A.toInt(), 0.5f * e.healed)
@@ -285,103 +285,6 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
         path.close()
         paint.color = c
         canvas.drawPath(path, paint)
-    }
-
-    private fun horns(canvas: Canvas, x: Float, y: Float, s: Float) {
-        paint.color = 0xFF2A1A3A.toInt()
-        for (side in intArrayOf(-1, 1)) {
-            path.rewind()
-            path.moveTo(x + side * 8f * s, y)
-            path.quadTo(x + side * 26f * s, y - 10f * s, x + side * 22f * s, y - 30f * s)
-            path.quadTo(x + side * 16f * s, y - 12f * s, x + side * 2f * s, y + 4f * s)
-            path.close()
-            canvas.drawPath(path, paint)
-        }
-    }
-
-    /** A small winged fire imp. */
-    private fun imp(canvas: Canvas, x: Float, y0: Float, s: Float, t: Float, hit: Float, casting: Float) {
-        val y = y0 + sin(t * 7f) * 6f * s
-        WizardArt.glowSprite(canvas, x, y, 80f * s, 0xFFFF6A20.toInt(), 0.3f + casting * 0.4f)
-        // Wings.
-        val flap = sin(t * 18f)
-        paint.color = 0xFF5A1010.toInt()
-        for (side in intArrayOf(-1, 1)) {
-            path.rewind()
-            path.moveTo(x + side * 8f * s, y - 4f * s)
-            path.lineTo(x + side * 46f * s, y - (24f + 14f * flap) * s)
-            path.lineTo(x + side * 38f * s, y + 2f * s)
-            path.lineTo(x + side * 28f * s, y - 4f * s)
-            path.lineTo(x + side * 20f * s, y + 8f * s)
-            path.close()
-            canvas.drawPath(path, paint)
-        }
-        // Body and head.
-        paint.color = if (hit > 0.5f) 0xFFFFFFFF.toInt() else 0xFFC8301C.toInt()
-        canvas.drawOval(x - 14f * s, y - 6f * s, x + 14f * s, y + 26f * s, paint)
-        canvas.drawCircle(x, y - 16f * s, 15f * s, paint)
-        // Tail.
-        stroke.strokeWidth = 3f * s
-        stroke.color = 0xFFC8301C.toInt()
-        path.rewind()
-        path.moveTo(x, y + 22f * s)
-        path.quadTo(x + 26f * s, y + 36f * s + sin(t * 5f) * 6f * s, x + 20f * s, y + 48f * s)
-        canvas.drawPath(path, stroke)
-        // Horns and eyes.
-        paint.color = 0xFF2A0A06.toInt()
-        for (side in intArrayOf(-1, 1)) {
-            path.rewind()
-            path.moveTo(x + side * 6f * s, y - 28f * s)
-            path.lineTo(x + side * 16f * s, y - 44f * s)
-            path.lineTo(x + side * 13f * s, y - 24f * s)
-            path.close()
-            canvas.drawPath(path, paint)
-        }
-        paint.color = 0xFFFFE070.toInt()
-        canvas.drawCircle(x - 5f * s, y - 17f * s, 3.2f * s, paint)
-        canvas.drawCircle(x + 5f * s, y - 17f * s, 3.2f * s, paint)
-        if (casting > 0f) WizardArt.glowSprite(canvas, x + 18f * s, y + 4f * s, 30f * s, 0xFFFFC040.toInt(), 0.5f + casting * 0.5f)
-    }
-
-    /** A stone golem with glowing blue runes (only lightning hurts it). */
-    private fun golem(canvas: Canvas, x: Float, y0: Float, s: Float, t: Float, hit: Float, casting: Float) {
-        val y = y0 + sin(t * 1.6f) * 2f * s
-        val rock = if (hit > 0.5f) 0xFFFFFFFF.toInt() else 0xFF6E6458.toInt()
-        val dark = 0xFF4A4238.toInt()
-        WizardArt.glowSprite(canvas, x, y, 120f * s, 0xFF8FD8FF.toInt(), 0.14f + casting * 0.3f)
-        // Legs.
-        paint.color = dark
-        canvas.drawRoundRect(x - 26f * s, y + 30f * s, x - 8f * s, y + 66f * s, 6f * s, 6f * s, paint)
-        canvas.drawRoundRect(x + 8f * s, y + 30f * s, x + 26f * s, y + 66f * s, 6f * s, 6f * s, paint)
-        // Body.
-        paint.color = rock
-        canvas.drawRoundRect(x - 38f * s, y - 30f * s, x + 38f * s, y + 38f * s, 16f * s, 16f * s, paint)
-        // Arms (the right one lifts while it throws).
-        paint.color = dark
-        val lift = casting * 30f * s
-        canvas.drawRoundRect(x - 58f * s, y - 22f * s, x - 36f * s, y + 30f * s, 9f * s, 9f * s, paint)
-        canvas.drawRoundRect(x + 36f * s, y - 22f * s - lift, x + 58f * s, y + 30f * s - lift, 9f * s, 9f * s, paint)
-        if (casting > 0f) {
-            paint.color = 0xFF8A7E6E.toInt()
-            canvas.drawCircle(x + 47f * s, y - 34f * s - lift, 14f * s * casting, paint)
-        }
-        // Head.
-        paint.color = rock
-        canvas.drawRoundRect(x - 20f * s, y - 56f * s, x + 20f * s, y - 26f * s, 8f * s, 8f * s, paint)
-        // Glowing eyes and rune cracks.
-        val glow = 0xFF8FD8FF.toInt()
-        WizardArt.glowSprite(canvas, x - 8f * s, y - 42f * s, 12f * s, glow, 1f)
-        WizardArt.glowSprite(canvas, x + 8f * s, y - 42f * s, 12f * s, glow, 1f)
-        addStroke.strokeWidth = 2.5f * s
-        addStroke.color = ParticleSystem.withAlpha(glow, 0.6f + 0.3f * sin(t * 3f))
-        path.rewind()
-        path.moveTo(x - 20f * s, y - 10f * s)
-        path.lineTo(x - 4f * s, y + 4f * s)
-        path.lineTo(x - 14f * s, y + 20f * s)
-        path.moveTo(x + 22f * s, y - 14f * s)
-        path.lineTo(x + 8f * s, y + 2f * s)
-        path.lineTo(x + 18f * s, y + 24f * s)
-        canvas.drawPath(path, addStroke)
     }
 
     // ------------------------------------------------------------------

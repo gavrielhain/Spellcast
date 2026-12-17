@@ -225,4 +225,36 @@ class SurvivalCreaturesTest {
             assertNull("$e", d.resists(e, p))
         }
     }
+
+    @Test
+    fun aCreatureNeverMetBeforeHoldsTheGameOnACard() {
+        val (engine, d) = newRun()
+        d.knownKinds = mutableSetOf(EnemyKind.SKELETON)
+        // Jump to wave 13 (the skeleton's) by clearing waves and picking upgrades.
+        var guard = 0
+        while (d.wave < 13 && guard++ < 20_000) {
+            step(engine, d, 0.5f)
+            if (d.state == SurvivalDirector.State.FIGHT && d.firstSight.value.isEmpty()) for (e in d.enemies) e.hp = 0f
+            d.choice.value?.let { d.pick(it.first()) }
+            if (d.firstSight.value.isNotEmpty()) {
+                val shown = d.firstSight.value
+                assertTrue(engine.paused)
+                assertTrue(shown.all { it.hasCard })
+                assertFalse(EnemyKind.SKELETON in shown)
+                d.dismissSighting()
+                assertFalse(engine.paused)
+                assertTrue(d.knownKinds!!.containsAll(shown))
+            }
+            engine.me.hp = engine.me.maxHp
+        }
+        assertEquals(13, d.wave)
+        // Waves 10 and 12 brought the Troll King and the wisp: both were shown once.
+        assertTrue(EnemyKind.TROLL_KING in d.knownKinds!!)
+        assertTrue(EnemyKind.WISP in d.knownKinds!!)
+        // Without a known list (demos, tests) no card ever stops the game.
+        val (e2, d2) = newRun()
+        assertNull(d2.knownKinds)
+        assertTrue(d2.firstSight.value.isEmpty())
+        assertFalse(e2.paused)
+    }
 }

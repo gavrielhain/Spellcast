@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.spellcast.duel.data.Profile
 import com.spellcast.duel.game.Boss
 import com.spellcast.duel.game.BossSignatures
+import com.spellcast.duel.game.EnemyKind
+import com.spellcast.duel.data.SurvivalScore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,5 +64,49 @@ class BestiaryTest {
         // The chapter's first boss is open; the other five are shadows.
         assertEquals(5, rule.onAllNodesWithText("עוד לא פגשת את הבוס הזה").fetchSemanticsNodes().size)
         shot("bestiary_locked")
+    }
+
+    @Test
+    fun survivalCreaturesAreInTheBestiary() {
+        // A run that reached wave 12 and met the wisp and the Troll King; the others are shadows.
+        val p = Profile(
+            created = true, survivalScores = listOf(SurvivalScore("גבריאל", 5000, 12, 0)),
+            seenCreatures = setOf(EnemyKind.WISP.name, EnemyKind.TROLL_KING.name),
+        )
+        assertEquals(true, p.metCreature(EnemyKind.WARLOCK))
+        assertEquals(false, p.metCreature(EnemyKind.SKELETON))
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                SpellcastTheme { BestiaryScreen(p) {} }
+            }
+        }
+        rule.onNodeWithTag("bestiarySurvival").performScrollTo().performClick()
+        rule.onNodeWithText("פגשת 7 מתוך", substring = true).assertExists()
+        rule.onNodeWithTag("creature_WISP").performScrollTo().performClick()
+        rule.onNodeWithText(EnemyKind.WISP.tip).performScrollTo().assertIsDisplayed()
+        shot("bestiary_creature_wisp")
+        rule.onNodeWithTag("creature_TROLL_KING").performScrollTo().performClick()
+        rule.onNodeWithText(EnemyKind.TROLL_KING.tip).performScrollTo().assertIsDisplayed()
+        shot("bestiary_creature_troll")
+        rule.onNodeWithTag("creature_BATS").performScrollTo()
+        shot("bestiary_creatures_shadows")
+    }
+
+    @Test
+    fun theNewCreatureCardShowsEachNewOneInTurn() {
+        var done = 0
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                SpellcastTheme { NewCreatureCard(listOf(EnemyKind.MIRROR_KNIGHT, EnemyKind.BANSHEE)) { done++ } }
+            }
+        }
+        rule.onNodeWithText(EnemyKind.MIRROR_KNIGHT.tip).assertExists()
+        shot("creature_card_knight")
+        rule.onNodeWithTag("creatureGotIt").performScrollTo().performClick()
+        rule.onNodeWithText(EnemyKind.BANSHEE.tip).assertExists()
+        assertEquals(0, done)
+        shot("creature_card_banshee")
+        rule.onNodeWithTag("creatureGotIt").performScrollTo().performClick()
+        assertEquals(1, done)
     }
 }

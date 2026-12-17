@@ -62,6 +62,11 @@ import com.spellcast.duel.game.Upgrade
 import com.spellcast.duel.game.UpgradeTier
 import com.spellcast.duel.game.Wizard
 import com.spellcast.duel.input.HandTracker
+import com.spellcast.duel.game.SurvivalArt
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 // ----------------------------------------------------------------------
@@ -165,7 +170,10 @@ fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
             Wizard(tr(R.string.survivalscreens_the_legion), 0xFF2A1A3A.toInt(), 0xFFB46CFF.toInt(), 10),
         ).also { it.me.upgrades = profile.upgrades }
     }
-    val director = remember(run) { SurvivalDirector(engine) }
+    val director = remember(run) {
+        SurvivalDirector(engine).also { d -> d.knownKinds = EnemyKind.entries.filter { it.name in profile.seenCreatures }.toMutableSet() }
+    }
+    val cardScope = androidx.compose.runtime.rememberCoroutineScope()
     val scene = remember(run) { duelScene(context, engine, director, casting, profile, null, arena = com.spellcast.duel.game.Arena.forWave(1)) }
     scene.debug = profile.debug
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
@@ -178,6 +186,13 @@ fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
         val choice by director.choice.collectAsState()
         val phase by engine.phase.collectAsState()
         choice?.let { UpgradeChoice(director, it) }
+        val sighting by director.firstSight.collectAsState()
+        if (sighting.isNotEmpty() && phase != Phase.OVER) {
+            NewCreatureCard(sighting) {
+                cardScope.launch { AppGraph.repo.markCreaturesSeen(sighting) }
+                director.dismissSighting()
+            }
+        }
         SurvivalGameOver(engine, director, profile, onAgain = { paused = false; run++ }, onExit = onExit)
         // Pause works at every moment, the upgrade choice included.
         if (!paused && phase != Phase.OVER) PauseButton { paused = true; engine.paused = true }
@@ -185,11 +200,74 @@ fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
         androidx.activity.compose.BackHandler(enabled = phase != Phase.OVER && !paused) { paused = true; engine.paused = true }
         if (paused && phase != Phase.OVER) {
             PauseOverlay(
-                onResume = { paused = false; engine.paused = director.choice.value != null },
+                onResume = { paused = false; engine.paused = director.holding },
                 onExit = { paused = false; director.retreat() },
                 title = tr(R.string.survivalscreens_survival_paused), exitLabel = tr(R.string.survivalscreens_retreat),
                 note = tr(R.string.survivalscreens_retreat_note),
             )
+        }
+    }
+}
+
+/** A survival creature drawn as in the game, gently animated. */
+@Composable
+fun CreaturePortrait(kind: EnemyKind, modifier: Modifier, zoom: Float = 1f) {
+    val t by rememberInfiniteTransition(label = "creature").animateFloat(
+        0f, 600f, infiniteRepeatable(tween(600_000, easing = androidx.compose.animation.core.LinearEasing)), label = "t",
+    )
+    androidx.compose.foundation.Canvas(modifier) {
+        drawIntoCanvas { c ->
+            // The figures are about 180 * s tall (wings make some wider).
+            val s = size.minDimension / (190f * kind.size) * zoom
+            SurvivalArt.portrait(c.nativeCanvas, kind, size.width / 2f, size.height / 2f - 4f * s, s, t)
+        }
+    }
+}
+
+/**
+ * The first time a player ever meets a creature: the game holds on a card with its picture, what it
+ * does and how to beat it. Several new ones in one wave come one after another.
+ */
+@Composable
+internal fun NewCreatureCard(kinds: List<EnemyKind>, onDone: () -> Unit) {
+    var index by remember(kinds) { mutableIntStateOf(0) }
+    val kind = kinds[index.coerceIn(0, kinds.size - 1)]
+    LaunchedEffect(kind) { SoundEngine.play(if (kind.miniBoss) Sfx.GONG else Sfx.LEVEL_UP, 0.6f) }
+    val appear = remember(kind) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(kind) { appear.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 240f)) }
+    val glow = Color(kind.glow)
+    val frame = if (kind.miniBoss) Palette.red else Palette.gold
+    Box(Modifier.fillMaxSize().background(Color(0xC805020C)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.padding(22.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                .graphicsLayer { scaleX = 0.8f + 0.2f * appear.value; scaleY = scaleX; alpha = appear.value.coerceIn(0f, 1f) }
+                .ornateFrame(frame, 22.dp, glow = 0.8f, fill = Color(0xF0120A22))
+                .padding(18.dp).testTag("creatureCard"),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            TitleText(if (kind.miniBoss) tr(R.string.srv_card_mini) else tr(R.string.srv_card_new), frame, 26)
+            Box(
+                Modifier.size(190.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(Brush.radialGradient(listOf(glow.copy(alpha = 0.4f), Color(0xFF0A0614)))),
+                contentAlignment = Alignment.Center,
+            ) { CreaturePortrait(kind, Modifier.fillMaxSize(), zoom = 0.82f) }
+            Text(kind.hebrewName, style = glowStyle(glow, 26, FontWeight.Bold))
+            Text(tr(R.string.srv_first_wave, kind.firstWave), color = Palette.dim, fontSize = 13.sp)
+            Spacer(Modifier.size(8.dp))
+            Text(kind.intro, color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+            if (kind.tip.isNotBlank()) {
+                Spacer(Modifier.size(10.dp))
+                Text(tr(R.string.srv_card_how), style = glowStyle(Palette.gold, 17, FontWeight.Bold))
+                Text(kind.tip, color = Palette.cyan, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+            }
+            Spacer(Modifier.size(6.dp))
+            Text(tr(R.string.srv_card_saved), color = Palette.dim, fontSize = 12.sp)
+            Spacer(Modifier.size(12.dp))
+            val last = index >= kinds.size - 1
+            MagicButton(
+                if (last) tr(R.string.srv_card_got_it) else tr(R.string.srv_card_next),
+                Modifier.testTag("creatureGotIt"), color = if (kind.miniBoss) Palette.red else Palette.violet, height = 54.dp,
+            ) { if (last) onDone() else index++ }
         }
     }
 }
