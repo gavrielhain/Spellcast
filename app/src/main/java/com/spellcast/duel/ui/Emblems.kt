@@ -746,3 +746,17 @@ private fun DrawScope.trophy(t: Float) {
     sparkle(70f, 22f, 6f, Color.White, twinkle(t, 0f))
     sparkle(30f, 60f, 4f, Color.White, twinkle(t, 2f))
 }
+
+/** A gold coin turning on its axis (the header, results and prices). */
+@Composable
+fun SpinningCoin(modifier: Modifier, spin: Boolean = true) {
+    val t by rememberInfiniteTransition(label = "coin").animateFloat(
+        0f, 600f, infiniteRepeatable(tween(600_000, easing = LinearEasing)), label = "t",
+    )
+    Canvas(modifier) {
+        val s = size.minDimension / 100f
+        translate((size.width - 100f * s) / 2f, (size.height - 100f * s) / 2f) {
+            scale(s, s, pivot = Offset.Zero) { coin(t, spin) }
+        }
+    }
+}

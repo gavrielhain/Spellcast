@@ -226,6 +226,33 @@ fun CurrencyChip(icon: String, amount: Int, tint: Color, modifier: Modifier = Mo
     }
 }
 
+/** The gold-coin balance: a spinning coin and the amount. */
+@Composable
+fun CoinChip(amount: Int, modifier: Modifier = Modifier) {
+    Row(
+        modifier.clip(RoundedCornerShape(50)).background(Color(0xAA000000))
+            .border(1.dp, Palette.gold.copy(alpha = 0.8f), RoundedCornerShape(50))
+            .padding(start = 4.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SpinningCoin(Modifier.size(20.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(ltr(String.format(java.util.Locale.US, "%,d", amount)), color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    }
+}
+
+/** "+N" gold coins earned, for results screens and toasts. */
+@Composable
+fun CoinAmount(amount: Int, modifier: Modifier = Modifier, size: Int = 24) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        SpinningCoin(Modifier.size((size + 6).dp))
+        Spacer(Modifier.width(6.dp))
+        Text(ltr("+" + String.format(java.util.Locale.US, "%,d", amount)), style = glowStyle(Palette.gold, size))
+        Spacer(Modifier.width(6.dp))
+        Text(tr(R.string.coins_name), color = Palette.gold.copy(alpha = 0.85f), fontSize = (size * 0.6f).sp, fontWeight = FontWeight.Bold)
+    }
+}
+
 /** The player's card at the top of the main screen: rank emblem, name, title, level, wins, XP and avatar. */
 @Composable
 fun PlayerHeader(profile: Profile, onClick: () -> Unit) {
@@ -257,7 +284,10 @@ fun PlayerHeader(profile: Profile, onClick: () -> Unit) {
                 Spacer(Modifier.height(5.dp))
                 GlowXpBar(Progression.levelProgress(profile.xp), Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
-                CurrencyChip("✨", profile.magicPoints, Palette.cyan)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CoinChip(profile.goldCoins, Modifier.testTag("coinChip"))
+                    CurrencyChip("✨", profile.magicPoints, Palette.cyan)
+                }
             }
             Spacer(Modifier.width(4.dp))
             WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(92.dp), profile.gear)

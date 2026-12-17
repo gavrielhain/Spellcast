@@ -3311,4 +3311,5 @@
     <string name="hub_spells_sub">"Every spell and the combo book"</string>
     <string name="hub_colors_sub">"A color and an effect for every spell"</string>
     <string name="hub_upgrades">"Spell upgrades"</string>
+    <string name="coins_name">"gold coins"</string>
 </resources>

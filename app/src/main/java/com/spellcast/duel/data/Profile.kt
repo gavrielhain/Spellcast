@@ -168,6 +168,8 @@ data class Profile(
     val customShapes: Map<Spell, List<List<Pt>>> = emptyMap(),
     /** "נקודות קסם": spendable in the Magic Shop. Every XP earned also adds a point; spending never lowers the level. */
     val magicPoints: Int = 0,
+    /** "מטבעות זהב": won from bosses, survival and the daily challenge; buys only exclusive cosmetics. */
+    val goldCoins: Int = 0,
     /** Upgrade level (0..5) of each spell. */
     val upgradeLevels: Map<Spell, Int> = emptyMap(),
     /** Epoch day of the last free "reset upgrades" (once a day). */
@@ -466,7 +468,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class ProfileRepository(private val context: Context) {
     companion object {
         /** The current save format; see [migrate]. */
-        const val SAVE_VERSION = 4
+        const val SAVE_VERSION = 5
 
         /** What levels 1..5 cost before upgrades became unlimited (save version 3). */
         private val OLD_UPGRADE_COSTS = intArrayOf(100, 250, 500, 900, 1500)
@@ -540,6 +542,7 @@ class ProfileRepository(private val context: Context) {
         val MY_SHAPES = stringPreferencesKey("my_shapes")
         val SAVE_VERSION = intPreferencesKey("save_version")
         val MAGIC_POINTS = intPreferencesKey("magic_points")
+        val GOLD_COINS = intPreferencesKey("gold_coins")
         val UPGRADES = stringPreferencesKey("spell_upgrades")
         val UPGRADE_RESET = longPreferencesKey("upgrade_reset_day")
         val FAIR_PLAY = booleanPreferencesKey("fair_play")
@@ -605,6 +608,7 @@ class ProfileRepository(private val context: Context) {
             precisionId = (p[K.PRECISION] ?: 0).coerceIn(0, Precision.entries.size - 1),
             customShapes = PersonalShapes.decode(p[K.MY_SHAPES]),
             magicPoints = p[K.MAGIC_POINTS] ?: 0,
+            goldCoins = p[K.GOLD_COINS] ?: 0,
             upgradeLevels = com.spellcast.duel.game.UpgradeSet.decode(p[K.UPGRADES]),
             upgradeResetDay = p[K.UPGRADE_RESET] ?: -10L,
             fairPlay = p[K.FAIR_PLAY] ?: false,
@@ -624,6 +628,7 @@ class ProfileRepository(private val context: Context) {
      *    spells, so there is nothing to refund.
      *  - 3: the Magic Shop: an existing player gets a starting balance of magic points from their total XP.
      *  - 4: unlimited upgrades: levels are kept, and what the old prices cost above the new ones comes back.
+     *  - 5: gold coins: an existing player gets the coins their beaten bosses would have paid.
      */
     suspend fun migrate() = context.dataStore.edit { prefs ->
         val version = prefs[K.SAVE_VERSION] ?: 1
@@ -647,7 +652,20 @@ class ProfileRepository(private val context: Context) {
             val refund = upgradeRefund(com.spellcast.duel.game.UpgradeSet.decode(prefs[K.UPGRADES]))
             if (refund > 0) prefs[K.MAGIC_POINTS] = (prefs[K.MAGIC_POINTS] ?: 0) + refund
         }
+        if (version < 5 && prefs[K.GOLD_COINS] == null) {
+            prefs[K.GOLD_COINS] = com.spellcast.duel.game.Coins.backfill(decodeBossMap(prefs[K.BOSS_STARS]), (prefs[K.CAMPAIGN] ?: 0).coerceIn(0, Boss.campaign.size))
+        }
         prefs[K.SAVE_VERSION] = SAVE_VERSION
+    }
+
+    /** Adds (or, when negative, takes) gold coins; returns the new balance. */
+    suspend fun addCoins(amount: Int): Int {
+        var total = 0
+        context.dataStore.edit {
+            total = ((it[K.GOLD_COINS] ?: 0) + amount).coerceAtLeast(0)
+            it[K.GOLD_COINS] = total
+        }
+        return total
     }
 
     // ---- "חנות הקסם" ----
@@ -827,6 +845,7 @@ class ProfileRepository(private val context: Context) {
     data class DailyOutcome(
         val challenge: DailyChallenge, val before: Int, val after: Int, val completed: Boolean,
         val xp: Int = 0, val cosmetics: List<String> = emptyList(), val streak: Int = 0, val milestone: Int? = null,
+        val coins: Int = 0,
     )
 
     /**
@@ -853,7 +872,9 @@ class ProfileRepository(private val context: Context) {
             val (xp, gained) = DailyChallenge.reward(c, streak, owned, WizardColors.unlockOrder)
             it[K.COSMETICS] = (owned + gained).joinToString(",")
             it[K.XP] = (it[K.XP] ?: 0) + xp
-            out = DailyOutcome(c, before, after, true, xp, gained, streak, if (milestone != null) streak else null)
+            val coins = com.spellcast.duel.game.Coins.forDaily(streak)
+            it[K.GOLD_COINS] = (it[K.GOLD_COINS] ?: 0) + coins
+            out = DailyOutcome(c, before, after, true, xp, gained, streak, if (milestone != null) streak else null, coins)
         }
         return out
     }

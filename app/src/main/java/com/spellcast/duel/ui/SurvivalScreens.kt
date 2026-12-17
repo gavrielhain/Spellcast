@@ -290,6 +290,7 @@ private fun SurvivalGameOver(engine: DuelEngine, d: SurvivalDirector, profile: P
     var recorded by remember(d) { mutableStateOf(false) }
     var rank by remember(d) { mutableIntStateOf(0) }
     var xp by remember(d) { mutableIntStateOf(0) }
+    var coins by remember(d) { mutableIntStateOf(0) }
     var levelUp by remember(d) { mutableStateOf<Int?>(null) }
     val previousBest = remember(d) { profile.survivalBest?.score ?: 0 }
     LaunchedEffect(phase) {
@@ -297,6 +298,8 @@ private fun SurvivalGameOver(engine: DuelEngine, d: SurvivalDirector, profile: P
             recorded = true
             rank = AppGraph.repo.recordSurvival(profile.name, d.score, d.wave)
             xp = 20 + d.wavesSurvived * 25 + d.kills * 2
+            coins = com.spellcast.duel.game.Coins.forSurvival(d.wavesSurvived, d.kills)
+            if (coins > 0) AppGraph.repo.addCoins(coins)
             val (before, after) = AppGraph.repo.addXp(xp)
             if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }
             if (rank == 1) SoundEngine.play(Sfx.VICTORY) else SoundEngine.play(Sfx.DEFEAT, 0.6f)
@@ -330,6 +333,7 @@ private fun SurvivalGameOver(engine: DuelEngine, d: SurvivalDirector, profile: P
             Stat(tr(R.string.survivalscreens_spells_cast), ltr("${d.spellsCast}"))
             VerticalSpace(8.dp)
             if (recorded) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 24), modifier = Modifier.fillMaxWidth())
+            if (recorded && coins > 0) CoinAmount(coins, Modifier.fillMaxWidth(), 20)
             levelUp?.let { Text(tr(R.string.bossrushscreen_you_reached_level_x, it), style = glowStyle(Palette.gold, 20), modifier = Modifier.fillMaxWidth()) }
             VerticalSpace(16.dp)
             MagicButton(tr(R.string.survivalscreens_play_again), color = Palette.red, onClick = onAgain)

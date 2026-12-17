@@ -589,9 +589,10 @@ private fun BossResults(
     var recorded by remember { mutableStateOf(false) }
     var record by remember { mutableStateOf<com.spellcast.duel.data.ProfileRepository.BossRecord?>(null) }
     var xp by remember { mutableStateOf(0) }
+    var coins by remember { mutableStateOf(0) }
     var levelUp by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(phase) {
-        if (phase == Phase.COUNTDOWN) { recorded = false; record = null; levelUp = null }
+        if (phase == Phase.COUNTDOWN) { recorded = false; record = null; levelUp = null; coins = 0 }
         if (phase == Phase.OVER && !recorded) {
             recorded = true
             val won = winner == Side.ME
@@ -602,6 +603,10 @@ private fun BossResults(
             record = r
             xp = if (!won) Boss.XP_LOSS else boss.xpFor(if (hard) r.hardFirst else r.firstClear, brain.difficulty) +
                 (if (r.newThreeStars) Boss.XP_THREE_STARS else 0)
+            if (won) {
+                coins = com.spellcast.duel.game.Coins.forBoss(boss, if (hard && !boss.isMega) r.hardFirst else r.firstClear, stars, r.newThreeStars, brain.difficulty)
+                AppGraph.repo.addCoins(coins)
+            }
             val (before, after) = AppGraph.repo.addXp(xp)
             if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }
         }
@@ -653,6 +658,7 @@ private fun BossResults(
             }
             VerticalSpace(10.dp)
             if (recorded) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
+            if (recorded && coins > 0) CoinAmount(coins, Modifier.fillMaxWidth().testTag("coinsEarned"))
             levelUp?.let { lvl ->
                 Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
             }

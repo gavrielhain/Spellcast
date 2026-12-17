@@ -138,6 +138,7 @@ private fun RushResults(
     val winner by engine.winner.collectAsState()
     var done by remember(engine) { mutableStateOf(false) }
     var xp by remember(engine) { mutableIntStateOf(0) }
+    var coins by remember(engine) { mutableIntStateOf(0) }
     var newRecord by remember(engine) { mutableStateOf(false) }
     var levelUp by remember(engine) { mutableStateOf<Int?>(null) }
     val won = winner == Side.ME
@@ -153,6 +154,8 @@ private fun RushResults(
             AppGraph.repo.recordResult(won)
             newRecord = AppGraph.repo.recordRush(defeated, total, time.toInt(), short, mega)
             xp = rushXp(defeated, won && last, short, mega)
+            coins = com.spellcast.duel.game.Coins.forRush(defeated, won && last, short, mega)
+            if (coins > 0) AppGraph.repo.addCoins(coins)
             val (before, after) = AppGraph.repo.addXp(xp)
             if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }
         }
@@ -227,6 +230,7 @@ private fun RushResults(
                 }
                 VerticalSpace(8.dp)
                 if (done) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
+                if (done && coins > 0) CoinAmount(coins, Modifier.fillMaxWidth())
                 levelUp?.let { lvl -> Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth()) }
                 VerticalSpace(18.dp)
                 MagicButton(tr(R.string.bossrushscreen_new_run), color = Palette.ember, onClick = onRestart)
@@ -242,6 +246,7 @@ private fun quitRun(defeated: Int, total: Int, seconds: Int, short: Boolean, meg
     MainScope().launch {
         AppGraph.repo.recordRush(defeated, total, seconds, short, mega)
         AppGraph.repo.addXp(rushXp(defeated, false, short, mega))
+        com.spellcast.duel.game.Coins.forRush(defeated, false, short, mega).takeIf { it > 0 }?.let { AppGraph.repo.addCoins(it) }
     }
 }
 

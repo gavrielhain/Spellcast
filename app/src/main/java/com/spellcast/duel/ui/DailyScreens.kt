@@ -246,6 +246,7 @@ fun DailyToast() {
                 if (o.completed) {
                     Text(tr(R.string.dailyscreens_daily_challenge_complete), style = glowStyle(Palette.gold, 20))
                     Text(ltr("+${o.xp} XP") + " · " + ltr("${o.streak}") + tr(R.string.dailyscreens_day_streak_2), color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    if (o.coins > 0) CoinAmount(o.coins, size = 16)
                     o.milestone?.let { Text(tr(R.string.dailyscreens_streak_bonus_of) + ltr("$it") + tr(R.string.dailyscreens_days), color = Palette.ember, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
                     for (id in o.cosmetics) Text(tr(R.string.dailyscreens_unlocked) + WizardColors.cosmeticName(id), color = Palette.cyan, fontSize = 14.sp)
                 } else {
