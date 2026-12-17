@@ -255,6 +255,14 @@ data class Gear(val hat: Hat = Hat.CLASSIC, val robe: RobeStyle = RobeStyle.CLAS
     /** The set this outfit completes, if all three pieces match. */
     val fullSet: GearSet? get() = hat.set?.takeIf { it == robe.set && it == staff.set }
 
+    /** This outfit with [item] put on in its slot. */
+    fun with(item: GearItem): Gear = when (item) {
+        is Hat -> copy(hat = item)
+        is RobeStyle -> copy(robe = item)
+        is Staff -> copy(staff = item)
+        else -> this
+    }
+
     /** The rarest piece worn (legendary pieces bring their own particles). */
     val topRarity: Rarity get() = maxOf(hat.rarity, robe.rarity, staff.rarity)
 

@@ -43,26 +43,20 @@ import com.spellcast.duel.data.Profile
 import com.spellcast.duel.game.Gear
 import com.spellcast.duel.game.GearSlot
 import com.spellcast.duel.game.GearUnlock
-import com.spellcast.duel.game.Hat
-import com.spellcast.duel.game.RobeStyle
-import com.spellcast.duel.game.Staff
 import kotlinx.coroutines.launch
 
-/** One wardrobe item, whatever its slot. */
-private class GearItem(val slot: GearSlot, val id: Int, val name: String, val unlock: GearUnlock, val unlocked: Boolean) {
-    val key get() = when (slot) { GearSlot.HAT -> "h"; GearSlot.ROBE -> "r"; GearSlot.STAFF -> "s" } + id
-    fun on(g: Gear): Gear = when (slot) {
-        GearSlot.HAT -> g.copy(hat = Hat.byId(id))
-        GearSlot.ROBE -> g.copy(robe = RobeStyle.byId(id))
-        GearSlot.STAFF -> g.copy(staff = Staff.byId(id))
-    }
+/** One wardrobe item, whatever its slot, and whether this player has it. */
+private class GearEntry(val item: com.spellcast.duel.game.GearItem, val unlocked: Boolean) {
+    val slot get() = item.slot
+    val id get() = item.id
+    val key get() = item.key
+    val name get() = item.hebrewName
+    val unlock: GearUnlock get() = item.unlock
+    fun on(g: Gear): Gear = g.with(item)
 }
 
-private fun items(profile: Profile, slot: GearSlot): List<GearItem> = when (slot) {
-    GearSlot.HAT -> Hat.entries.map { GearItem(slot, it.id, it.hebrewName, it.unlock, profile.hatUnlocked(it)) }
-    GearSlot.ROBE -> RobeStyle.entries.map { GearItem(slot, it.id, it.hebrewName, it.unlock, profile.robeStyleUnlocked(it)) }
-    GearSlot.STAFF -> Staff.entries.map { GearItem(slot, it.id, it.hebrewName, it.unlock, profile.staffUnlocked(it)) }
-}
+private fun items(profile: Profile, slot: GearSlot): List<GearEntry> =
+    Gear.all.filter { it.slot == slot }.map { GearEntry(it, profile.gearUnlocked(it)) }
 
 private fun worn(g: Gear, slot: GearSlot) = when (slot) {
     GearSlot.HAT -> g.hat.id
@@ -78,7 +72,7 @@ private fun worn(g: Gear, slot: GearSlot) = when (slot) {
 fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(GearSlot.HAT) }
-    var trying by remember { mutableStateOf<GearItem?>(null) }
+    var trying by remember { mutableStateOf<GearEntry?>(null) }
     // Items that are new on this visit keep their badge until the screen closes.
     val fresh = remember { profile.newGear.toSet() }
     LaunchedEffect(Unit) { if (fresh.isNotEmpty()) AppGraph.repo.markGearSeen(profile.newGearKeys) }
@@ -107,6 +101,7 @@ fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () 
             val t = trying
             if (t != null && !t.unlocked) {
                 Text("🔒 ${t.name}", style = glowStyle(Palette.gold, 20), modifier = Modifier.fillMaxWidth())
+                Text(rarityLabel(t.item.rarity), color = Color(t.item.rarity.color), fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Text(t.unlock.emoji + " " + t.unlock.hebrew, color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             } else {
                 Text("${gear.hat.hebrewName} · ${gear.robe.hebrewName} · ${gear.staff.hebrewName}", color = Palette.dim, fontSize = 14.sp,
@@ -164,10 +159,10 @@ fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () 
 }
 
 @Composable
-private fun GearCard(profile: Profile, item: GearItem, gear: Gear, selected: Boolean, isNew: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun GearCard(profile: Profile, item: GearEntry, gear: Gear, selected: Boolean, isNew: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val border = when {
         selected -> Palette.gold
-        item.unlocked -> Palette.violet
+        item.unlocked -> Color(item.item.rarity.color).copy(alpha = 0.8f)
         else -> Palette.dim.copy(alpha = 0.5f)
     }
     Column(
@@ -190,6 +185,7 @@ private fun GearCard(profile: Profile, item: GearItem, gear: Gear, selected: Boo
             }
         }
         Text(item.name, color = if (item.unlocked) Palette.text else Palette.dim, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
+        Text(rarityLabel(item.item.rarity), color = Color(item.item.rarity.color), fontSize = 10.sp, maxLines = 1)
         Spacer(Modifier.height(2.dp))
         Text(
             when {

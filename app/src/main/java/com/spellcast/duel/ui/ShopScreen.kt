@@ -3,6 +3,7 @@ package com.spellcast.duel.ui
 import com.spellcast.duel.R
 import com.spellcast.duel.tr
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,9 +60,32 @@ fun ShopScreen(profile: Profile, onBack: () -> Unit) {
     LaunchedEffect(message) { if (message != null) { delay(2500); message = null } }
     val spells = profile.unlockedSpells.sortedBy { it.unlockLevel }
     val locked = Spell.entries.size - spells.size
+    var wardrobe by remember { mutableStateOf(false) }
     FullScreenBox {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(tr(R.string.menuscreens_magic_shop), onBack, help = "shop")
+            // Two tabs: spell upgrades and the wardrobe.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((i, label) in listOf("💎 " + tr(R.string.shop_tab_upgrades), "🎩 " + tr(R.string.shop_tab_wardrobe)).withIndex()) {
+                    val sel = wardrobe == (i == 1)
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                            .background(if (sel) Palette.violet.copy(alpha = 0.35f) else Color(0x55000000))
+                            .border(if (sel) 2.dp else 1.dp, if (sel) Palette.gold else Palette.violet, RoundedCornerShape(14.dp))
+                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); wardrobe = i == 1 }
+                            .padding(vertical = 10.dp)
+                            .testTag(if (i == 1) "shopTab_wardrobe" else "shopTab_upgrades"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, color = if (sel) Palette.text else Palette.dim, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            VerticalSpace(6.dp)
+            if (wardrobe) {
+                WardrobeShop(profile)
+                return@Column
+            }
             LazyColumn(
                 Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

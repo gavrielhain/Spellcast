@@ -103,6 +103,11 @@
   - **קרב בוסים קצר ⚡** – רק בוסי הסיום של הפרקים. לכל גרסה שיא בוסים וזמן משלה.
   לחשים שהמכניקה צריכה (ברק, מערבולת) פתוחים בקרבות הבוסים גם לשחקן ברמה נמוכה.
 - אפקטים: אלפי חלקיקים זוהרים, ברקים פרוצדורליים, רעידות מסך, הילוך איטי במכה המנצחת, צלילים שנוצרים בקוד ורטט שונה לכל לחש.
+- **כל התקפה בשלושה שלבים**: טעינה (זוהר ביד, מעגלי רונות וחלקיקים שנאספים), מעוף (ליבה, הילה, שובל וחלקיקים משניים, ואור
+  שצובע את הזירה) ופגיעה (הבזק, גל הדף, ניצוצות ושרידים לפי יסוד: רסיסי קרח, גחלים, קשתות חשמל ועוד). רעידת מסך לפי הנזק,
+  עצירה קצרה של רגע במכות חזקות, ומספרי נזק שקופצים. מגן שסופג מכה מראה אדווה וניצוצות, ופספוס עושה "פוף" קטן. לפני מתקפה
+  גדולה של בוס יש אזור אזהרה זוהר וצליל טעינה. צלילים בשכבות לכל יסוד, עם שינויים קטנים בכל פעם ו"בום" נמוך במכות חזקות,
+  קולות לבוסים, רטט לפי עוצמת המכה, ושלושה מחווני עוצמה בהגדרות: מוזיקה, אפקטים וקולות.
 - **מצבים**: אימון (עם הדגמה ודיוק), מסע הקוסם, הישרדות, קרב נגד מחשב (3 רמות קושי, עם אישיות ומשפטים), דו־קרב מקומי בין שני טלפונים,
   וקרב קבוצתי של 3–4 קוסמים (2 נגד 2 או כל אחד לעצמו), עם מצב צופה ותרגול עם בוטים.
 - **הישרדות**: גלים אינסופיים של 1–4 אויבים שתוקפים מכמה מקומות בראש המסך. כל כמה גלים מגיע אויב חדש:
@@ -123,8 +128,13 @@
   ובהישרדות הזירה מתחלפת כל 5 גלים. בהגדרות יש "איכות גרפיקה" (נמוכה/בינונית/גבוהה) שמפחיתה רק את פרטי הרקע,
   והרקע גם מדלל את עצמו לבד בזמן פיצוצים גדולים.
 - **התקדמות**: פרופיל קוסם, צבע גלימה וזוהר מטה, XP ורמות 1–60, לחשים שנפתחים לאורך הדרך, סטטיסטיקות וספר לחשים.
-- **ארון הבגדים** 🎩: 14 כובעים, 13 גלימות ו־15 מטות, כולם מצוירים בקוד על הקוסם. נפתחים ברמות, בניצחון על בוסים,
-  ברצף ימים באתגר היומי ובגלים בהישרדות. אפשר "למדוד" פריט נעול ולראות מה פותח אותו. היריב בדו־קרב רואה את הבגדים שלך.
+- **ארון הבגדים** 🎩: ‏24 כובעים, 24 גלימות ו־24 מטות, כולם מצוירים בקוד על הקוסם: בד עם קפלים והצללה, עיטורים וגימור לפי
+  דרגה, אבני חן זוהרות, גלימות שמתנופפות ומטות שהגביש שלהם פועם. ארבע דרגות נדירות: רגיל / נדיר / אפי / אגדי. לפריטים אגדיים
+  רונות מרחפות, ניצוצות ושובל זהוב בזמן הטלה. המטה צובע את הזוהר ביד ומשאיר ניצוצות משלו בשובל הלחשים. 12 סטים תואמים
+  (אש, קרח, צל, דרקון, ים, יער, כוכבים, מדבר, ירח, סערה, עוף החול, הארכי־קוסם): סט מלא מוסיף הילה מיוחדת.
+  חלק נקנים בלשונית "ארון בגדים" בחנות הקסמים (מחיר לפי דרגה, אפשר למדוד לפני שקונים, סינון לפי סוג, דרגה ובעלות,
+  ו"מבצע יומי" של 3 פריטים בהנחה שמתחלף כל יום). השאר מרוויחים במשחק: רמות, בוסים, סיום פרקים, 3 כוכבים, שיאי הישרדות,
+  רצפים יומיים, והפריטים האגדיים הכי טובים מהענקים ומאתגרים קשים. הבגדים הם רק מראה, והיריבים רואים את כל התלבושת שלך.
 - **צבעי הלחשים** 🎨 (בתוך ארון הבגדים): לכל לחש צבע משלך – 12 צבעים מוכנים או בורר צבע – והוא צובע את הקליע, השובל,
   הניצוצות, הזוהר והפגיעה. אפקטים מיוחדים: קשת 🌈 (7 ימים ברצף באתגר היומי), צל (ניצחון על אדון הצללים) וזהב ✨ (ניצחון על הריק).
   גם היריב רואה את הצבעים שלך.
@@ -232,7 +242,8 @@ The game is in Hebrew by default; choose **English** in Settings → Language.
   hard mode, boss rush, a bestiary, and optional multi-phase **mega bosses** behind each chapter's Giant's Gate.
 - **Survival**, **daily challenge** with streaks, **fight vs. computer** (3 levels), **local duel** (2 phones) and **group battle** (up to 4 + spectators).
 - **Magic Shop**: spend magic points to upgrade spells with no level limit (each level adds a little less and costs 30% more; the bonus approaches +40% but never reaches it; combos get half). Upgrades count against friends too, applied by the host; the host can turn on "Fair Play" (off by default) to keep them out.
-- **Wardrobe** (hats, robes, staffs) and a color for every spell. Five hand-drawn arenas.
+- **Attacks in three stages** (charge-up, flight, layered impact), hit-stop, impact-scaled shake and vibration, bouncing damage numbers, boss warning zones, layered element sounds with voices, and separate music / effects / voices volume.
+- **Wardrobe**: 24 hats, 24 robes and 24 staffs in four rarities (common, rare, epic, legendary), drawn in code with folds, trims, glowing gems and gentle animation; legendary items bring floating runes and a golden cast trail, staffs color your casting, and 12 matching sets add an aura. Some are bought in the shop's Wardrobe tab (try on first, filters, a daily deal); the best are earned from mega bosses and hard challenges. Looks only. Plus a color for every spell. Five hand-drawn arenas.
 - **Guide** (main menu and Settings): 20 topics with search, animated pictures and "Try now", a page per spell with an animated shape demo, and "?" buttons on the main screens.
 
 ### Local duel

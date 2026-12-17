@@ -12,6 +12,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
+import com.spellcast.duel.game.Gear
+import com.spellcast.duel.game.GearUnlock
+import com.spellcast.duel.game.Hat
 import androidx.compose.ui.unit.LayoutDirection
 import com.spellcast.duel.data.Profile
 import com.spellcast.duel.data.Progression
@@ -78,5 +83,51 @@ class ShopScreenTest {
         rule.waitUntil(5000) { runBlocking { repo.profile.first().upgradeLevels.isEmpty() } }
         assertEquals(1100 + 910 + 230 + 100, runBlocking { repo.profile.first().magicPoints })
         shot("shop_after_reset")
+    }
+
+    @Test
+    fun wardrobeTabTryOnBuyAndHowToGet() {
+        AppGraph.init(rule.activity)
+        val repo = AppGraph.repo
+        runBlocking {
+            repo.clearForTest()
+            repo.writeRaw("xp", Progression.totalXpForLevel(12))
+            repo.writeRaw("magic_points", 2000)
+        }
+        rule.setContent {
+            val p by repo.profile.collectAsState(initial = Profile(created = true))
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                SpellcastTheme { ShopScreen(p) {} }
+            }
+        }
+        rule.onNodeWithTag("shopTab_wardrobe").performClick()
+        rule.onNodeWithTag("wardrobePoints").assertIsDisplayed()
+        rule.onNodeWithTag("shopPreview").assertIsDisplayed()
+        rule.onNodeWithTag("dailyDeal").performScrollTo().assertIsDisplayed()
+        shot("wardrobe_shop")
+        // Hats that are still locked.
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("fType_1"))
+        rule.onNodeWithTag("fType_1").performClick()
+        rule.onNodeWithTag("fOwned_2").performClick()
+        // Try on the plumed beret, then buy it (at the deal's price if it's on sale today).
+        val beret = Hat.PLUMED_BERET
+        val price = Gear.dailyDeals(today()).firstOrNull { it.first == beret }?.second ?: (beret.unlock as GearUnlock.Shop).price
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("shopGear_${beret.key}"))
+        rule.onNodeWithTag("shopGear_${beret.key}").performClick()
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("tryingName"))
+        rule.onNodeWithTag("tryingName").assertExists()
+        shot("wardrobe_trying")
+        rule.onNodeWithTag("buyTried").performClick()
+        rule.waitUntil(5000) { runBlocking { repo.profile.first().gear.hat == beret } }
+        assertEquals(2000 - price, runBlocking { repo.profile.first().magicPoints })
+        // A legendary item earned only by a hard goal shows how to get it, and no buy button.
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("fRarity_4"))
+        rule.onNodeWithTag("fRarity_4").performClick()
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("shopGear_${Hat.ARCHMAGE.key}"))
+        rule.onNodeWithTag("shopGear_${Hat.ARCHMAGE.key}").performClick()
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("howToGet"))
+        rule.onNodeWithTag("howToGet").assertExists()
+        rule.onNodeWithTag("buyTried").assertDoesNotExist()
+        shot("wardrobe_legendary")
     }
 }
