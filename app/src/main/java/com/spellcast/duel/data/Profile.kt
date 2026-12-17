@@ -213,6 +213,7 @@ data class Profile(
         ColorEffect.RAINBOW -> dailyBestStreak >= 7
         ColorEffect.SHADOW -> bossDefeated(Boss.SHADOW_LORD)
         ColorEffect.GOLDEN -> bossDefeated(Boss.THE_VOID)
+        ColorEffect.STARDUST, ColorEffect.BLUE_FLAME, ColorEffect.AURORA -> e.ownedKey in ownedGear
     }
     /** Recognition strictness. */
     val precision: Precision get() = Precision.byId(precisionId)
@@ -686,6 +687,32 @@ class ProfileRepository(private val context: Context) {
             prefs[K.GEAR_OWNED] = (profile.ownedGear + item.key).joinToString(",")
             prefs[K.GEAR_SEEN] = (profile.seenGear + item.key).joinToString(",")
             prefs[K.MAGIC_POINTS] = profile.magicPoints - price
+            result = BuyResult.BOUGHT
+        }
+        return result
+    }
+
+    /** Buys a coin-only wardrobe item with gold coins. */
+    suspend fun buyWithCoins(item: GearItem): BuyResult {
+        val price = (item.unlock as? GearUnlock.Coins)?.price ?: return BuyResult.LOCKED
+        return buyKeyWithCoins(item.key, price)
+    }
+
+    /** Buys a coin-only spell effect with gold coins. */
+    suspend fun buyEffect(e: ColorEffect): BuyResult {
+        val price = e.coinPrice ?: return BuyResult.LOCKED
+        return buyKeyWithCoins(e.ownedKey, price)
+    }
+
+    private suspend fun buyKeyWithCoins(key: String, price: Int): BuyResult {
+        var result = BuyResult.LOCKED
+        context.dataStore.edit { prefs ->
+            val profile = read(prefs)
+            if (key in profile.ownedGear) { result = BuyResult.LOCKED; return@edit }
+            if (profile.goldCoins < price) { result = BuyResult.NOT_ENOUGH; return@edit }
+            prefs[K.GEAR_OWNED] = (profile.ownedGear + key).joinToString(",")
+            prefs[K.GEAR_SEEN] = (profile.seenGear + key).joinToString(",")
+            prefs[K.GOLD_COINS] = profile.goldCoins - price
             result = BuyResult.BOUGHT
         }
         return result

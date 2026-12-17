@@ -130,7 +130,14 @@ Order: quick fixes first (10, 11, 12, 3, 2), then the rest. Every ticked line is
 
 ## Part 7 – Gold coins
 - [x] 7a. "מטבעות זהב": a new currency, dropped by bosses (more for harder bosses, mega bosses, 3 stars and first kills), survival and daily challenges; shown in the header with an animated coin. `game/Coins.kt` holds every rule: boss base 8 + 4/chapter (+12 for a final, mega 60 + 8/chapter); first kill ×3, repeat ¼ (min 2), new 3 stars +base; easy ½, hard ×1.5; Boss Rush per boss (+ finish bonus); survival 3/wave + kills/6 + 20 every 10 waves; daily 25 + 2/streak day (max 30). Save `gold_coins`, save version 5: an old save gets what its beaten bosses would have paid (first kill + 3-star bonus), once. `repo.addCoins`, `DailyOutcome.coins`. UI: `CoinChip` (spinning coin) in the header, `CoinAmount` on boss, rush and survival results and in the daily toast. Test `CoinsTest`
-- [ ] 7b. Coin-only shop items: exclusive outfit sets, legendary staffs and special spell trail effects
+- [x] 7b. Coin-only shop items: exclusive outfit sets, legendary staffs and special spell trail effects
+  - `GearUnlock.Coins(price)`: never earned by playing, not in the magic-point shop or its deals, never worn by computer wizards
+  - Two outfit sets sold only for coins: Golden Sun (crown with blazing rays, white-gold robe with a sun disc, sun staff) and Aurora (hood, robe and cape with rippling northern lights, birch staff with light ribbons)
+  - Legendary staffs: Comet (a comet circling the crystal) and Prism (a floating prism splitting rainbow beams)
+  - Spell trail effects: Stardust, Blue Flame and Aurora (aura, trail and impact in the duel scene, and in the spell colors preview)
+  - Owned keys live in the existing `gear_owned` set (`e<id>` for effects), so no migration is needed
+  - Wardrobe shop: a "Gold coin exclusives" panel, the coin balance, coin prices on cards and a coin buy button on try-on; spell colors: buy a coin effect in place
+  - Tests: `CoinShopTest`, `ShopScreenTest.coinExclusivesBuyWithGoldCoins`, gear and color snapshots
 
 ## Part 5 – Save and resume boss fights
 - [ ] 5a. Full fight state saved (boss HP and phase, my HP and mana, cooldowns, effects, time); one saved fight, with a warning before overwriting

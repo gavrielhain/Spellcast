@@ -44,6 +44,8 @@ sealed class GearUnlock {
     /** Three stars on [count] bosses. */
     data class ThreeStars(val count: Int) : GearUnlock()
     data class Feat(val feat: GearFeat) : GearUnlock()
+    /** Bought for [price] gold coins: exclusive items no other way gives. */
+    data class Coins(val price: Int) : GearUnlock()
 
     /** The condition, in Hebrew, for a locked item. */
     val hebrew: String get() = when (this) {
@@ -56,6 +58,7 @@ sealed class GearUnlock {
         is ChapterDone -> tr(R.string.gear_finish_chapter_x, chapter.hebrewName)
         is ThreeStars -> tr(R.string.gear_three_stars_on_x_bosses, count)
         is Feat -> feat.hebrew
+        is Coins -> tr(R.string.gear_buy_with_coins, price)
     }
 
     val emoji: String get() = when (this) {
@@ -68,10 +71,11 @@ sealed class GearUnlock {
         is ChapterDone -> "📜"
         is ThreeStars -> "⭐"
         is Feat -> "🏆"
+        is Coins -> "💰"
     }
 
-    /** Earned by playing (everything but the shop). */
-    val isProgress: Boolean get() = this !is Shop
+    /** Earned by playing (everything but the shops). */
+    val isProgress: Boolean get() = this !is Shop && this !is Coins
 }
 
 /** What a player's progress looks like to the unlock rules (kept apart from the Profile class). */
@@ -101,6 +105,9 @@ enum class GearSet(val hebrewName: String, val aura: Int, val aura2: Int) {
     STORM(tr(R.string.gear_set_storm), 0xFF8FD8FF.toInt(), 0xFFFFFFFF.toInt()),
     PHOENIX(tr(R.string.gear_set_phoenix), 0xFFFF8A20.toInt(), 0xFFFFF0A0.toInt()),
     ARCHMAGE(tr(R.string.gear_set_archmage), 0xFFB46CFF.toInt(), 0xFFFFD27A.toInt()),
+    /** Sold only for gold coins. */
+    SUN(tr(R.string.gear_set_sun), 0xFFFFD050.toInt(), 0xFFFFFFE0.toInt()),
+    AURORA(tr(R.string.gear_set_aurora), 0xFF5AFFC8.toInt(), 0xFFB08CFF.toInt()),
     ;
 
     val hat: Hat get() = Hat.entries.first { it.set == this }
@@ -146,6 +153,8 @@ enum class Hat(override val id: Int, override val hebrewName: String, override v
     STORM_HOOD(21, tr(R.string.gear_storm_hood), GearUnlock.ThreeStars(15), Rarity.EPIC, GearSet.STORM),
     PHOENIX_CROWN(22, tr(R.string.gear_phoenix_crown), GearUnlock.Feat(GearFeat.HARD_CLASSIC), Rarity.LEGENDARY, GearSet.PHOENIX),
     ARCHMAGE(23, tr(R.string.gear_archmage_s_hat), GearUnlock.Feat(GearFeat.MEGA_SLAYER), Rarity.LEGENDARY, GearSet.ARCHMAGE),
+    SUN_CROWN(24, tr(R.string.gear_sun_crown), GearUnlock.Coins(1200), Rarity.LEGENDARY, GearSet.SUN),
+    AURORA_HOOD(25, tr(R.string.gear_aurora_hood), GearUnlock.Coins(800), Rarity.EPIC, GearSet.AURORA),
     ;
 
     override val slot get() = GearSlot.HAT
@@ -180,6 +189,8 @@ enum class RobeStyle(override val id: Int, override val hebrewName: String, over
     STORM(21, tr(R.string.gear_storm_robe), GearUnlock.SurvivalWave(35), Rarity.EPIC, GearSet.STORM),
     PHOENIX(22, tr(R.string.gear_phoenix_robe), GearUnlock.Feat(GearFeat.HARD_FULL), Rarity.LEGENDARY, GearSet.PHOENIX),
     ARCHMAGE(23, tr(R.string.gear_archmage_s_robe), GearUnlock.Feat(GearFeat.RUSH_FULL), Rarity.LEGENDARY, GearSet.ARCHMAGE),
+    SUN(24, tr(R.string.gear_sun_robe), GearUnlock.Coins(1500), Rarity.LEGENDARY, GearSet.SUN),
+    AURORA(25, tr(R.string.gear_aurora_robe), GearUnlock.Coins(1000), Rarity.EPIC, GearSet.AURORA),
     ;
 
     override val slot get() = GearSlot.ROBE
@@ -220,6 +231,10 @@ enum class Staff(
     DRAGON_FANG(21, tr(R.string.gear_dragon_fang_staff), GearUnlock.ChapterDone(Chapter.CHAOS), Rarity.EPIC, GearSet.DRAGON, tip = 0xFFFF5030.toInt(), sparkle = Sparkle.EMBERS),
     PHOENIX(22, tr(R.string.gear_phoenix_staff), GearUnlock.Streak(45), Rarity.LEGENDARY, GearSet.PHOENIX, tip = 0xFFFFB040.toInt(), sparkle = Sparkle.FEATHERS),
     ARCHMAGE(23, tr(R.string.gear_archmage_s_staff), GearUnlock.ChapterDone(Chapter.STARS), Rarity.LEGENDARY, GearSet.ARCHMAGE, tip = 0xFFD08CFF.toInt(), sparkle = Sparkle.RUNES),
+    SUN(24, tr(R.string.gear_sun_staff), GearUnlock.Coins(1400), Rarity.LEGENDARY, GearSet.SUN, tip = 0xFFFFE070.toInt(), sparkle = Sparkle.STARS),
+    AURORA(25, tr(R.string.gear_aurora_staff), GearUnlock.Coins(900), Rarity.EPIC, GearSet.AURORA, tip = 0xFF7AFFC8.toInt(), sparkle = Sparkle.WISPS),
+    COMET(26, tr(R.string.gear_comet_staff), GearUnlock.Coins(2200), Rarity.LEGENDARY, tip = 0xFFBFE0FF.toInt(), sparkle = Sparkle.STARS),
+    PRISM(27, tr(R.string.gear_prism_staff), GearUnlock.Coins(2600), Rarity.LEGENDARY, tip = 0xFFFFFFFF.toInt(), sparkle = Sparkle.DIAMONDS),
     ;
 
     override val slot get() = GearSlot.STAFF
@@ -279,7 +294,11 @@ data class Gear(val hat: Hat = Hat.CLASSIC, val robe: RobeStyle = RobeStyle.CLAS
         /** The items sold in the shop. */
         val shopItems: List<GearItem> get() = all.filter { it.unlock is GearUnlock.Shop }
 
-        fun unlocked(item: GearItem, p: GearProgress): Boolean = unlocked(item.unlock, p) || (item.unlock is GearUnlock.Shop && p.gearOwned(item.key))
+        /** The exclusive items sold for gold coins. */
+        val coinItems: List<GearItem> get() = all.filter { it.unlock is GearUnlock.Coins }
+
+        fun unlocked(item: GearItem, p: GearProgress): Boolean =
+            unlocked(item.unlock, p) || ((item.unlock is GearUnlock.Shop || item.unlock is GearUnlock.Coins) && p.gearOwned(item.key))
 
         fun unlocked(u: GearUnlock, p: GearProgress): Boolean = when (u) {
             GearUnlock.Free -> true
@@ -291,6 +310,7 @@ data class Gear(val hat: Hat = Hat.CLASSIC, val robe: RobeStyle = RobeStyle.CLAS
             is GearUnlock.ChapterDone -> p.gearChapterDone(u.chapter)
             is GearUnlock.ThreeStars -> p.gearThreeStars >= u.count
             is GearUnlock.Feat -> p.gearFeat(u.feat)
+            is GearUnlock.Coins -> false
         }
 
         /** Every item a boss's first victory gives, as (slot, Hebrew name). */
@@ -315,7 +335,8 @@ data class Gear(val hat: Hat = Hat.CLASSIC, val robe: RobeStyle = RobeStyle.CLAS
         /** A random outfit for an AI opponent, fancier at higher [tier] (0..3). */
         fun randomFor(tier: Int, rnd: kotlin.random.Random = kotlin.random.Random): Gear {
             fun <T : GearItem> pick(items: List<T>): T {
-                val ok = items.filter { it.rarity.ordinal <= tier }
+                // Coin items stay exclusive to players who bought them.
+                val ok = items.filter { it.rarity.ordinal <= tier && it.unlock !is GearUnlock.Coins }
                 return ok[rnd.nextInt(ok.size)]
             }
             return Gear(pick(Hat.entries), pick(RobeStyle.entries), pick(Staff.entries))

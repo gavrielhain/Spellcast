@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.sp
 import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
 import com.spellcast.duel.data.Profile
+import com.spellcast.duel.data.ProfileRepository
+import kotlinx.coroutines.launch
 import com.spellcast.duel.fx.RuneArt
 import com.spellcast.duel.fx.WizardArt
 import com.spellcast.duel.game.ColorEffect
@@ -149,6 +151,7 @@ private fun SpellColorEditor(profile: Profile, s: Spell, saved: SpellLook, onDon
     var hue by remember(s) { mutableFloatStateOf(SpellColors.hueOf(start)) }
     var sat by remember(s) { mutableFloatStateOf(saturationOf(start)) }
     var lockedTry by remember(s) { mutableStateOf<ColorEffect?>(null) }
+    val scope = rememberCoroutineScope()
     val preview = SpellPalette(mapOf(s to look))
     Panel(Modifier.padding(horizontal = 12.dp).fillMaxWidth(), border = Color(preview.glow(s))) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -217,8 +220,8 @@ private fun SpellColorEditor(profile: Profile, s: Spell, saved: SpellLook, onDon
         // Effects.
         Text(tr(R.string.spellcolorsscreen_special_effects), color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         VerticalSpace(4.dp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (e in ColorEffect.entries.filter { it != ColorEffect.NONE }) {
+        for (effectRow in ColorEffect.entries.filter { it != ColorEffect.NONE }.chunked(3)) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (e in effectRow) {
                 val open = profile.effectUnlocked(e)
                 val sel = look.effect == e
                 Column(
@@ -238,14 +241,36 @@ private fun SpellColorEditor(profile: Profile, s: Spell, saved: SpellLook, onDon
                         .testTag("effect_${e.name}"),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(if (open) e.emoji else "🔒", fontSize = 20.sp)
+                    Text(if (open) e.emoji else if (e.coinPrice != null) "💰" else "🔒", fontSize = 20.sp)
                     Text(e.hebrewName, color = if (open) Palette.text else Palette.dim, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    if (!open) e.coinPrice?.let { CoinPrice(it, fontSize = 11) }
                 }
             }
         }
         lockedTry?.let { e ->
             VerticalSpace(4.dp)
-            Text("🔒 ${e.emoji} ${e.hebrewName}: ${e.condition}", color = Palette.gold, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            val price = e.coinPrice
+            if (price == null) {
+                Text("🔒 ${e.emoji} ${e.hebrewName}: ${e.condition}", color = Palette.gold, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            } else {
+                // Sold for gold coins: buy it right here, then it's picked at once.
+                Text("${e.emoji} ${e.hebrewName} · ${tr(R.string.coin_exclusive_badge)}", color = Palette.gold, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CoinChip(profile.goldCoins) }
+                VerticalSpace(4.dp)
+                MagicButton(
+                    "💰 " + tr(R.string.gear_buy_with_coins, price), color = Palette.gold, height = 50.dp,
+                    enabled = profile.goldCoins >= price, modifier = Modifier.testTag("buyEffect"),
+                    sub = if (profile.goldCoins < price) tr(R.string.coin_not_enough) else null,
+                ) {
+                    scope.launch {
+                        if (AppGraph.repo.buyEffect(e) == ProfileRepository.BuyResult.BOUGHT) {
+                            SoundEngine.play(Sfx.LEVEL_UP, 0.7f)
+                            lockedTry = null
+                            onChange(SpellLook(look.color, e))
+                        } else SoundEngine.play(Sfx.FIZZLE, 0.4f)
+                    }
+                }
+            }
         }
         VerticalSpace(8.dp)
         MagicButton(tr(R.string.spellcolorsscreen_done), color = Palette.violet, height = 44.dp, onClick = onDone)
@@ -269,12 +294,22 @@ private fun ShotPreview(s: Spell, palette: SpellPalette, modifier: Modifier) {
                 val q = (p - i * 0.025f).coerceAtLeast(0f)
                 val tx = w * (0.1f + 0.8f * q)
                 val ty = h / 2f + sin(q * 6.28f) * h * 0.18f
-                val col = if (effect == ColorEffect.RAINBOW) SpellColors.hsv(i * 36f + t * 200f, 0.85f, 1f) else palette.glow(s)
+                val col = when (effect) {
+                    ColorEffect.RAINBOW -> SpellColors.hsv(i * 36f + t * 200f, 0.85f, 1f)
+                    ColorEffect.AURORA -> SpellColors.hsv(150f + i * 13f + 30f * sin(t * 2f), 0.7f, 1f)
+                    ColorEffect.STARDUST -> if (i % 2 == 0) 0xFFFFFFFF.toInt() else 0xFF8CB4FF.toInt()
+                    else -> palette.glow(s)
+                }
                 WizardArt.glowSprite(c, tx, ty, h * (0.22f - i * 0.015f), col, 0.5f - i * 0.04f)
             }
             if (effect == ColorEffect.SHADOW) WizardArt.glowSprite(c, x, y, h * 0.55f, 0xFF0A0014.toInt(), 0.9f)
+            if (effect == ColorEffect.BLUE_FLAME) WizardArt.glowSprite(c, x, y, h * 0.6f, 0xFF1A4CFF.toInt(), 0.6f)
             WizardArt.glowSprite(c, x, y, h * 0.45f, palette.color(s), 0.8f)
             WizardArt.glowSprite(c, x, y, h * 0.18f, palette.glow(s), 1f)
+            if (effect == ColorEffect.STARDUST) for (i in 0 until 5) {
+                val a = -t * 3f + i * 1.2566f
+                WizardArt.glowSprite(c, x + cos(a) * h * 0.22f, y + sin(a) * h * 0.22f, h * (0.05f + 0.03f * sin(t * 13f + i)), 0xFFFFFFFF.toInt(), 0.95f)
+            }
             if (effect == ColorEffect.GOLDEN || effect == ColorEffect.RAINBOW) {
                 for (i in 0 until 4) {
                     val a = t * 5f + i * 1.571f

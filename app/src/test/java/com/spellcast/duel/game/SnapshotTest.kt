@@ -150,6 +150,17 @@ class SnapshotTest {
         engine.castFoe(Spell.FIREBALL)
         run(24); shot("colors_3_rainbow_ice_shadow_fire")
         run(40); shot("colors_4_impacts")
+        // The gold-coin trail effects.
+        engine.me.palette = SpellPalette.DEFAULT.with(Spell.FIREBALL, SpellLook(null, ColorEffect.BLUE_FLAME)).with(Spell.ICE, SpellLook(null, ColorEffect.STARDUST))
+        engine.foe.palette = SpellPalette.DEFAULT.with(Spell.LIGHTNING, SpellLook(null, ColorEffect.AURORA))
+        refill()
+        engine.castLocal(Spell.FIREBALL, true)
+        engine.castFoe(Spell.LIGHTNING)
+        run(16); shot("colors_5_blueflame_aurora")
+        refill()
+        engine.castLocal(Spell.ICE, true)
+        run(18); shot("colors_6_stardust")
+        run(30); shot("colors_7_impacts")
     }
 
     @Test

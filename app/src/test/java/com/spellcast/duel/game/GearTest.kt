@@ -57,8 +57,8 @@ class GearTest {
             assertTrue(item.rarity != Rarity.LEGENDARY)
             assertEquals(item.hebrewName, GearPrices.of(item.rarity), price)
         }
-        // The best legendary items come from mega bosses and hard challenges.
-        assertTrue(Gear.all.filter { it.rarity == Rarity.LEGENDARY }.all { it.unlock.isProgress })
+        // The best legendary items come from mega bosses and hard challenges (or gold coins, never magic points).
+        assertTrue(Gear.all.filter { it.rarity == Rarity.LEGENDARY }.all { it.unlock.isProgress || it.unlock is GearUnlock.Coins })
         // Daily deals: 3 different shop items, cheaper than usual, the same all day, changing over days.
         val today = Gear.dailyDeals(20_000)
         assertEquals(3, today.map { it.first }.toSet().size)
@@ -81,7 +81,7 @@ class GearTest {
             survivalScores = listOf(SurvivalScore("x", 9999, 40, 1)),
             bossStars = Boss.entries.associateWith { 3 },
             hardProgress = Boss.campaign.size, rushBest = Boss.campaign.size,
-            ownedGear = Gear.shopItems.map { it.key }.toSet(),
+            ownedGear = (Gear.shopItems + Gear.coinItems).map { it.key }.toSet(),
         )
         // The campaign alone doesn't open the mega bosses' gear.
         val noMegas = done.copy(bossStars = emptyMap())

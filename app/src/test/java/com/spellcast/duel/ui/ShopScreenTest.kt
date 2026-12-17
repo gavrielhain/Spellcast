@@ -130,4 +130,36 @@ class ShopScreenTest {
         rule.onNodeWithTag("buyTried").assertDoesNotExist()
         shot("wardrobe_legendary")
     }
+
+    @Test
+    fun coinExclusivesBuyWithGoldCoins() {
+        AppGraph.init(rule.activity)
+        val repo = AppGraph.repo
+        val crown = Hat.SUN_CROWN
+        val price = (crown.unlock as GearUnlock.Coins).price
+        runBlocking {
+            repo.clearForTest()
+            repo.writeRaw("xp", Progression.totalXpForLevel(12))
+            repo.writeRaw("gold_coins", price + 300)
+        }
+        rule.setContent {
+            val p by repo.profile.collectAsState(initial = Profile(created = true))
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                SpellcastTheme { ShopScreen(p) {} }
+            }
+        }
+        rule.onNodeWithTag("shopTab_wardrobe").performClick()
+        rule.onNodeWithTag("wardrobeCoins").assertIsDisplayed()
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("coinShop"))
+        rule.onNodeWithTag("coinShop").assertIsDisplayed()
+        shot("wardrobe_coin_shop")
+        rule.onNodeWithTag("coin_${crown.key}").performScrollTo().performClick()
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("buyTriedCoins"))
+        rule.onNodeWithTag("buyTriedCoins").assertExists()
+        rule.onNodeWithTag("buyTried").assertDoesNotExist()
+        shot("wardrobe_coin_trying")
+        rule.onNodeWithTag("buyTriedCoins").performClick()
+        rule.waitUntil(5000) { runBlocking { repo.profile.first().gear.hat == crown } }
+        assertEquals(300, runBlocking { repo.profile.first().goldCoins })
+    }
 }

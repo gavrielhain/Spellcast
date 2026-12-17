@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -85,6 +86,23 @@ fun WardrobeShop(profile: Profile) {
         return deals.firstOrNull { it.first == item }?.second ?: shop.price
     }
 
+    fun coinPriceOf(item: GearItem): Int? = (item.unlock as? GearUnlock.Coins)?.price
+
+    fun buyWithCoins(item: GearItem) {
+        scope.launch {
+            message = when (AppGraph.repo.buyWithCoins(item)) {
+                ProfileRepository.BuyResult.BOUGHT -> {
+                    SoundEngine.play(Sfx.LEVEL_UP, 0.7f)
+                    AppGraph.repo.setGear(item.slot, item.id)
+                    trying = null
+                    tr(R.string.coin_bought, item.hebrewName) to Palette.gold
+                }
+                ProfileRepository.BuyResult.NOT_ENOUGH -> tr(R.string.coin_not_enough) to Palette.red
+                ProfileRepository.BuyResult.LOCKED -> null
+            }
+        }
+    }
+
     fun buy(item: GearItem) {
         val price = priceOf(item) ?: return
         scope.launch {
@@ -120,6 +138,7 @@ fun WardrobeShop(profile: Profile) {
                 tr(R.string.shopscreen_x_magic_points, pts(profile.magicPoints)),
                 style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth().testTag("wardrobePoints"),
             )
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CoinChip(profile.goldCoins, Modifier.testTag("wardrobeCoins")) }
         }
         // The big preview, with what's tried on and how to get it.
         item {
@@ -141,6 +160,7 @@ fun WardrobeShop(profile: Profile) {
                     }
                     VerticalSpace(6.dp)
                     val price = priceOf(t)
+                    val coinPrice = coinPriceOf(t)
                     when {
                         unlocked -> MagicButton(
                             tr(R.string.wardrobescreen_wear), color = Palette.cyan, height = 52.dp, modifier = Modifier.testTag("wearTried"),
@@ -154,6 +174,11 @@ fun WardrobeShop(profile: Profile) {
                             enabled = profile.magicPoints >= price, modifier = Modifier.testTag("buyTried"),
                             sub = if (profile.magicPoints < price) tr(R.string.shopscreen_not_enough_magic_points) else null,
                         ) { buy(t) }
+                        coinPrice != null -> MagicButton(
+                            "💰 " + tr(R.string.gear_buy_with_coins, coinPrice), color = Palette.gold, height = 56.dp,
+                            enabled = profile.goldCoins >= coinPrice, modifier = Modifier.testTag("buyTriedCoins"),
+                            sub = if (profile.goldCoins < coinPrice) tr(R.string.coin_not_enough) else null,
+                        ) { buyWithCoins(t) }
                         else -> Text(
                             tr(R.string.wshop_how_to_get, t.unlock.emoji + " " + t.unlock.hebrew), color = Palette.text, fontSize = 15.sp,
                             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("howToGet"),
@@ -204,6 +229,38 @@ fun WardrobeShop(profile: Profile) {
                                 Text("🛒 " + pts(price), color = Palette.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Text(tr(R.string.wshop_off_x, ltr("${100 - price * 100 / full}%")), color = Palette.red, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
+                        }
+                    }
+                }
+            }
+        }
+        // Gold coin exclusives: outfit sets and legendary staffs sold for nothing else.
+        item {
+            Panel(Modifier.fillMaxWidth().testTag("coinShop"), border = Palette.gold) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    SpinningCoin(Modifier.size(30.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr(R.string.coin_shop_title), style = glowStyle(Palette.gold, 20))
+                }
+                Text(tr(R.string.coin_shop_sub), color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 15.sp, modifier = Modifier.fillMaxWidth())
+                VerticalSpace(8.dp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (item in Gear.coinItems) {
+                        val have = profile.gearUnlocked(item)
+                        val rc = Color(item.rarity.color)
+                        Column(
+                            Modifier.width(104.dp).clip(RoundedCornerShape(14.dp))
+                                .background(Brush.verticalGradient(listOf(Palette.gold.copy(alpha = 0.16f), Color(0x88000000))))
+                                .border(if (trying == item) 2.dp else 1.dp, if (trying == item) Palette.cyan else rc, RoundedCornerShape(14.dp))
+                                .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); trying = item }
+                                .padding(6.dp).testTag("coin_${item.key}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(84.dp), gear.with(item))
+                            Text(item.hebrewName, color = Palette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 13.sp, textAlign = TextAlign.Center)
+                            Text(rarityLabel(item.rarity), color = rc, fontSize = 10.sp, maxLines = 1)
+                            if (have) Text(tr(R.string.wshop_owned), color = Palette.green, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            else CoinPrice(coinPriceOf(item) ?: 0)
                         }
                     }
                 }
@@ -272,12 +329,14 @@ private fun ShopGearCard(profile: Profile, item: GearItem, gear: Gear, price: In
     ) {
         Box(contentAlignment = Alignment.Center) {
             WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(86.dp).alpha(if (unlocked) 1f else 0.55f), gear.with(item))
-            if (!unlocked) Text(if (price != null) "🛒" else "🔒", fontSize = 16.sp, modifier = Modifier.align(Alignment.BottomEnd))
+            val coinPrice = (item.unlock as? GearUnlock.Coins)?.price
+            if (!unlocked) Text(if (price != null) "🛒" else if (coinPrice != null) "💰" else "🔒", fontSize = 16.sp, modifier = Modifier.align(Alignment.BottomEnd))
         }
         Text(item.hebrewName, color = if (unlocked) Palette.text else Palette.dim, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
         Text(rarityLabel(item.rarity), color = rc, fontSize = 10.sp, maxLines = 1)
         Spacer(Modifier.height(2.dp))
-        Text(
+        val coins = (item.unlock as? GearUnlock.Coins)?.price
+        if (!unlocked && !worn && coins != null) CoinPrice(coins, fontSize = 11) else Text(
             when {
                 worn -> tr(R.string.wardrobescreen_worn)
                 unlocked -> tr(R.string.wshop_owned)

@@ -3312,4 +3312,26 @@
     <string name="hub_colors_sub">"A color and an effect for every spell"</string>
     <string name="hub_upgrades">"Spell upgrades"</string>
     <string name="coins_name">"gold coins"</string>
+    <string name="gear_buy_with_coins">"Buy for %1$d gold coins"</string>
+    <string name="gear_set_sun">"Golden Sun set"</string>
+    <string name="gear_set_aurora">"Aurora set"</string>
+    <string name="gear_sun_crown">"Golden Sun crown"</string>
+    <string name="gear_aurora_hood">"Aurora hood"</string>
+    <string name="gear_sun_robe">"Golden Sun robe"</string>
+    <string name="gear_aurora_robe">"Aurora robe"</string>
+    <string name="gear_sun_staff">"Golden Sun staff"</string>
+    <string name="gear_aurora_staff">"Aurora staff"</string>
+    <string name="gear_comet_staff">"Comet staff"</string>
+    <string name="gear_prism_staff">"Prism staff"</string>
+    <string name="fx_stardust">"Stardust"</string>
+    <string name="fx_blue_flame">"Blue flame"</string>
+    <string name="fx_aurora">"Aurora"</string>
+    <string name="coin_shop_title">"Gold coin exclusives"</string>
+    <string name="coin_shop_sub">"Rare items you can only get with gold coins. Earn coins by beating bosses, surviving waves and finishing daily challenges."</string>
+    <string name="coin_shop_effects">"Spell trail effects"</string>
+    <string name="coin_buy">"Buy"</string>
+    <string name="coin_owned">"Owned"</string>
+    <string name="coin_not_enough">"Not enough gold coins"</string>
+    <string name="coin_bought">"Bought %1$s!"</string>
+    <string name="coin_exclusive_badge">"Coins only"</string>
 </resources>

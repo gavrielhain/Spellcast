@@ -1494,6 +1494,23 @@ class DuelScene(
                     WizardArt.glowSprite(canvas, x + cos(a) * dp(26f), y + sin(a) * dp(26f), dp(7f), 0xFFFFF4C8.toInt(), 0.9f)
                 }
             }
+            ColorEffect.STARDUST -> {
+                WizardArt.glowSprite(canvas, x, y, dp(46f), 0xFF6A8CFF.toInt(), 0.4f)
+                for (i in 0 until 5) {
+                    val a = -time * 3f + i * 1.2566f
+                    val tw = 0.5f + 0.5f * sin(time * 13f + i * 2f)
+                    WizardArt.glowSprite(canvas, x + cos(a) * dp(20f), y + sin(a) * dp(20f), dp(6f) + dp(5f) * tw, 0xFFFFFFFF.toInt(), 0.95f)
+                }
+            }
+            ColorEffect.BLUE_FLAME -> {
+                WizardArt.glowSprite(canvas, x, y, dp(58f), 0xFF1A4CFF.toInt(), 0.55f)
+                WizardArt.glowSprite(canvas, x, y, dp(26f) * (1f + 0.15f * sin(time * 17f)), 0xFFBFF0FF.toInt(), 0.8f)
+            }
+            ColorEffect.AURORA -> for (i in 0 until 3) {
+                val a = time * 2.2f + i * 2.094f
+                val hue = 150f + 60f * i + 30f * sin(time * 1.7f + i)
+                WizardArt.glowSprite(canvas, x + cos(a) * dp(18f), y + sin(a) * dp(9f), dp(30f), SpellColors.hsv(hue, 0.7f, 1f), 0.5f)
+            }
         }
     }
 
@@ -1502,13 +1519,25 @@ class DuelScene(
         val c = spell.color
         val g = spell.glow
         repeat(n) {
-            val c1 = if (look.effect == ColorEffect.RAINBOW) SpellColors.hsv(Random.nextFloat() * 360f, 0.85f, 1f) else g
+            val c1 = when (look.effect) {
+                ColorEffect.RAINBOW -> SpellColors.hsv(Random.nextFloat() * 360f, 0.85f, 1f)
+                ColorEffect.AURORA -> SpellColors.hsv(150f + Random.nextFloat() * 130f, 0.7f, 1f)
+                else -> g
+            }
             ps.spawn(PK.GLOW, x + rnd(dp(10f) * k), y + rnd(dp(10f) * k), rnd(dp(50f)), rnd(dp(50f)), 0.5f, dp(12f) * k, dp(2f), c1, c, 1.2f, 0f)
         }
         when (look.effect) {
             ColorEffect.SHADOW -> if (Random.nextFloat() < 0.5f) ps.smoke(x, y, 1, dp(18f) * k, 0xFF14081E.toInt(), 0.9f)
             ColorEffect.GOLDEN -> if (Random.nextFloat() < 0.6f) ps.sparks(x, y, 2, dp(260f), 0xFFFFF0A0.toInt(), dp(2f), 0.45f, dp(200f))
             ColorEffect.RAINBOW -> if (Random.nextFloat() < 0.4f) ps.sparks(x, y, 2, dp(300f), SpellColors.hsv(Random.nextFloat() * 360f, 0.7f, 1f), dp(2f), 0.4f, 0f)
+            ColorEffect.STARDUST -> if (Random.nextFloat() < 0.7f)
+                ps.spawn(PK.GLOW, x + rnd(dp(14f) * k), y + rnd(dp(14f) * k), rnd(dp(20f)), rnd(dp(20f)), 0.9f, dp(5f) * k, dp(1f), 0xFFFFFFFF.toInt(), 0xFF8CB4FF.toInt(), 1f, dp(10f))
+            ColorEffect.BLUE_FLAME -> repeat(2) {
+                ps.spawn(PK.FIRE, x + rnd(dp(8f) * k), y + rnd(dp(8f) * k), rnd(dp(50f)), rnd(dp(50f)) - dp(30f),
+                    0.45f, dp(15f) * k, dp(3f), 0xFFE0FAFF.toInt(), 0xFF1A4CFF.toInt(), 1.5f, -dp(60f))
+            }
+            ColorEffect.AURORA -> if (Random.nextFloat() < 0.5f)
+                ps.spawn(PK.GLOW, x + rnd(dp(6f)), y + rnd(dp(6f)), rnd(dp(15f)), -dp(30f) - Random.nextFloat() * dp(40f), 1.1f, dp(16f) * k, dp(6f), SpellColors.hsv(150f + Random.nextFloat() * 130f, 0.7f, 1f), 0xFF5A2AFF.toInt(), 0.9f, 0f)
             ColorEffect.NONE -> if (Random.nextFloat() < 0.25f) ps.sparks(x, y, 1, dp(300f), g, dp(2f), 0.3f, 0f)
         }
     }
@@ -1524,6 +1553,20 @@ class DuelScene(
             ColorEffect.RAINBOW -> for (i in 0 until 6) ps.burst(x, y, (16 * k).toInt(), dp(600f), SpellColors.hsv(i * 60f, 0.85f, 1f), dp(10f), 0.8f)
             ColorEffect.SHADOW -> ps.smoke(x, y, (12 * k).toInt(), dp(34f), 0xFF14081E.toInt(), 1.2f)
             ColorEffect.GOLDEN -> ps.sparks(x, y, (60 * k).toInt(), dp(1300f), 0xFFFFF0A0.toInt(), dp(3f), 0.9f, dp(400f))
+            ColorEffect.STARDUST -> repeat((40 * k).toInt()) {
+                val a = Random.nextFloat() * 6.2832f; val v = dp(80f) + Random.nextFloat() * dp(380f)
+                ps.spawn(PK.GLOW, x, y, cos(a) * v, sin(a) * v, 1.1f, dp(6f), dp(1f), 0xFFFFFFFF.toInt(), 0xFF8CB4FF.toInt(), 1f, dp(30f))
+            }
+            ColorEffect.BLUE_FLAME -> {
+                repeat((50 * k).toInt()) {
+                    ps.spawn(PK.FIRE, x + rnd(dp(30f)), y + rnd(dp(20f)), rnd(dp(260f)), -Random.nextFloat() * dp(380f),
+                        0.7f, dp(22f) * k, dp(4f), 0xFFE0FAFF.toInt(), 0xFF1A4CFF.toInt(), 1.5f, -dp(80f))
+                }
+                fx.addRing(x, y, dp(10f), dp(150f) * k, 0xFF5AB4FF.toInt(), 0.5f, dp(4f))
+            }
+            ColorEffect.AURORA -> for (i in 0 until 5) {
+                ps.burst(x, y, (14 * k).toInt(), dp(480f), SpellColors.hsv(150f + i * 30f, 0.7f, 1f), dp(12f), 1.0f)
+            }
             ColorEffect.NONE -> {}
         }
     }

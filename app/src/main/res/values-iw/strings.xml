@@ -3312,4 +3312,26 @@
     <string name="hub_colors_sub">"צבע ואפקט לכל לחש"</string>
     <string name="hub_upgrades">"שדרוגי לחשים"</string>
     <string name="coins_name">"מטבעות זהב"</string>
+    <string name="gear_buy_with_coins">"לקנייה ב־%1$d מטבעות זהב"</string>
+    <string name="gear_set_sun">"סט שמש הזהב"</string>
+    <string name="gear_set_aurora">"סט הזוהר הצפוני"</string>
+    <string name="gear_sun_crown">"כתר שמש הזהב"</string>
+    <string name="gear_aurora_hood">"ברדס הזוהר הצפוני"</string>
+    <string name="gear_sun_robe">"גלימת שמש הזהב"</string>
+    <string name="gear_aurora_robe">"גלימת הזוהר הצפוני"</string>
+    <string name="gear_sun_staff">"מטה שמש הזהב"</string>
+    <string name="gear_aurora_staff">"מטה הזוהר הצפוני"</string>
+    <string name="gear_comet_staff">"מטה השביט"</string>
+    <string name="gear_prism_staff">"מטה המנסרה"</string>
+    <string name="fx_stardust">"אבק כוכבים"</string>
+    <string name="fx_blue_flame">"להבה כחולה"</string>
+    <string name="fx_aurora">"זוהר צפוני"</string>
+    <string name="coin_shop_title">"בלעדי למטבעות זהב"</string>
+    <string name="coin_shop_sub">"פריטים נדירים שאפשר להשיג רק במטבעות זהב. מרוויחים מטבעות מניצחון על בוסים, הישרדות בגלים והשלמת אתגרים יומיים."</string>
+    <string name="coin_shop_effects">"אפקטי שובל לכישופים"</string>
+    <string name="coin_buy">"קנייה"</string>
+    <string name="coin_owned">"בבעלותך"</string>
+    <string name="coin_not_enough">"אין מספיק מטבעות זהב"</string>
+    <string name="coin_bought">"נקנה: %1$s!"</string>
+    <string name="coin_exclusive_badge">"רק במטבעות"</string>
 </resources>

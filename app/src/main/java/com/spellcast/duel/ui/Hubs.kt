@@ -253,6 +253,16 @@ fun CoinAmount(amount: Int, modifier: Modifier = Modifier, size: Int = 24) {
     }
 }
 
+/** A price in gold coins: a small coin and the amount. */
+@Composable
+fun CoinPrice(amount: Int, modifier: Modifier = Modifier, fontSize: Int = 13, spin: Boolean = false) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        SpinningCoin(Modifier.size((fontSize + 5).dp), spin)
+        Spacer(Modifier.width(3.dp))
+        Text(ltr(String.format(java.util.Locale.US, "%,d", amount)), color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = fontSize.sp)
+    }
+}
+
 /** The player's card at the top of the main screen: rank emblem, name, title, level, wins, XP and avatar. */
 @Composable
 fun PlayerHeader(profile: Profile, onClick: () -> Unit) {

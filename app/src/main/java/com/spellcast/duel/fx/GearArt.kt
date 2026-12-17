@@ -12,6 +12,7 @@ import com.spellcast.duel.game.GearSet
 import com.spellcast.duel.game.Hat
 import com.spellcast.duel.game.Rarity
 import com.spellcast.duel.game.RobeStyle
+import com.spellcast.duel.game.SpellColors
 import com.spellcast.duel.game.Staff
 import kotlin.math.abs
 import kotlin.math.PI
@@ -52,6 +53,8 @@ object GearArt {
             RobeStyle.MOON -> 0xFF1A2A5A.toInt()
             RobeStyle.PHOENIX -> 0xFFB8401A.toInt()
             RobeStyle.ARCHMAGE -> 0xFF3A1470.toInt()
+            RobeStyle.SUN -> 0xFFE8A020.toInt()
+            RobeStyle.AURORA -> 0xFF0E3A4A.toInt()
             RobeStyle.TRAVELER -> darken(color, 0.45f)
             else -> return
         }
@@ -67,12 +70,28 @@ object GearArt {
         paint.shader = null
         stroke.strokeWidth = 2.5f * s
         stroke.color = when (robe) {
-            RobeStyle.ROYAL, RobeStyle.ARCHMAGE, RobeStyle.PHOENIX -> GOLD
+            RobeStyle.ROYAL, RobeStyle.ARCHMAGE, RobeStyle.PHOENIX, RobeStyle.SUN -> GOLD
             RobeStyle.MOON -> 0xFFD8E0F0.toInt()
+            RobeStyle.AURORA -> alpha(0xFF7AFFD8.toInt(), 0.8f)
             RobeStyle.TRAVELER -> darken(color, 0.6f)
             else -> alpha(glowC, 0.8f)
         }
         c.drawPath(path, stroke)
+        if (robe == RobeStyle.AURORA) {
+            // Northern lights rippling down the cape.
+            for (i in 0 until 3) {
+                val hue = 150f + i * 55f + 25f * sin(time * 0.9f + i)
+                addStroke.strokeWidth = (5f - i) * s
+                addStroke.color = alpha(SpellColors.hsv(hue, 0.65f, 1f), 0.35f + 0.2f * sin(time * 2f + i * 1.7f))
+                path.rewind()
+                val x0 = cx + (-30f + i * 30f) * s
+                path.moveTo(x0, cy)
+                path.quadTo(x0 + wave * 2f + 10f * s * sin(time + i), cy + 40f * s, x0 - wave, cy + 80f * s)
+                c.drawPath(path, addStroke)
+            }
+        } else if (robe == RobeStyle.SUN) {
+            glow(c, cx, cy + 50f * s, 50f * s, 0xFFFFD050.toInt(), 0.25f + 0.1f * sin(time * 2f))
+        }
     }
 
     // ------------------------------------------------------------------
@@ -139,7 +158,8 @@ object GearArt {
 
         // Belt.
         val belt = when (robe) {
-            RobeStyle.ROYAL, RobeStyle.PHOENIX, RobeStyle.ARCHMAGE -> GOLD
+            RobeStyle.ROYAL, RobeStyle.PHOENIX, RobeStyle.ARCHMAGE, RobeStyle.SUN -> GOLD
+            RobeStyle.AURORA -> 0xFF8CF0FF.toInt()
             RobeStyle.TRAVELER -> 0xFFB89A6A.toInt()
             RobeStyle.MOON -> 0xFFD8E0F0.toInt()
             RobeStyle.DESERT -> 0xFFC89A50.toInt()
@@ -474,6 +494,44 @@ object GearArt {
                 glow(c, cx, cy + 2f * s, 12f * s, 0xFFD08CFF.toInt(), 0.6f + 0.2f * sin(time * 3f))
                 paint.color = 0xFFE8C8FF.toInt()
                 c.drawCircle(cx, cy + 2f * s, 3f * s, paint)
+            }
+            RobeStyle.SUN -> {
+                // A radiant sun disc on the chest, rays turning slowly, gold trim on the hem.
+                val sx = cx; val sy = cy + 4f * s
+                addStroke.strokeWidth = 2.2f * s
+                for (i in 0 until 12) {
+                    val a = time * 0.6f + i * 0.5236f
+                    val r0 = 9f * s; val r1 = (16f + 3f * sin(time * 3f + i)) * s
+                    addStroke.color = alpha(0xFFFFD050.toInt(), 0.85f)
+                    c.drawLine(sx + cos(a) * r0, sy + sin(a) * r0, sx + cos(a) * r1, sy + sin(a) * r1, addStroke)
+                }
+                glow(c, sx, sy, 22f * s, 0xFFFFC030.toInt(), 0.55f + 0.15f * sin(time * 2.4f))
+                paint.color = 0xFFFFE89A.toInt()
+                c.drawCircle(sx, sy, 7.5f * s, paint)
+                stroke.strokeWidth = 1.6f * s
+                stroke.color = GOLD
+                c.drawCircle(sx, sy, 7.5f * s, stroke)
+                stroke.strokeWidth = 3f * s
+                c.drawLine(cx - 40f * s, cy + 70f * s, cx + 40f * s, cy + 70f * s, stroke)
+                for (i in -3..3) glow(c, cx + i * 12f * s, cy + 66f * s, 3f * s, 0xFFFFF4C8.toInt(), 0.5f + 0.4f * sin(time * 3f + i))
+            }
+            RobeStyle.AURORA -> {
+                // Flowing bands of green, teal and violet light across the cloth, with tiny stars.
+                for (i in 0 until 4) {
+                    val hue = 140f + i * 40f + 30f * sin(time * 0.8f + i * 1.3f)
+                    addStroke.strokeWidth = (6f - i) * s
+                    addStroke.color = alpha(SpellColors.hsv(hue, 0.7f, 1f), 0.4f + 0.2f * sin(time * 1.9f + i))
+                    path.rewind()
+                    val y0 = cy + (6f + i * 16f) * s
+                    path.moveTo(cx - 34f * s, y0)
+                    path.cubicTo(cx - 12f * s, y0 - 12f * s * sin(time + i), cx + 10f * s, y0 + 12f * s * sin(time * 1.3f + i), cx + 36f * s, y0 - 4f * s)
+                    c.drawPath(path, addStroke)
+                }
+                for (i in 0 until 6) {
+                    val tw = 0.5f + 0.5f * sin(time * 2.8f + i * 1.9f)
+                    glow(c, cx + (((i * 29) % 50) - 25f) * s, cy + (((i * 41) % 70)) * s, (1.5f + tw * 2f) * s, 0xFFFFFFFF.toInt(), 0.4f + 0.5f * tw)
+                }
+                glow(c, cx, cy + 2f * s, 10f * s, 0xFF7AFFD8.toInt(), 0.6f)
             }
             RobeStyle.COSMIC -> {
                 glow(c, cx - 8f * s, cy + 36f * s, 30f * s, glowC, 0.45f)
@@ -896,6 +954,46 @@ object GearArt {
                 paint.color = 0xFF1E0A3A.toInt()
                 c.drawCircle(tipX + 2.5f * s, cy - 125f * s, 4.4f * s, paint)
             }
+            Hat.SUN_CROWN -> {
+                // A golden crown with a blazing sun disc and long rays fanning above it.
+                val sx = cx; val sy = cy - 66f * s
+                addStroke.strokeWidth = 2.6f * s
+                for (i in 0 until 9) {
+                    val a = PI.toFloat() + 0.2f + i * 0.34f
+                    val len = (24f + 6f * sin(time * 3f + i * 0.8f)) * s
+                    addStroke.color = alpha(if (i % 2 == 0) 0xFFFFD050.toInt() else 0xFFFFF4C8.toInt(), 0.9f)
+                    c.drawLine(sx + cos(a) * 12f * s, sy + sin(a) * 12f * s, sx + cos(a) * (12f * s + len), sy + sin(a) * (12f * s + len), addStroke)
+                }
+                glow(c, sx, sy, 34f * s, 0xFFFFC030.toInt(), 0.5f + 0.15f * sin(time * 2.5f))
+                paint.shader = RadialGradient(sx, sy - 3f * s, 12f * s, 0xFFFFFBE0.toInt(), 0xFFFFB020.toInt(), Shader.TileMode.CLAMP)
+                c.drawCircle(sx, sy, 11f * s, paint)
+                paint.shader = null
+                crown(c, cx, cy - 42f * s, s, GOLD, 0xFFFF7A1A.toInt(), time)
+            }
+            Hat.AURORA_HOOD -> {
+                path.rewind()
+                path.moveTo(cx - 28f * s, cy - 8f * s)
+                path.quadTo(cx - 32f * s, cy - 50f * s, cx + 2f * s, cy - 58f * s)
+                path.quadTo(cx + 18f * s + sway * 0.4f, cy - 62f * s, cx + 12f * s, cy - 72f * s + sway * 0.3f)
+                path.quadTo(cx + 34f * s, cy - 48f * s, cx + 28f * s, cy - 8f * s)
+                path.close()
+                paint.shader = LinearGradient(cx, cy - 70f * s, cx, cy - 8f * s, 0xFF2A7A8A.toInt(), 0xFF061A24.toInt(), Shader.TileMode.CLAMP)
+                c.drawPath(path, paint)
+                paint.shader = null
+                // Light bands drifting across the hood.
+                for (i in 0 until 3) {
+                    val hue = 150f + i * 50f + 25f * sin(time * 1.1f + i)
+                    addStroke.strokeWidth = (3.4f - i * 0.6f) * s
+                    addStroke.color = alpha(SpellColors.hsv(hue, 0.65f, 1f), 0.55f + 0.25f * sin(time * 2.2f + i * 1.4f))
+                    val y0 = cy - (52f - i * 10f) * s
+                    path.rewind()
+                    path.moveTo(cx - 24f * s + i * 3f * s, y0 + 8f * s)
+                    path.quadTo(cx, y0 - 6f * s * sin(time * 1.6f + i), cx + 24f * s - i * 3f * s, y0 + 8f * s)
+                    c.drawPath(path, addStroke)
+                }
+                glow(c, cx + 12f * s + sway * 0.3f, cy - 72f * s, 9f * s, 0xFF9AFFE0.toInt(), 0.8f)
+                face(c, cx, cy, s, glowC, 13f)
+            }
             Hat.VOID_CROWN -> {
                 for (i in 0 until 7) {
                     val a = -2.7f + i * 0.4f
@@ -1249,6 +1347,84 @@ object GearArt {
                 }
                 orb = 0.8f
             }
+            Staff.SUN -> {
+                // A white-gold staff crowned by a sun disc with turning rays.
+                shaft(c, cx, cy, s, 0xFFF0E0B0.toInt())
+                stroke.strokeWidth = 6.5f * s
+                stroke.color = GOLD
+                c.drawLine(cx + 53f * s, cy - 30f * s, cx + 53.5f * s, cy - 26f * s, stroke)
+                c.drawLine(cx + 52.5f * s, cy + 20f * s, cx + 53f * s, cy + 24f * s, stroke)
+                addStroke.strokeWidth = 2.4f * s
+                for (i in 0 until 10) {
+                    val a = time * 1.2f + i * 0.6283f
+                    val r1 = (19f + 4f * sin(time * 4f + i)) * s
+                    addStroke.color = alpha(0xFFFFD050.toInt(), 0.9f)
+                    c.drawLine(ox + cos(a) * 10f * s, oy + sin(a) * 10f * s, ox + cos(a) * r1, oy + sin(a) * r1, addStroke)
+                }
+                paint.shader = RadialGradient(ox, oy - 2f * s, 10f * s, 0xFFFFFBE0.toInt(), 0xFFFFB020.toInt(), Shader.TileMode.CLAMP)
+                c.drawCircle(ox, oy, 9f * s, paint)
+                paint.shader = null
+                orb = 0.85f
+            }
+            Staff.AURORA -> {
+                // A pale birch staff with ribbons of northern light curling around its tip.
+                shaft(c, cx, cy, s, 0xFFD8E4E8.toInt())
+                for (i in 0 until 3) {
+                    val hue = 150f + i * 55f + 25f * sin(time + i)
+                    addStroke.strokeWidth = (3.2f - i * 0.5f) * s
+                    addStroke.color = alpha(SpellColors.hsv(hue, 0.7f, 1f), 0.7f)
+                    path.rewind()
+                    for (j in 0..12) {
+                        val t = j / 12f
+                        val x = ox + sin(t * 9f + time * 3f + i * 2.1f) * (6f + t * 8f) * s
+                        val y = oy + 30f * s - t * 52f * s
+                        if (j == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    c.drawPath(path, addStroke)
+                }
+                path.rewind()
+                path.moveTo(ox, oy - 14f * s); path.lineTo(ox + 6f * s, oy); path.lineTo(ox, oy + 8f * s); path.lineTo(ox - 6f * s, oy); path.close()
+                paint.color = alpha(0xFFC8FFF0.toInt(), 0.9f)
+                c.drawPath(path, paint)
+                orb = 0.75f
+            }
+            Staff.COMET -> {
+                // A dark iron staff; a blazing comet circles the crystal, its tail streaming behind it.
+                shaft(c, cx, cy, s, 0xFF2A3040.toInt())
+                paint.color = 0xFFDDEEFF.toInt()
+                c.drawCircle(ox, oy, 6f * s, paint)
+                for (k in 0 until 10) {
+                    val a = time * 2.4f - k * 0.16f
+                    val r = 20f * s
+                    glow(c, ox + cos(a) * r, oy + sin(a) * r * 0.6f, (7f - k * 0.55f) * s,
+                        if (k < 2) 0xFFFFFFFF.toInt() else 0xFF8CC8FF.toInt(), 0.95f * (1f - k / 10f))
+                }
+                for (i in 0 until 4) {
+                    val tt = (time * 0.7f + i * 0.25f) % 1f
+                    glow(c, ox + sin(i * 2.3f) * 26f * s, oy - 30f * s + tt * 50f * s, 2.5f * s, 0xFFFFFFFF.toInt(), 0.8f * sin(tt * PI.toFloat()))
+                }
+                orb = 0.9f
+            }
+            Staff.PRISM -> {
+                // A silver staff holding a floating prism that splits its light into turning rainbow beams.
+                shaft(c, cx, cy, s, 0xFFB8C0D0.toInt())
+                for (i in 0 until 6) {
+                    val a = time * 0.8f + i * 1.0472f
+                    addStroke.strokeWidth = 2.2f * s
+                    addStroke.color = alpha(SpellColors.hsv(i * 60f, 0.8f, 1f), 0.5f + 0.3f * sin(time * 3f + i))
+                    c.drawLine(ox, oy, ox + cos(a) * 30f * s, oy + sin(a) * 30f * s, addStroke)
+                }
+                val bob = sin(time * 2f) * 2f * s
+                path.rewind()
+                path.moveTo(ox, oy - 13f * s + bob); path.lineTo(ox + 10f * s, oy + 7f * s + bob); path.lineTo(ox - 10f * s, oy + 7f * s + bob); path.close()
+                paint.shader = LinearGradient(ox - 10f * s, oy, ox + 10f * s, oy, 0xFFFFFFFF.toInt(), 0xFFA8D8FF.toInt(), Shader.TileMode.CLAMP)
+                c.drawPath(path, paint)
+                paint.shader = null
+                stroke.strokeWidth = 1.4f * s
+                stroke.color = 0xFFFFFFFF.toInt()
+                c.drawPath(path, stroke)
+                orb = 0.8f
+            }
             Staff.EMBER -> {
                 shaft(c, cx, cy, s, 0xFF2A1810.toInt())
                 for (i in 0 until 5) {
@@ -1459,6 +1635,8 @@ object GearArt {
         RobeStyle.STORM -> 0xFF4A5A70.toInt() to 0xFF10161E.toInt()
         RobeStyle.PHOENIX -> 0xFFD8601E.toInt() to 0xFF4A1006.toInt()
         RobeStyle.ARCHMAGE -> 0xFF5A22A0.toInt() to 0xFF14062A.toInt()
+        RobeStyle.SUN -> 0xFFFFF0C0.toInt() to 0xFFE0A030.toInt()
+        RobeStyle.AURORA -> 0xFF1E5A6A.toInt() to 0xFF06141E.toInt()
         else -> null
     }
 

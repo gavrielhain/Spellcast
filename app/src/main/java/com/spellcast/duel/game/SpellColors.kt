@@ -9,7 +9,22 @@ enum class ColorEffect(val id: Int, val hebrewName: String, val emoji: String) {
     RAINBOW(1, tr(R.string.spell_arc), "🌈"),
     SHADOW(2, tr(R.string.spell_shadow), "🌑"),
     GOLDEN(3, tr(R.string.spellcolors_gold), "✨"),
+    /** Sold only for gold coins. */
+    STARDUST(4, tr(R.string.fx_stardust), "🌟"),
+    BLUE_FLAME(5, tr(R.string.fx_blue_flame), "🔥"),
+    AURORA(6, tr(R.string.fx_aurora), "🌌"),
     ;
+
+    /** The price in gold coins of an effect sold in the shop, null for one earned by playing. */
+    val coinPrice: Int? get() = when (this) {
+        STARDUST -> 500
+        BLUE_FLAME -> 700
+        AURORA -> 900
+        else -> null
+    }
+
+    /** Its key among the items the player owns ("e4"). */
+    val ownedKey: String get() = "e$id"
 
     /** What unlocks the effect, in Hebrew. */
     val condition: String get() = when (this) {
@@ -17,6 +32,7 @@ enum class ColorEffect(val id: Int, val hebrewName: String, val emoji: String) {
         RAINBOW -> tr(R.string.spellcolors_7_days_in_a_row_in_the_daily_challen)
         SHADOW -> tr(R.string.gear_beat_x, Boss.SHADOW_LORD.hebrewName)
         GOLDEN -> tr(R.string.gear_beat_x, Boss.THE_VOID.hebrewName)
+        STARDUST, BLUE_FLAME, AURORA -> tr(R.string.gear_buy_with_coins, coinPrice ?: 0)
     }
 
     companion object {
@@ -43,6 +59,9 @@ class SpellPalette(val looks: Map<Spell, SpellLook> = emptyMap()) {
             ColorEffect.RAINBOW -> rainbow(s, 0f)
             ColorEffect.SHADOW -> 0xFF2A1046.toInt()
             ColorEffect.GOLDEN -> 0xFFFFC23A.toInt()
+            ColorEffect.STARDUST -> 0xFFBFD8FF.toInt()
+            ColorEffect.BLUE_FLAME -> 0xFF3A8CFF.toInt()
+            ColorEffect.AURORA -> aurora(s, 0f)
             ColorEffect.NONE -> l.color ?: s.baseColor
         }
     }
@@ -53,11 +72,21 @@ class SpellPalette(val looks: Map<Spell, SpellLook> = emptyMap()) {
             ColorEffect.RAINBOW -> rainbow(s, 40f)
             ColorEffect.SHADOW -> 0xFFB070FF.toInt()
             ColorEffect.GOLDEN -> 0xFFFFF4C8.toInt()
+            ColorEffect.STARDUST -> 0xFFFFFFFF.toInt()
+            ColorEffect.BLUE_FLAME -> 0xFFBFF0FF.toInt()
+            ColorEffect.AURORA -> aurora(s, 0.3f)
             ColorEffect.NONE -> l.color?.let { SpellColors.glowOf(it) } ?: s.baseGlow
         }
     }
 
     fun effect(s: Spell): ColorEffect = looks[s]?.effect ?: ColorEffect.NONE
+
+    /** Green, teal and violet, slowly shifting like northern lights. */
+    private fun aurora(s: Spell, shift: Float): Int {
+        val t = ((System.nanoTime() / 1_000_000L % 4000L) / 4000f + s.ordinal * 0.13f + shift) % 1f
+        val hue = 150f + 130f * (0.5f + 0.5f * kotlin.math.sin(t * 6.2832f))
+        return SpellColors.hsv(hue, 0.7f, 1f)
+    }
 
     private fun rainbow(s: Spell, shift: Float): Int {
         val hue = ((System.nanoTime() / 1_000_000L % 3000L) / 3000f * 360f + s.ordinal * 47f + shift) % 360f
