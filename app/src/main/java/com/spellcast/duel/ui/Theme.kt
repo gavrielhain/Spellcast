@@ -96,14 +96,18 @@ fun SpellcastTheme(content: @Composable () -> Unit) {
             onBackground = Palette.text,
             onSurface = Palette.text,
         ),
+        typography = Fonts.typography,
         content = content,
     )
 }
 
+/** Glowing title text in the display font. */
 fun glowStyle(color: Color, size: Int, weight: FontWeight = FontWeight.Black) = TextStyle(
     color = Color.White,
     fontSize = size.sp,
     fontWeight = weight,
+    fontFamily = Fonts.display,
+    fontSynthesis = androidx.compose.ui.text.font.FontSynthesis.None,
     textAlign = TextAlign.Center,
     shadow = Shadow(color = color, offset = Offset.Zero, blurRadius = size * 0.8f),
 )
@@ -118,7 +122,7 @@ fun GameSurface(scene: Scene, modifier: Modifier = Modifier, onView: (GameView) 
     )
 }
 
-/** A big glowing, pulsing button. */
+/** A big ornate banner button: a beveled metal frame in [color], a soft pulse, and a squash on press. */
 @Composable
 fun MagicButton(
     text: String,
@@ -130,51 +134,37 @@ fun MagicButton(
     onClick: () -> Unit,
 ) {
     val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
-        initialValue = 0.55f, targetValue = 1f,
+        initialValue = 0.4f, targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "p"
     )
-    val shape = RoundedCornerShape(20.dp)
+    val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
+            .pressScale(interaction)
             .alpha(if (enabled) 1f else 0.45f)
-            .drawBehind {
-                // Outer glow.
-                for (i in 3 downTo 1) {
-                    drawRoundRect(
-                        color = color.copy(alpha = 0.10f * pulse / i),
-                        topLeft = Offset(-i * 5f, -i * 5f),
-                        size = androidx.compose.ui.geometry.Size(size.width + i * 10f, size.height + i * 10f),
-                        cornerRadius = CornerRadius(26.dp.toPx() + i * 5f),
-                    )
-                }
-            }
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(color.copy(alpha = 0.40f), Color(0xFF12081F).copy(alpha = 0.92f))))
-            .border(1.5.dp, Brush.horizontalGradient(listOf(color, Color.White.copy(alpha = 0.7f), color)), shape)
-            .clickable(enabled = enabled, interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            .ornateFrame(color, 16.dp, glow = if (enabled) pulse * 0.8f else 0f, studs = height >= 50.dp)
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null) {
                 SoundEngine.play(Sfx.CLICK, 0.6f)
                 onClick()
-            },
+            }
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text, style = glowStyle(color, 20, FontWeight.Bold))
-            if (sub != null) Text(sub, color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center)
+            Text(text, style = glowStyle(color, 20, FontWeight.Bold), maxLines = 1)
+            if (sub != null) Text(sub, color = Palette.text.copy(alpha = 0.75f), fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2)
         }
     }
 }
 
 @Composable
 fun Panel(modifier: Modifier = Modifier, border: Color = Palette.panelBorder, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
     Column(
         modifier = modifier
-            .clip(shape)
-            .background(Palette.panel)
-            .border(1.dp, border.copy(alpha = 0.7f), shape)
-            .padding(16.dp),
+            .ornateFrame(border, 18.dp, fill = Color(0xF0120A22))
+            .padding(18.dp),
         content = content,
     )
 }
@@ -190,7 +180,7 @@ fun ScreenHeader(title: String, onBack: () -> Unit, help: String? = null) {
         IconButton(onClick = { SoundEngine.play(Sfx.CLICK, 0.6f); onBack() }) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.theme_back), tint = Palette.text)
         }
-        Text(title, style = glowStyle(Palette.violet, 26).copy(textAlign = TextAlign.Start), modifier = Modifier.weight(1f))
+        TitleText(title, Palette.violet, 26, Modifier.weight(1f), align = TextAlign.Start)
         if (help != null && guide != null) {
             // "?" opens the guide at this screen's topic.
             IconButton(onClick = { SoundEngine.play(Sfx.CLICK, 0.6f); guide(help) }, modifier = Modifier.testTag("help_$help")) {
@@ -226,7 +216,10 @@ fun XpBar(progress: Float, modifier: Modifier = Modifier) {
 
 @Composable
 fun FullScreenBox(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Palette.night)) { content() }
+    Box(Modifier.fillMaxSize()) {
+        MagicBackdrop()
+        content()
+    }
 }
 
 @Composable

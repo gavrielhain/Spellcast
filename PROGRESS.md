@@ -121,7 +121,7 @@ Order: quick fixes first (10, 11, 12, 3, 2), then the rest. Every ticked line is
 - [x] 2c. Test: survival runs to wave 200 automatically and never gets stuck (`SurvivalUpgradeTest`, plus catalog, diminishing returns, maxed-out pool, skip / reroll and phoenix tests)
 
 ## Part 1 – Menus and UI redesign
-- [ ] 1a. Style kit: display font for titles with shadows and glow, ornate banner frames (metal/gold border, bevel, gradient, texture) with a theme per section, press animation
+- [x] 1a. Style kit: display font for titles with shadows and glow, ornate banner frames (metal/gold border, bevel, gradient, texture) with a theme per section, press animation. Suez One (titles) and Rubik (body), both OFL, licenses in assets/licenses. `ui/Ornate.kt`: `Fonts`, `TitleText`, `pressScale`, `ornateFrame`/`drawOrnateFrame`, `MagicBackdrop` (animated night sky with parallax motes, used by every FullScreenBox), `OrnateDivider`. MagicButton and Panel use the frame
 - [ ] 1b. Emblems drawn in code (layered, gradients, highlights, outlines, shadows) for every section
 - [ ] 1c. Main screen: player header (avatar, name, title, level, wins, XP bar, rank emblem, coins) and big banners; bottom bar with Settings and Guide
 - [ ] 1d. Fewer menus: hubs for Play, Multiplayer, Spellbook, Shop & Wardrobe; in-between screens merged
