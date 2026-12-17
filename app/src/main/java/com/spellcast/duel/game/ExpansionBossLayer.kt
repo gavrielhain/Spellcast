@@ -58,6 +58,7 @@ internal class ExpansionBossLayer(private val sc: DuelScene, private val b: Boss
         val hide = when (val mm = m) {
             is GhostPirateMech -> if (mm.ghost > 0f) 0.6f else 0f
             is LeviathanMech -> if (mm.submerged > 0f) 0.95f else 0f
+            is MegaMech -> if (mm.submergedLeft > 0f) 0.8f else 0f
             else -> return updateParticles(dt)
         }
         v.vanish += (hide - v.vanish) * min(1f, dt * 5f)

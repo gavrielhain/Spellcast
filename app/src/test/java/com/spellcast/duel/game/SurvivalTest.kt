@@ -153,6 +153,43 @@ class SurvivalTest {
         assertEquals(Side.FOE, engine.winner.value)
     }
 
+    /** Retreating mid-wave ends the run at once as a fall, keeping what was earned. */
+    @Test
+    fun retreatingMidWaveCountsAsAFall() {
+        val (engine, d) = newRun()
+        toFight(engine, d)
+        hit(engine, d, Spell.FIREBALL, d.living.first().lane)
+        val score = d.score
+        val kills = d.kills
+        engine.paused = true
+        d.retreat()
+        assertTrue(d.retreated)
+        assertEquals(Phase.OVER, engine.phase.value)
+        assertEquals(Side.FOE, engine.winner.value)
+        assertTrue(!engine.paused)
+        assertEquals(score, d.score)
+        assertEquals(kills, d.kills)
+        // Nothing moves on afterwards.
+        step(engine, d, 2f)
+        assertEquals(Phase.OVER, engine.phase.value)
+    }
+
+    /** Retreating while the upgrade choice is open keeps the cleared wave. */
+    @Test
+    fun retreatingWhilePickingKeepsTheClearedWave() {
+        val (engine, d) = newRun()
+        toFight(engine, d)
+        for (e in d.enemies) e.hp = 0f
+        var guard = 0
+        while (d.choice.value == null && guard++ < 600) step(engine, d, 1f / 30f)
+        assertNotNull(d.choice.value)
+        assertEquals(1, d.wavesSurvived)
+        d.retreat()
+        assertNull(d.choice.value)
+        assertEquals(Phase.OVER, engine.phase.value)
+        assertEquals(1, d.wavesSurvived)
+    }
+
     // ------------------------------------------------------------------
     // Balance: a simulated player should get through several waves.
     // ------------------------------------------------------------------

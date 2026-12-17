@@ -557,6 +557,12 @@ class MegaMech(b: BossBrain) : PhasedMech(b, MegaSpec.of(b.boss).markers) {
         v.darkness = 0f; v.sand = 0f; v.wind = 0f; v.timeSlow = 0f
     }
 
+    override val hiddenLeft: Float get() = max(submergedLeft, shift)
+    override fun reveal() {
+        if (submergedLeft > 0f) submergedLeft = 0.001f
+        shift = 0f
+    }
+
     companion object {
         /** The basic attack that hurts a boss in [stance] more (lightning has no weakness). */
         fun weakness(stance: Spell): Spell? = when (stance) {

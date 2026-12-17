@@ -195,6 +195,41 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
     // The boss and its copies
     // ------------------------------------------------------------------
 
+    /** How visible the boss is right now, 0 (gone) .. 1, the most visible figure counted. */
+    fun visibility(): Float {
+        (b.mech as? TwinsMech)?.let { m ->
+            return (0..1).maxOf { i ->
+                val f = b.figures.firstOrNull { it.lane == TwinsMech.LANES[i] }
+                if (m.alive(i)) (f?.appear ?: 1f) else 1f - (f?.pop ?: 1f)
+            }
+        }
+        if (b.figures.isEmpty()) return 1f - v.vanish * 0.9f
+        return b.figures.maxOf { it.appear * (1f - it.pop) }
+    }
+
+    private var hideTotal = 0f
+
+    /**
+     * While the boss is out of reach on purpose: a pale ring around it that empties as the time
+     * runs out, so the player sees both that spells won't land and when they will again.
+     */
+    fun drawOutOfReach(canvas: Canvas) {
+        val left = b.hiddenLeft
+        if (left <= 0f || sc.engine.phase.value != Phase.FIGHT) { hideTotal = 0f; return }
+        hideTotal = max(hideTotal, left)
+        val k = (left / hideTotal).coerceIn(0f, 1f)
+        val x = sc.foeX + (b.figures.firstOrNull { it.real }?.lane ?: 0f) * sc.laneW
+        val y = sc.foeY - dp(6f)
+        val r = dp(84f)
+        addStroke.strokeWidth = dp(5f)
+        addStroke.color = ParticleSystem.withAlpha(0xFF9FD8FF.toInt(), 0.16f + 0.08f * sin(time * 5f))
+        canvas.drawCircle(x, y, r, addStroke)
+        addStroke.strokeWidth = dp(3f)
+        addStroke.color = ParticleSystem.withAlpha(0xFFE6F6FF.toInt(), 0.8f)
+        rect.set(x - r, y - r, x + r, y + r)
+        canvas.drawArc(rect, -90f, 360f * k, false, addStroke)
+    }
+
     fun drawBoss(canvas: Canvas, s: Float, pose: BossPose) {
         val foe = sc.engine.foe
         val casting = if (foe.drawing != null) foe.drawProgress else 0f

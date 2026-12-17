@@ -1826,6 +1826,17 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         knockout(loser)
     }
 
+    /**
+     * [loser] gives up: the match ends at once as a loss for them, in any phase (even paused or
+     * between waves), so everything earned so far is counted like a fall.
+     */
+    fun concede(loser: Side) {
+        if (_phase.value == Phase.OVER) return
+        paused = false
+        _winner.value = loser.other
+        _phase.value = Phase.OVER
+    }
+
     private fun knockout(loser: Side) {
         if (_phase.value == Phase.KO || _phase.value == Phase.OVER) return
         _winner.value = loser.other

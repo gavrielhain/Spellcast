@@ -655,6 +655,15 @@ class ChaosGodMech(b: BossBrain) : BossMech(b) {
         return dealt
     }
 
+    override fun reveal() {
+        if (!air) return
+        if (brain.special == BossBrain.Special.TAKEOFF || brain.special == BossBrain.Special.DIVE) brain.cancelSpecial()
+        air = false
+        move = Move.BREATH
+        brain.altitude = 0f
+        brain.nextSpecialIn(5f)
+    }
+
     override fun reset() {
         stage = 1; air = false; move = Move.BREATH; slowLeft = 0f; nextIsSlow = true; regrow = 0f; bodyFloor = 0f
         brain.altitude = 0f

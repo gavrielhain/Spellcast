@@ -292,7 +292,7 @@ internal fun duelScene(
 internal fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSetup, overlays: @Composable () -> Unit) {
     KeepScreenOn()
     var view by remember { mutableStateOf<GameView?>(null) }
-    LaunchedEffect(view) { view?.let { v -> scene.fpsProvider = { v.fps } } }
+    LaunchedEffect(view, scene) { view?.let { v -> scene.fpsProvider = { v.fps } } }
     // The arena's ambient sound plays while this duel is on screen.
     DisposableEffect(scene) {
         val play: (com.spellcast.duel.game.Arena) -> Unit = { a -> SoundEngine.setArena(a.ordinal, echo = a == com.spellcast.duel.game.Arena.CAVE) }
@@ -375,7 +375,10 @@ private fun DuelResults(
 }
 
 @Composable
-internal fun PauseOverlay(onResume: () -> Unit, onExit: () -> Unit, title: String = tr(R.string.duelscreens_game_paused), exitLabel: String = tr(R.string.duelscreens_exit_to_menu)) {
+internal fun PauseOverlay(
+    onResume: () -> Unit, onExit: () -> Unit, title: String = tr(R.string.duelscreens_game_paused),
+    exitLabel: String = tr(R.string.duelscreens_exit_to_menu), note: String? = null,
+) {
     Box(Modifier.fillMaxSize().background(Color(0xC005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.cyan) {
             Text(title, style = glowStyle(Palette.cyan, 30), modifier = Modifier.fillMaxWidth())
@@ -383,6 +386,10 @@ internal fun PauseOverlay(onResume: () -> Unit, onExit: () -> Unit, title: Strin
             MagicButton(tr(R.string.duelscreens_resume), color = Palette.cyan, onClick = onResume)
             VerticalSpace(10.dp)
             MagicButton(exitLabel, color = Palette.violet, height = 52.dp, onClick = onExit)
+            note?.let {
+                VerticalSpace(8.dp)
+                Text(it, color = Palette.dim, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
         }
     }
 }

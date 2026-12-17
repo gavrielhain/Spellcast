@@ -174,11 +174,16 @@ fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
         val phase by engine.phase.collectAsState()
         choice?.let { UpgradeChoice(director, it) }
         SurvivalGameOver(engine, director, profile, onAgain = { paused = false; run++ }, onExit = onExit)
-        if (!paused && phase != Phase.OVER && choice == null) PauseButton { paused = true; engine.paused = true }
-        if (paused) {
+        // Pause works at every moment, the upgrade choice included.
+        if (!paused && phase != Phase.OVER) PauseButton { paused = true; engine.paused = true }
+        // Leaving the run (pause menu or the back gesture) counts as a fall: it ends on the game over screen.
+        androidx.activity.compose.BackHandler(enabled = phase != Phase.OVER && !paused) { paused = true; engine.paused = true }
+        if (paused && phase != Phase.OVER) {
             PauseOverlay(
                 onResume = { paused = false; engine.paused = director.choice.value != null },
-                onExit = onExit, title = tr(R.string.survivalscreens_survival_paused), exitLabel = tr(R.string.survivalscreens_end_the_run),
+                onExit = { paused = false; director.retreat() },
+                title = tr(R.string.survivalscreens_survival_paused), exitLabel = tr(R.string.survivalscreens_retreat),
+                note = tr(R.string.survivalscreens_retreat_note),
             )
         }
     }
@@ -249,7 +254,10 @@ private fun SurvivalGameOver(engine: DuelEngine, d: SurvivalDirector, profile: P
             if (record) {
                 Text(tr(R.string.survivalscreens_new_record), style = glowStyle(Palette.gold, 40), modifier = Modifier.fillMaxWidth().scale(pulse))
             } else {
-                Text(tr(R.string.survivalscreens_you_fell_in_battle), style = glowStyle(Palette.red, 38), modifier = Modifier.fillMaxWidth())
+                Text(
+                    if (d.retreated) tr(R.string.survivalscreens_you_retreated) else tr(R.string.survivalscreens_you_fell_in_battle),
+                    style = glowStyle(Palette.red, 38), modifier = Modifier.fillMaxWidth(),
+                )
             }
             Text(ltr("%,d".format(d.score)) + tr(R.string.survivalscreens_points), style = glowStyle(Palette.gold, 28), modifier = Modifier.fillMaxWidth())
             if (recorded && rank > 1) {

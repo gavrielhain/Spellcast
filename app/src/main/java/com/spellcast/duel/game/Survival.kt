@@ -395,6 +395,18 @@ class SurvivalDirector(val engine: DuelEngine, private val rnd: Random = GameRan
     override fun say(m: AiLines.Moment, force: Boolean) {}
 
     /** Waves fully survived. */
+    /** The player left the run (it counts as a fall: score, XP and records are kept). */
+    var retreated = false
+        private set
+
+    /** Ends the run now, from any moment (mid-wave, paused, or while picking an upgrade). */
+    fun retreat() {
+        if (engine.phase.value == Phase.OVER) return
+        retreated = true
+        _choice.value = null
+        engine.concede(Side.ME)
+    }
+
     val wavesSurvived: Int get() = if (state == State.CLEARED || state == State.CHOOSING) wave else wave - 1
 
     companion object {

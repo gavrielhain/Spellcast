@@ -38,6 +38,14 @@ abstract class BossMech(val brain: BossBrain) {
     open fun update(dt: Float) {}
     open fun reset() {}
 
+    /**
+     * Seconds the boss stays out of reach on purpose (smoke, ghost form, under water...), 0 when
+     * it can be hit. Every such state must end on its own, well before [BossBrain.MAX_OUT_OF_REACH].
+     */
+    open val hiddenLeft: Float get() = 0f
+    /** Ends any hiding at once: the safety rule in [BossBrain.forceReveal]. */
+    open fun reveal() {}
+
     open fun onPlayerHit(p: Projectile): Outcome? = null
     open fun damageToBoss(p: Projectile, damage: Float): Float = damage
     open fun onPlayerDamaged(p: Projectile, damage: Float, outcome: Outcome) {}
@@ -181,6 +189,15 @@ class ShadowThiefMech(b: BossBrain) : BossMech(b) {
     }
 
     override fun reset() { v.vanish = 0f }
+
+    override val hiddenLeft: Float
+        get() = if (v.vanish > 0.5f) max(0.1f, (1f - brain.charge) * brain.specialDuration + 0.3f) else 0f
+
+    override fun reveal() {
+        if (brain.special == BossBrain.Special.VANISH) brain.cancelSpecial()
+        v.vanish = 0f
+        brain.nextSpecialIn(11f)
+    }
 
     companion object {
         const val DAGGER_DAMAGE = 5f

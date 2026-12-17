@@ -250,6 +250,7 @@ class BossBrain(
         figures.clear()
         visuals.reset()
         mech?.reset()
+        outFor = 0f; unseenFor = 0f
     }
 
     private fun firstSpecialDelay() = mech?.firstSpecial() ?: when (boss) {
@@ -362,6 +363,52 @@ class BossBrain(
     val flying: Boolean get() = altitude > 0.5f
 
     // ------------------------------------------------------------------
+    // Safety: a boss never stays hidden or out of reach for long
+    // ------------------------------------------------------------------
+
+    /** Only lightning reaches a flying boss: without it in the loadout, flight is out of reach. */
+    private val canHitFlying: Boolean get() = Spell.LIGHTNING in engine.playerSpells
+    /** Seconds the boss stays out of reach on purpose (0 when it can be hit); the scene shows it. */
+    val hiddenLeft: Float get() = mech?.hiddenLeft ?: 0f
+    /** Nothing the player casts can hurt the boss right now. */
+    val outOfReach: Boolean
+        get() = hiddenLeft > 0f || (flying && !canHitFlying) || (figures.isNotEmpty() && figures.none { it.real && it.alive })
+    private var outFor = 0f
+    private var unseenFor = 0f
+    /** How many times the safety rule had to bring the boss back (tests read it). */
+    var reveals = 0
+        private set
+
+    /** The scene reports how much of the boss shows (0..1) every frame. */
+    fun noteVisibility(visible: Float, dt: Float) {
+        unseenFor = if (visible < 0.3f && engine.phase.value == Phase.FIGHT) unseenFor + dt else 0f
+    }
+
+    /**
+     * The safety rule: a boss that was hidden or out of reach for [MAX_OUT_OF_REACH] seconds (a
+     * mechanic that went wrong) comes back at once, visible and hittable.
+     */
+    fun forceReveal() {
+        outFor = 0f; unseenFor = 0f
+        reveals++
+        mech?.reveal()
+        visuals.vanish = 0f
+        if (altitude > 0f && (mech == null || boss == Boss.DRAGON)) {
+            if (special == Special.TAKEOFF || special == Special.DIVE) cancelSpecial()
+            altitude = 0f
+            landedTimer = LANDED_AFTER_REVEAL
+        }
+        if (figures.isNotEmpty() && figures.none { it.real && it.alive }) figures.clear()
+        for (f in figures) if (f.real) { f.alive = true; f.appear = 1f; f.pop = 0f }
+        warn(tr(R.string.bossbrain_the_boss_is_exposed_strike_now), 2.2f)
+    }
+
+    private fun watchReach(dt: Float) {
+        outFor = if (outOfReach) outFor + dt else 0f
+        if (outFor > MAX_OUT_OF_REACH || unseenFor > MAX_OUT_OF_REACH) forceReveal()
+    }
+
+    // ------------------------------------------------------------------
     // Update
     // ------------------------------------------------------------------
 
@@ -395,6 +442,7 @@ class BossBrain(
             else -> Unit
         }
         if (m?.defends ?: (boss != Boss.DRAGON && boss != Boss.MIRROR_SPIRIT)) planDefense(dt)
+        watchReach(dt)
 
         // The special timer runs all the time (the big strike really comes every 15 s).
         if (special == null) specialTimer -= dt
@@ -744,6 +792,10 @@ class BossBrain(
         var ADAPT_HP = 0.35f
         var ADAPT_DAMAGE = 0.15f
         const val BIG_STRIKE_EVERY = 15f
+        /** The longest a boss may stay hidden or out of reach before the safety rule brings it back. */
+        const val MAX_OUT_OF_REACH = 8f
+        /** After the safety rule pulls a flying boss down, it stays on the ground this long. */
+        const val LANDED_AFTER_REVEAL = 5f
         const val BIG_STRIKE_CHARGE = 3f
         const val BIG_STRIKE_DAMAGE = 20f
         const val MIRROR_WARN = 0.9f

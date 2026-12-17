@@ -137,6 +137,9 @@ class DuelScene(
     private val boss: BossBrain? = ai as? BossBrain
     /** Visuals of later bosses' mechanics (copies, darkness, bats...). */
     private val bossLayer: BossLayer? = boss?.let { BossLayer(this, it) }
+
+    /** How visible the boss is (1 for every other foe); see [BossLayer.visibility]. */
+    internal fun bossVisibility(): Float = if (bossLayer != null && bossLayer.drawsBoss) bossLayer.visibility() else 1f
     /** Visuals of the expansion spells (walls, cages, curses...). */
     private val spellFx = SpellVisuals(this)
     /** The three stages of every attack (charge-up, flight, impact), blocks and misses. */
@@ -372,6 +375,7 @@ class DuelScene(
         }
         updateBoss(sdt)
         bossLayer?.update(sdt)
+        boss?.noteVisibility(bossVisibility(), sdt)
         survivalLayer?.update(sdt)
         updateArena(sdt)
         handleEvents()
@@ -413,7 +417,13 @@ class DuelScene(
 
     private fun pal(side: Side): SpellPalette = if (side == Side.ME) engine.me.palette else engine.foe.palette
 
+    /** Tests listen here to every event the scene handles. */
+    internal var onEventProbe: ((GameEvent) -> Unit)? = null
+    /** Tests set this to draw a frame without the opponent. */
+    internal var probeHideFoe = false
+
     private fun dispatch(e: GameEvent) {
+        onEventProbe?.invoke(e)
         when (e) {
             is GameEvent.Cast -> onCast(e)
             is GameEvent.Impact -> onImpact(e)
@@ -1720,11 +1730,13 @@ class DuelScene(
         val foe = engine.foe
         val s = density * 0.85f
         val b = boss
-        if (survivalLayer != null) {
+        if (probeHideFoe) {
+            // Tests draw the frame once without the opponent to see how much of it shows.
+        } else if (survivalLayer != null) {
             survivalLayer.drawEnemies(canvas, s)
         } else if (b != null) {
             val layer = bossLayer
-            if (layer != null && layer.drawsBoss) layer.drawBoss(canvas, s, pose)
+            if (layer != null && layer.drawsBoss) { layer.drawBoss(canvas, s, pose); layer.drawOutOfReach(canvas) }
             else BossArt.draw(canvas, b.boss, foeX, foeY, s, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f, pose, fx)
             drawBossCharge(canvas, b)
         } else {

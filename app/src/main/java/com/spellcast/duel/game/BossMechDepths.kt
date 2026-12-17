@@ -115,6 +115,8 @@ class GhostPirateMech(b: BossBrain) : ExpansionMech(b) {
     override fun counterSpell(): Spell? = if (ghost > 0f) Spell.HEAL else null
 
     override fun reset() { super.reset(); ghost = 0f; specials = 0 }
+    override val hiddenLeft: Float get() = ghost
+    override fun reveal() { ghost = 0f }
 
     companion object {
         const val GHOST_TIME = 5.5f
@@ -399,6 +401,9 @@ class LeviathanMech(b: BossBrain) : PhasedMech(b, listOf(P2, P3)) {
     override fun holdFire() = submerged > 0f
 
     override fun reset() { super.reset(); submerged = 0f; dazed = 0f; flip = false }
+    override val hiddenLeft: Float get() = submerged
+    /** Surfaces on the next update (with its bite, as when the dive ends on its own). */
+    override fun reveal() { if (submerged > 0f) submerged = 0.001f }
 
     companion object {
         const val P2 = 0.66f

@@ -3193,4 +3193,8 @@
     <string name="wshop_rarity">"Rarity"</string>
     <string name="wshop_show">"Show"</string>
     <string name="wshop_tap_to_try">"Tap an item to try it on"</string>
+    <string name="bossbrain_the_boss_is_exposed_strike_now">"The boss is exposed: strike now!"</string>
+    <string name="survivalscreens_retreat">"Retreat"</string>
+    <string name="survivalscreens_retreat_note">"The run ends like a fall in battle: your score, XP and records still count."</string>
+    <string name="survivalscreens_you_retreated">"You retreated"</string>
 </resources>
