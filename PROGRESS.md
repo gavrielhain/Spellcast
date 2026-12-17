@@ -140,8 +140,14 @@ Order: quick fixes first (10, 11, 12, 3, 2), then the rest. Every ticked line is
   - Tests: `CoinShopTest`, `ShopScreenTest.coinExclusivesBuyWithGoldCoins`, gear and color snapshots
 
 ## Part 5 – Save and resume boss fights
-- [ ] 5a. Full fight state saved (boss HP and phase, my HP and mana, cooldowns, effects, time); one saved fight, with a warning before overwriting
-- [ ] 5b. "שמור ויצא" and "פרוש" on quitting a boss fight; "המשך קרב" on the campaign map
+- [x] 5a. Full fight state saved (boss HP and phase, my HP and mana, cooldowns, effects, time); one saved fight, with a warning before overwriting
+  - `game/FightSave.kt`: `capture` / `restore` / `summary`. Reads by reflection every number, boolean, enum and number array of both wizards (HP, mana, cooldowns, combo cooldowns, every buff and debuff), the boss mechanic (phase stage, timers, counters, twin HP...) and the shared boss visuals, plus tentacles, boss copies, used triple combos, a sealed spell, the fight clock and the brain's pacing. Spells in mid-air and a special being charged are dropped; the fight goes on after the usual countdown. Unknown or renamed fields are skipped, so old saves still load
+  - Saved in `saved_fight` (one at a time); `Profile.savedFight` is a summary (boss, difficulty, HP, phase, time). Taking it out to play deletes it, so a fight can't be replayed from the same save
+  - Test `FightSaveTest`: all 63 bosses are saved mid-fight (18 of them in a later phase), restored into a fresh fight identically, and fight on; bad saves and saves for another boss or difficulty are refused
+- [x] 5b. "שמור ויצא" and "פרוש" on quitting a boss fight; "המשך קרב" on the campaign map
+  - Boss fight pause: continue, "💾 שמור ויצא" (only while the fight is on), "🏳 פרוש" (ends without saving), with a short explanation; when another fight is already saved it asks "להחליף את הקרב השמור?" first
+  - Campaign map: a "המשך קרב" card with the boss portrait, difficulty, phase, both HP bars and the fight time, plus "מחיקת הקרב השמור" with a confirmation
+  - `UiFlowTest`: save and exit, continue from the map, save again, the overwrite warning, delete, retreat
 
 ## Part 4 – 10+ new survival creatures
 - [ ] 4a. First 5 creatures (look, behavior, attacks)

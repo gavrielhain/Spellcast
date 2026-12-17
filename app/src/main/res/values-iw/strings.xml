@@ -3334,4 +3334,22 @@
     <string name="coin_not_enough">"אין מספיק מטבעות זהב"</string>
     <string name="coin_bought">"נקנה: %1$s!"</string>
     <string name="coin_exclusive_badge">"רק במטבעות"</string>
+    <string name="fight_save_exit">"💾 שמור ויצא"</string>
+    <string name="fight_retreat">"🏳 פרוש"</string>
+    <string name="fight_save_note">"שמירה ויציאה שומרת את הקרב בדיוק כמו שהוא: חיים, מאנה, זמני טעינה, אפקטים והשלב של הבוס. ממשיכים אותו ממפת המסע. פרישה מסיימת את הקרב בלי לשמור אותו."</string>
+    <string name="fight_cant_save_now">"אי אפשר לשמור קרב שכבר נגמר"</string>
+    <string name="fight_overwrite_title">"להחליף את הקרב השמור?"</string>
+    <string name="fight_overwrite_body">"כבר יש קרב שמור נגד %1$s (חיים שנשארו לבוס: %2$s). אפשר לשמור רק קרב אחד, ולכן שמירת הקרב הזה תמחק אותו."</string>
+    <string name="fight_overwrite_yes">"להחליף ולשמור"</string>
+    <string name="fight_cancel">"ביטול"</string>
+    <string name="fight_continue">"⚔ המשך קרב"</string>
+    <string name="fight_continue_sub">"נגד %1$s · %2$s · שלב %3$s"</string>
+    <string name="fight_boss_hp">"חיי הבוס"</string>
+    <string name="fight_my_hp">"החיים שלך"</string>
+    <string name="fight_fight_time">"זמן קרב: %1$s"</string>
+    <string name="fight_resume_note">"הקרב ממשיך אחרי ספירה קצרה. כישופים שהיו באוויר נעלמו."</string>
+    <string name="fight_discard">"מחיקת הקרב השמור"</string>
+    <string name="fight_discard_confirm">"למחוק את הקרב השמור נגד %1$s? אי אפשר לבטל את זה."</string>
+    <string name="fight_discard_yes">"מחיקה"</string>
+    <string name="fight_saved">"הקרב נשמר: אפשר להמשיך אותו ממפת המסע"</string>
 </resources>

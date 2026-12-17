@@ -3334,4 +3334,22 @@
     <string name="coin_not_enough">"Not enough gold coins"</string>
     <string name="coin_bought">"Bought %1$s!"</string>
     <string name="coin_exclusive_badge">"Coins only"</string>
+    <string name="fight_save_exit">"💾 Save &amp; exit"</string>
+    <string name="fight_retreat">"🏳 Retreat"</string>
+    <string name="fight_save_note">"Save &amp; exit keeps the fight just as it is: HP, mana, cooldowns, effects and the boss\'s phase. Continue it from the campaign map. Retreat ends the fight without saving it."</string>
+    <string name="fight_cant_save_now">"A finished fight can\'t be saved"</string>
+    <string name="fight_overwrite_title">"Replace the saved fight?"</string>
+    <string name="fight_overwrite_body">"You already have a saved fight against %1$s (boss HP left: %2$s). Only one fight can be saved, so saving this one deletes it."</string>
+    <string name="fight_overwrite_yes">"Replace and save"</string>
+    <string name="fight_cancel">"Cancel"</string>
+    <string name="fight_continue">"⚔ Continue fight"</string>
+    <string name="fight_continue_sub">"vs %1$s · %2$s · phase %3$s"</string>
+    <string name="fight_boss_hp">"Boss HP"</string>
+    <string name="fight_my_hp">"Your HP"</string>
+    <string name="fight_fight_time">"Fight time: %1$s"</string>
+    <string name="fight_resume_note">"The fight goes on after a short countdown. Spells that were in the air are gone."</string>
+    <string name="fight_discard">"Delete saved fight"</string>
+    <string name="fight_discard_confirm">"Delete the saved fight against %1$s? This can\'t be undone."</string>
+    <string name="fight_discard_yes">"Delete"</string>
+    <string name="fight_saved">"Fight saved: continue it from the campaign map"</string>
 </resources>

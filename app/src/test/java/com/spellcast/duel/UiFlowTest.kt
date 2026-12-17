@@ -101,6 +101,14 @@ class UiFlowTest {
         rule.waitForIdle()
     }
 
+    private fun tagClick(tag: String) {
+        rule.waitUntil(10_000) { hasTag(tag) }
+        println("STEP tag '$tag'")
+        runCatching { rule.onNodeWithTag(tag).performScrollTo() }
+        rule.onNodeWithTag(tag).performClick()
+        rule.waitForIdle()
+    }
+
     private fun runFrames(seconds: Long) {
         repeat((seconds * 10).toInt()) {
             ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
@@ -257,8 +265,45 @@ class UiFlowTest {
         runFrames(8)
         shot("boss_fight")
         click("II")
-        click("חזרה למפה")
+        shot("boss_pause")
+        // "שמור ויצא": the fight waits on the map, and "המשך קרב" brings it back.
+        tagClick("saveExit")
         waitText("מסע הקוסם")
+        rule.waitUntil(5_000) { hasTag("savedFight") }
+        runFrames(1)
+        shot("campaign_saved_fight")
+        tagClick("continueFight")
+        rule.waitUntil(5_000) { hasTag("bossPause").not() && kotlinx.coroutines.runBlocking { com.spellcast.duel.ui.AppGraph.repo.profile.first().savedFight == null } }
+        runFrames(5)
+        shot("boss_fight_resumed")
+        // Saved again, then a new fight: saving it asks before replacing the kept one.
+        click("II")
+        tagClick("saveExit")
+        waitText("מסע הקוסם")
+        rule.waitUntil(5_000) { hasTag("savedFight") }
+        click("שוליית האש")
+        click("הילחם!")
+        runFrames(5)
+        click("II")
+        tagClick("saveExit")
+        waitText("להחליף את הקרב השמור?")
+        shot("boss_save_overwrite")
+        tagClick("confirmOverwrite")
+        waitText("מסע הקוסם")
+        // Dropping the kept fight.
+        rule.waitUntil(5_000) { hasTag("discardFight") }
+        tagClick("discardFight")
+        tagClick("discardYes")
+        rule.waitUntil(5_000) { !hasTag("savedFight") }
+        // "פרוש" ends a fight without keeping it.
+        click("שוליית האש")
+        click("הילחם!")
+        runFrames(3)
+        click("II")
+        tagClick("retreat")
+        waitText("מסע הקוסם")
+        runFrames(1)
+        check(!hasTag("savedFight"))
         // Progress is saved: beat a few bosses and the map opens up.
         kotlinx.coroutines.runBlocking {
             for (b in com.spellcast.duel.game.Boss.campaign.take(5)) com.spellcast.duel.ui.AppGraph.repo.recordBossWin(b)

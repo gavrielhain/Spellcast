@@ -170,6 +170,8 @@ data class Profile(
     val magicPoints: Int = 0,
     /** "מטבעות זהב": won from bosses, survival and the daily challenge; buys only exclusive cosmetics. */
     val goldCoins: Int = 0,
+    /** The boss fight kept with "שמור ויצא" (at most one), or null. */
+    val savedFight: com.spellcast.duel.game.FightSave.Summary? = null,
     /** Upgrade level (0..5) of each spell. */
     val upgradeLevels: Map<Spell, Int> = emptyMap(),
     /** Epoch day of the last free "reset upgrades" (once a day). */
@@ -544,6 +546,7 @@ class ProfileRepository(private val context: Context) {
         val SAVE_VERSION = intPreferencesKey("save_version")
         val MAGIC_POINTS = intPreferencesKey("magic_points")
         val GOLD_COINS = intPreferencesKey("gold_coins")
+        val SAVED_FIGHT = stringPreferencesKey("saved_fight")
         val UPGRADES = stringPreferencesKey("spell_upgrades")
         val UPGRADE_RESET = longPreferencesKey("upgrade_reset_day")
         val FAIR_PLAY = booleanPreferencesKey("fair_play")
@@ -610,6 +613,7 @@ class ProfileRepository(private val context: Context) {
             customShapes = PersonalShapes.decode(p[K.MY_SHAPES]),
             magicPoints = p[K.MAGIC_POINTS] ?: 0,
             goldCoins = p[K.GOLD_COINS] ?: 0,
+            savedFight = com.spellcast.duel.game.FightSave.summary(p[K.SAVED_FIGHT]),
             upgradeLevels = com.spellcast.duel.game.UpgradeSet.decode(p[K.UPGRADES]),
             upgradeResetDay = p[K.UPGRADE_RESET] ?: -10L,
             fairPlay = p[K.FAIR_PLAY] ?: false,
@@ -691,6 +695,18 @@ class ProfileRepository(private val context: Context) {
         }
         return result
     }
+
+    /** Keeps a boss fight for later ("שמור ויצא"), replacing any fight kept before. */
+    suspend fun saveFight(json: String) = context.dataStore.edit { it[K.SAVED_FIGHT] = json }
+
+    /** Takes the kept fight out to play it: it is gone from the save from now on. */
+    suspend fun takeSavedFight(): String? {
+        var json: String? = null
+        context.dataStore.edit { json = it[K.SAVED_FIGHT]; it.remove(K.SAVED_FIGHT) }
+        return json
+    }
+
+    suspend fun clearSavedFight() = context.dataStore.edit { it.remove(K.SAVED_FIGHT) }
 
     /** Buys a coin-only wardrobe item with gold coins. */
     suspend fun buyWithCoins(item: GearItem): BuyResult {

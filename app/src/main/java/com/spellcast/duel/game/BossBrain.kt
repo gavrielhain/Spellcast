@@ -153,11 +153,11 @@ class BossBrain(
     var altitude = 0f
         internal set
     var dragonPhase = 1
-        private set
+        internal set
     val enraged: Boolean get() = boss == Boss.DRAGON && dragonPhase == 3
     /** Seconds of actual fighting (for stars and hints). */
     var fightTime = 0f
-        private set
+        internal set
     /** Fires once per special/attack so the scene can play effects: (kind, true when released). */
     var onSpecial: ((Special, Boolean) -> Unit)? = null
     /** Mechanic moments: (cue, lane, amount). */
@@ -199,7 +199,7 @@ class BossBrain(
     private var attacksSinceSignature = 0
     /** Signature attacks released this fight (tests). */
     var signaturesUsed = 0
-        private set
+        internal set
     private val seen = HashSet<Int>()
     private val pendingDefense = ArrayList<Pair<Float, Int>>()
     private var lineCooldown = 0f

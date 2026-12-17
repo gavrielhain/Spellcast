@@ -107,7 +107,8 @@ sealed class Screen {
     /** The guide: the topic list (null) or one topic. */
     data class Guide(val topic: String? = null) : Screen()
     data class GuideSpell(val spell: com.spellcast.duel.game.Spell) : Screen()
-    data class BossFight(val boss: Boss, val difficulty: BossDifficulty = BossDifficulty.NORMAL) : Screen()
+    /** [resume]: a fight kept with "שמור ויצא", taken out of the save to go on with. */
+    data class BossFight(val boss: Boss, val difficulty: BossDifficulty = BossDifficulty.NORMAL, val resume: String? = null) : Screen()
 }
 
 class Navigator(initial: Screen) {
@@ -126,6 +127,7 @@ class Navigator(initial: Screen) {
 @Composable
 fun AppRoot() {
     val nav = remember { Navigator(Screen.Splash) }
+    val rootScope = rememberCoroutineScope()
     val profile by AppGraph.repo.profile.collectAsState(initial = Profile(created = true))
 
     // Keep audio / haptics in sync with settings.
@@ -198,7 +200,13 @@ fun AppRoot() {
                     Screen.Spellbook -> SpellbookScreen(profile) { nav.back() }
                     is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime, onWardrobe = { nav.push(Screen.Wardrobe) }) { nav.back() }
                     Screen.Settings -> SettingsScreen(profile, update, onLoadout = { nav.push(Screen.Loadout) }) { nav.back() }
-                    Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { short -> nav.push(Screen.BossRush(short)) }, onMegaRush = { nav.push(Screen.BossRush(mega = true)) }, onBestiary = { nav.push(Screen.Bestiary()) }) { b, hard ->
+                    Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { short -> nav.push(Screen.BossRush(short)) }, onMegaRush = { nav.push(Screen.BossRush(mega = true)) }, onBestiary = { nav.push(Screen.Bestiary()) }, onContinue = {
+                        rootScope.launch {
+                            val json = AppGraph.repo.takeSavedFight()
+                            val s = com.spellcast.duel.game.FightSave.summary(json)
+                            if (json != null && s != null) nav.push(Screen.BossFight(s.boss, s.difficulty, json))
+                        }
+                    }) { b, hard ->
                         nav.push(Screen.BossIntro(b, hard))
                     }
                     is Screen.BossIntro -> BossIntroScreen(profile, screen.boss, screen.hard, onBack = { nav.back() }, onLoadout = { nav.push(Screen.Loadout) }) { d -> nav.replace(Screen.BossFight(screen.boss, d)) }
@@ -219,7 +227,7 @@ fun AppRoot() {
                     }
                     is Screen.BossFight -> BossFightScreen(
                         profile, screen.boss, screen.difficulty,
-                        onExit = { nav.back() },
+                        onExit = { nav.back() }, resume = screen.resume,
                         onRetryEasy = { nav.replace(Screen.BossFight(screen.boss, BossDifficulty.EASY)) },
                     )
                 }

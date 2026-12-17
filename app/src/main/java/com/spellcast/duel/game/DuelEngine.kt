@@ -372,7 +372,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     val projectiles = ArrayList<Projectile>()
     val events = ArrayList<GameEvent>()
     var time = 0f
-        private set
+        internal set
     var paused = false
 
     private val _phase = MutableStateFlow(Phase.COUNTDOWN)

@@ -36,6 +36,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.Spacer
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,7 +109,7 @@ private var hardMapMode by mutableStateOf(false)
 @Composable
 fun CampaignMapScreen(
     profile: Profile, onBack: () -> Unit, onRush: (short: Boolean) -> Unit = {}, onMegaRush: () -> Unit = {},
-    onBestiary: () -> Unit = {}, onPick: (Boss, Boolean) -> Unit,
+    onBestiary: () -> Unit = {}, onContinue: () -> Unit = {}, onPick: (Boss, Boolean) -> Unit,
 ) {
     var hint by remember { mutableStateOf<String?>(null) }
     val hard = hardMapMode && profile.campaignComplete
@@ -143,6 +147,10 @@ fun CampaignMapScreen(
                 modifier = Modifier.fillMaxWidth().testTag("openBestiary").clickable { SoundEngine.play(Sfx.CLICK, 0.6f); onBestiary() }.padding(6.dp),
             )
             VerticalSpace(4.dp)
+            profile.savedFight?.let { saved ->
+                SavedFightCard(saved, onContinue)
+                VerticalSpace(8.dp)
+            }
             if (profile.megaRushOpen && !hard) {
                 MagicButton(
                     tr(R.string.campaignscreens_clash_of_giants), color = Palette.red, height = 60.dp,
@@ -534,6 +542,62 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
     }
 }
 
+/** "המשך קרב": the fight kept with "שמור ויצא", where it stands, and a way to drop it. */
+@Composable
+private fun SavedFightCard(saved: com.spellcast.duel.game.FightSave.Summary, onContinue: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var discard by remember { mutableStateOf(false) }
+    val theme = Color(saved.boss.theme)
+    Panel(Modifier.padding(horizontal = 16.dp).fillMaxWidth().testTag("savedFight"), border = Palette.gold) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BossPortrait(saved.boss, Modifier.size(72.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    tr(R.string.fight_continue_sub, saved.boss.hebrewName, saved.difficulty.hebrew, ltr("${saved.phase}")),
+                    color = theme, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                )
+                HpLine(tr(R.string.fight_boss_hp), saved.bossHp, Palette.red)
+                HpLine(tr(R.string.fight_my_hp), saved.myHp, Palette.green)
+                Text(tr(R.string.fight_fight_time, rushTime(saved.fightTime.roundToInt())), color = Palette.dim, fontSize = 11.sp)
+            }
+        }
+        VerticalSpace(6.dp)
+        if (discard) {
+            Text(tr(R.string.fight_discard_confirm, saved.boss.hebrewName), color = Palette.text, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            VerticalSpace(6.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MagicButton(tr(R.string.fight_discard_yes), color = Palette.red, height = 46.dp, modifier = Modifier.weight(1f).testTag("discardYes")) {
+                    discard = false
+                    scope.launch { AppGraph.repo.clearSavedFight() }
+                }
+                MagicButton(tr(R.string.fight_cancel), color = Palette.violet, height = 46.dp, modifier = Modifier.weight(1f)) { discard = false }
+            }
+        } else {
+            MagicButton(
+                tr(R.string.fight_continue), color = Palette.gold, height = 58.dp, sub = tr(R.string.fight_resume_note),
+                modifier = Modifier.testTag("continueFight"), onClick = onContinue,
+            )
+            Text(
+                tr(R.string.fight_discard), color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clickable { discard = true }.padding(6.dp).testTag("discardFight"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HpLine(label: String, frac: Float, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Palette.dim, fontSize = 11.sp, modifier = Modifier.width(64.dp), maxLines = 1)
+        Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x55000000))) {
+            Box(Modifier.fillMaxWidth(frac.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(ltr("${(frac * 100).roundToInt()}%"), color = Palette.text, fontSize = 11.sp)
+    }
+}
+
 @Composable
 private fun IntroStat(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -549,7 +613,7 @@ private fun IntroStat(label: String, value: String) {
 @Composable
 fun BossFightScreen(
     profile: Profile, boss: Boss, difficulty: BossDifficulty,
-    onExit: () -> Unit, onRetryEasy: () -> Unit,
+    onExit: () -> Unit, onRetryEasy: () -> Unit, resume: String? = null,
 ) {
     val context = LocalContext.current
     val casting = remember { CastingSetup(HandTracker(context), profile.inputMode) }
@@ -560,7 +624,8 @@ fun BossFightScreen(
             Wizard(boss.hebrewName, boss.robe, boss.glow, 10),
         ).also { it.me.upgrades = profile.upgrades }
     }
-    val brain = remember { BossBrain(engine, boss, difficulty) }
+    // A fight kept with "שמור ויצא" goes on where it stopped (after the countdown).
+    val brain = remember { BossBrain(engine, boss, difficulty).also { b -> resume?.let { com.spellcast.duel.game.FightSave.restore(it, engine, b) } } }
     val scene = remember { duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, boss.spellLevel), arena = com.spellcast.duel.game.Arena.forBoss(boss)) }
     scene.debug = profile.debug
     var paused by remember { mutableStateOf(false) }
@@ -573,7 +638,69 @@ fun BossFightScreen(
         BossResults(engine, brain, profile, onRetry = { brain.reset(); engine.restart() }, onRetryEasy = onRetryEasy, onExit = onExit)
         val phase by engine.phase.collectAsState()
         if (!paused && phase != Phase.OVER) PauseButton { paused = true; engine.paused = true }
-        if (paused) PauseOverlay(onResume = { paused = false; engine.paused = false }, onExit = onExit, exitLabel = tr(R.string.bossrushscreen_back_to_the_map))
+        if (paused) BossPauseOverlay(
+            profile, engine, brain,
+            onResume = { paused = false; engine.paused = false },
+            onRetreat = onExit,
+            onSaved = onExit,
+        )
+    }
+}
+
+/**
+ * The boss fight's pause: go on, "שמור ויצא" (keeps the whole fight to finish later, with a
+ * warning before it replaces another saved fight) or "פרוש" (ends the fight without saving it).
+ */
+@Composable
+internal fun BossPauseOverlay(
+    profile: Profile, engine: DuelEngine, brain: BossBrain,
+    onResume: () -> Unit, onRetreat: () -> Unit, onSaved: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var confirm by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    val phase by engine.phase.collectAsState()
+    val canSave = phase == Phase.FIGHT || phase == Phase.COUNTDOWN
+    fun save() {
+        if (saving) return
+        saving = true
+        val json = com.spellcast.duel.game.FightSave.capture(engine, brain)
+        scope.launch {
+            AppGraph.repo.saveFight(json)
+            SoundEngine.play(Sfx.CLICK, 0.7f)
+            onSaved()
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Color(0xC005020C)).testTag("bossPause"), contentAlignment = Alignment.Center) {
+        Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.cyan) {
+            val old = profile.savedFight
+            if (confirm && old != null) {
+                Text(tr(R.string.fight_overwrite_title), style = glowStyle(Palette.gold, 24), modifier = Modifier.fillMaxWidth())
+                VerticalSpace(10.dp)
+                Text(
+                    tr(R.string.fight_overwrite_body, old.boss.hebrewName, ltr("${(old.bossHp * 100).roundToInt()}%")),
+                    color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
+                VerticalSpace(14.dp)
+                MagicButton(tr(R.string.fight_overwrite_yes), color = Palette.gold, height = 54.dp, modifier = Modifier.testTag("confirmOverwrite")) { save() }
+                VerticalSpace(8.dp)
+                MagicButton(tr(R.string.fight_cancel), color = Palette.violet, height = 48.dp) { confirm = false }
+            } else {
+                Text(tr(R.string.duelscreens_game_paused), style = glowStyle(Palette.cyan, 30), modifier = Modifier.fillMaxWidth())
+                VerticalSpace(18.dp)
+                MagicButton(tr(R.string.duelscreens_resume), color = Palette.cyan, onClick = onResume)
+                VerticalSpace(10.dp)
+                MagicButton(
+                    tr(R.string.fight_save_exit), color = Palette.gold, height = 54.dp, enabled = canSave,
+                    sub = if (canSave) null else tr(R.string.fight_cant_save_now),
+                    modifier = Modifier.testTag("saveExit"),
+                ) { if (old != null) confirm = true else save() }
+                VerticalSpace(10.dp)
+                MagicButton(tr(R.string.fight_retreat), color = Palette.violet, height = 50.dp, modifier = Modifier.testTag("retreat"), onClick = onRetreat)
+                VerticalSpace(8.dp)
+                Text(tr(R.string.fight_save_note), color = Palette.dim, fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+        }
     }
 }
 
