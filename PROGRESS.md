@@ -113,7 +113,7 @@ Order: quick fixes first (10, 11, 12, 3, 2), then the rest. Every ticked line is
 - [x] 12b. Safety rule: a boss can't stay hidden or untargetable for more than a few seconds by mistake; on-purpose hiding always has a visual hint and a limit. Test: the full Boss Rush and Mega Rush, every boss visible, on screen and hittable at the start and after every phase change. Done: `BossBrain.outOfReach` / `hiddenLeft`, a watchdog that brings the boss back (visible, landed, real figure, hiding ended, "הבוס נחשף" warning) after 8 s; every on-purpose hiding move reports its time left and a pale ring around the boss empties as it runs out; the giants' dive now fades them out. `BossRushVisibilityTest` (63 bosses, pixel checks every second and after every phase change, plus stuck-hiding, lost-copy and no-lightning-dragon cases)
 
 ## Part 3 – Retreating in survival counts as death
-- [ ] 3a. Quitting survival gives the score, XP, coins and records earned so far and shows the game over screen with stats
+- [x] 3a. Quitting survival gives the score, XP, coins and records earned so far and shows the game over screen with stats. Done: the pause menu's "נסיגה" (with a note that it counts as a fall) and the back gesture both end the run with `SurvivalDirector.retreat()` / `DuelEngine.concede()`, from any moment (mid-wave, paused, while picking an upgrade); the game over screen records score, XP and leaderboard as usual and says "נסיגה מהקרב". Pause also works on the upgrade screen now. (Coins arrive with part 7.) Tests in `SurvivalTest`
 
 ## Part 2 – Survival never gets stuck
 - [ ] 2a. 60+ survival upgrades: stackable ones with diminishing returns and rare legendary ones
