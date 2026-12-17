@@ -23,7 +23,7 @@ import com.spellcast.duel.game.MegaAbility.TIME_SLOW
 
 /** The mega bosses: phases, ability names and phase lines. */
 object MegaSpecs {
-    val all: Map<Boss, MegaSpec> by lazy { listOf(titan, night, winter, sphinx, heart, worldTree, serpent, colossus, twilight, clockwork).associateBy { it.boss } }
+    val all: Map<Boss, MegaSpec> by lazy { listOf(titan, night, winter, sphinx, heart, worldTree, serpent, colossus, twilight, clockwork, crystal).associateBy { it.boss } }
 
     private val titan = MegaSpec(
         Boss.MEGA_TITAN,
@@ -236,5 +236,23 @@ object MegaSpecs {
         listOf(tr(R.string.w10_mega_line0), tr(R.string.w10_mega_line1), tr(R.string.w10_mega_line2)),
         listOf(tr(R.string.w10_mega_warn0), tr(R.string.w10_mega_warn1), tr(R.string.w10_mega_warn2)),
         minion = MechTarget.Kind.COG, meteor = ShotKind.INGOT, power = 1.3f,
+    )
+
+    private val crystal = MegaSpec(
+        Boss.MEGA_CRYSTAL,
+        listOf(
+            MegaPhase(listOf(SPLIT, BARRAGE, SUMMON), Spell.FIREBALL, ShotKind.CRYSTAL, 9.5f),
+            MegaPhase(listOf(BEAM, MIRROR, BARRAGE), Spell.FIREBALL, ShotKind.PRISM, 9.5f),
+            MegaPhase(listOf(ARMOR, SUMMON, SEAL), Spell.FIREBALL, ShotKind.SPLINTER, 10f),
+            MegaPhase(listOf(METEORS, BEAM, SPLIT, ARMOR), Spell.FIREBALL, ShotKind.GEODE, 10.5f, enraged = true),
+        ),
+        mapOf(
+            SPLIT to tr(R.string.w11_mega_ab_split), BEAM to tr(R.string.w11_mega_ab_beam), BARRAGE to tr(R.string.w11_mega_ab_barrage),
+            ARMOR to tr(R.string.w11_mega_ab_armor), MIRROR to tr(R.string.w11_mega_ab_mirror), METEORS to tr(R.string.w11_mega_ab_meteors),
+            SUMMON to tr(R.string.w11_mega_ab_summon), SEAL to tr(R.string.w11_mega_ab_seal),
+        ),
+        listOf(tr(R.string.w11_mega_line0), tr(R.string.w11_mega_line1), tr(R.string.w11_mega_line2)),
+        listOf(tr(R.string.w11_mega_warn0), tr(R.string.w11_mega_warn1), tr(R.string.w11_mega_warn2)),
+        minion = MechTarget.Kind.CRYSTAL, meteor = ShotKind.SPLINTER, power = 1.32f,
     )
 }

@@ -28,7 +28,8 @@ enum class Chapter(
     DEPTHS(tr(R.string.boss_depths_of_the_sea), tr(R.string.boss_sirens_ghost_ships_and_monsters_of_t), 0xFF3AA8FF.toInt(), 0xFF020A18.toInt(), 0xFF06284A.toInt(), tr(R.string.boss_lord_of_the_depths), "🌊"),
     SKY_CITY(tr(R.string.boss_the_sky_city), tr(R.string.boss_magic_machines_runes_and_a_king_who), 0xFFFFE08A.toInt(), 0xFF0E0A1E.toInt(), 0xFF3A3050.toInt(), tr(R.string.boss_sky_guardian), "🏰"),
     STARS(tr(R.string.boss_beyond_the_stars), tr(R.string.boss_the_void_beyond_the_world_and_the_en), 0xFFB08CFF.toInt(), 0xFF040210.toInt(), 0xFF180A30.toInt(), tr(R.string.boss_master_of_magic), "✨"),
-    CLOCKWORK(tr(R.string.w10_chapter), tr(R.string.w10_chapter_sub), 0xFFE8A048.toInt(), 0xFF0C0806.toInt(), 0xFF2E1E12.toInt(), tr(R.string.w10_chapter_title), "⚙");
+    CLOCKWORK(tr(R.string.w10_chapter), tr(R.string.w10_chapter_sub), 0xFFE8A048.toInt(), 0xFF0C0806.toInt(), 0xFF2E1E12.toInt(), tr(R.string.w10_chapter_title), "⚙"),
+    CRYSTAL(tr(R.string.w11_chapter), tr(R.string.w11_chapter_sub), 0xFF6AF0D0.toInt(), 0xFF040C10.toInt(), 0xFF10303A.toInt(), tr(R.string.w11_chapter_title), "💎");
 
     val number: Int get() = ordinal + 1
     val bosses: List<Boss> get() = Boss.campaign.filter { it.chapter == this }
@@ -511,6 +512,50 @@ enum class Boss(
         tr(R.string.w10_mega_clockwork_intro),
         tr(R.string.w10_mega_clockwork_how),
         1000f, 0xFF2A1A0C.toInt(), 0xFFFFC060.toInt(), 0xFFE8A048.toInt(), 5400, 1080
+    ),
+
+    // ---------------- Chapter 11: the Crystal Mountains ----------------
+    MINE_MOLE(
+        tr(R.string.w11_mole), tr(R.string.w11_mole_title),
+        tr(R.string.w11_mole_intro),
+        tr(R.string.w11_mole_how),
+        380f, 0xFF4A3A2A.toInt(), 0xFFFFE0A0.toInt(), 0xFFC8A070.toInt(), 2700, 465
+    ),
+    RESONANT_GOLEM(
+        tr(R.string.w11_resonant_golem), tr(R.string.w11_resonant_golem_title),
+        tr(R.string.w11_resonant_golem_intro),
+        tr(R.string.w11_resonant_golem_how),
+        440f, 0xFF2A4A56.toInt(), 0xFFB8FFFF.toInt(), 0xFF8AF0FF.toInt(), 2740, 470
+    ),
+    PRISM_FAIRY(
+        tr(R.string.w11_prism_fairy), tr(R.string.w11_prism_fairy_title),
+        tr(R.string.w11_prism_fairy_intro),
+        tr(R.string.w11_prism_fairy_how),
+        380f, 0xFF4A2A5A.toInt(), 0xFFFFE0FF.toInt(), 0xFFFFC8F0.toInt(), 2780, 475
+    ),
+    CRYSTAL_WITCH(
+        tr(R.string.w11_crystal_witch), tr(R.string.w11_crystal_witch_title),
+        tr(R.string.w11_crystal_witch_intro),
+        tr(R.string.w11_crystal_witch_how),
+        430f, 0xFF143A3A.toInt(), 0xFFB0FFE8.toInt(), 0xFF6AF0D0.toInt(), 2820, 480
+    ),
+    SHARD_LORD(
+        tr(R.string.w11_shard_lord), tr(R.string.w11_shard_lord_title),
+        tr(R.string.w11_shard_lord_intro),
+        tr(R.string.w11_shard_lord_how),
+        440f, 0xFF1E2A44.toInt(), 0xFFD0E8FF.toInt(), 0xFF9AC8FF.toInt(), 2860, 485
+    ),
+    CRYSTAL_DRAGON(
+        tr(R.string.w11_crystal_dragon), tr(R.string.w11_crystal_dragon_title),
+        tr(R.string.w11_crystal_dragon_intro),
+        tr(R.string.w11_crystal_dragon_how),
+        480f, 0xFF0E2A30.toInt(), 0xFFC8FFF4.toInt(), 0xFF6AF0D0.toInt(), 5600, 880
+    ),
+    MEGA_CRYSTAL(
+        tr(R.string.w11_mega_crystal), tr(R.string.w11_mega_crystal_title),
+        tr(R.string.w11_mega_crystal_intro),
+        tr(R.string.w11_mega_crystal_how),
+        1020f, 0xFF0A2228.toInt(), 0xFFC8FFF4.toInt(), 0xFF6AF0D0.toInt(), 5600, 1100
     );
 
 
@@ -536,6 +581,7 @@ enum class Boss(
         MEGA_COLOSSUS -> tr(R.string.boss_giant_feller)
         MEGA_TWILIGHT -> tr(R.string.boss_lord_of_twilight)
         MEGA_CLOCKWORK -> tr(R.string.w10_mega_title)
+        MEGA_CRYSTAL -> tr(R.string.w11_mega_title)
         else -> null
     }
     val chapter: Chapter get() = if (isMega) Chapter.entries[megas.indexOf(this)] else Chapter.entries[index / BOSSES_PER_CHAPTER]
@@ -598,6 +644,11 @@ enum class Boss(
         FORGEMASTER -> listOf(Spell.LIGHTNING)
         GRAND_CLOCKMAKER -> listOf(Spell.ICE, Spell.SHIELD)
         MEGA_CLOCKWORK -> listOf(Spell.SHIELD, Spell.ICE)
+        RESONANT_GOLEM, PRISM_FAIRY -> listOf(Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING)
+        CRYSTAL_WITCH -> listOf(Spell.SHIELD)
+        SHARD_LORD -> listOf(Spell.FIREBALL, Spell.SHIELD)
+        CRYSTAL_DRAGON -> listOf(Spell.SHIELD, Spell.FIREBALL)
+        MEGA_CRYSTAL -> listOf(Spell.SHIELD, Spell.LIGHTNING)
         else -> emptyList()
     }
 
@@ -672,6 +723,13 @@ enum class Boss(
         CUCKOO_OWL -> tr(R.string.w10_cuckoo_hint)
         GRAND_CLOCKMAKER -> tr(R.string.w10_clockmaker_hint)
         MEGA_CLOCKWORK -> tr(R.string.w10_mega_clockwork_hint)
+        MINE_MOLE -> tr(R.string.w11_mole_hint)
+        RESONANT_GOLEM -> tr(R.string.w11_resonant_golem_hint)
+        PRISM_FAIRY -> tr(R.string.w11_prism_fairy_hint)
+        CRYSTAL_WITCH -> tr(R.string.w11_crystal_witch_hint)
+        SHARD_LORD -> tr(R.string.w11_shard_lord_hint)
+        CRYSTAL_DRAGON -> tr(R.string.w11_crystal_dragon_hint)
+        MEGA_CRYSTAL -> tr(R.string.w11_mega_crystal_hint)
     }
 
     /** XP for a victory: Hard Mode pays more. */

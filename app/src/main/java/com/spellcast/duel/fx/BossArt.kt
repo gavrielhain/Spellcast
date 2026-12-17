@@ -51,6 +51,7 @@ object BossArt {
             Boss.NECROMANCER -> necromancer(canvas, cx, cy, s, time, hitFlash, casting, pose)
             Boss.DRAGON -> dragon(canvas, cx, cy, s, time, hitFlash, pose)
             else -> if (!ClockworkBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
+                !CrystalBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
                 !MegaBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) && !ShadowBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
                 !FrozenBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
                 !DesertBossArt.draw(canvas, boss, cx, cy, s, time, hitFlash, casting, pose) &&
@@ -71,7 +72,7 @@ object BossArt {
         Boss.LAVA_DEMON, Boss.DEATH_KNIGHT -> 1.25f
         Boss.TWINS -> 1.35f
         Boss.CHAOS_GOD -> 1.35f
-        else -> ClockworkBossArt.widthFactor(boss) ?: MegaBossArt.widthFactor(boss) ?: ExpansionBossArt.widthFactor(boss) ?: 1f
+        else -> ClockworkBossArt.widthFactor(boss) ?: CrystalBossArt.widthFactor(boss) ?: MegaBossArt.widthFactor(boss) ?: ExpansionBossArt.widthFactor(boss) ?: 1f
     }
 
     /** Wizard bob, matching [WizardArt.draw]. */

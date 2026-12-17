@@ -152,6 +152,16 @@ object BossSignatures {
             s(tr(R.string.w10_clockmaker_sig0), SigPattern.ORBIT, ShotKind.BOLT), s(tr(R.string.w10_clockmaker_sig1), SigPattern.ZIGZAG, ShotKind.STEAM),
             s(tr(R.string.w10_clockmaker_sig2), SigPattern.CROSS, ShotKind.CHIME),
         ),
+        // Chapter 11.
+        Boss.MINE_MOLE to listOf(s(tr(R.string.w11_mole_sig0), SigPattern.RAIN, ShotKind.GEODE), s(tr(R.string.w11_mole_sig1), SigPattern.DELAYED, ShotKind.GEODE)),
+        Boss.RESONANT_GOLEM to listOf(s(tr(R.string.w11_resonant_golem_sig0), SigPattern.FAN, ShotKind.CRYSTAL), s(tr(R.string.w11_resonant_golem_sig1), SigPattern.HEAVY, ShotKind.CRYSTAL)),
+        Boss.PRISM_FAIRY to listOf(s(tr(R.string.w11_prism_fairy_sig0), SigPattern.ZIGZAG, ShotKind.PRISM), s(tr(R.string.w11_prism_fairy_sig1), SigPattern.SPIRAL, ShotKind.PRISM)),
+        Boss.CRYSTAL_WITCH to listOf(s(tr(R.string.w11_crystal_witch_sig0), SigPattern.CROSS, ShotKind.CRYSTAL), s(tr(R.string.w11_crystal_witch_sig1), SigPattern.CHAIN, ShotKind.CRYSTAL)),
+        Boss.SHARD_LORD to listOf(s(tr(R.string.w11_shard_lord_sig0), SigPattern.WAVE, ShotKind.SPLINTER), s(tr(R.string.w11_shard_lord_sig1), SigPattern.SNIPE, ShotKind.SPLINTER)),
+        Boss.CRYSTAL_DRAGON to listOf(
+            s(tr(R.string.w11_crystal_dragon_sig0), SigPattern.FAN, ShotKind.PRISM), s(tr(R.string.w11_crystal_dragon_sig1), SigPattern.RAIN, ShotKind.CRYSTAL),
+            s(tr(R.string.w11_crystal_dragon_sig2), SigPattern.ORBIT, ShotKind.PRISM),
+        ),
     )
 
     fun of(b: Boss): List<Signature> = all[b] ?: emptyList()

@@ -7,6 +7,7 @@ import android.graphics.RectF
 import com.spellcast.duel.audio.Haptics
 import com.spellcast.duel.audio.Sfx
 import com.spellcast.duel.audio.SoundEngine
+import com.spellcast.duel.fx.CrystalBossArt
 import com.spellcast.duel.fx.FxAssets
 import com.spellcast.duel.fx.PK
 import com.spellcast.duel.fx.ParticleSystem
@@ -69,8 +70,50 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
         for (t in mm.laneTargets) when (t.kind) {
             MechTarget.Kind.TOY -> drawToy(canvas, t)
             MechTarget.Kind.COG -> drawCog(canvas, t)
+            MechTarget.Kind.CRYSTAL -> drawCrystalTarget(canvas, t)
             else -> Unit
         }
+        if (mm is CrystalMech && mm.hopping) drawCracks(canvas, mm)
+    }
+
+    /** Light cracks in the ground where a hopping boss comes up; brighter as it gets close. */
+    private fun drawCracks(canvas: Canvas, mm: CrystalMech) {
+        val x = laneX(mm.nextLane)
+        val y = sc.foeY + dp(56f)
+        val k = (1f - mm.hopLeft / mm.hopTotal).coerceIn(0f, 1f)
+        val pulse = 0.5f + 0.5f * sin(time * (8f + 16f * k))
+        WizardArt.glowSprite(canvas, x, y, dp(60f + 50f * k), glow, 0.15f + 0.45f * k * pulse)
+        addStroke.strokeWidth = dp(2.5f + 2f * k)
+        addStroke.color = a(glow, 0.35f + 0.6f * k)
+        for (i in 0 until 6) {
+            val an = i * 1.047f + 0.3f
+            val len = dp(18f + 34f * k) * (0.7f + 0.3f * ((i * 37) % 5) / 4f)
+            val mx = x + cos(an) * len * 0.5f + dp(4f) * sin(i * 2.1f)
+            val my = y + sin(an) * len * 0.22f
+            canvas.drawLine(x, y, mx, my, addStroke)
+            canvas.drawLine(mx, my, x + cos(an) * len, y + sin(an) * len * 0.3f, addStroke)
+        }
+    }
+
+    /** A living crystal shard minion (the Mountain's Heart). */
+    private fun drawCrystalTarget(canvas: Canvas, t: MechTarget) {
+        val s = targetScale(t)
+        if (s <= 0.02f) return
+        val x = laneX(t.lane)
+        val y = sc.foeY + dp(46f) + sin(time * 2.4f + t.lane) * dp(6f)
+        WizardArt.glowSprite(canvas, x, y - dp(24f), dp(70f) * s, CrystalBossArt.TEAL, 0.35f + 0.4f * t.hitFlash)
+        CrystalBossArt.cluster(canvas, x, y, dp(44f) * s, 0xFF9AF8E8.toInt(), 3)
+        targetBar(canvas, x, y + dp(14f), t)
+    }
+
+    private fun targetBar(canvas: Canvas, x: Float, y: Float, t: MechTarget) {
+        val w = dp(54f)
+        paint.color = 0xAA000000.toInt()
+        rect.set(x - w / 2f, y, x + w / 2f, y + dp(6f))
+        canvas.drawRoundRect(rect, dp(3f), dp(3f), paint)
+        paint.color = glow
+        rect.set(x + w / 2f - w * (t.hp / t.maxHp).coerceIn(0f, 1f), y, x + w / 2f, y + dp(6f))
+        canvas.drawRoundRect(rect, dp(3f), dp(3f), paint)
     }
 
     private fun targetScale(t: MechTarget) = t.appear * (1f - t.pop) * (1f + 0.08f * t.hitFlash)
@@ -167,7 +210,8 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
     // ------------------------------------------------------------------
 
     fun drawOnBoss(canvas: Canvas) {
-        val x = sc.foeX
+        // A boss standing in a side lane (the crystal hoppers) is drawn as its one figure.
+        val x = sc.foeX + (b.figures.firstOrNull { it.real }?.lane ?: 0f) * sc.laneW
         val y = sc.foeY
         when (val mm = m) {
             is MusicBoxMech -> {
@@ -219,8 +263,32 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
                 canvas.drawLine(x, y - dp(140f), x + cos(sp / 12f) * dp(18f), y - dp(140f) + sin(sp / 12f) * dp(18f), addStroke)
                 canvas.drawCircle(x, y - dp(140f), dp(30f), addStroke)
             }
+            is ResonantGolemMech -> if (mm.streak >= 2) {
+                // The resonance rings louder with every hit of the same element.
+                val c = CrystalBossArt.SPECTRUM[listOf(0, 4, 2)[mm.lastElement.coerceIn(0, 2)]]
+                for (i in 0 until mm.streak) {
+                    val k = (time * 1.6f + i / mm.streak.toFloat()) % 1f
+                    addStroke.strokeWidth = dp(3f)
+                    addStroke.color = a(c, 0.55f * (1f - k))
+                    canvas.drawCircle(x, y - dp(12f), dp(40f) + k * dp(90f), addStroke)
+                }
+            }
+            is PrismFairyMech -> if (mm.locked) {
+                // The rainbow lock: three gems over her head; the played ones go dark.
+                val order = intArrayOf(mm.lock0, mm.lock1, mm.lock2)
+                for (i in 0 until 3) {
+                    // A row under her feet; the next color to play pulses.
+                    val gx = x + (i - 1) * dp(34f)
+                    val gy = y + dp(104f) + sin(time * 3f + i) * dp(3f)
+                    val c = CrystalBossArt.SPECTRUM[listOf(0, 4, 2)[order[i]]]
+                    val done = i < mm.step
+                    if (!done) WizardArt.glowSprite(canvas, gx, gy - dp(10f), dp(30f), c, if (i == mm.step) 0.6f + 0.3f * sin(time * 8f) else 0.3f)
+                    CrystalBossArt.gem(canvas, gx, gy, dp(14f), dp(22f), if (done) 0xFF3A3A44.toInt() else c, 0f, if (done) 0.1f else 0.7f)
+                }
+            } else WizardArt.glowSprite(canvas, x, y, dp(150f), 0xFFFFF0A0.toInt(), 0.2f + 0.1f * sin(time * 6f))
             else -> Unit
         }
+        if (m is CrystalMech) drawCrystalExtras(canvas, m as CrystalMech, x, y)
         val hud = m as? WorldHud ?: return
         hud.gauge?.let { drawGauge(canvas, it) }
         hud.badge?.let { badge ->
@@ -233,6 +301,30 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
             text.textSize = dp(18f)
             text.color = 0xFFFFFFFF.toInt()
             canvas.drawText(badge, bx, by, text)
+        }
+    }
+
+    /** Shards circling the boss and crystals at the player's feet. */
+    private fun drawCrystalExtras(canvas: Canvas, mm: CrystalMech, x: Float, y: Float) {
+        for (i in 0 until mm.shards) {
+            val an = time * 1.5f + i * 6.283f / mm.shards
+            val sx = x + cos(an) * dp(78f)
+            val sy = y - dp(10f) + sin(an) * dp(28f)
+            CrystalBossArt.gem(canvas, sx, sy + dp(10f), dp(10f), dp(24f), 0xFFB8D8FF.toInt(), an * 57.3f, 0.7f)
+        }
+        if (mm.crystals > 0) {
+            val px = sc.meX
+            val py = sc.meY + dp(64f)
+            val drink = 0.5f + 0.5f * sin(time * 5f)
+            for (i in 0 until mm.crystals) {
+                val cx = px + (i - (mm.crystals - 1) / 2f) * dp(46f)
+                WizardArt.glowSprite(canvas, cx, py - dp(16f), dp(40f), CrystalBossArt.TEAL, 0.25f + 0.2f * drink)
+                CrystalBossArt.cluster(canvas, cx, py, dp(34f), 0xFF8AF8E0.toInt(), 3)
+            }
+            // A thin stream of mana flowing into them.
+            addStroke.strokeWidth = dp(2f)
+            addStroke.color = a(0xFF7FA8FF.toInt(), 0.3f + 0.3f * drink)
+            canvas.drawLine(px, sc.meY - dp(10f), px, py - dp(20f), addStroke)
         }
     }
 
@@ -344,6 +436,41 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
                 paint.shader = null
                 canvas.restore()
             }
+            ShotKind.CRYSTAL, ShotKind.SPLINTER -> {
+                val big = p.kind == ShotKind.CRYSTAL
+                WizardArt.glowSprite(canvas, x, y, dp(if (big) 46f else 34f), if (big) CrystalBossArt.TEAL else 0xFF9AC8FF.toInt(), 0.45f)
+                canvas.save()
+                canvas.rotate(spin * 30f, x, y)
+                CrystalBossArt.gem(canvas, x, y + dp(if (big) 13f else 10f), dp(if (big) 14f else 9f), dp(if (big) 26f else 22f), if (big) 0xFF9AF8E8.toInt() else 0xFFD0E8FF.toInt(), 0f, 0.8f)
+                canvas.restore()
+            }
+            ShotKind.PRISM -> {
+                // A spinning prism that sheds the rainbow.
+                val c = CrystalBossArt.SPECTRUM[((time * 8f).toInt() + p.id) % CrystalBossArt.SPECTRUM.size]
+                WizardArt.glowSprite(canvas, x, y, dp(48f), c, 0.55f)
+                canvas.save()
+                canvas.rotate(spin * 40f, x, y)
+                path.reset()
+                path.moveTo(x, y - dp(13f)); path.lineTo(x + dp(12f), y + dp(9f)); path.lineTo(x - dp(12f), y + dp(9f)); path.close()
+                paint.color = 0xDDF0FFFF.toInt()
+                canvas.drawPath(path, paint)
+                stroke.strokeWidth = dp(2f)
+                stroke.color = c
+                canvas.drawPath(path, stroke)
+                canvas.restore()
+            }
+            ShotKind.GEODE -> {
+                // A tumbling rock split open on a crystal heart.
+                canvas.save()
+                canvas.rotate(spin * 25f, x, y)
+                paint.color = 0xFF5A4A3C.toInt()
+                canvas.drawCircle(x, y, dp(13f), paint)
+                paint.color = 0xFF3A2E24.toInt()
+                canvas.drawCircle(x + dp(4f), y + dp(3f), dp(7f), paint)
+                CrystalBossArt.gem(canvas, x - dp(3f), y + dp(4f), dp(9f), dp(14f), 0xFFB08CFF.toInt(), 0f, 0.7f)
+                canvas.restore()
+                WizardArt.glowSprite(canvas, x, y, dp(30f), 0xFFB08CFF.toInt(), 0.3f)
+            }
             else -> return false
         }
         return true
@@ -361,6 +488,16 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
             ShotKind.SPRING -> if (Random.nextFloat() < 0.8f) ps.sparks(x, y, 1, dp(200f), 0xFFFFB040.toInt(), dp(2.5f), 0.35f, 0f)
             ShotKind.INGOT -> repeat(max(1, n / 2)) {
                 ps.spawn(PK.FIRE, x + rnd(dp(8f)), y + rnd(dp(8f)), rnd(dp(30f)), -dp(30f), 0.45f, dp(9f), dp(3f), 0xFFFFC040.toInt(), 0xFFFF3010.toInt(), 0f, 0f)
+            }
+            ShotKind.CRYSTAL, ShotKind.SPLINTER -> if (Random.nextFloat() < 0.8f) {
+                ps.spawn(PK.SPARK, x + rnd(dp(6f)), y + rnd(dp(6f)), rnd(dp(60f)), rnd(dp(60f)), 0.35f, dp(3f), dp(1f), 0xFFE0FFFF.toInt(), CrystalBossArt.TEAL, 1f, 0f)
+            }
+            ShotKind.PRISM -> if (Random.nextFloat() < 0.8f) {
+                val c = CrystalBossArt.SPECTRUM[Random.nextInt(CrystalBossArt.SPECTRUM.size)]
+                ps.spawn(PK.GLOW, x + rnd(dp(8f)), y + rnd(dp(8f)), rnd(dp(30f)), -dp(15f), 0.45f, dp(8f), dp(2f), c, c, 1f, 0f)
+            }
+            ShotKind.GEODE -> if (Random.nextFloat() < 0.6f) {
+                ps.spawn(PK.SMOKE, x + rnd(dp(8f)), y + rnd(dp(8f)), rnd(dp(20f)), -dp(15f), 0.5f, dp(6f), dp(16f), 0xFF8A7A68.toInt(), 0xFF5A4A3C.toInt(), 0.8f, 0f)
             }
             else -> return false
         }
@@ -404,7 +541,87 @@ internal class WorldsBossLayer(private val sc: DuelScene, private val b: BossBra
                 sc.screen.flash(glow, 0.3f)
                 SoundEngine.play(Sfx.WHOOSH, 1f, 1.6f)
             }
+            BossBrain.Special.CRYSTAL_GROW -> if (!released) {
+                SoundEngine.play(Sfx.CRYSTAL, 0.6f, 0.7f)
+                fx.addRing(sc.meX, sc.meY + dp(60f), dp(10f), dp(90f), glow, 0.6f, dp(4f))
+            } else {
+                ps.burst(sc.meX, sc.meY + dp(56f), 18, dp(200f), 0xFFC8FFF4.toInt(), dp(10f), 0.5f)
+                SoundEngine.play(Sfx.CRYSTAL, 0.9f, 0.9f)
+                Haptics.tick()
+            }
+            BossBrain.Special.SHARD_VOLLEY -> if (!released) {
+                SoundEngine.play(Sfx.CRYSTAL, 0.8f, 1.4f)
+                sc.screen.shake(dp(3f))
+            } else {
+                SoundEngine.play(Sfx.COMBO_SHATTER, 0.9f, 1.2f)
+                SoundEngine.play(Sfx.WHOOSH, 0.8f, 1.5f)
+            }
             else -> Unit
+        }
+    }
+
+    fun onCue(c: BossBrain.Cue, lane: Float, amount: Float) {
+        val ps = fx.particles
+        when (c) {
+            BossBrain.Cue.DUG_IN -> {
+                val x = laneX(lane)
+                ps.smoke(x, sc.foeY + dp(40f), 24, dp(60f), 0xFF6A5642.toInt(), 1.1f)
+                ps.sparks(x, sc.foeY + dp(40f), 12, dp(260f), 0xFF8A7A68.toInt(), dp(3f), 0.5f, dp(700f))
+                SoundEngine.play(Sfx.RUMBLE, 0.8f, 1.2f)
+                sc.screen.shake(dp(5f))
+            }
+            BossBrain.Cue.TOOK_WING -> {
+                val x = laneX(lane)
+                ps.burst(x, sc.foeY, 20, dp(260f), 0xFFC8FFF4.toInt(), dp(10f), 0.6f)
+                SoundEngine.play(Sfx.WHOOSH, 0.9f, 0.8f)
+            }
+            BossBrain.Cue.POPPED_UP -> {
+                val x = laneX(lane)
+                ps.sparks(x, sc.foeY + dp(50f), 26, dp(500f), 0xFFE0D0B0.toInt(), dp(3f), 0.6f, dp(900f))
+                ps.smoke(x, sc.foeY + dp(50f), 14, dp(50f), 0xFF6A5642.toInt(), 0.9f)
+                fx.addRing(x, sc.foeY + dp(50f), dp(10f), dp(110f), glow, 0.5f, dp(6f))
+                SoundEngine.play(Sfx.BOOM, 0.7f, 1.3f)
+                sc.screen.shake(dp(8f))
+                Haptics.tick()
+            }
+            BossBrain.Cue.CRYSTAL_GROWN -> fx.addText(sc.meX, sc.meY + dp(20f), "💎", glow, dp(26f), 0.9f)
+            BossBrain.Cue.CRYSTALS_SHATTERED -> {
+                for (i in 0 until amount.toInt().coerceAtLeast(1)) {
+                    val x = sc.meX + (i - (amount - 1f) / 2f) * dp(46f)
+                    ps.sparks(x, sc.meY + dp(50f), 22, dp(600f), 0xFFE0FFF8.toInt(), dp(3f), 0.55f, dp(500f))
+                }
+                stream(sc.meX, sc.meY + dp(40f), sc.foeX, sc.foeY, 0xFFB8FFF0.toInt())
+                SoundEngine.play(Sfx.COMBO_SHATTER, 1f, 1.3f)
+                Haptics.tick()
+            }
+            BossBrain.Cue.SHARD_MADE -> {
+                ps.sparks(sc.foeX, sc.foeY, 10, dp(300f), 0xFFD0E8FF.toInt(), dp(2.5f), 0.4f, 0f)
+                SoundEngine.play(Sfx.CRYSTAL, 0.5f, 1.6f)
+            }
+            BossBrain.Cue.SHARD_MELTED -> {
+                ps.burst(sc.foeX, sc.foeY, 14, dp(180f), 0xFFFFB060.toInt(), dp(10f), 0.5f, PK.FIRE, 0xFFFF4A10.toInt())
+                SoundEngine.play(Sfx.FIRE_CAST, 0.5f, 1.5f)
+            }
+            BossBrain.Cue.RESONANCE -> {
+                fx.addRing(sc.foeX, sc.foeY - dp(12f), dp(30f), dp(80f + amount * 20f), 0xFF8AF0FF.toInt(), 0.45f, dp(3f + amount))
+                SoundEngine.play(Sfx.CRYSTAL, 0.5f + amount * 0.08f, 0.8f + amount * 0.15f)
+            }
+            BossBrain.Cue.LOCK_STEP -> SoundEngine.play(Sfx.CRYSTAL, 0.7f, 1.2f + amount * 0.25f)
+            BossBrain.Cue.LOCK_BROKEN -> {
+                for ((i, col) in CrystalBossArt.SPECTRUM.withIndex()) fx.addRing(sc.foeX, sc.foeY, dp(20f), dp(120f + i * 25f), col, 0.5f + i * 0.08f, dp(5f))
+                sc.screen.flash(0xFFFFFFFF.toInt(), 0.35f)
+                SoundEngine.play(Sfx.COMBO_SHATTER, 1f, 1.1f)
+            }
+            else -> Unit
+        }
+    }
+
+    /** A short line of sparks from one point to another. */
+    private fun stream(x0: Float, y0: Float, x1: Float, y1: Float, color: Int) {
+        val ps = fx.particles
+        for (i in 0 until 16) {
+            val k = i / 15f
+            ps.spawn(PK.GLOW, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, rnd(dp(30f)), rnd(dp(30f)), 0.4f + k * 0.3f, dp(9f), dp(2f), color, color, 1f, 0f)
         }
     }
 }

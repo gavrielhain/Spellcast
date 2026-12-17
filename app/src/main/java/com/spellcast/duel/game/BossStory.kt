@@ -22,6 +22,7 @@ object BossStory {
         Chapter.SKY_CITY -> R.string.story_ch_sky
         Chapter.STARS -> R.string.story_ch_stars
         Chapter.CLOCKWORK -> R.string.story_ch_clockwork
+        Chapter.CRYSTAL -> R.string.story_ch_crystal
     })
 
     /** Where [b] came from. */
@@ -96,6 +97,13 @@ object BossStory {
         Boss.CUCKOO_OWL -> R.string.story_cuckoo_back
         Boss.GRAND_CLOCKMAKER -> R.string.story_clockmaker_back
         Boss.MEGA_CLOCKWORK -> R.string.story_mega_clockwork_back
+        Boss.MINE_MOLE -> R.string.story_mole_back
+        Boss.RESONANT_GOLEM -> R.string.story_resonant_golem_back
+        Boss.PRISM_FAIRY -> R.string.story_prism_fairy_back
+        Boss.CRYSTAL_WITCH -> R.string.story_crystal_witch_back
+        Boss.SHARD_LORD -> R.string.story_shard_lord_back
+        Boss.CRYSTAL_DRAGON -> R.string.story_crystal_dragon_back
+        Boss.MEGA_CRYSTAL -> R.string.story_mega_crystal_back
     })
 
     /** Why the player has to beat [b]. */
@@ -170,5 +178,12 @@ object BossStory {
         Boss.CUCKOO_OWL -> R.string.story_cuckoo_why
         Boss.GRAND_CLOCKMAKER -> R.string.story_clockmaker_why
         Boss.MEGA_CLOCKWORK -> R.string.story_mega_clockwork_why
+        Boss.MINE_MOLE -> R.string.story_mole_why
+        Boss.RESONANT_GOLEM -> R.string.story_resonant_golem_why
+        Boss.PRISM_FAIRY -> R.string.story_prism_fairy_why
+        Boss.CRYSTAL_WITCH -> R.string.story_crystal_witch_why
+        Boss.SHARD_LORD -> R.string.story_shard_lord_why
+        Boss.CRYSTAL_DRAGON -> R.string.story_crystal_dragon_why
+        Boss.MEGA_CRYSTAL -> R.string.story_mega_crystal_why
     })
 }

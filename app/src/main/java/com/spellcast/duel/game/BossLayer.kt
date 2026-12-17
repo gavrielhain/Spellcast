@@ -267,6 +267,8 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
             BossArt.draw(canvas, b.boss, x + jitter, sc.foeY, s * 0.82f, time + i * 1.7f, if (f.real) foe.hitFlash else 0f, casting, pose, fx)
             if (restore) canvas.restore()
         }
+        // A boss that stands as one figure in any lane keeps its overlays (the crystal hoppers).
+        if (b.mech is CrystalMech) worlds.drawOnBoss(canvas)
     }
 
     /** The Twins, each in its lane with its own HP bar; a countdown over the survivor. */
@@ -1328,7 +1330,7 @@ internal class BossLayer(private val sc: DuelScene, private val b: BossBrain) {
                 sc.screen.shake(dp(5f))
                 SoundEngine.play(Sfx.WHOOSH, 0.9f, 0.8f + 0.04f * amount)
             }
-            else -> ext.onCue(c, lane, amount)
+            else -> { ext.onCue(c, lane, amount); worlds.onCue(c, lane, amount) }
         }
     }
 

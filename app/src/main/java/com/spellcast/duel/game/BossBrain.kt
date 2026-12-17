@@ -119,6 +119,8 @@ class BossBrain(
         STAR_BEAM, PROPHECY(true), DOOM, SWAP(true), AGE(true), SUPERNOVA, VOID_PULL(true),
         // Chapter 10.
         STEAM_VENT, FORGE(true), CLOCK_DOOR(true), CHIME, OVERCLOCK,
+        // Chapter 11.
+        CRYSTAL_GROW(true), SHARD_VOLLEY,
     }
 
     /** One-off mechanic moments for the scene (effects and sounds). */
@@ -134,6 +136,8 @@ class BossBrain(
         // Chapters 6-9.
         TARGET_SPAWN, TARGET_HIT, TARGET_DOWN, WEAK_HIT, RESISTED, CLEANSED, ABSORBED, SNATCHED,
         SUBMERGED, SURFACED, DAZED, SUCCESS, FAILED, DRAIN,
+        // Chapter 11.
+        DUG_IN, TOOK_WING, POPPED_UP, CRYSTAL_GROWN, CRYSTALS_SHATTERED, SHARD_MADE, SHARD_MELTED, RESONANCE, LOCK_STEP, LOCK_BROKEN,
         /** A signature attack was released ([amount] = its pattern's ordinal). */
         SIGNATURE,
     }
