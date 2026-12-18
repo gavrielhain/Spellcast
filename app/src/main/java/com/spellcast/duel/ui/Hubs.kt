@@ -363,7 +363,9 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(30.dp))
+            Box(Modifier.fillMaxWidth().height(30.dp), contentAlignment = Alignment.CenterEnd) {
+                ExtrasCrown { nav.push(Screen.Extras) }
+            }
             TitleText("Spellcast", Palette.cyan, 34)
             Spacer(Modifier.height(10.dp))
             PlayerHeader(profile) { nav.push(Screen.ProfileEdit(firstTime = false)) }

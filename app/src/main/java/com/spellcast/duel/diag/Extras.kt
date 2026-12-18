@@ -1,0 +1,180 @@
+package com.spellcast.duel.diag
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONObject
+
+/**
+ * One switchable test tool: [on], and [shared] = it also applies in games with other phones
+ * (the host applies it to this player, and other players then see the marker next to the name).
+ */
+data class Tool(val on: Boolean = false, val shared: Boolean = false)
+
+/**
+ * Settings of the profile extras (test tools). Kept in their own preferences file, apart from the
+ * save, so turning them on or off never touches progress. Every value has a safe default.
+ */
+data class ToolCfg(
+    /** Everything open (spells, worlds, bosses, modes, skins) without changing the real save. */
+    val allOpen: Tool = Tool(),
+    /** No HP is lost. */
+    val noHpLoss: Tool = Tool(),
+    /** Mana never runs out. */
+    val freeMana: Tool = Tool(),
+    /** Damage multiplier [damageK] (0.5..10). */
+    val damage: Tool = Tool(),
+    val damageK: Float = 2f,
+    /** Cooldown multiplier [cooldownK] (0.1..1). */
+    val cooldown: Tool = Tool(),
+    val cooldownK: Float = 0.5f,
+    /** FPS, hitboxes, boss state and phase, AI decisions, network numbers. */
+    val overlay: Boolean = false,
+    /** Single player speed (0.25..3). */
+    val timeK: Float = 1f,
+    /** No UI and frozen or slowed action, for screenshots. */
+    val photo: Boolean = false,
+    /** Bosses stand still (AI off) to measure damage. */
+    val dummy: Boolean = false,
+    /** Days added to the date of the daily challenge and events. */
+    val dayShift: Int = 0,
+    /** Simulates a weak phone: lower frame rate and quality. */
+    val lowEnd: Boolean = false,
+    /** Survival starts at this wave (1 = normal). */
+    val startWave: Int = 1,
+    /** Remote settings preview: read the local draft instead of the published file. */
+    val draftConfig: Boolean = false,
+) {
+    val anyOn: Boolean get() = allOpen.on || noHpLoss.on || freeMana.on || damage.on || cooldown.on ||
+        overlay || timeK != 1f || photo || dummy || dayShift != 0 || lowEnd || startWave != 1
+
+    /** Every tool off ("כבה הכל"); the values of the sliders are kept for next time. */
+    fun allOff(): ToolCfg = copy(
+        allOpen = Tool(), noHpLoss = Tool(), freeMana = Tool(), damage = Tool(), cooldown = Tool(),
+        overlay = false, timeK = 1f, photo = false, dummy = false, dayShift = 0, lowEnd = false, startWave = 1,
+    )
+
+    fun toJson(): String = JSONObject().apply {
+        fun put(k: String, t: Tool) = put(k, JSONObject().put("on", t.on).put("sh", t.shared))
+        put("ao", allOpen); put("nh", noHpLoss); put("fm", freeMana); put("dm", damage); put("cd", cooldown)
+        put("dk", damageK.toDouble()); put("ck", cooldownK.toDouble())
+        put("ov", overlay); put("tk", timeK.toDouble()); put("ph", photo); put("du", dummy)
+        put("ds", dayShift); put("le", lowEnd); put("sw", startWave); put("dc", draftConfig)
+    }.toString()
+
+    companion object {
+        fun fromJson(s: String?): ToolCfg {
+            if (s.isNullOrBlank()) return ToolCfg()
+            return try {
+                val o = JSONObject(s)
+                fun tool(k: String): Tool = o.optJSONObject(k)?.let { Tool(it.optBoolean("on"), it.optBoolean("sh")) } ?: Tool()
+                ToolCfg(
+                    allOpen = tool("ao"), noHpLoss = tool("nh"), freeMana = tool("fm"), damage = tool("dm"), cooldown = tool("cd"),
+                    damageK = o.optDouble("dk", 2.0).toFloat().coerceIn(0.5f, 10f),
+                    cooldownK = o.optDouble("ck", 0.5).toFloat().coerceIn(0.1f, 1f),
+                    overlay = o.optBoolean("ov"),
+                    timeK = o.optDouble("tk", 1.0).toFloat().coerceIn(0.25f, 3f),
+                    photo = o.optBoolean("ph"), dummy = o.optBoolean("du"),
+                    dayShift = o.optInt("ds", 0).coerceIn(-400, 400),
+                    lowEnd = o.optBoolean("le"),
+                    startWave = o.optInt("sw", 1).coerceIn(1, 500),
+                    draftConfig = o.optBoolean("dc"),
+                )
+            } catch (_: Exception) {
+                ToolCfg()
+            }
+        }
+    }
+}
+
+/**
+ * The profile extras: whether they are open on this device, their tool settings, and the
+ * failed-attempt lock for the access code. Nothing here is part of the save.
+ */
+object Extras {
+    private const val FILE = "ux_state"
+    private const val K_ON = "u1"
+    private const val K_FAILS = "u2"
+    private const val K_LOCK = "u3"
+    private const val K_CFG = "u4"
+    const val MAX_FAILS = 5
+    const val LOCK_MS = 15 * 60_000L
+
+    private var prefs: SharedPreferences? = null
+    var gate: Gate = Gate.DEFAULT
+
+    private val _active = MutableStateFlow(false)
+    val active: StateFlow<Boolean> = _active
+    private val _cfg = MutableStateFlow(ToolCfg())
+    val cfg: StateFlow<ToolCfg> = _cfg
+
+    /** The tools that apply now (all off while the extras are closed). */
+    val live: ToolCfg get() = if (_active.value) _cfg.value else OFF
+    private val OFF = ToolCfg()
+
+    /** For the clock: tests replace it. */
+    var now: () -> Long = { System.currentTimeMillis() }
+
+    fun init(context: Context) {
+        if (prefs != null) return
+        val p = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        prefs = p
+        _active.value = p.getBoolean(K_ON, false)
+        _cfg.value = ToolCfg.fromJson(p.getString(K_CFG, null))
+    }
+
+    /** For tests: forget everything. */
+    fun resetForTest(context: Context) {
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().clear().commit()
+        prefs = null
+        _active.value = false
+        _cfg.value = ToolCfg()
+        init(context)
+    }
+
+    /** Whether [name] is the one that shows the code field. */
+    fun nameOpens(name: String): Boolean = gate.nameMatches(name)
+
+    /** Milliseconds until the code field opens again (0 = open). */
+    fun lockedFor(): Long {
+        val until = prefs?.getLong(K_LOCK, 0L) ?: 0L
+        return (until - now()).coerceAtLeast(0L)
+    }
+
+    enum class Result { OPENED, WRONG, LOCKED }
+
+    /** Checks [code] (slow: call it off the main thread). Five wrong codes lock the field for a while. */
+    fun tryCode(code: String): Result {
+        val p = prefs ?: return Result.WRONG
+        if (lockedFor() > 0) return Result.LOCKED
+        if (gate.codeMatches(code)) {
+            p.edit().putBoolean(K_ON, true).putInt(K_FAILS, 0).putLong(K_LOCK, 0L).apply()
+            _active.value = true
+            return Result.OPENED
+        }
+        val fails = p.getInt(K_FAILS, 0) + 1
+        if (fails >= MAX_FAILS) {
+            p.edit().putInt(K_FAILS, 0).putLong(K_LOCK, now() + LOCK_MS).apply()
+            return Result.LOCKED
+        }
+        p.edit().putInt(K_FAILS, fails).apply()
+        return Result.WRONG
+    }
+
+    /** Wrong codes left before the lock. */
+    fun triesLeft(): Int = MAX_FAILS - (prefs?.getInt(K_FAILS, 0) ?: 0)
+
+    fun update(f: (ToolCfg) -> ToolCfg) {
+        val c = f(_cfg.value)
+        _cfg.value = c
+        prefs?.edit()?.putString(K_CFG, c.toJson())?.apply()
+    }
+
+    /** Back to a normal player: every tool off and the extras closed (the code opens them again). */
+    fun close() {
+        update { it.allOff() }
+        _active.value = false
+        prefs?.edit()?.putBoolean(K_ON, false)?.apply()
+    }
+}

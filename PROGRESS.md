@@ -214,7 +214,9 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
   - `WardrobeScreen`: 8 tabs in two rows (hat, robe, staff, aura, trail, victory, theme, skin), the preview shows the trail / theme / victory of the open tab, the summary line lists what is worn; peers see aura, trail and victory through the `extras` field (3a)
 
 ## Part 4 – Internal tools and remote config
-- [ ] 4a. Internal tools: entry and storage
+- [x] 4a. Internal tools: entry and storage
+  - `diag/Gate` (salted hashes only), `diag/Extras` (own preferences file, apart from the save; attempt lock), `diag/ToolCfg`, `diag/Lx` (texts kept encoded; regenerate with a script: XOR key in the file, then Base64, English then Hebrew per entry)
+  - `ui/ProfileExtras.kt`: `ProfileExtraField` (under the profile name), `ExtrasCrown` (main menu), `DiagnosticsPanel` (`Screen.Extras`); tests in `diag/ExtrasTest`
 - [ ] 4b. Internal tools: panel and single-player tools
 - [ ] 4c. Internal tools: multiplayer support
 - [ ] 4d. Remote config (`remote/config.json`, read on start and every few hours, cached, validated, safe fallbacks): messages to all players, events (double XP, double coins, shop sale, featured boss) with a countdown banner, remote balance within safe limits, a weekly challenge, a minimum version, a featured skin

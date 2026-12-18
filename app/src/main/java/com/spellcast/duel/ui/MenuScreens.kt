@@ -313,6 +313,7 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onWardrobe: (() -> Unit)
                         focusedTextColor = Palette.text, unfocusedTextColor = Palette.text,
                     ),
                 )
+                ProfileExtraField(name)
                 VerticalSpace(16.dp)
                 Text(tr(R.string.menuscreens_robe_color_x, WizardColors.allRobeNames[robe]), color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
                 ColorRow(WizardColors.allRobes, robe, profile::robeUnlocked) { robe = it }

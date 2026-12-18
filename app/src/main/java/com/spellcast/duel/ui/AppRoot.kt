@@ -46,6 +46,7 @@ object AppGraph {
     fun init(context: Context) {
         if (!::repo.isInitialized) repo = ProfileRepository(context.applicationContext)
         if (!::updater.isInitialized) updater = com.spellcast.duel.update.Updater(context.applicationContext)
+        com.spellcast.duel.diag.Extras.init(context)
     }
 
     /** Daily challenge progress made by a match (shown as a banner over any screen). */
@@ -96,6 +97,7 @@ sealed class Screen {
     object Spellbook : Screen()
     data class ProfileEdit(val firstTime: Boolean) : Screen()
     object Settings : Screen()
+    object Extras : Screen()
     object Campaign : Screen()
     data class Bestiary(val start: Boss? = null) : Screen()
     data class BossIntro(val boss: Boss, val hard: Boolean = false) : Screen()
@@ -199,6 +201,7 @@ fun AppRoot() {
                     Screen.GroupBattle -> GroupBattleScreen(profile, onRoom = { nav.back() }, onExit = { AppGraph.leaveGroup(); nav.home() })
                     Screen.Spellbook -> SpellbookScreen(profile) { nav.back() }
                     is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime, onWardrobe = { nav.push(Screen.Wardrobe) }) { nav.back() }
+                    Screen.Extras -> DiagnosticsPanel { nav.back() }
                     Screen.Settings -> SettingsScreen(profile, update, onLoadout = { nav.push(Screen.Loadout) }) { nav.back() }
                     Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { short -> nav.push(Screen.BossRush(short)) }, onMegaRush = { nav.push(Screen.BossRush(mega = true)) }, onBestiary = { nav.push(Screen.Bestiary()) }, onContinue = {
                         rootScope.launch {
