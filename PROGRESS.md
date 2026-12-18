@@ -235,4 +235,4 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
 - [x] 4g. Internal tools: group room options (lock, remove a guest, fire-only spells, double HP, no combos, a time limit that ends the battle by HP, a random arena; `game/RoomRules.kt`, sent as a trailing roster field older phones skip), three extra wardrobe items (`GearUnlock.Hidden`), a "what's new" text editor (`ui/NewsEditor.kt`), and the build workflow skips pushes that only change `remote/`
 
 ## Final
-- [ ] README (public parts only), full test run, CI, short Hebrew summary
+- [x] README (public parts only), full test run (376 tests; only the known `BossBalanceTest.upgradeLevelsHelpButNeverTrivialize` MEGA_CIRCUS check fails, the same as before this update), CI green, short summary
