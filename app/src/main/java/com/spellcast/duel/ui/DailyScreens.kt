@@ -62,7 +62,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** Today as a local epoch day (the challenge changes at local midnight). */
-fun today(): Long = LocalDate.now().toEpochDay()
+fun today(): Long = com.spellcast.duel.diag.Extras.today()
 
 // ----------------------------------------------------------------------
 // Menu entry

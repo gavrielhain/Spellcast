@@ -309,6 +309,25 @@ internal fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSet
     Box(Modifier.fillMaxSize().background(Palette.night)) {
         CastingCamera(casting)
         GameSurface(scene, Modifier.fillMaxSize()) { view = it }
+        // Photo mode (profile extras): no UI at all, only a small switch back.
+        val tools by com.spellcast.duel.diag.Extras.cfg.collectAsState()
+        val extrasOn by com.spellcast.duel.diag.Extras.active.collectAsState()
+        if (extrasOn && tools.photo) {
+            Row(Modifier.fillMaxSize().padding(10.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Top) {
+                Text(
+                    if (tools.freeze) "▶" else "⏸", color = Color.White.copy(alpha = 0.5f), fontSize = 16.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x33000000))
+                        .clickable { com.spellcast.duel.diag.Extras.update { it.copy(freeze = !it.freeze) } }.padding(8.dp).testTag("photoFreeze"),
+                )
+                androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.size(6.dp))
+                Text(
+                    "📷✕", color = Color.White.copy(alpha = 0.5f), fontSize = 16.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x33000000))
+                        .clickable { com.spellcast.duel.diag.Extras.update { it.copy(photo = false, freeze = false) } }.padding(8.dp).testTag("photoExit"),
+                )
+            }
+            return@Box
+        }
         // Collapsible hint bar: bigger spell shapes with their names.
         var hints by remember { mutableStateOf(scene.hintsExpanded) }
         Box(Modifier.fillMaxSize().padding(bottom = 2.dp, start = 8.dp), contentAlignment = Alignment.BottomStart) {

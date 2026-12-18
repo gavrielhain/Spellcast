@@ -87,4 +87,29 @@ class ExtrasTest {
         Lang.setForTest(null, Lang.Code.HE)
         assertTrue(Lx.t(Lx.CODE_LABEL).any { it in '\u0590'..'\u05FF' })
     }
+
+    @Test
+    fun toolsReachTheWizardOnlyWhileOpenAndOnlySharedOnesWithFriends() {
+        Extras.resetForTest(ctx)
+        Extras.gate = testGate
+        Extras.update { it.copy(noHpLoss = Tool(on = true), damage = Tool(on = true, shared = true), damageK = 3f) }
+        // Closed: nothing applies.
+        assertTrue(com.spellcast.duel.game.DuelEngine(w(), w()).me.tweak.isNone)
+        assertEquals(Extras.Result.OPENED, Extras.tryCode("test-code-42"))
+        val solo = Extras.tweakFor(multiplayer = false)
+        assertTrue(solo.noHpLoss)
+        assertEquals(3f, solo.damageK)
+        val friends = Extras.tweakFor(multiplayer = true)
+        assertFalse(friends.noHpLoss)
+        assertEquals(3f, friends.damageK)
+        val e = com.spellcast.duel.game.DuelEngine(w(), w())
+        assertTrue(e.me.tweak.noHpLoss)
+        assertTrue(e.foe.tweak.isNone)
+        val s = com.spellcast.duel.game.Spell.FIREBALL
+        assertEquals(3f * e.foe.power.damage(s), e.me.power.damage(s), 1e-4f)
+        Extras.close()
+        assertTrue(Extras.tweakFor(false).isNone)
+    }
+
+    private fun w() = com.spellcast.duel.game.Wizard("W", 0, 0, 30)
 }

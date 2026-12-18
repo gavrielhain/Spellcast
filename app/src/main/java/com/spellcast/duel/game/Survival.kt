@@ -150,6 +150,7 @@ class SurvivalDirector(val engine: DuelEngine, private val rnd: Random = GameRan
     private val shotEffects = HashMap<Int, Hit>()
 
     override var onLine: ((String) -> Unit)? = null
+    override val debugLine: String get() = "survival wave=$wave enemies=${enemies.size}"
     var onCue: ((cue: Cue, enemy: Enemy?, amount: Int, text: String?) -> Unit)? = null
 
     val enemies = ArrayList<Enemy>()

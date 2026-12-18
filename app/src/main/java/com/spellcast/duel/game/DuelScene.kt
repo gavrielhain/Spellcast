@@ -359,7 +359,11 @@ class DuelScene(
     private var dissolve = 0f
     private var foeLook = com.spellcast.duel.fx.WizardLook.PLAYER
 
-    override fun update(dt: Float, width: Int, height: Int) {
+    override fun update(frameDt: Float, width: Int, height: Int) {
+        // The profile extras: slow motion / speed-up and a frozen photo, single player only.
+        val tools = com.spellcast.duel.diag.Extras.live
+        val solo = engine.net == null
+        val dt = if (!solo) frameDt else if (tools.photo && tools.freeze) 0f else frameDt * tools.timeK
         val ph = engine.phase.value
         endT = if (ph == Phase.KO || ph == Phase.OVER) endT + dt else 0f
         if (ph == Phase.COUNTDOWN && lastIntroPhase != Phase.COUNTDOWN) introT = 0f
@@ -403,7 +407,8 @@ class DuelScene(
 
         if (!engine.paused) {
             engine.update(edt)
-            ai?.update(edt)
+            // A training dummy: the boss or AI stands still (survival keeps spawning).
+            if (!(solo && tools.dummy && survival == null)) ai?.update(edt)
         }
         updateBoss(sdt)
         updateFoeMotion(sdt)
@@ -2024,7 +2029,7 @@ class DuelScene(
         if (graphics != GraphicsQuality.LOW) screen.drawWave(canvas, w.toFloat(), h.toFloat(), density)
         atmosphere.drawFront(canvas, w, h, density, time, arena, graphics, arenaBg.camera, arenaBg.parallaxNow())
 
-        drawHud(canvas)
+        if (!com.spellcast.duel.diag.Extras.live.photo) drawHud(canvas)
         drawIntro(canvas)
         screen.drawFlash(canvas, flashPaint)
     }
@@ -2811,7 +2816,7 @@ class DuelScene(
             canvas.drawText(tr(R.string.duelscene_show_your_hand_to_the_camera_and_pin), w / 2f, h * 0.6f, text)
         }
 
-        if (debug) drawDebug(canvas)
+        if (debug || com.spellcast.duel.diag.Extras.live.overlay) drawDebug(canvas)
     }
 
     /**
@@ -3053,10 +3058,32 @@ class DuelScene(
 
     var fpsProvider: () -> Float = { 0f }
 
+    /** Test overlay: a circle around every spell in flight and a box around each wizard. */
+    private fun drawHitboxes(canvas: Canvas) {
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = dp(1.5f)
+        for (p in engine.projectiles) {
+            projectilePos(p, pos)
+            paint.color = if (p.from == Side.ME) 0xFF5CFF7A.toInt() else 0xFFFF5C5C.toInt()
+            canvas.drawCircle(pos[0], pos[1], dp(18f), paint)
+        }
+        paint.color = 0xFF5CC8FF.toInt()
+        rect.set(meX - dp(60f), meY - dp(110f), meX + dp(60f), meY + dp(80f)); canvas.drawRect(rect, paint)
+        paint.color = 0xFFFFB05C.toInt()
+        rect.set(foeX - dp(70f), foeY - dp(110f), foeX + dp(70f), foeY + dp(90f)); canvas.drawRect(rect, paint)
+        paint.style = Paint.Style.FILL
+    }
+
     private fun drawDebug(canvas: Canvas) {
+        val tools = com.spellcast.duel.diag.Extras.live
+        if (tools.overlay) drawHitboxes(canvas)
+        val me = engine.me; val foe = engine.foe
         val lines = listOf(
-            "FPS ${fpsProvider().toInt()}  particles ${fx.particles.count}",
-            "latency ${latencyMs()} ms",
+            "FPS ${fpsProvider().toInt()}  particles ${fx.particles.count}  gfx ${graphics.name}",
+            "latency ${latencyMs()} ms" + (engine.net?.let { "  host=${it.isHost}" } ?: ""),
+            "me hp ${me.hp.toInt()}/${me.maxHp.toInt()} mana ${me.mana.toInt()}  foe hp ${foe.hp.toInt()}/${foe.maxHp.toInt()} mana ${foe.mana.toInt()}",
+            "phase ${engine.phase.value} shots ${engine.projectiles.size}  time x${"%.2f".format(if (engine.net == null) tools.timeK else 1f)}",
+            ai?.debugLine ?: "-",
             "hand ${casting.hand?.status?.value ?: "-"} gpu=${casting.hand?.usingGpu ?: false} hands=${casting.hand?.maxHands ?: 0} det=${casting.hand?.detectionFps?.toInt() ?: 0}fps visible=${input.anyHandVisible}",
             "mode ${casting.mode} air=${casting.airActive}",
         )

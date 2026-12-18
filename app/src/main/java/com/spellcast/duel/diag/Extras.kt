@@ -35,6 +35,8 @@ data class ToolCfg(
     val timeK: Float = 1f,
     /** No UI and frozen or slowed action, for screenshots. */
     val photo: Boolean = false,
+    /** In photo mode: the action stands still. */
+    val freeze: Boolean = false,
     /** Bosses stand still (AI off) to measure damage. */
     val dummy: Boolean = false,
     /** Days added to the date of the daily challenge and events. */
@@ -52,14 +54,14 @@ data class ToolCfg(
     /** Every tool off ("כבה הכל"); the values of the sliders are kept for next time. */
     fun allOff(): ToolCfg = copy(
         allOpen = Tool(), noHpLoss = Tool(), freeMana = Tool(), damage = Tool(), cooldown = Tool(),
-        overlay = false, timeK = 1f, photo = false, dummy = false, dayShift = 0, lowEnd = false, startWave = 1,
+        overlay = false, timeK = 1f, photo = false, freeze = false, dummy = false, dayShift = 0, lowEnd = false, startWave = 1,
     )
 
     fun toJson(): String = JSONObject().apply {
         fun put(k: String, t: Tool) = put(k, JSONObject().put("on", t.on).put("sh", t.shared))
         put("ao", allOpen); put("nh", noHpLoss); put("fm", freeMana); put("dm", damage); put("cd", cooldown)
         put("dk", damageK.toDouble()); put("ck", cooldownK.toDouble())
-        put("ov", overlay); put("tk", timeK.toDouble()); put("ph", photo); put("du", dummy)
+        put("ov", overlay); put("tk", timeK.toDouble()); put("ph", photo); put("fz", freeze); put("du", dummy)
         put("ds", dayShift); put("le", lowEnd); put("sw", startWave); put("dc", draftConfig)
     }.toString()
 
@@ -75,7 +77,7 @@ data class ToolCfg(
                     cooldownK = o.optDouble("ck", 0.5).toFloat().coerceIn(0.1f, 1f),
                     overlay = o.optBoolean("ov"),
                     timeK = o.optDouble("tk", 1.0).toFloat().coerceIn(0.25f, 3f),
-                    photo = o.optBoolean("ph"), dummy = o.optBoolean("du"),
+                    photo = o.optBoolean("ph"), freeze = o.optBoolean("fz"), dummy = o.optBoolean("du"),
                     dayShift = o.optInt("ds", 0).coerceIn(-400, 400),
                     lowEnd = o.optBoolean("le"),
                     startWave = o.optInt("sw", 1).coerceIn(1, 500),
@@ -164,6 +166,24 @@ object Extras {
 
     /** Wrong codes left before the lock. */
     fun triesLeft(): Int = MAX_FAILS - (prefs?.getInt(K_FAILS, 0) ?: 0)
+
+    /**
+     * The test settings for this player's wizard: in single player every tool that is on; in a
+     * game with other phones ([multiplayer]) only the tools also marked "with friends".
+     */
+    fun tweakFor(multiplayer: Boolean): com.spellcast.duel.game.Tweak {
+        val c = live
+        fun on(t: Tool) = t.on && (!multiplayer || t.shared)
+        return com.spellcast.duel.game.Tweak(
+            noHpLoss = on(c.noHpLoss),
+            freeMana = on(c.freeMana),
+            damageK = if (on(c.damage)) c.damageK else 1f,
+            cooldownK = if (on(c.cooldown)) c.cooldownK else 1f,
+        )
+    }
+
+    /** Today's epoch day as the daily challenge, the shop and events see it (the date tool shifts it). */
+    fun today(): Long = java.time.LocalDate.now().toEpochDay() + live.dayShift
 
     fun update(f: (ToolCfg) -> ToolCfg) {
         val c = f(_cfg.value)

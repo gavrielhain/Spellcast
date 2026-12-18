@@ -94,6 +94,8 @@ class BossBrain(
     val difficulty: BossDifficulty = BossDifficulty.NORMAL,
 ) : FoeBrain, BossRules {
     override var onLine: ((String) -> Unit)? = null
+    override val debugLine: String
+        get() = "boss ${boss.name} phase=$phase special=${special?.name ?: "-"} charge=${"%.2f".format(charge)} warn=${warning ?: "-"}"
 
     /** What the boss is charging up (drawn as a telegraph). */
     enum class Special(

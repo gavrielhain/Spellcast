@@ -117,7 +117,10 @@ class Wizard(
     val cooldowns = FloatArray(Spell.ID_SLOTS)
     /** "חנות הקסם" upgrades this wizard fights with (none for AI, bosses and fair PvP). Kept across rematches. */
     var upgrades: UpgradeSet = UpgradeSet.NONE
-        set(v) { field = v; power = SpellPower(v) }
+        set(v) { field = v; power = SpellPower(v, tweak.damageK, tweak.cooldownK) }
+    /** Test settings (the profile extras); [Tweak.NONE] in every normal game. */
+    var tweak: Tweak = Tweak.NONE
+        set(v) { field = v; power = SpellPower(upgrades, v.damageK, v.cooldownK) }
     /** What this wizard's spells are multiplied by (see [SpellPower]). */
     var power: SpellPower = SpellPower(upgrades)
         private set
@@ -398,6 +401,12 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     private var hpSyncTimer = 0f
     private var snapshotTimer = 0f
     private var nextId = if (net != null && !net.isHost) 1 else 0
+
+    init {
+        // The profile extras' test settings: single player only (games with other phones apply
+        // the shared ones through the handshake).
+        if (net == null) me.tweak = com.spellcast.duel.diag.Extras.tweakFor(multiplayer = false)
+    }
 
     private class Scheduled(var t: Float, val action: () -> Unit)
     private val scheduled = ArrayList<Scheduled>()
@@ -1434,6 +1443,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     fun update(dt: Float) {
         if (paused) return
         time += dt
+        holdTweaks()
         when (_phase.value) {
             Phase.COUNTDOWN -> {
                 countdown -= dt
@@ -1791,10 +1801,21 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     private fun cageable(p: Projectile) = p.kind != ShotKind.LEGENDARY && p.kind != ShotKind.BREATH && p.kind != ShotKind.DIVE &&
         p.kind != ShotKind.SKULL && p.kind != ShotKind.BIG_STRIKE && p.kind != ShotKind.BLACK_HOLE && p.targetId < 0
 
+    /** Test settings: HP that never drops and mana that never runs out. */
+    private fun holdTweaks() {
+        for (w in arrayOf(me, foe)) {
+            val t = w.tweak
+            if (t.isNone) continue
+            if (t.noHpLoss && w.hp < w.maxHp) w.hp = w.maxHp
+            if (t.freeMana && w.mana < w.maxMana) w.mana = w.maxMana
+        }
+    }
+
     private fun applyDamage(target: Side, damage: Float, flash: Boolean = true) {
         if (damage <= 0f) return
         val w = wizard(target)
         if (w.invulnerable > 0f) return
+        if (w.tweak.noHpLoss) { w.hitFlash = max(w.hitFlash, 0.5f); return }
         w.hp = max(0f, w.hp - damage)
         if (flash) w.hitFlash = 1f else w.hitFlash = max(w.hitFlash, 0.35f)
         hpChanged()
@@ -1823,6 +1844,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
 
     private fun checkKnockout() {
         if (_phase.value != Phase.FIGHT) return
+        holdTweaks()
         val loser = when {
             me.hp <= 0f -> if (rules?.rescuePlayer() == true) return else Side.ME
             foe.hp <= 0f -> if (rules?.preventKnockout() == true) return else Side.FOE

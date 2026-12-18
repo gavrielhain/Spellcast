@@ -91,6 +91,8 @@ object AiLines {
 /** Anything that controls the opponent in single player: the AI wizard or a boss. */
 interface FoeBrain {
     var onLine: ((String) -> Unit)?
+    /** One line about what the brain is doing (the test overlay). */
+    val debugLine: String get() = ""
     fun update(dt: Float)
     fun say(m: AiLines.Moment, force: Boolean = false)
 }
@@ -109,6 +111,8 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
     private val pendingDefense = ArrayList<Pair<Float, Int>>() // (time to react, projectile id)
     override var onLine: ((String) -> Unit)? = null
     private var lineCooldown = 0f
+    override val debugLine: String
+        get() = "ai ${difficulty.name} think=${"%.1f".format(think)} drawing=${drawing?.name ?: "-"} react=${pendingDefense.size}"
     private var saidLowHp = false
     /** Spells cast in the current combo chain. */
     private var chain = 0
