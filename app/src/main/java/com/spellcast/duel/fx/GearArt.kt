@@ -60,6 +60,7 @@ object GearArt {
             RobeStyle.CLOCKWORK -> 0xFF5A3420.toInt()
             RobeStyle.CELESTIAL -> 0xFF3A1E8A.toInt()
             RobeStyle.ABYSS -> 0xFF07060E.toInt()
+            RobeStyle.REALM -> 0xFF9A1A2A.toInt()
             else -> return
         }
         val wave = sin(time * 1.7f) * 5f * s
@@ -74,7 +75,7 @@ object GearArt {
         paint.shader = null
         stroke.strokeWidth = 2.5f * s
         stroke.color = when (robe) {
-            RobeStyle.ROYAL, RobeStyle.ARCHMAGE, RobeStyle.PHOENIX, RobeStyle.SUN -> GOLD
+            RobeStyle.ROYAL, RobeStyle.ARCHMAGE, RobeStyle.PHOENIX, RobeStyle.SUN, RobeStyle.REALM -> GOLD
             RobeStyle.MOON -> 0xFFD8E0F0.toInt()
             RobeStyle.AURORA -> alpha(0xFF7AFFD8.toInt(), 0.8f)
             RobeStyle.TRAVELER -> darken(color, 0.6f)
@@ -128,6 +129,15 @@ object GearArt {
             }
         } else if (robe == RobeStyle.SUN) {
             glow(c, cx, cy + 50f * s, 50f * s, 0xFFFFD050.toInt(), 0.25f + 0.1f * sin(time * 2f))
+        } else if (robe == RobeStyle.REALM) {
+            // Ermine dots along the royal red cape's hem.
+            for (i in -4..4) {
+                val x = cx + i * 12f * s + wave * 0.5f
+                paint.color = 0xFFFFFFFF.toInt()
+                c.drawCircle(x, cy + 80f * s - kotlin.math.abs(i) * 1.2f * s, 3.2f * s, paint)
+                paint.color = 0xFF14101C.toInt()
+                c.drawCircle(x, cy + 80f * s - kotlin.math.abs(i) * 1.2f * s, 1.1f * s, paint)
+            }
         }
     }
 
@@ -195,7 +205,7 @@ object GearArt {
 
         // Belt.
         val belt = when (robe) {
-            RobeStyle.ROYAL, RobeStyle.PHOENIX, RobeStyle.ARCHMAGE, RobeStyle.SUN -> GOLD
+            RobeStyle.ROYAL, RobeStyle.PHOENIX, RobeStyle.ARCHMAGE, RobeStyle.SUN, RobeStyle.REALM -> GOLD
             RobeStyle.AURORA -> 0xFF8CF0FF.toInt()
             RobeStyle.TRAVELER -> 0xFFB89A6A.toInt()
             RobeStyle.MOON -> 0xFFD8E0F0.toInt()
@@ -715,6 +725,33 @@ object GearArt {
                 for (i in 0 until 5) {
                     val tt = (time * 0.45f + i * 0.2f) % 1f
                     glow(c, cx + (i - 2f) * 18f * s + sin(tt * 5f + i) * 5f * s, cy + 82f * s - tt * 34f * s, (9f - 5f * tt) * s, if (i % 2 == 0) 0xFF6A2AFF.toInt() else 0xFF00FFC8.toInt(), 0.55f * (1f - tt))
+                }
+            }
+            RobeStyle.REALM -> {
+                // Cloth of gold: a sheen sweeping across it, a jeweled clasp and a double hem.
+                val sweep = ((time * 0.35f) % 1.4f) - 0.2f
+                val sx = cx - 40f * s + sweep * 80f * s
+                glow(c, sx, cy + 36f * s, 22f * s, 0xFFFFFFFF.toInt(), 0.22f)
+                stroke.strokeWidth = 1.4f * s
+                stroke.color = 0xFF8A5A08.toInt()
+                for (i in -2..2) c.drawLine(cx + i * 14f * s, cy + 14f * s, cx + i * 17f * s, cy + 76f * s, stroke)
+                stroke.strokeWidth = 3f * s
+                stroke.color = 0xFFFFF0B0.toInt()
+                c.drawLine(cx - 42f * s, cy + 72f * s, cx + 42f * s, cy + 72f * s, stroke)
+                stroke.strokeWidth = 1.6f * s
+                stroke.color = 0xFFB07A10.toInt()
+                c.drawLine(cx - 42f * s, cy + 77f * s, cx + 42f * s, cy + 77f * s, stroke)
+                // The clasp: a ruby set in gold.
+                glow(c, cx, cy - 2f * s, 12f * s, 0xFFFF3A4A.toInt(), 0.5f + 0.25f * sin(time * 2.6f))
+                paint.color = GOLD
+                c.drawCircle(cx, cy - 2f * s, 6f * s, paint)
+                paint.color = 0xFFD0102A.toInt()
+                c.drawCircle(cx, cy - 2f * s, 3.6f * s, paint)
+                paint.color = 0xFFFFD0D8.toInt()
+                c.drawCircle(cx - 1.2f * s, cy - 3.4f * s, 1.1f * s, paint)
+                for (i in 0 until 6) {
+                    val tw = 0.5f + 0.5f * sin(time * 3.1f + i * 1.9f)
+                    glow(c, cx + (((i * 29) % 70) - 35f) * s, cy + (16f + ((i * 17) % 52)) * s, (1.2f + tw * 1.8f) * s, 0xFFFFFFFF.toInt(), 0.4f + 0.5f * tw)
                 }
             }
         }
@@ -1321,6 +1358,52 @@ object GearArt {
                     glow(c, x, y, 7f * s, 0xFF00FFC8.toInt(), if (sin(a) > 0f) 0.7f else 0.35f)
                 }
             }
+            Hat.REALM -> {
+                // A tall golden crown with red velvet inside, a ring of gems and a floating halo.
+                val base = cy - 40f * s
+                paint.color = 0xFF8A0A1E.toInt()
+                rect.set(cx - 20f * s, base - 30f * s, cx + 20f * s, base + 2f * s)
+                c.drawOval(rect, paint)
+                path.rewind()
+                path.moveTo(cx - 26f * s, base + 6f * s)
+                val peaks = 5
+                for (i in 0..peaks * 2) {
+                    val x = cx - 26f * s + i * (52f / (peaks * 2)) * s
+                    val y = if (i % 2 == 1) base - (24f + (if (i == peaks) 10f else 0f)) * s else base - 8f * s
+                    path.lineTo(x, y)
+                }
+                path.lineTo(cx + 26f * s, base + 6f * s)
+                path.close()
+                paint.shader = LinearGradient(cx, base - 34f * s, cx, base + 6f * s, 0xFFFFF4C0.toInt(), 0xFFC88A10.toInt(), Shader.TileMode.CLAMP)
+                c.drawPath(path, paint)
+                paint.shader = null
+                stroke.strokeWidth = 1.4f * s
+                stroke.color = 0xFF8A5A08.toInt()
+                c.drawPath(path, stroke)
+                // Gems on the band and pearls on the points.
+                val gems = intArrayOf(0xFFD0102A.toInt(), 0xFF2A7AFF.toInt(), 0xFF20C060.toInt(), 0xFF2A7AFF.toInt(), 0xFFD0102A.toInt())
+                for (i in 0 until 5) {
+                    val x = cx + (i - 2f) * 10f * s
+                    paint.color = gems[i]
+                    c.drawCircle(x, base - 1f * s, 2.6f * s, paint)
+                    glow(c, x, base - 1f * s, 6f * s, gems[i], 0.35f + 0.25f * sin(time * 3f + i))
+                }
+                for (i in 0..peaks * 2) if (i % 2 == 1) {
+                    val x = cx - 26f * s + i * (52f / (peaks * 2)) * s
+                    val y = base - (24f + (if (i == peaks) 10f else 0f)) * s
+                    paint.color = 0xFFFFFBEE.toInt()
+                    c.drawCircle(x, y, 2.4f * s, paint)
+                }
+                // The halo above it, turning slowly.
+                val hy = base - 46f * s + sin(time * 1.6f) * 2f * s
+                addStroke.strokeWidth = 2.4f * s
+                addStroke.color = alpha(0xFFFFE07A.toInt(), 0.75f)
+                rect.set(cx - 24f * s, hy - 5f * s, cx + 24f * s, hy + 5f * s)
+                c.drawOval(rect, addStroke)
+                val ha = time * 1.8f
+                glow(c, cx + cos(ha) * 24f * s, hy + sin(ha) * 5f * s, 5f * s, 0xFFFFFFFF.toInt(), 0.9f)
+                glow(c, cx, base - 20f * s, 30f * s, 0xFFFFC94A.toInt(), 0.25f + 0.1f * sin(time * 2f))
+            }
         }
     }
 
@@ -1842,6 +1925,34 @@ object GearArt {
                 c.drawCircle(ox + look, oy, 3.2f * s, paint)
                 orb = 0.85f
             }
+            Staff.REALM -> {
+                // A golden staff with ruby bands, wings of light and a great faceted diamond.
+                shaft(c, cx, cy, s, 0xFFFFD86A.toInt())
+                stroke.strokeWidth = 7f * s
+                stroke.color = 0xFFD0102A.toInt()
+                for (y in floatArrayOf(-26f, 8f, 44f)) c.drawLine(cx + 53f * s, cy + y * s, cx + 53.3f * s, cy + (y + 3f) * s, stroke)
+                for (side in intArrayOf(-1, 1)) {
+                    path.rewind()
+                    val flap = 4f * sin(time * 3f) * s
+                    path.moveTo(ox, oy + 10f * s)
+                    path.quadTo(ox + side * 26f * s, oy - 2f * s - flap, ox + side * 30f * s, oy - 18f * s - flap)
+                    path.quadTo(ox + side * 16f * s, oy - 6f * s, ox, oy + 4f * s)
+                    path.close()
+                    paint.shader = LinearGradient(ox, oy, ox + side * 30f * s, oy - 18f * s, 0xFFFFF4C0.toInt(), 0x33FFE07A, Shader.TileMode.CLAMP)
+                    c.drawPath(path, paint)
+                    paint.shader = null
+                }
+                path.rewind()
+                path.moveTo(ox, oy - 14f * s); path.lineTo(ox + 8f * s, oy - 3f * s); path.lineTo(ox, oy + 10f * s); path.lineTo(ox - 8f * s, oy - 3f * s); path.close()
+                paint.shader = LinearGradient(ox - 8f * s, oy - 14f * s, ox + 8f * s, oy + 10f * s, 0xFFFFFFFF.toInt(), 0xFFBFE8FF.toInt(), Shader.TileMode.CLAMP)
+                c.drawPath(path, paint)
+                paint.shader = null
+                stroke.strokeWidth = 1f * s
+                stroke.color = 0xFF9FD0FF.toInt()
+                c.drawLine(ox - 8f * s, oy - 3f * s, ox + 8f * s, oy - 3f * s, stroke)
+                c.drawLine(ox, oy - 14f * s, ox, oy + 10f * s, stroke)
+                orb = 0.9f
+            }
         }
         // The orb (or the staff's own glow), with the staff's own tip color pulsing in its heart.
         glow(c, ox, oy, 46f * s * pulse * orb, glowC, 0.6f)
@@ -2062,6 +2173,7 @@ object GearArt {
         RobeStyle.CLOCKWORK -> 0xFF6A4A2E.toInt() to 0xFF24160C.toInt()
         RobeStyle.CELESTIAL -> 0xFF5A2AB8.toInt() to 0xFF0E1A4A.toInt()
         RobeStyle.ABYSS -> 0xFF1A1430.toInt() to 0xFF030208.toInt()
+        RobeStyle.REALM -> 0xFFFFE07A.toInt() to 0xFFB07A10.toInt()
         else -> null
     }
 

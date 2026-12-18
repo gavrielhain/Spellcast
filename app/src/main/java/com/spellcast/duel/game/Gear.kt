@@ -57,6 +57,8 @@ sealed class GearUnlock {
     data class Feat(val feat: GearFeat) : GearUnlock()
     /** Bought for [price] gold coins: exclusive items no other way gives. */
     data class Coins(val price: Int) : GearUnlock()
+    /** Never earned: shown and worn only while the profile extras are open. */
+    object Hidden : GearUnlock()
 
     /** The condition, in Hebrew, for a locked item. */
     val hebrew: String get() = when (this) {
@@ -70,6 +72,7 @@ sealed class GearUnlock {
         is ThreeStars -> tr(R.string.gear_three_stars_on_x_bosses, count)
         is Feat -> feat.hebrew
         is Coins -> tr(R.string.gear_buy_with_coins, price)
+        Hidden -> com.spellcast.duel.diag.Lx.t(com.spellcast.duel.diag.Lx.G_UNLOCK)
     }
 
     val emoji: String get() = when (this) {
@@ -83,10 +86,11 @@ sealed class GearUnlock {
         is ThreeStars -> "⭐"
         is Feat -> "🏆"
         is Coins -> "💰"
+        Hidden -> "👑"
     }
 
     /** Earned by playing (everything but the shops). */
-    val isProgress: Boolean get() = this !is Shop && this !is Coins
+    val isProgress: Boolean get() = this !is Shop && this !is Coins && this !is Hidden
 }
 
 /** What a player's progress looks like to the unlock rules (kept apart from the Profile class). */
@@ -123,6 +127,7 @@ enum class GearSet(val hebrewName: String, val aura: Int, val aura2: Int) {
     CLOCKWORK(tr(R.string.gear_set_clockwork), 0xFFE8A048.toInt(), 0xFF7AE0FF.toInt()),
     CELESTIAL(tr(R.string.gear_set_celestial), 0xFFFF6AD5.toInt(), 0xFF6AF0FF.toInt()),
     ABYSS(tr(R.string.gear_set_abyss), 0xFF6A2AFF.toInt(), 0xFF00FFC8.toInt()),
+    REALM(com.spellcast.duel.diag.Lx.t(com.spellcast.duel.diag.Lx.G_SET), 0xFFFFC94A.toInt(), 0xFFFFFFFF.toInt()),
     ;
 
     val hat: Hat get() = Hat.entries.first { it.set == this }
@@ -174,6 +179,7 @@ enum class Hat(override val id: Int, override val hebrewName: String, override v
     CLOCKWORK(27, tr(R.string.gear_clockwork_hat), GearUnlock.Coins(1300), Rarity.LEGENDARY, GearSet.CLOCKWORK),
     CELESTIAL(28, tr(R.string.gear_celestial_crown), GearUnlock.Coins(2800), Rarity.MYTHIC, GearSet.CELESTIAL),
     ABYSS(29, tr(R.string.gear_abyss_crown), GearUnlock.BossWin(Boss.MEGA_STAR), Rarity.MYTHIC, GearSet.ABYSS),
+    REALM(90, com.spellcast.duel.diag.Lx.t(com.spellcast.duel.diag.Lx.G_HAT), GearUnlock.Hidden, Rarity.MYTHIC, GearSet.REALM),
     ;
 
     override val slot get() = GearSlot.HAT
@@ -214,6 +220,7 @@ enum class RobeStyle(override val id: Int, override val hebrewName: String, over
     CLOCKWORK(27, tr(R.string.gear_clockwork_robe), GearUnlock.Coins(1600), Rarity.LEGENDARY, GearSet.CLOCKWORK),
     CELESTIAL(28, tr(R.string.gear_celestial_robe), GearUnlock.Coins(3400), Rarity.MYTHIC, GearSet.CELESTIAL),
     ABYSS(29, tr(R.string.gear_abyss_robe), GearUnlock.Feat(GearFeat.MEGA_SLAYER), Rarity.MYTHIC, GearSet.ABYSS),
+    REALM(90, com.spellcast.duel.diag.Lx.t(com.spellcast.duel.diag.Lx.G_ROBE), GearUnlock.Hidden, Rarity.MYTHIC, GearSet.REALM),
     ;
 
     override val slot get() = GearSlot.ROBE
@@ -262,6 +269,7 @@ enum class Staff(
     CLOCKWORK(29, tr(R.string.gear_clockwork_staff), GearUnlock.Coins(1500), Rarity.LEGENDARY, GearSet.CLOCKWORK, tip = 0xFF7AE0FF.toInt(), sparkle = Sparkle.ZAPS),
     CELESTIAL(30, tr(R.string.gear_celestial_staff), GearUnlock.Coins(3200), Rarity.MYTHIC, GearSet.CELESTIAL, tip = 0xFFFFE6FF.toInt(), sparkle = Sparkle.STARS),
     ABYSS(31, tr(R.string.gear_abyss_staff), GearUnlock.ChapterDone(Chapter.GATE), Rarity.MYTHIC, GearSet.ABYSS, tip = 0xFF00FFC8.toInt(), sparkle = Sparkle.RUNES),
+    REALM(90, com.spellcast.duel.diag.Lx.t(com.spellcast.duel.diag.Lx.G_STAFF), GearUnlock.Hidden, Rarity.MYTHIC, GearSet.REALM, tip = 0xFFFFF0B0.toInt(), sparkle = Sparkle.STARS),
     ;
 
     override val slot get() = GearSlot.STAFF
@@ -358,11 +366,17 @@ data class Gear(
 
         fun of(hat: Int, robe: Int, staff: Int) = Gear(Hat.byId(hat), RobeStyle.byId(robe), Staff.byId(staff))
 
-        /** Every item, hats first. */
-        val all: List<GearItem> get() = Hat.entries + RobeStyle.entries + Staff.entries +
+        /** Every item, hidden ones included. */
+        val every: List<GearItem> get() = Hat.entries + RobeStyle.entries + Staff.entries +
             Aura.entries + Trail.entries + Victory.entries + SpellTheme.entries + Skin.entries
 
-        fun byKey(key: String): GearItem? = all.firstOrNull { it.key == key }
+        /** Whether hidden items show (the profile extras are open). */
+        var hiddenShown: () -> Boolean = { com.spellcast.duel.diag.Extras.active.value }
+
+        /** Every item the wardrobe lists, hats first. */
+        val all: List<GearItem> get() = if (hiddenShown()) every else every.filter { it.unlock !is GearUnlock.Hidden }
+
+        fun byKey(key: String): GearItem? = every.firstOrNull { it.key == key }
 
         /** The items sold in the shop. */
         val shopItems: List<GearItem> get() = all.filter { it.unlock is GearUnlock.Shop }
@@ -388,6 +402,7 @@ data class Gear(
             is GearUnlock.ThreeStars -> p.gearThreeStars >= u.count
             is GearUnlock.Feat -> p.gearFeat(u.feat)
             is GearUnlock.Coins -> false
+            GearUnlock.Hidden -> hiddenShown()
         }
 
         /** Every item a boss's first victory gives, as (slot, Hebrew name). */
@@ -413,7 +428,7 @@ data class Gear(
         fun randomFor(tier: Int, rnd: kotlin.random.Random = kotlin.random.Random): Gear {
             fun <T : GearItem> pick(items: List<T>): T {
                 // Coin items stay exclusive to players who bought them.
-                val ok = items.filter { it.rarity.ordinal <= tier && it.unlock !is GearUnlock.Coins }
+                val ok = items.filter { it.rarity.ordinal <= tier && it.unlock !is GearUnlock.Coins && it.unlock !is GearUnlock.Hidden }
                 return ok[rnd.nextInt(ok.size)]
             }
             return Gear(pick(Hat.entries), pick(RobeStyle.entries), pick(Staff.entries))

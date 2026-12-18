@@ -131,6 +131,11 @@ object Lx {
     const val H_LOCKED = 121
     const val H_RULES = 122
     const val H_NOTE = 123
+    const val G_HAT = 124
+    const val G_ROBE = 125
+    const val G_STAFF = 126
+    const val G_SET = 127
+    const val G_UNLOCK = 128
 
     private val D = arrayOf(
         "MlhHPw==", "ppD0z6ey",
@@ -257,6 +262,11 @@ object Lx {
         "gai3yFB1BVxsGV1LO1hRM1FbTDkbRAk=", "gai3yFD2+e7bvKHz/ljv4KaV9M+nvQ==",
         "I1hMN1BTGFUpGAgEc0kcMw==", "pqD0z6eGuqBsvKbzwa+rl9kNA39BBR4=",
         "N15EMgQBH0wgDkEENwhILAgXRSgfTE1NJA4SSjMATGATVlcuHEQ=", "pqD0z6eGuqBsvKbz8a+Ql+AX9M2nvbqgm/YS88ivrJfW4IuN4QG6rZv65bQ=",
+        "MkVMLR4BAl9sH1pBdipdIR1a", "pqz08KeJTe7YvKzzyK+kl+rgtw==",
+        "NlhPPhVPTWsjCVc=", "pqX0xqe4uqebwRLzwq+ul+Xgsg==",
+        "PVJEPx5FDEs1S2FQNx5e", "pqP0xKe5uq1svKbzxq+ql+Lgug==",
+        "I1JCNh0=", "pqn0xKe9uqKb/w==",
+        "MBdQKhVCBFggS1tQMxU=", "ppP08qe4uqFsvKzzz6+tl+bgsA==",
     )
 
     private val K = byteArrayOf(113, 55, 35, 90, 112, 33, 109, 57, 76, 107, 50, 36, 86, 120, 56, 64)

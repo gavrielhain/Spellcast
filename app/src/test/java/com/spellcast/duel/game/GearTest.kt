@@ -95,9 +95,11 @@ class GearTest {
         val noMegas = done.copy(bossStars = emptyMap())
         assertTrue(!noMegas.hatUnlocked(Hat.TITAN_CROWN) && !noMegas.staffUnlocked(Staff.COLOSSUS))
         assertEquals(Gear(Hat.VOID_CROWN, RobeStyle.COSMIC, Staff.STAR), done.gear)
-        assertTrue(Hat.entries.all { done.hatUnlocked(it) })
-        assertTrue(RobeStyle.entries.all { done.robeStyleUnlocked(it) })
-        assertTrue(Staff.entries.all { done.staffUnlocked(it) })
+        // Everything but the hidden items (never earned) opens with progress.
+        fun earnable(i: GearItem) = i.unlock !is GearUnlock.Hidden
+        assertTrue(Hat.entries.filter(::earnable).all { done.hatUnlocked(it) })
+        assertTrue(RobeStyle.entries.filter(::earnable).all { done.robeStyleUnlocked(it) })
+        assertTrue(Staff.entries.filter(::earnable).all { done.staffUnlocked(it) })
         val seen = done.copy(seenGear = done.newGearKeys.toSet())
         assertTrue(seen.newGear.isEmpty())
         // A single boss win opens its own items only.

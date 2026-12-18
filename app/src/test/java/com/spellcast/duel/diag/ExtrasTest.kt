@@ -147,4 +147,27 @@ class ExtrasTest {
     }
 
     private fun w() = com.spellcast.duel.game.Wizard("W", 0, 0, 30)
+
+    @Test
+    fun specialSetShowsOnlyWhileOpen() {
+        val hidden = listOf(com.spellcast.duel.game.Hat.REALM, com.spellcast.duel.game.RobeStyle.REALM, com.spellcast.duel.game.Staff.REALM)
+        val worn = com.spellcast.duel.data.Profile(created = true, hatId = 90, robeStyleId = 90, staffId = 90)
+        val shown = com.spellcast.duel.game.Gear.hiddenShown
+        try {
+            com.spellcast.duel.game.Gear.hiddenShown = { false }
+            for (h in hidden) assertFalse(h in com.spellcast.duel.game.Gear.all)
+            for (h in hidden) assertFalse(worn.gearUnlocked(h))
+            assertEquals(com.spellcast.duel.game.Gear.DEFAULT.hat, worn.gear.hat)
+            assertEquals(com.spellcast.duel.game.Gear.DEFAULT.staff, worn.gear.staff)
+            // Never sold, never given to a computer opponent.
+            for (h in hidden) assertTrue(h !in com.spellcast.duel.game.Gear.shopItems && h !in com.spellcast.duel.game.Gear.coinItems)
+            repeat(200) { assertFalse(com.spellcast.duel.game.Gear.randomFor(4, kotlin.random.Random(it)).hat == com.spellcast.duel.game.Hat.REALM) }
+            com.spellcast.duel.game.Gear.hiddenShown = { true }
+            for (h in hidden) assertTrue(h in com.spellcast.duel.game.Gear.all)
+            assertEquals(com.spellcast.duel.game.GearSet.REALM, worn.gear.fullSet)
+            assertEquals(com.spellcast.duel.game.Hat.REALM, com.spellcast.duel.game.Gear.byKey("h90"))
+        } finally {
+            com.spellcast.duel.game.Gear.hiddenShown = shown
+        }
+    }
 }
