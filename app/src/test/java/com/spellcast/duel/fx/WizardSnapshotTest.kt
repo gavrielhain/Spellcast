@@ -57,6 +57,36 @@ class WizardSnapshotTest {
         java.io.FileOutputStream(File(dir, "wizards_$tag.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** Every skin: idle, casting and its victory, then every aura and every victory animation. */
+    @Test
+    fun skins() {
+        val s = 1.4f
+        val cell = (230 * s).toInt()
+        val cols = 6
+        val looks = mutableListOf<Pair<Gear, WizardPose?>>()
+        for (skin in com.spellcast.duel.game.Skin.entries) {
+            val g = Gear.DEFAULT.with(skin)
+            looks += g to null; looks += g to WizardPose.CAST; looks += g to WizardPose.VICTORY
+        }
+        for (a in com.spellcast.duel.game.Aura.entries.drop(1)) looks += Gear.DEFAULT.copy(aura = a) to null
+        for (v in com.spellcast.duel.game.Victory.entries.drop(1)) looks += Gear.DEFAULT.copy(victory = v) to WizardPose.VICTORY
+        val rows = (looks.size + cols - 1) / cols
+        val bmp = Bitmap.createBitmap(cell * cols, cell * rows, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(0xFF141024.toInt())
+        for ((i, look) in looks.withIndex()) {
+            val (g, pose) = look
+            val cx = (i % cols) * cell + cell / 2f
+            val cy = (i / cols) * cell + cell / 2f + 14f * s
+            WizardArt.draw(
+                c, cx, cy, s, 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 1.3f + i * 0.37f, 0f, if (pose == WizardPose.CAST) 0.8f else 0f,
+                g, pose = if (pose == WizardPose.CAST) null else pose, poseT = 1f,
+            )
+        }
+        val dir = File("build/snapshots").apply { mkdirs() }
+        java.io.FileOutputStream(File(dir, "skins_$tag.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test
     fun bossStates() {
         val s = 1.6f

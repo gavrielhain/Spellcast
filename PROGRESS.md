@@ -202,7 +202,11 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
   - `game/Cosmetics.kt`: `Aura` (12), `Trail` (10), `Victory` (7), `SpellTheme` (8), `Skin` (7 full looks: each sets hat, robe, staff, aura, trail and victory). New sets SAKURA, CLOCKWORK, CELESTIAL, ABYSS (hat/robe/staff each, drawn in `GearArt`). `Rarity.MYTHIC`
   - Profile keys `gear_aura`, `gear_trail`, `gear_victory`, `gear_theme` (absent in old saves = none); owning a skin unlocks its pieces
   - Network: a trailing `extras` string ("a#;t#;v#;c#") on `NetMsg.Hello`, `GroupMsg.Join` and each roster member (older versions stop reading before it); peers draw it with `Gear.withExtras`
-- [ ] 3b. Art: new hats, robes and staffs up to mythic, full-character skins, auras and victory animations, all drawn in code with particles for legendary and mythic
+- [x] 3b. Art: new hats, robes and staffs up to mythic, full-character skins, auras and victory animations, all drawn in code with particles for legendary and mythic
+  - `GearArt`: sakura (kimono, sash bow, blossoms, falling petals), clockwork (apron, turning cogs, gauge, goggles top hat with steam), celestial (constellations, crescent crown, orbiting planets), abyss (void eye, glowing veins, horned crown, tendrils); capes; mythic trim; sleeves match fixed-color robes; mythic runes and motes shift through the rainbow
+  - `fx/CosmeticArt.kt`: 11 auras and 6 victory animations, all a function of time (shown the same in battle, previews and lobbies); `WizardArt` draws them behind and in front of the body; spin, levitation and throne change the victory pose itself
+  - `DuelScene.cosmeticTrail`: 9 spell trails in the particle system (the caster's skin, looks only)
+  - Snapshot: `WizardSnapshotTest.skins` (skins_now.png)
 - [ ] 3c. Shop: big animated try-on preview, filters, daily deal, bundles and sets, prices in gold coins (some in magic points), featured skin of the week
 - [ ] 3d. "My skins": equip and mix every slot; skins sent to the other players in multiplayer
 

@@ -2022,9 +2022,11 @@ object GearArt {
                 val x = cx + cos(a) * 66f * s
                 val y = cy + 10f * s + sin(a) * 18f * s + sin(time * 2f + i) * 6f * s
                 val depth = if (front) 1f else 0.5f
-                addStroke.color = alpha(if (i % 2 == 0) gold else lighten(glowC, 0.3f), 0.85f * depth)
+                // Mythic gear: the runes shift through the rainbow.
+                val main = if (top == Rarity.MYTHIC) SpellColors.hsv((time * 70f + i * 60f) % 360f, 0.7f, 1f) else gold
+                addStroke.color = alpha(if (i % 2 == 0) main else lighten(glowC, 0.3f), 0.85f * depth)
                 rune(c, x, y, 5f * s * (0.8f + 0.2f * depth), i)
-                glow(c, x, y, 12f * s, if (i % 2 == 0) gold else glowC, 0.35f * depth)
+                glow(c, x, y, 12f * s, if (i % 2 == 0) main else glowC, 0.35f * depth)
             }
         }
         if (!front) return
@@ -2033,8 +2035,17 @@ object GearArt {
             val t = ((time * 0.33f + i / motes.toFloat()) % 1f)
             val x = cx + sin(i * 1.9f) * 40f * s + sin(time * 1.5f + i * 2f) * 8f * s
             val y = cy + 76f * s - t * 140f * s
-            glow(c, x, y, (5f - 2f * t) * s, if (i % 3 == 0) gold else glowC, 0.8f * sin(t * PI.toFloat()))
+            val mote = if (top == Rarity.MYTHIC) SpellColors.hsv((time * 90f + i * 40f) % 360f, 0.65f, 1f) else gold
+            glow(c, x, y, (5f - 2f * t) * s, if (i % 3 == 0) mote else glowC, 0.8f * sin(t * PI.toFloat()))
         }
+    }
+
+    /** The sleeve color: robes with cloth of their own color dress the arms to match. */
+    fun sleeve(robe: RobeStyle, color: Int): Int = when (robe) {
+        RobeStyle.COSMIC, RobeStyle.ENDLESS_NIGHT -> 0xFF2A1A5A.toInt()
+        RobeStyle.CHAOS_HEART -> 0xFF7A0A22.toInt()
+        RobeStyle.SERPENT_SCALES -> 0xFF1A6A5A.toInt()
+        else -> fixedCloth(robe)?.first ?: color
     }
 
     /** Robes with cloth of their own color, whatever the wizard's robe color (top, bottom). */

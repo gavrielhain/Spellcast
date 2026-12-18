@@ -84,7 +84,10 @@ object WizardArt {
         curPose = p; curK = k; curLook = look; curTime = time
 
         val bob = if (p == WizardPose.DEFEAT) sin(time * 2.1f) * (1f - k) else sin(time * 2.1f)
-        val jump = if (p == WizardPose.VICTORY) abs(sin(time * 4.2f)) * 12f * s * k else 0f
+        val win = p == WizardPose.VICTORY
+        val jump = if (!win) 0f
+            else (if (CosmeticArt.victoryBounces(gear.victory)) abs(sin(time * 4.2f)) * 12f * s * k else 0f) +
+                CosmeticArt.victoryLift(gear.victory, s, time, k)
         val cy = cy0 + bob * 4f * s - jump
         // A soft contact shadow on the floor: it shrinks as the wizard floats or jumps up.
         shadow.color = ParticleSystem.withAlpha(0xFF000000.toInt(), 0.42f - bob * 0.06f - jump / (100f * s))
@@ -95,6 +98,8 @@ object WizardArt {
         gear.fullSet?.let { GearArt.setAura(canvas, it, cx, cy, cy0, s, time) }
         glowSprite(canvas, cx, cy, 110f * s, glow, 0.16f + 0.08f * sin(time * 3f) + casting * 0.2f)
         GearArt.legendary(canvas, gear, cx, cy, s, glow, time, front = false)
+        CosmeticArt.aura(canvas, gear.aura, cx, cy, s, time, front = false)
+        if (win) CosmeticArt.victory(canvas, gear.victory, cx, cy, s, time, k, front = false)
 
         // Body language, around the feet.
         val fy = cy + 76f * s
@@ -114,7 +119,11 @@ object WizardArt {
                 canvas.rotate(7f * k + sin(time * 38f) * 2.5f * k, cx, fy)
                 canvas.scale(1f + 0.05f * k, 1f - 0.05f * k, cx, fy)
             }
-            WizardPose.VICTORY -> canvas.scale(1f - 0.02f * k * abs(cos(time * 4.2f)), 1f + 0.03f * k * abs(cos(time * 4.2f)), cx, fy)
+            WizardPose.VICTORY -> {
+                if (CosmeticArt.victoryBounces(gear.victory)) canvas.scale(1f - 0.02f * k * abs(cos(time * 4.2f)), 1f + 0.03f * k * abs(cos(time * 4.2f)), cx, fy)
+                val spin = CosmeticArt.victorySpin(gear.victory, time, k)
+                if (spin != 1f) canvas.scale(spin, 1f, cx, fy)
+            }
             WizardPose.DEFEAT -> {
                 canvas.rotate(-12f * k, cx, fy)
                 canvas.scale(1f + 0.04f * k, 1f - 0.16f * k, cx, fy)
@@ -136,12 +145,13 @@ object WizardArt {
         }
         val gy = cy + (if (wand) 16f else 14f) * s - lift
         val dropped = p == WizardPose.DEFEAT && k > 0.4f
-        if (dropped) arm(canvas, cx + 15f * s, cy - 12f * s, cx + 30f * s, cy + 30f * s, s, robe, bendOut = 1f)
-        else arm(canvas, cx + 15f * s, cy - 12f * s, gx, gy, s, robe, bendOut = 1f)
+        val sleeve = GearArt.sleeve(gear.robe, robe)
+        if (dropped) arm(canvas, cx + 15f * s, cy - 12f * s, cx + 30f * s, cy + 30f * s, s, sleeve, bendOut = 1f)
+        else arm(canvas, cx + 15f * s, cy - 12f * s, gx, gy, s, sleeve, bendOut = 1f)
 
         // The free arm.
         val (hx, hy) = freeHand(p, k, cx, cy, s, time)
-        arm(canvas, cx - 15f * s, cy - 12f * s, hx, hy, s, robe, bendOut = -1f)
+        arm(canvas, cx - 15f * s, cy - 12f * s, hx, hy, s, sleeve, bendOut = -1f)
 
         // Head: hair behind, the face, then the hat (hoods redraw the face inside themselves).
         face(canvas, cx, cy, s, glow, 0f, 14f)
@@ -164,6 +174,7 @@ object WizardArt {
         }
 
         GearArt.legendary(canvas, gear, cx, cy, s, glow, time, front = true)
+        CosmeticArt.aura(canvas, gear.aura, cx, cy, s, time, front = true)
 
         // Casting lights the robe from the front: the glow color creeps over the chest.
         if (casting > 0f) glowSprite(canvas, cx, cy + 6f * s, 46f * s, glow, casting * 0.28f)
@@ -177,6 +188,7 @@ object WizardArt {
             }
         }
         canvas.restore()
+        if (win) CosmeticArt.victory(canvas, gear.victory, cx, cy, s, time, k, front = true)
 
         if (hitFlash > 0f) glowSprite(canvas, cx, cy + 10f * s, 140f * s, 0xFFFFFFFF.toInt(), hitFlash * 0.8f)
     }

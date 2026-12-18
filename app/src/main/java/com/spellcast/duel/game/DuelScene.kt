@@ -619,9 +619,10 @@ class DuelScene(
         if (!own) staffOf(e.side)?.let { st ->
             fx.particles.burst(x, y, 14, dp(150f), st.tip, dp(9f), 0.5f)
             fx.addRing(x, y, dp(6f), dp(54f), st.tip, 0.35f, dp(2.5f))
-            if (engine.wizard(e.side).gear.topRarity == Rarity.LEGENDARY) {
-                fx.addRing(x, y, dp(14f), dp(130f), Rarity.LEGENDARY.color, 0.55f, dp(3f))
-                fx.particles.sparks(x, y, 18, dp(420f), Rarity.LEGENDARY.color, dp(2f), 0.45f, 0f)
+            val top = engine.wizard(e.side).gear.topRarity
+            if (top >= Rarity.LEGENDARY) {
+                fx.addRing(x, y, dp(14f), dp(130f), top.color, 0.55f, dp(3f))
+                fx.particles.sparks(x, y, 18, dp(420f), top.color, dp(2f), 0.45f, 0f)
             }
         }
         if (heavy && spell == e.spell) grunt(e.side, Vocal.EFFORT, 0.8f)
@@ -1486,7 +1487,8 @@ class DuelScene(
             projectilePos(p, pos)
             val x = pos[0]; val y = pos[1]
             attackFx.travelMotes(x, y, pal(p.from).color(p.spell), p.spell.element, dt)
-            staffOf(p.from)?.let { staffTrail(it, engine.wizard(p.from).gear.topRarity == Rarity.LEGENDARY, x, y, dt) }
+            staffOf(p.from)?.let { staffTrail(it, engine.wizard(p.from).gear.topRarity >= Rarity.LEGENDARY, x, y, dt) }
+            if (staffOf(p.from) != null) cosmeticTrail(engine.wizard(p.from).gear.trail, x, y, dt)
             val n = max(1, (dt * 240f).toInt())
             val k = if (p.dual) 1.5f else 1f
             if (p.combo?.isClassic == false && comboFx.trail(p, x, y, n)) continue
@@ -1860,6 +1862,48 @@ class DuelScene(
             val a = time * 14f
             ps.spawn(PK.GLOW, x + cos(a) * dp(6f), y + sin(a) * dp(18f), 0f, 0f, 0.45f, dp(8f), dp(1f), Rarity.LEGENDARY.color)
             ps.spawn(PK.GLOW, x - cos(a) * dp(6f), y - sin(a) * dp(18f), 0f, 0f, 0.45f, dp(8f), dp(1f), lite, c)
+        }
+    }
+
+    /** The skin trail a wizard's spells leave behind (looks only). */
+    private fun cosmeticTrail(tr: Trail, x: Float, y: Float, dt: Float) {
+        if (tr == Trail.NONE) return
+        val ps = fx.particles
+        val want = dt * (if (tr.rarity >= Rarity.LEGENDARY) 40f else 28f)
+        val n = want.toInt() + if (Random.nextFloat() < want - want.toInt()) 1 else 0
+        val c1 = tr.c1; val c2 = tr.c2
+        repeat(n) {
+            val px = x + rnd(dp(8f)); val py = y + rnd(dp(8f))
+            when (tr) {
+                Trail.NONE -> {}
+                Trail.SPARKLE -> {
+                    ps.spawn(PK.GLOW, px, py, 0f, 0f, 0.4f, dp(9f), 0f, c2, c1)
+                    ps.spawn(PK.SPARK, px, py, rnd(dp(90f)), rnd(dp(90f)), 0.2f, dp(1.5f), dp(0.5f), c2, c1, 3f)
+                }
+                Trail.BUBBLES -> ps.spawn(PK.GLOW, px, py, rnd(dp(20f)), -dp(40f), 0.9f, dp(3f), dp(9f), c2, c1, 1f)
+                Trail.COMET -> ps.spawn(PK.GLOW, x, y, 0f, 0f, 0.55f, dp(16f), dp(2f), c2, c1)
+                Trail.RIBBON -> {
+                    val a = time * 16f
+                    ps.spawn(PK.GLOW, x + cos(a) * dp(4f), y + sin(a) * dp(14f), 0f, 0f, 0.5f, dp(7f), dp(2f), c1)
+                    ps.spawn(PK.GLOW, x - cos(a) * dp(4f), y - sin(a) * dp(14f), 0f, 0f, 0.5f, dp(7f), dp(2f), c2)
+                }
+                Trail.PETALS -> ps.spawn(PK.FIRE, px, py, rnd(dp(40f)), dp(10f), 1f, dp(6f), dp(4f), c1, c2, 1.5f, dp(60f))
+                Trail.RUNES -> {
+                    ps.spawn(PK.GLOW, px, py, 0f, -dp(12f), 0.7f, dp(10f), dp(3f), c1, c2)
+                    if (Random.nextFloat() < 0.3f) ps.spawn(PK.SPARK, px, py, 0f, -dp(90f), 0.25f, dp(1.6f), dp(0.5f), c2, c1, 3f)
+                }
+                Trail.LIGHTNING -> {
+                    val a = Random.nextFloat() * 6.283f
+                    ps.spawn(PK.SPARK, px, py, cos(a) * dp(320f), sin(a) * dp(320f), 0.1f, dp(2.2f), dp(1f), c2, c1, 2f)
+                    ps.spawn(PK.GLOW, px, py, 0f, 0f, 0.15f, dp(12f), 0f, c1)
+                }
+                Trail.STARDUST -> ps.spawn(PK.GLOW, px, py, rnd(dp(30f)), rnd(dp(10f)), 0.9f, dp(4f), dp(1f), c1, c2, 1f, dp(120f))
+                Trail.RAINBOW -> {
+                    val h = (time * 240f + Random.nextFloat() * 60f) % 360f
+                    val col = SpellColors.hsv(h, 0.8f, 1f)
+                    ps.spawn(PK.GLOW, px, py, rnd(dp(15f)), rnd(dp(15f)), 0.7f, dp(10f), dp(2f), col, WizardArt.lighten(col, 0.5f))
+                }
+            }
         }
     }
 
