@@ -140,9 +140,9 @@ abstract class GateMech(b: BossBrain, markers: List<Float> = emptyList()) : Phas
             // The scales fall: he heals and passes judgment.
             val side = tilt
             tilt = 0
-            engine.healFoe(SCALE_HEAL)
+            engine.healFoe(SCALE_HEAL * hpScale)
             brain.cue(BossBrain.Cue.SCALES_FELL, 0f, side.toFloat())
-            brain.cue(BossBrain.Cue.LIFESTEAL, 0f, SCALE_HEAL)
+            brain.cue(BossBrain.Cue.LIFESTEAL, 0f, SCALE_HEAL * hpScale)
             pop(tr(R.string.w14_scales_fall), 0xFFFF8A6A.toInt())
             brain.later(0.4f) { brain.cast(Spell.FIREBALL, JUDGMENT_DAMAGE, 0.9f, ShotKind.WEIGHT, curve = 0f, mana = 0f) }
         }
@@ -168,7 +168,13 @@ abstract class GateMech(b: BossBrain, markers: List<Float> = emptyList()) : Phas
     var exposed = 0f
         private set
     private var sinceHit = 0f
-    open val barrierMax: Float get() = BARRIER_MAX
+    /**
+     * How much tougher this fight's boss is than its base (difficulty and the player's upgrades):
+     * fixed-size defenses grow with it, so upgraded spells can't shred them. 1 in a plain fight.
+     */
+    protected val hpScale: Float get() = (engine.foe.maxHp / brain.boss.maxHp).coerceAtLeast(1f)
+
+    open val barrierMax: Float get() = BARRIER_MAX * hpScale
     val barrierOn: Boolean get() = barrier > 0f
 
     protected fun raiseBarrier() { barrier = barrierMax; exposed = 0f }
@@ -420,7 +426,7 @@ class GuardianMech(b: BossBrain) : GateMech(b) {
     override fun cadence() = 2.8f to 3.4f
     override fun chooseAttack(): Spell? = if (exposed > 0f) null else Spell.FIREBALL
     override fun fire(s: Spell) { brain.cast(Spell.FIREBALL, 14.5f, 1.25f, ShotKind.LIGHT_SPEAR) }
-    override val barrierMax: Float get() = 40f
+    override val barrierMax: Float get() = 40f * hpScale
 
     override val gauge: Gauge? get() = barrierGauge()
     override val badge: String? get() = barrierBadge()

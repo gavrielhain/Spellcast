@@ -22,7 +22,8 @@ class CoinsTest {
     fun harderBossesPayMore() {
         val first = Boss.campaign.first()
         val late = Boss.campaign.last()
-        val mega = Boss.megas.first()
+        // The mega boss of the same (last) world as the latest campaign boss.
+        val mega = Boss.megas.last()
         assertTrue(Coins.bossBase(late) > Coins.bossBase(first))
         assertTrue(Coins.bossBase(mega) > Coins.bossBase(late))
         // A chapter's final pays more than the boss before it.
