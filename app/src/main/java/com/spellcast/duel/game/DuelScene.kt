@@ -337,6 +337,9 @@ class DuelScene(
 
     private val atmosphere = com.spellcast.duel.fx.Atmosphere()
 
+    /** For tests: a shockwave is rippling right now. */
+    internal val cinematicProbe: Boolean get() = screen.waveActive
+
     /** Seconds into the boss intro (the countdown, then a short settle after FIGHT). */
     private var introT = 0f
     private var lastIntroPhase: Phase? = null
@@ -344,6 +347,14 @@ class DuelScene(
     /** Seconds since the duel ended (the opponent cheers or slumps). */
     private var endT = 0f
     private var foeLookName = ""
+    /** The opponent's knockback spring (px, negative = pushed back) and its speed. */
+    private var knockY = 0f
+    private var knockV = 0f
+    /** The opponent's casting look: the rune's progress, then easing back after release. */
+    private var foeCastLook = 0f
+    private var foeWasDrawing = false
+    /** 0..1 how far a beaten opponent has dissolved into light. */
+    private var dissolve = 0f
     private var foeLook = com.spellcast.duel.fx.WizardLook.PLAYER
 
     override fun update(dt: Float, width: Int, height: Int) {
@@ -393,6 +404,7 @@ class DuelScene(
             ai?.update(edt)
         }
         updateBoss(sdt)
+        updateFoeMotion(sdt)
         bossLayer?.update(sdt)
         boss?.noteVisibility(bossVisibility(), sdt)
         survivalLayer?.update(sdt)
@@ -773,11 +785,14 @@ class DuelScene(
             GraphicsQuality.MEDIUM -> if (big) {
                 screen.shake(dp(16f))
                 screen.bloom(c.glow, 0.55f, x, y)
+                screen.shockwave(x, y, 0.7f)
                 if (!online && !c.isClassic) screen.slowMo(0.35f, 0.55f, 1f, x, y)
             } else screen.bloom(c.glow, 0.25f, x, y)
             GraphicsQuality.HIGH -> if (big) {
                 screen.shake(dp(20f))
                 screen.bloom(c.glow, 0.85f, x, y)
+                screen.shockwave(x, y, 1f)
+                screen.punch(0.06f, x, y)
                 if (!online && !c.isClassic) screen.slowMo(0.55f, 0.4f, 1.07f, x, y)
             } else screen.bloom(c.glow, 0.4f, x, y)
         }
@@ -795,6 +810,7 @@ class DuelScene(
         if (graphics != GraphicsQuality.LOW) screen.bloom(c.glow, if (graphics == GraphicsQuality.HIGH) 1.2f else 0.7f, cx, cy)
         screen.flash(c.color, 0.9f)
         screen.shake(dp(26f))
+        screen.shockwave(cx, cy, 1.3f)
         SoundEngine.playCombo(c)
         SoundEngine.play(Sfx.GONG, 0.7f)
         fx.addText(cx, cy - dp(70f), tr(R.string.duelscene_legendary_combo), 0xFFFFD54A.toInt(), dp(30f), 2.4f, vy = -15f)
@@ -1122,6 +1138,7 @@ class DuelScene(
                 } else if (e.p.kind == ShotKind.BIG_STRIKE) {
                     hitBurst(Spell.LIGHTNING, x, y, 2f)
                     screen.shake(dp(24f))
+                    screen.shockwave(x, y, 0.8f)
                 }
                 if (e.shatter) shatterBurst(x, y)
                 if (comboImpact(e, x, y)) {
@@ -1129,6 +1146,7 @@ class DuelScene(
                     return
                 }
                 hitBurst(spell, x, y, if (e.p.dual) 1.6f else if (e.p.power > 1f) 1.3f else 1f)
+                if (spell == Spell.METEOR || e.p.dual || e.damage >= 30f) screen.shockwave(x, y, if (spell == Spell.METEOR) 0.9f else 0.6f)
                 e.p.partner?.let { if (it != spell) hitBurst(it, x, y, 1.2f) }
                 if (e.p.dual) {
                     fx.addRing(x, y, dp(30f), dp(260f), (e.p.partner ?: spell).color, 0.6f, dp(10f))
@@ -1237,6 +1255,7 @@ class DuelScene(
             ai?.say(AiLines.Moment.HIT_YOU)
         } else {
             screen.shake(dp(3f + 16f * st))
+            knockV -= dp(260f + 900f * st)
             Haptics.hitDealt(st)
             ai?.say(AiLines.Moment.GOT_HIT)
         }
@@ -1317,6 +1336,7 @@ class DuelScene(
         val ps = fx.particles
         val c = engine.wizard(e.loser.other).glow
         ps.burst(pos[0], pos[1], 400, dp(1300f), c, dp(18f), 1.6f)
+        screen.shockwave(pos[0], pos[1], 1.2f)
         ps.sparks(pos[0], pos[1], 150, dp(2000f), 0xFFFFFFFF.toInt(), dp(3f), 1.2f)
         fx.addRing(pos[0], pos[1], dp(20f), dp(600f), c, 1.2f, dp(12f))
         fx.addText(w / 2f, h * 0.5f, tr(R.string.duelscene_knockout), 0xFFFFD54A.toInt(), dp(70f), 2.2f, vy = -15f)
@@ -1333,6 +1353,36 @@ class DuelScene(
             if (boss != null) SoundEngine.vocal(Vocal.BOSS_LAUGH, 0.9f)
         }
     }
+
+    /** Knockback spring, cast follow-through and the defeat dissolve of the opponent. */
+    private fun updateFoeMotion(dt: Float) {
+        if (dt <= 0f) return
+        // A stiff, slightly underdamped spring: pushed back, it overshoots a little and settles.
+        val acc = -KNOCK_STIFF * knockY - KNOCK_DAMP * knockV
+        knockV += acc * dt
+        knockY += knockV * dt
+        val foe = engine.foe
+        val drawing = foe.drawing != null
+        foeCastLook = when {
+            drawing -> foe.drawProgress
+            foeWasDrawing -> 1f
+            else -> max(0f, foeCastLook - dt / CAST_RELEASE)
+        }
+        foeWasDrawing = drawing
+        val win = engine.winner.value
+        dissolve = if (survival == null && endT > 0f && win == Side.ME) Ease.inOutSine((endT - 0.9f) / 1.8f) else 0f
+        if (dissolve > 0f && dissolve < 1f && graphics != GraphicsQuality.LOW && Random.nextFloat() < dt * 90f) {
+            val c = boss?.boss?.glow ?: foe.glow
+            val sx = foeX + rnd(dp(150f))
+            val sy = foeY + dp(70f) - Random.nextFloat() * dp(170f)
+            fx.particles.spawn(PK.GLOW, sx, sy, rnd(dp(30f)), -dp(60f + Random.nextFloat() * 120f),
+                1.2f + Random.nextFloat(), dp(5f + Random.nextFloat() * 6f), dp(1f), c, 0xFFFFFFFF.toInt(), 0f, 0f)
+        }
+    }
+
+    /** The opponent's cast look for drawing: eases back out after the spell leaves the staff. */
+    private fun foeCastPose(): Float =
+        if (engine.foe.drawing != null) engine.foe.drawProgress else Ease.outCubic(foeCastLook)
 
     private fun updateBoss(dt: Float) {
         val b = boss ?: return
@@ -1777,7 +1827,11 @@ class DuelScene(
 
     override fun draw(canvas: Canvas, width: Int, height: Int) {
         w = width; h = height
-        // The arena stays still so shaking never reveals bare edges.
+        // The arena stays still so shaking never reveals bare edges (a shockwave still warps it).
+        arenaBg.waveAmp = screen.waveAmp
+        arenaBg.waveX = screen.waveX
+        arenaBg.waveY = screen.waveY
+        arenaBg.waveR = screen.waveRadius(maxOf(w, h) * 0.95f)
         arenaBg.draw(canvas, w, h)
         atmosphere.drawBack(
             canvas, w, h, density, time, arena, graphics, arenaBg.camera,
@@ -1806,6 +1860,13 @@ class DuelScene(
             canvas.scale(zoom, zoom, foeX, foeGroundY)
             introBurst(canvas, b)
         }
+        if (survivalLayer == null) canvas.translate(0f, knockY)
+        val fading = dissolve > 0f && survivalLayer == null
+        if (fading) {
+            // A beaten opponent fades into its own light (embers rise from update()).
+            WizardArt.glowSprite(canvas, foeX, foeY, dp(170f) * (1f + dissolve), boss?.boss?.glow ?: foe.glow, 0.5f * sin(dissolve * PI.toFloat()))
+            canvas.saveLayerAlpha(foeX - dp(260f), foeY - dp(260f), foeX + dp(260f), foeY + dp(200f), (255 * (1f - 0.75f * dissolve)).toInt())
+        }
         if (probeHideFoe) {
             // Tests draw the frame once without the opponent to see how much of it shows.
         } else if (survivalLayer != null) {
@@ -1813,7 +1874,7 @@ class DuelScene(
         } else if (b != null) {
             val layer = bossLayer
             if (layer != null && layer.drawsBoss) { layer.drawBoss(canvas, s, pose); layer.drawOutOfReach(canvas) }
-            else BossArt.draw(canvas, b.boss, foeX, foeY, s, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f, pose, fx)
+            else BossArt.draw(canvas, b.boss, foeX, foeY, s, time, foe.hitFlash, foeCastPose(), pose, fx)
             drawBossCharge(canvas, b)
         } else {
             if (foe.name != foeLookName) { foeLookName = foe.name; foeLook = com.spellcast.duel.fx.WizardLook.of(foe.name.hashCode()) }
@@ -1825,10 +1886,11 @@ class DuelScene(
             }
             val endK = min(1f, endT / 0.7f).let { 1f - (1f - it) * (1f - it) }
             WizardArt.draw(
-                canvas, foeX, foeY, s, foe.robe, foe.glow, time, foe.hitFlash, if (foe.drawing != null) foe.drawProgress else 0f, foe.gear,
+                canvas, foeX, foeY, s, foe.robe, foe.glow, time, foe.hitFlash, foeCastPose(), foe.gear,
                 foePose, endK, foeLook,
             )
         }
+        if (fading) canvas.restore()
         canvas.restore()
         SpellColors.using(pal(Side.FOE)) {
             drawDefenses(canvas, Side.FOE)
@@ -1864,6 +1926,7 @@ class DuelScene(
         input.drawHandCursors(canvas, density, add)
         canvas.restore()
         screen.drawBloom(canvas, w.toFloat(), h.toFloat())
+        if (graphics != GraphicsQuality.LOW) screen.drawWave(canvas, w.toFloat(), h.toFloat(), density)
         atmosphere.drawFront(canvas, w, h, density, time, arena, graphics, arenaBg.camera, arenaBg.parallaxNow())
 
         drawHud(canvas)
@@ -2912,6 +2975,10 @@ class DuelScene(
     companion object {
         /** The boss intro runs through the countdown and settles just after FIGHT. */
         val INTRO_END = DuelEngine.COUNTDOWN_SECONDS + 0.6f
+        const val KNOCK_STIFF = 260f
+        const val KNOCK_DAMP = 17f
+        /** Seconds the staff takes to settle after a spell leaves it. */
+        const val CAST_RELEASE = 0.35f
         /** How close (dp) to a skull a stroke's center must be to aim at it. */
         const val SKULL_AIM_DP = 110f
     }

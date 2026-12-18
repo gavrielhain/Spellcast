@@ -367,6 +367,73 @@ class SnapshotTest {
     }
 
     @Test
+    fun cinematicCombo() {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        GameRandom.source = kotlin.random.Random(3)
+        val engine = DuelEngine(Wizard("A", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 40), Wizard("B", 0xFF9E1F3A.toInt(), 0xFFFF5C8A.toInt(), 40))
+        val scene = DuelScene(context, engine, null, CastingSetup(null, InputMode.TOUCH), 60, false, {})
+        scene.graphics = GraphicsQuality.HIGH
+        fun run(n: Int) = repeat(n) { engine.me.mana = 100f; engine.foe.mana = 100f; engine.me.cooldowns.fill(0f); scene.update(1f / 60f, w, h) }
+        run(260)
+        val c = Combo.pairs.first { it.recipe == Combo.Recipe.SIGNATURE }
+        for ((i, sp) in c.spells.withIndex()) { if (i > 0) run(20); engine.castLocal(sp, true) }
+        var frame = 0
+        var saved = 0
+        while (frame < 240 && saved < 6) {
+            run(1); frame++
+            if (frame % 8 == 0 && (scene.cinematicProbe || saved > 0)) {
+                canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+                scene.draw(canvas, w, h)
+                save(bmp, "cine_${saved++}")
+            }
+        }
+    }
+
+    @Test
+    fun bossDefeat() {
+        val dm = context.resources.displayMetrics
+        val w = dm.widthPixels
+        val h = dm.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val boss = Boss.ICE_WITCH
+        val engine = DuelEngine(
+            Wizard("A", 0xFF5B2A9E.toInt(), 0xFF7FF3FF.toInt(), 10),
+            Wizard(boss.hebrewName, boss.robe, boss.glow, 10),
+        )
+        val brain = BossBrain(engine, boss)
+        val scene = DuelScene(context, engine, brain, CastingSetup(null, InputMode.TOUCH), 10, false, {})
+        scene.graphics = GraphicsQuality.HIGH
+        fun run(n: Int) = repeat(n) { engine.me.hp = 100f; engine.me.mana = 100f; engine.me.cooldowns.fill(0f); scene.update(1f / 60f, w, h) }
+        run(260)
+        engine.foe.hp = 5f
+        engine.castLocal(Spell.FIREBALL, true)
+        var frame = 0
+        var saved = 0
+        while (frame < 400 && saved < 6) {
+            run(1); frame++
+            if (engine.phase.value == Phase.KO || engine.phase.value == Phase.OVER || frame % 10 == 0) {
+                if (frame % 12 == 0) {
+                    canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+                    scene.draw(canvas, w, h)
+                    if (engine.winner.value != null) save(bmp, "defeat_${saved++}")
+                }
+            }
+        }
+        // Later frames, as the boss dissolves.
+        for (i in 0 until 3) {
+            run(40)
+            canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+            scene.draw(canvas, w, h)
+            save(bmp, "defeat_late_$i")
+        }
+    }
+
+    @Test
     fun bossIntro() {
         val dm = context.resources.displayMetrics
         val w = dm.widthPixels

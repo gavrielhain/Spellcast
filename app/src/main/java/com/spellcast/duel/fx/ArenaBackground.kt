@@ -44,6 +44,39 @@ class ArenaBackground {
     /** -1..1: where the player's hand is; the layers slide a little against it. */
     var parallaxTarget = 0f
 
+    /** A shockwave warping the arena, in screen coordinates (set every frame; amp 0 = none). */
+    var waveX = 0f
+    var waveY = 0f
+    var waveR = 0f
+    var waveAmp = 0f
+    private val meshVerts = FloatArray((MESH_W + 1) * (MESH_H + 1) * 2)
+
+    /** Draws [b] stretched over the rectangle, its grid pushed out around the shockwave's ring. */
+    private fun drawWarped(canvas: Canvas, b: Bitmap, left: Float, top: Float, right: Float, bottom: Float) {
+        val band = waveR * 0.3f + u * 26f
+        val push = waveAmp * u * 22f
+        var k = 0
+        for (j in 0..MESH_H) {
+            val y0 = top + (bottom - top) * j / MESH_H
+            for (i in 0..MESH_W) {
+                var x = left + (right - left) * i / MESH_W
+                var y = y0
+                val dx = x - waveX
+                val dy = y - waveY
+                val d = sqrt(dx * dx + dy * dy)
+                val f = (d - waveR) / band
+                if (f > -1f && f < 1f && d > 1f) {
+                    val p = push * sin(f * PI.toFloat()) * (1f - abs(f))
+                    x += dx / d * p
+                    y += dy / d * p
+                }
+                meshVerts[k++] = x
+                meshVerts[k++] = y
+            }
+        }
+        canvas.drawBitmapMesh(b, MESH_W, MESH_H, meshVerts, 0, null, 0, bmp)
+    }
+
     private var dirty = true
     private var w = 0
     private var h = 0
@@ -111,6 +144,8 @@ class ArenaBackground {
     // ------------------------------------------------------------------
 
     private companion object {
+        const val MESH_W = 18
+        const val MESH_H = 30
         const val CAP = 220
         const val GLOW = 0
         const val EMBER = 1
@@ -343,13 +378,14 @@ class ArenaBackground {
 
         // Far layer.
         bmp.alpha = if (camera) 130 else 255
+        val warp = waveAmp > 0.01f && quality != GraphicsQuality.LOW
         rect.set(-farM + fo, 0f, w + farM + fo, h.toFloat())
-        far?.let { canvas.drawBitmap(it, null, rect, bmp) }
+        far?.let { if (warp) drawWarped(canvas, it, rect.left, rect.top, rect.right, rect.bottom) else canvas.drawBitmap(it, null, rect, bmp) }
         drawFarLive(canvas, fo, camK)
 
         // Mid layer (with heat shimmer over the lava).
         bmp.alpha = if (camera) 150 else 255
-        mid?.let { drawMid(canvas, it, mo) }
+        mid?.let { if (warp) drawWarped(canvas, it, -midM + mo, 0f, w + midM + mo, h.toFloat()) else drawMid(canvas, it, mo) }
         drawMidLive(canvas, mo, p, camK)
 
         // Light from spell impacts falling on the arena.

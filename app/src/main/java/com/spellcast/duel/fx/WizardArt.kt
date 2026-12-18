@@ -105,8 +105,10 @@ object WizardArt {
                 canvas.scale(1f - 0.008f * br, 1f + 0.014f * br, cx, fy)
             }
             WizardPose.CAST -> {
-                canvas.scale(1f + 0.05f * k, 1f + 0.05f * k, cx, fy)
-                canvas.rotate(-3f * k, cx, fy)
+                // Anticipation: a quick crouch as the spell begins, then the rise into the cast.
+                val crouch = if (k < 0.25f) sin(k / 0.25f * Math.PI.toFloat()) else 0f
+                canvas.scale(1f + 0.05f * k + 0.035f * crouch, 1f + 0.05f * k - 0.06f * crouch, cx, fy)
+                canvas.rotate(-3f * k + 2f * crouch, cx, fy)
             }
             WizardPose.HIT -> {
                 canvas.rotate(7f * k + sin(time * 38f) * 2.5f * k, cx, fy)

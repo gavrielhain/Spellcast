@@ -239,6 +239,50 @@ class ScreenFx {
     private var bloomX = 0f
     private var bloomY = 0f
 
+    // A shockwave rippling out of a point: it warps the arena (see ArenaBackground) and leaves a
+    // refraction ring over the scene. Progress 0..1, -1 = none.
+    private var waveT = -1f
+    private var waveK = 0f
+    var waveX = 0f
+        private set
+    var waveY = 0f
+        private set
+    val waveActive: Boolean get() = waveT in 0f..1f
+    /** How strong the warp is now (0..~1.3), fading as the wave spreads. */
+    val waveAmp: Float get() = if (waveActive) waveK * (1f - waveT) * (1f - waveT) else 0f
+    fun waveRadius(maxR: Float): Float = if (waveActive) Ease.outCubic(waveT) * maxR else 0f
+
+    fun shockwave(x: Float, y: Float, strength: Float) {
+        if (waveActive && strength < waveAmp) return
+        waveT = 0f; waveK = strength; waveX = x; waveY = y
+    }
+
+    /** A quick zoom toward a point that springs back: the camera "punches in" on a big moment. */
+    fun punch(amount: Float, x: Float, y: Float) {
+        if (1f + amount <= zoom) return
+        zoom = 1f + amount; zoomX = x; zoomY = y
+    }
+
+    private val wavePaint = FxAssets.additive().apply { style = Paint.Style.STROKE }
+
+    /** The refraction ring: red, green and blue edges a little apart, like light bent by the wave. */
+    fun drawWave(canvas: Canvas, w: Float, h: Float, dp: Float) {
+        if (!waveActive) return
+        val r = waveRadius(maxOf(w, h) * 0.95f)
+        val a = (1f - waveT) * minOf(1f, waveK)
+        wavePaint.strokeWidth = (3f + 9f * (1f - waveT)) * dp
+        val split = (2f + 5f * (1f - waveT)) * dp
+        wavePaint.color = ParticleSystem.withAlpha(0xFFFF4A4A.toInt(), 0.22f * a)
+        canvas.drawCircle(waveX, waveY, r - split, wavePaint)
+        wavePaint.color = ParticleSystem.withAlpha(0xFF6AFF7A.toInt(), 0.18f * a)
+        canvas.drawCircle(waveX, waveY, r, wavePaint)
+        wavePaint.color = ParticleSystem.withAlpha(0xFF5A8AFF.toInt(), 0.24f * a)
+        canvas.drawCircle(waveX, waveY, r + split, wavePaint)
+        wavePaint.strokeWidth = 1.5f * dp
+        wavePaint.color = ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), 0.35f * a)
+        canvas.drawCircle(waveX, waveY, r * 0.97f, wavePaint)
+    }
+
     fun shake(amount: Float) { shake = maxOf(shake, amount) }
     /** Freezes the action for [seconds] (about 0.05-0.08 s) so a strong hit lands with weight. */
     fun hitStop(seconds: Float) { stopTimer = maxOf(stopTimer, seconds.coerceAtMost(0.1f)) }
@@ -255,11 +299,13 @@ class ScreenFx {
         bloom = 0f
         stopTimer = 0f
         shake = 0f; flash = 0f; zoom = 1f; zoomTarget = 1f; timeScale = 1f; slowTimer = 0f; offsetX = 0f; offsetY = 0f
+        waveT = -1f
     }
 
     /** [dt] is real (unscaled) time. */
     fun update(dt: Float) {
         if (stopTimer > 0f) stopTimer -= dt
+        if (waveT >= 0f) { waveT += dt / WAVE_TIME; if (waveT > 1f) waveT = -1f }
         shake = (shake - dt * shake * 6f - dt * 4f).coerceAtLeast(0f)
         offsetX = (Random.nextFloat() - 0.5f) * 2f * shake
         offsetY = (Random.nextFloat() - 0.5f) * 2f * shake
@@ -298,6 +344,10 @@ class ScreenFx {
             bloomX, bloomY, r, intArrayOf(center, mid, 0), floatArrayOf(0f, 0.4f, 1f), android.graphics.Shader.TileMode.CLAMP,
         )
         canvas.drawRect(maxOf(0f, bloomX - r), maxOf(0f, bloomY - r), minOf(w, bloomX + r), minOf(h, bloomY + r), bloomPaint)
+    }
+
+    companion object {
+        const val WAVE_TIME = 0.75f
     }
 
     fun drawFlash(canvas: Canvas, paint: Paint) {
