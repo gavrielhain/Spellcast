@@ -292,12 +292,17 @@ internal fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSet
     LaunchedEffect(view, scene) { view?.let { v -> scene.fpsProvider = { v.fps } } }
     // The arena's ambient sound plays while this duel is on screen.
     DisposableEffect(scene) {
-        val play: (com.spellcast.duel.game.Arena) -> Unit = { a -> SoundEngine.setArena(a.ordinal, echo = a == com.spellcast.duel.game.Arena.CAVE) }
+        val play: (com.spellcast.duel.game.Arena) -> Unit = { a ->
+            SoundEngine.setArena(a.ordinal, echo = a == com.spellcast.duel.game.Arena.CAVE)
+            SoundEngine.setTheme(scene.musicTheme)
+        }
         scene.onArenaChanged = play
         play(scene.arena)
         onDispose {
             scene.onArenaChanged = null
             SoundEngine.setArena(-1)
+            SoundEngine.setMusicIntensity(0f)
+            SoundEngine.setTheme(com.spellcast.duel.audio.Music.MENU)
         }
     }
     Box(Modifier.fillMaxSize().background(Palette.night)) {

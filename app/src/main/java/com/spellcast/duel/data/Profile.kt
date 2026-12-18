@@ -85,6 +85,7 @@ object WizardColors {
 const val DEFAULT_MUSIC_VOLUME = 0.7f
 const val DEFAULT_SFX_VOLUME = 1f
 const val DEFAULT_VOICE_VOLUME = 0.8f
+const val DEFAULT_UI_VOLUME = 0.8f
 
 data class Profile(
     val name: String = tr(R.string.groupbattlescreen_wizard),
@@ -101,6 +102,8 @@ data class Profile(
     val musicVolume: Float = DEFAULT_MUSIC_VOLUME,
     val sfxVolume: Float = DEFAULT_SFX_VOLUME,
     val voiceVolume: Float = DEFAULT_VOICE_VOLUME,
+    /** Interface sounds (clicks, rewards). Older saves follow their effects volume. */
+    val uiVolume: Float = DEFAULT_UI_VOLUME,
     val haptics: Boolean = true,
     val debug: Boolean = false,
     /** Chosen arena for AI and local duels (Arena.ordinal). */
@@ -510,6 +513,7 @@ class ProfileRepository(private val context: Context) {
         val MUSIC_VOL = floatPreferencesKey("music_volume")
         val SFX_VOL = floatPreferencesKey("sfx_volume")
         val VOICE_VOL = floatPreferencesKey("voice_volume")
+        val UI_VOL = floatPreferencesKey("ui_volume")
         val HAPTICS = booleanPreferencesKey("haptics")
         val DEBUG = booleanPreferencesKey("debug")
         val ARENA = intPreferencesKey("arena")
@@ -580,6 +584,7 @@ class ProfileRepository(private val context: Context) {
             musicVolume = p[K.MUSIC_VOL] ?: if (p[K.MUSIC] == false) 0f else DEFAULT_MUSIC_VOLUME,
             sfxVolume = p[K.SFX_VOL] ?: if (p[K.SOUND] == false) 0f else DEFAULT_SFX_VOLUME,
             voiceVolume = p[K.VOICE_VOL] ?: if (p[K.SOUND] == false) 0f else DEFAULT_VOICE_VOLUME,
+            uiVolume = p[K.UI_VOL] ?: p[K.SFX_VOL]?.coerceAtMost(DEFAULT_UI_VOLUME) ?: if (p[K.SOUND] == false) 0f else DEFAULT_UI_VOLUME,
             haptics = p[K.HAPTICS] ?: true,
             debug = p[K.DEBUG] ?: false,
             arenaId = p[K.ARENA] ?: 0,
@@ -849,6 +854,7 @@ class ProfileRepository(private val context: Context) {
     suspend fun setMusicVolume(v: Float) = context.dataStore.edit { it[K.MUSIC_VOL] = v.coerceIn(0f, 1f) }
     suspend fun setSfxVolume(v: Float) = context.dataStore.edit { it[K.SFX_VOL] = v.coerceIn(0f, 1f) }
     suspend fun setVoiceVolume(v: Float) = context.dataStore.edit { it[K.VOICE_VOL] = v.coerceIn(0f, 1f) }
+    suspend fun setUiVolume(v: Float) = context.dataStore.edit { it[K.UI_VOL] = v.coerceIn(0f, 1f) }
     suspend fun setHaptics(on: Boolean) = context.dataStore.edit { it[K.HAPTICS] = on }
     suspend fun setDebug(on: Boolean) = context.dataStore.edit { it[K.DEBUG] = on }
     /** Wears item [id] in [slot]. */

@@ -421,6 +421,7 @@ fun SettingsScreen(
                     VolumeRow(tr(R.string.menuscreens_background_music), profile.musicVolume, "musicVolume", preview = null) { v -> scope.launch { AppGraph.repo.setMusicVolume(v) } }
                     VolumeRow(tr(R.string.menuscreens_sound_effects), profile.sfxVolume, "sfxVolume", preview = { SoundEngine.previewEffects() }) { v -> scope.launch { AppGraph.repo.setSfxVolume(v) } }
                     VolumeRow(tr(R.string.menuscreens_voices), profile.voiceVolume, "voiceVolume", preview = { SoundEngine.previewVoice() }) { v -> scope.launch { AppGraph.repo.setVoiceVolume(v) } }
+                    VolumeRow(tr(R.string.menuscreens_ui_sounds), profile.uiVolume, "uiVolume", preview = { SoundEngine.previewUi() }) { v -> scope.launch { AppGraph.repo.setUiVolume(v) } }
                     ToggleRow(tr(R.string.menuscreens_vibration), profile.haptics) { v -> scope.launch { AppGraph.repo.setHaptics(v) } }
                     ToggleRow(tr(R.string.menuscreens_debug_mode_fps_latency), profile.debug) { v -> scope.launch { AppGraph.repo.setDebug(v) } }
                 }

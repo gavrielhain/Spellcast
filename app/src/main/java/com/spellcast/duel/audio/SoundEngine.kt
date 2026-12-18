@@ -22,6 +22,8 @@ enum class Sfx {
     HIT, FIZZLE, COMBO, TICK, GONG, VICTORY, DEFEAT, CLICK, LEVEL_UP, REFLECT,
     COMBO_STEAM, COMBO_SHATTER, COMBO_FIRESTORM, COMBO_MIRROR, COMBO_SANCTUARY, DUAL_CAST,
     RUMBLE, CRYSTAL,
+    /** Interface: a coin landing in the counter, and a reward sparkle. */
+    COIN, REWARD,
 }
 
 /**
@@ -32,7 +34,20 @@ object SoundEngine {
     const val RATE = 44100
     private const val BLOCK = 512
 
-    private class Voice(val data: FloatArray, var pos: Float, val rate: Float, val gain: Float, val loop: Boolean, val tag: Int, val vocal: Boolean = false)
+    /**
+     * One playing sound. [pan] -1..1 places it left to right, [send] is how much of it goes to
+     * the room reverb and [bus] picks its volume slider (effects, interface or voices).
+     */
+    private class Voice(
+        val data: FloatArray, var pos: Float, val rate: Float, val gain: Float, val loop: Boolean, val tag: Int,
+        val vocal: Boolean = false, val pan: Float = 0f, val send: Float = 0.16f, val bus: Int = BUS_SFX,
+    ) {
+        val gl = Dsp.panL(pan)
+        val gr = Dsp.panR(pan)
+    }
+    private const val BUS_SFX = 0
+    private const val BUS_UI = 1
+    private const val BUS_VOICE = 2
     private const val MAX_VOICES = 32
 
     private val buffers = HashMap<Sfx, FloatArray>()
@@ -53,14 +68,19 @@ object SoundEngine {
         private set
     @Volatile var voiceVolume = 0.8f
         private set
+    /** Menu and interface sounds (clicks, rewards, level-ups) have their own slider. */
+    @Volatile var uiVolume = 0.8f
+        private set
     /** While the player drags a slider, the engine follows the thumb (null = the saved value). */
     @Volatile private var previewMusic = -1f
     @Volatile private var previewSfx = -1f
     @Volatile private var previewVoice = -1f
+    @Volatile private var previewUi = -1f
     val soundOn get() = effSfx() > 0f
     private fun effMusic() = if (previewMusic >= 0f) previewMusic else musicVolume
     private fun effSfx() = if (previewSfx >= 0f) previewSfx else sfxVolume
     private fun effVoice() = if (previewVoice >= 0f) previewVoice else voiceVolume
+    private fun effUi() = if (previewUi >= 0f) previewUi else uiVolume
     // Big hits push the music and the ambience down for a moment so they stand out.
     @Volatile private var duckKick = 0f
     private var duck = 0f
@@ -114,11 +134,12 @@ object SoundEngine {
         t.start()
     }
 
-    fun setVolumes(music: Float, sfx: Float, voice: Float) {
+    fun setVolumes(music: Float, sfx: Float, voice: Float, ui: Float = sfx) {
         musicVolume = music.coerceIn(0f, 1f)
         sfxVolume = sfx.coerceIn(0f, 1f)
         voiceVolume = voice.coerceIn(0f, 1f)
-        previewMusic = -1f; previewSfx = -1f; previewVoice = -1f
+        uiVolume = ui.coerceIn(0f, 1f)
+        previewMusic = -1f; previewSfx = -1f; previewVoice = -1f; previewUi = -1f
     }
 
     /** Follows a settings slider while it is dragged ([tag] is the slider's test tag). */
@@ -127,6 +148,7 @@ object SoundEngine {
             "musicVolume" -> previewMusic = v
             "sfxVolume" -> previewSfx = v
             "voiceVolume" -> previewVoice = v
+            "uiVolume" -> previewUi = v
         }
     }
 
@@ -147,43 +169,59 @@ object SoundEngine {
         }
     }
 
+    /** For tests: plays raw [data] at [gain] and [pan] on the effects bus. */
+    internal fun addForTest(data: FloatArray, gain: Float, pan: Float) = add(Voice(data, 0f, 1f, gain, false, 9999, pan = pan, send = 0f))
+
+    /** For tests: stops every playing sound. */
+    internal fun clearForTest() = synchronized(lock) { voices.clear() }
+
     /** A little random pitch, so repeated sounds do not sound mechanical. */
     private fun jitter(spread: Float = 0.06f) = 1f - spread / 2f + Random.nextFloat() * spread
     /** And a little random loudness. */
     private fun gainJitter() = 0.9f + Random.nextFloat() * 0.2f
 
-    fun play(s: Sfx, gain: Float = 1f, pitch: Float = 1f) {
-        if (!ready || !soundOn) return
+    /** Interface sounds go on the interface slider; everything else on the effects slider. */
+    private fun busOf(s: Sfx) = if (s == Sfx.CLICK || s == Sfx.LEVEL_UP || s == Sfx.COIN || s == Sfx.REWARD) BUS_UI else BUS_SFX
+
+    /** Plays [s]; [pan] -1..1 places it on the screen from left to right. */
+    fun play(s: Sfx, gain: Float = 1f, pitch: Float = 1f, pan: Float = 0f) {
+        if (!ready) return
+        val bus = busOf(s)
+        if ((if (bus == BUS_UI) effUi() else effSfx()) <= 0f) return
         val data = buffers[s] ?: return
-        add(Voice(data, 0f, pitch * jitter(), gain * gainJitter(), false, s.ordinal))
+        add(Voice(data, 0f, pitch * jitter(), gain * gainJitter(), false, s.ordinal, pan = pan, send = if (bus == BUS_UI) 0.08f else 0.16f, bus = bus))
     }
+
+    /** A sample of the interface sounds at the new volume. */
+    fun previewUi() = play(Sfx.REWARD)
 
     /**
      * The layered cast of an element: a charge-up in its character and a whoosh as the spell
      * flies. [power] 0..1 scales them (a basic bolt is quiet, a big attack is full).
      */
-    fun castLayers(e: Element, power: Float = 0.6f, travel: Boolean = true) {
+    fun castLayers(e: Element, power: Float = 0.6f, travel: Boolean = true, pan: Float = 0f) {
         if (!ready || !soundOn) return
         val kit = elementKits[e] ?: return
         val p = power.coerceIn(0f, 1f)
-        add(Voice(kit.charge, 0f, jitter(0.1f), (0.35f + 0.4f * p) * gainJitter(), false, 4000 + e.ordinal))
-        if (travel) add(Voice(kit.travel, 0f, jitter(0.1f), (0.25f + 0.3f * p) * gainJitter(), false, 4100 + e.ordinal))
+        add(Voice(kit.charge, 0f, jitter(0.1f), (0.35f + 0.4f * p) * gainJitter(), false, 4000 + e.ordinal, pan = pan))
+        if (travel) add(Voice(kit.travel, 0f, jitter(0.1f), (0.25f + 0.3f * p) * gainJitter(), false, 4100 + e.ordinal, pan = pan, send = 0.22f))
     }
 
     /**
      * The layered impact of an element. [strength] 0..1 sets how loud it is; strong hits add a low
      * boom under it and push the music down for a moment so they stand out.
      */
-    fun impact(e: Element, strength: Float) {
+    fun impact(e: Element, strength: Float, pan: Float = 0f) {
         if (!ready || !soundOn) return
         val st = strength.coerceIn(0f, 1f)
         elementKits[e]?.let { kit ->
             val body = kit.impacts[Random.nextInt(kit.impacts.size)]
-            add(Voice(body, 0f, jitter(0.1f) * (1.06f - 0.12f * st), (0.45f + 0.55f * st) * gainJitter(), false, 4200 + e.ordinal))
+            add(Voice(body, 0f, jitter(0.1f) * (1.06f - 0.12f * st), (0.45f + 0.55f * st) * gainJitter(), false, 4200 + e.ordinal, pan = pan, send = 0.14f + 0.14f * st))
         }
         if (st >= 0.45f && subBooms.isNotEmpty()) {
+            // The sub-bass stays centered: low notes have no direction anyway.
             val b = subBooms[Random.nextInt(subBooms.size)]
-            add(Voice(b, 0f, jitter(0.08f), (st - 0.25f) * 1.1f * gainJitter(), false, 4300))
+            add(Voice(b, 0f, jitter(0.08f), (st - 0.25f) * 1.1f * gainJitter(), false, 4300, send = 0.05f))
         }
         if (st >= 0.5f) duckKick = max(duckKick, 0.25f + 0.4f * st)
     }
@@ -201,7 +239,7 @@ object SoundEngine {
         if (!ready || effVoice() <= 0f) return
         val set = vocals[v] ?: return
         val data = set[Random.nextInt(set.size)]
-        add(Voice(data, 0f, pitch * jitter(0.08f), gain * gainJitter(), false, 5000 + v.ordinal, vocal = true))
+        add(Voice(data, 0f, pitch * jitter(0.08f), gain * gainJitter(), false, 5000 + v.ordinal, vocal = true, send = 0.2f, bus = BUS_VOICE))
     }
 
     /** The combo's own synthesized sound. */
@@ -244,7 +282,20 @@ object SoundEngine {
         }, "spellcast-arena-synth").apply { priority = Thread.NORM_PRIORITY - 1; start() }
     }
 
-    fun setAmbient(on: Boolean) { droneTarget = if (on) 0.55f else 0f }
+    /** The app is in front: the music plays (a quiet drone stays under it). */
+    fun setAmbient(on: Boolean) {
+        droneTarget = if (on) 0.22f else 0f
+        music.level = if (on) 0.5f else 0f
+    }
+
+    /** Plays the theme of world [id] (Chapter.ordinal), or the menu's for [Music.MENU]. */
+    fun setTheme(id: Int) = music.play(id)
+
+    /**
+     * How intense the music is, 0 (calm) to 1 (a boss's last phase at low HP): drums and
+     * arpeggios fade in over a few seconds.
+     */
+    fun setMusicIntensity(level: Float) { music.intensity = level }
     /**
      * Battle music intensity, 0 (off) to 1 (the last phase of a mega boss): the war drums get
      * louder and faster.
@@ -265,7 +316,7 @@ object SoundEngine {
         }
         ready = true
         Thread({ synthesizeCombos() }, "spellcast-combo-synth").apply { priority = Thread.NORM_PRIORITY; start() }
-        val minBuf = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+        val minBuf = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
         val track = try {
             AudioTrack.Builder()
                 .setAudioAttributes(
@@ -278,17 +329,17 @@ object SoundEngine {
                     AudioFormat.Builder()
                         .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
                         .setSampleRate(RATE)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                         .build()
                 )
-                .setBufferSizeInBytes(max(minBuf, BLOCK * 4 * 4))
+                .setBufferSizeInBytes(max(minBuf, BLOCK * 2 * 4 * 4))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
                 .build()
         } catch (_: Throwable) {
             return
         }
-        val out = FloatArray(BLOCK)
+        val out = FloatArray(BLOCK * 2)
         var playing = false
         while (running) {
             if (paused) {
@@ -298,15 +349,32 @@ object SoundEngine {
             }
             if (!playing) { track.play(); playing = true }
             mix(out)
-            track.write(out, 0, BLOCK, AudioTrack.WRITE_BLOCKING)
+            track.write(out, 0, BLOCK * 2, AudioTrack.WRITE_BLOCKING)
         }
         track.release()
     }
 
-    private fun mix(out: FloatArray) {
+    private val music = Music.Player()
+
+    // The live room: every effect sends a little to it, the cave a lot more.
+    private val room = Dsp.Reverb(1f, 0.35f)
+    private val limiter = Dsp.Limiter(0.9f)
+    private var sendL = FloatArray(BLOCK)
+    private var sendR = FloatArray(BLOCK)
+    /** For tests: the loudest sample of the last mixed block, and the limiter's gain. */
+    @Volatile internal var lastPeak = 0f
+    internal val limiterGain: Float get() = limiter.gain
+
+    /** Mixes one stereo block into [out] (interleaved left, right). */
+    internal fun mix(out: FloatArray) {
         java.util.Arrays.fill(out, 0f)
+        val frames = out.size / 2
+        if (sendL.size < frames) { sendL = FloatArray(frames); sendR = FloatArray(frames) }
+        java.util.Arrays.fill(sendL, 0, frames, 0f)
+        java.util.Arrays.fill(sendR, 0, frames, 0f)
         val sfxVol = effSfx()
         val voiceVol = effVoice()
+        val uiVol = effUi()
         val musicVol = effMusic()
         synchronized(lock) {
             val it = voices.iterator()
@@ -314,13 +382,21 @@ object SoundEngine {
                 val v = it.next()
                 var pos = v.pos
                 val d = v.data
-                val g = v.gain * if (v.vocal) voiceVol else sfxVol
+                val g = v.gain * when (v.bus) { BUS_VOICE -> voiceVol; BUS_UI -> uiVol; else -> sfxVol }
+                val gl = g * v.gl
+                val gr = g * v.gr
+                val sl = gl * v.send
+                val sr = gr * v.send
                 var i = 0
-                while (i < out.size) {
+                while (i < frames) {
                     val ip = pos.toInt()
                     if (ip >= d.size - 1) break
                     val frac = pos - ip
-                    out[i] += (d[ip] * (1f - frac) + d[ip + 1] * frac) * g
+                    val x = d[ip] * (1f - frac) + d[ip + 1] * frac
+                    out[2 * i] += x * gl
+                    out[2 * i + 1] += x * gr
+                    sendL[i] += x * sl
+                    sendR[i] += x * sr
                     pos += v.rate
                     i++
                 }
@@ -328,16 +404,24 @@ object SoundEngine {
                 if (pos.toInt() >= d.size - 1) it.remove()
             }
         }
-        // Echo in the cave (sound effects only).
+        // The room reverb, and the cave's long echo on top of it.
         val eTarget = if (sfxVol > 0f) echoTarget else 0f
-        if (eTarget > 0f || echoGain > 0.001f) {
-            for (i in out.indices) {
-                echoGain += (eTarget - echoGain) * 0.001f
-                val d = echoBuf[echoPos]
-                echoBuf[echoPos] = out[i] + d * 0.42f
-                out[i] += d * echoGain
+        room.feedback = 0.78f + 0.12f * (echoGain / 0.34f).coerceIn(0f, 1f)
+        for (i in 0 until frames) {
+            echoGain += (eTarget - echoGain) * 0.001f
+            var inL = sendL[i]
+            var inR = sendR[i]
+            if (echoGain > 0.001f) {
+                val e = echoBuf[echoPos]
+                echoBuf[echoPos] = (inL + inR) * 2.5f + e * 0.42f
                 echoPos = (echoPos + 1) % echoBuf.size
+                inL += e * echoGain; inR += e * echoGain * 0.8f
+                out[2 * i] += e * echoGain * 0.6f
+                out[2 * i + 1] += e * echoGain * 0.75f
             }
+            room.process(inL, inR)
+            out[2 * i] += room.outL
+            out[2 * i + 1] += room.outR
         }
         // Arena ambience: start the wanted loop once it is built, fading out the old one.
         val wanted = arenaWanted
@@ -363,42 +447,61 @@ object SoundEngine {
         if (kick > duck) duck = kick
         duckKick = 0f
         val dmRate = drumRate
-        for (i in out.indices) {
+        music.render(frames, musicVol)
+        var peak = 0f
+        for (i in 0 until frames) {
             val bg = 1f - duck
             duck *= 0.99996f
+            var mono = 0f
             drumGain += (dmTarget - drumGain) * 0.0002f
             if (dm != null && drumGain > 0.0005f) {
                 val ip = drumPos.toInt()
                 val frac = drumPos - ip
-                out[i] += (dm[ip] * (1f - frac) + dm[(ip + 1) % dm.size] * frac) * drumGain * bg
+                mono += (dm[ip] * (1f - frac) + dm[(ip + 1) % dm.size] * frac) * drumGain * bg
                 drumPos += dmRate
                 if (drumPos >= dm.size) drumPos -= dm.size
             }
+            // The ambience is spread a little: the right channel reads a few ms later.
+            var ambL = 0f; var ambR = 0f
             if (ab != null) {
                 arenaCurGain += (aTarget - arenaCurGain) * 0.00004f
-                out[i] += ab[arenaCurPos] * arenaCurGain * bg
+                ambL += ab[arenaCurPos] * arenaCurGain * bg
+                ambR += ab[(arenaCurPos + WIDE) % ab.size] * arenaCurGain * bg
                 arenaCurPos = (arenaCurPos + 1) % ab.size
             }
             if (ob != null) {
                 arenaOldGain -= arenaOldGain * 0.00004f
-                out[i] += ob[arenaOldPos] * arenaOldGain * bg
+                ambL += ob[arenaOldPos] * arenaOldGain * bg
+                ambR += ob[(arenaOldPos + WIDE) % ob.size] * arenaOldGain * bg
                 arenaOldPos = (arenaOldPos + 1) % ob.size
-                if (arenaOldGain < 0.0005f && i == out.size - 1) arenaOldBuf = null
+                if (arenaOldGain < 0.0005f && i == frames - 1) arenaOldBuf = null
             }
             droneGain += (dTarget - droneGain) * 0.0004f
             penGain += (pTarget - penGain) * 0.002f
             if (dr != null && droneGain > 0.0005f) {
-                out[i] += dr[dronePos] * droneGain * bg
+                ambL += dr[dronePos] * droneGain * bg
+                ambR += dr[(dronePos + WIDE) % dr.size] * droneGain * bg
             }
             dronePos = if (dr != null) (dronePos + 1) % dr.size else 0
             if (pn != null && penGain > 0.0005f) {
-                out[i] += pn[penPos] * penGain
+                mono += pn[penPos] * penGain
             }
             penPos = if (pn != null) (penPos + 1) % pn.size else 0
-            // Soft clip.
-            out[i] = tanh(out[i] * 0.9f)
+            val l = out[2 * i] + mono + ambL + music.left(i) * bg
+            val r = out[2 * i + 1] + mono + ambR + music.right(i) * bg
+            // The limiter keeps a pile-up of big hits under the ceiling instead of clipping.
+            val g = limiter.process(l, r)
+            val ol = limiter.clip(l * g)
+            val or = limiter.clip(r * g)
+            out[2 * i] = ol
+            out[2 * i + 1] = or
+            peak = max(peak, max(abs(ol), abs(or)))
         }
+        lastPeak = peak
     }
+
+    /** Samples between the two channels of the ambience (about 9 ms) for a wider sound. */
+    private const val WIDE = 397
 
     // ------------------------------------------------------------------
     // Synthesis
@@ -433,6 +536,8 @@ object SoundEngine {
         buffers[Sfx.DUAL_CAST] = dualCast()
         buffers[Sfx.RUMBLE] = reverb(layer(2.6f, rumble(2.4f, 1f) to 0f, boom(1.6f, 48f, 0.9f) to 0.15f, crackle(1.8f, 30f, 0.25f) to 0.4f), 0.35f)
         buffers[Sfx.CRYSTAL] = reverb(chimes(floatArrayOf(1760f, 2637f, 3520f), 0.03f, 1.1f, soft = true), 0.5f)
+        buffers[Sfx.COIN] = coinClink()
+        buffers[Sfx.REWARD] = reverb(chimes(floatArrayOf(1319f, 1568f, 2093f, 2637f), 0.05f, 0.9f, soft = true), 0.35f)
         drone = ambientDrone()
         drums = warDrums()
     }
@@ -1234,6 +1339,19 @@ object SoundEngine {
         val breath = seamless(gen, len)
         for (i in 0 until len) out[i] += breath[i]
         return out
+    }
+
+    /** A small metallic coin: two inharmonic FM partials, a bright click and a short ring. */
+    internal fun coinClink(): FloatArray {
+        val len = n(0.35f)
+        val fm = Dsp.Fm(); val fm2 = Dsp.Fm()
+        return FloatArray(len) { i ->
+            val t = i.toFloat() / RATE
+            val click = if (t < 0.004f) noise() * (1f - t / 0.004f) * 0.4f else 0f
+            val ring = fm.next(2637f, 1.41f, 1.5f * exp(-t * 30f)) * exp(-t * 14f) * 0.35f +
+                fm2.next(3951f, 2.76f, 0.8f * exp(-t * 40f)) * exp(-t * 20f) * 0.2f
+            (click + ring) * min(1f, t / 0.0015f + 0.2f)
+        }
     }
 
     internal fun mixOf(a: FloatArray, b: FloatArray, ga: Float, gb: Float): FloatArray {

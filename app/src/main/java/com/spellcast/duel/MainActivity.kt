@@ -22,10 +22,11 @@ class MainActivity : ComponentActivity() {
         AppGraph.init(this)
         Haptics.init(this)
         SoundEngine.init()
+        SoundEngine.setTheme(com.spellcast.duel.audio.Music.MENU)
         lifecycleScope.launch {
             AppGraph.repo.migrate()
             val p = AppGraph.repo.profile.first()
-            SoundEngine.setVolumes(p.musicVolume, p.sfxVolume, p.voiceVolume)
+            SoundEngine.setVolumes(p.musicVolume, p.sfxVolume, p.voiceVolume, p.uiVolume)
             Haptics.enabled = p.haptics
         }
         hideSystemBars()

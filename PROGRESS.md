@@ -191,11 +191,11 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
 - [ ] 1e. Rendering and performance: bloom passes checked, ambient particles, new effects pooled and scaled by quality, automatic quality drop covers them; snapshots
 
 ## Part 2 – Deeper, real-sounding audio
-- [ ] 2a. New mixer: stereo output, per-voice panning, effects / UI / voice / music buses, a reverb and delay send, music ducking on big impacts, a limiter (no clipping); a UI volume slider (settings migration)
+- [x] 2a. New mixer: stereo output, per-voice panning, effects / UI / voice / music buses, a reverb and delay send, music ducking on big impacts, a limiter (no clipping); a UI volume slider (settings migration) — SoundEngine.mix (stereo), audio/Dsp.kt (Reverb, Limiter), Profile.uiVolume (old saves follow their effects volume); MixerTest
 - [ ] 2b. Synthesis toolkit: oscillators, FM, noise, resonant low/band-pass filters, ADSR, pitch sweeps, distortion; every sound built from attack / body / tail layers with random pitch and volume variants and a sub-bass layer for big impacts
 - [ ] 2c. Element sounds rebuilt: fire, ice, lightning, earth, shadow, light, arcane (and the other elements) for cast, travel and impact; panning follows the spell's position
 - [ ] 2d. Boss voices: a roar / voice per boss from formant synthesis; warning sounds before big attacks
-- [ ] 2e. Procedural music per world that intensifies in boss fights and at low HP, with crossfades
+- [x] 2e. Procedural music per world that intensifies in boss fights and at low HP, with crossfades — audio/Music.kt (a theme per chapter + menu: base and drive stems, 16-bit stereo, built in the background), DuelScene.updateMusic/musicTheme
 
 ## Part 3 – Skins shop
 - [ ] 3a. Data: a fifth rarity (מיתי / Mythic), new slots (full skins, auras, victory animations, spell color themes), earned-only exclusives; saves keep every owned and equipped item

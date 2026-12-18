@@ -4481,4 +4481,5 @@
     <string name="w14_archon_phase3">"Stars and arrows: break the lines, send the arrows back!"</string>
     <string name="w14_archon_bark0">"Kneel before the gate!"</string>
     <string name="w14_archon_bark1">"The sky itself obeys me!"</string>
+    <string name="menuscreens_ui_sounds">"Interface sounds"</string>
 </resources>

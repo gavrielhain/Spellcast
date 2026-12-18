@@ -405,6 +405,7 @@ class DuelScene(
         }
         updateBoss(sdt)
         updateFoeMotion(sdt)
+        updateMusic()
         bossLayer?.update(sdt)
         boss?.noteVisibility(bossVisibility(), sdt)
         survivalLayer?.update(sdt)
@@ -610,7 +611,7 @@ class DuelScene(
         // The element's own layered charge-up and flight whoosh, under the spell's sound.
         val heavy = e.named != null || e.partner != null || spell == Spell.METEOR || spell == Spell.NOVA || (e.projectile?.power ?: 1f) > 1.3f
         attackFx.charge(x, y, spell.element, c, if (heavy) 1f else if (e.projectile != null) 0.55f else 0.3f)
-        SoundEngine.castLayers(spell.element, if (heavy) 1f else if (e.projectile != null) 0.6f else 0.35f, travel = e.projectile != null)
+        SoundEngine.castLayers(spell.element, if (heavy) 1f else if (e.projectile != null) 0.6f else 0.35f, travel = e.projectile != null, pan = panOf(x))
         // The staff's own tip color flares at the hand (looks only); legendary gear adds a golden ring.
         if (!own) staffOf(e.side)?.let { st ->
             fx.particles.burst(x, y, 14, dp(150f), st.tip, dp(9f), 0.5f)
@@ -1225,7 +1226,7 @@ class DuelScene(
         attackFx.impact(x, y, p.spell.element, color, if (p.combo != null) max(st, 0.6f) else st)
         p.partner?.let { if (it.element != p.spell.element) attackFx.impact(x, y, it.element, it.color, st * 0.6f) }
         damageText(x, y, e.damage, prefix)
-        hitFeedback(e.target == Side.ME, e.damage, p.spell)
+        hitFeedback(e.target == Side.ME, e.damage, p.spell, x)
     }
 
     /** A damage number that jumps out of the hit and bounces; big hits are bigger and golden. */
@@ -1241,9 +1242,12 @@ class DuelScene(
     /** How hard a hit is for sound, shake and haptics: 0 (a scratch) to 1 (a huge hit). */
     private fun strength(dmg: Float) = ((dmg - 4f) / 32f).coerceIn(0.1f, 1f)
 
-    private fun hitFeedback(onMe: Boolean, dmg: Float, spell: Spell) {
+    /** Where a sound sits left to right (-0.8..0.8) for a point on the screen at [x]. */
+    private fun panOf(x: Float): Float = if (w <= 0) 0f else ((x / w) * 2f - 1f).coerceIn(-1f, 1f) * 0.8f
+
+    private fun hitFeedback(onMe: Boolean, dmg: Float, spell: Spell, x: Float = if (onMe) meX else foeX) {
         val st = strength(dmg)
-        SoundEngine.impact(spell.element, st)
+        SoundEngine.impact(spell.element, st, panOf(x))
         if (st > 0.55f) grunt(if (onMe) Side.ME else Side.FOE, Vocal.PAIN, 0.6f + 0.4f * st)
         // Strong hits freeze the action for 50-80 ms so they land with weight.
         if (st >= 0.6f) screen.hitStop(0.05f + 0.03f * ((st - 0.6f) / 0.4f))
@@ -1378,6 +1382,31 @@ class DuelScene(
             fx.particles.spawn(PK.GLOW, sx, sy, rnd(dp(30f)), -dp(60f + Random.nextFloat() * 120f),
                 1.2f + Random.nextFloat(), dp(5f + Random.nextFloat() * 6f), dp(1f), c, 0xFFFFFFFF.toInt(), 0f, 0f)
         }
+    }
+
+    /**
+     * The world whose music plays here: a boss's own chapter, otherwise the one that fits the
+     * arena (Chapter ordinals).
+     */
+    val musicTheme: Int get() = boss?.boss?.chapter?.ordinal ?: when (arena) {
+        Arena.TOWER -> 0
+        Arena.CAVE -> 10
+        Arena.LIBRARY -> 3
+        Arena.VOLCANO -> 4
+        Arena.SKY -> 7
+    }
+
+    /** The music builds in a fight: more in a boss fight, its later phases and at low HP. */
+    private fun updateMusic() {
+        val ph = engine.phase.value
+        val fighting = ph == Phase.FIGHT && !engine.paused
+        var level = if (fighting) 0.35f else if (ph == Phase.COUNTDOWN) 0.15f else 0f
+        boss?.let { b ->
+            if (fighting) level = 0.55f + 0.35f * ((b.phase - 1f) / (b.boss.phases - 1f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        }
+        val me = engine.me
+        if (fighting && me.maxHp > 0f && me.hp / me.maxHp < 0.3f) level += 0.3f
+        SoundEngine.setMusicIntensity(level.coerceAtMost(1f))
     }
 
     /** The opponent's cast look for drawing: eases back out after the spell leaves the staff. */
