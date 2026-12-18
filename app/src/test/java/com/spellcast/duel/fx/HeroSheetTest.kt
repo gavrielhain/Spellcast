@@ -92,21 +92,24 @@ class HeroSheetTest {
 
     /** The contact sheet of all heroes (docs/characters.png). */
     @Test fun contactSheet() {
-        val all = Hero.entries.filter { it != Hero.CLASSIC }
-        val cols = 7
-        val cw = 220; val ch = 300
+        val all = Hero.entries.filter { it != Hero.CLASSIC && it.unlock != com.spellcast.duel.game.GearUnlock.Hidden }
+        val cols = 6
+        val cw = 240; val ch = 320
         val rows = (all.size + cols - 1) / cols
         val b = Bitmap.createBitmap(cols * cw, rows * ch + 40, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         bg(c, b.width, b.height)
         val title = Paint(label).apply { textSize = 26f; isFakeBoldText = true }
-        c.drawText("Spellcast characters", 16f, 30f, title)
-        val name = Paint(label).apply { textSize = 18f; textAlign = Paint.Align.CENTER }
+        c.drawText("Spellcast", 16f, 30f, title)
+        val name = Paint(label).apply { textSize = 21f; textAlign = Paint.Align.CENTER; isFakeBoldText = true }
+        val tag = Paint(label).apply { textSize = 16f; textAlign = Paint.Align.CENTER }
         for ((i, h) in all.withIndex()) {
             val x = (i % cols) * cw + cw / 2f
             val y = 40 + (i / cols) * ch
             WizardArt.draw(c, x, y + 150f, 1.15f, 0, 0, 2.0f + i * 0.37f, 0f, 0f, Gear().on(h))
-            c.drawText(h.name.lowercase().replace('_', ' '), x, y + ch - 14f, name)
+            c.drawText(h.hebrewName, x, y + ch - 34f, name)
+            tag.color = h.rarity.color
+            c.drawText(h.rarity.hebrewName, x, y + ch - 12f, tag)
         }
         save(b, "characters")
     }
