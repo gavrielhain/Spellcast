@@ -133,6 +133,9 @@ object HeroArt {
 
     fun glow(x: Float, y: Float, r: Float, color: Int, a: Float) = WizardArt.glowSprite(c, x, y, r, color, a)
     fun dot(x: Float, y: Float, r: Float, color: Int) { fill.color = color; c.drawCircle(x, y, r, fill) }
+    /** An outlined ellipse (rings, bubbles), no fill. */
+    fun ring(x: Float, y: Float, rx: Float, ry: Float, color: Int, w: Float) { line.color = color; line.strokeWidth = w; r2.set(x - rx, y - ry, x + rx, y + ry); c.drawOval(r2, line) }
+    fun rect(l: Float, t: Float, r: Float, b: Float, color: Int) { fill.color = color; c.drawRect(l, t, r, b, fill) }
     fun spark(x: Float, y: Float, r: Float, color: Int, a: Float) {
         addLine.color = alpha(color, a); addLine.strokeWidth = r * 0.35f
         c.drawLine(x - r, y, x + r, y, addLine); c.drawLine(x, y - r, x, y + r, addLine)
