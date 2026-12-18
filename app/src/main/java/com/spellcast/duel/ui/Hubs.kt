@@ -32,6 +32,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -235,19 +239,43 @@ fun CoinChip(amount: Int, modifier: Modifier = Modifier) {
             .padding(start = 4.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SpinningCoin(Modifier.size(20.dp))
+        // When the balance changes on screen it counts to the new amount, and the coin pops.
+        val first = remember { amount }
+        val shown = rememberCountUp(amount, first)
+        val pop = remember { androidx.compose.animation.core.Animatable(1f) }
+        LaunchedEffect(amount) { if (amount != first) { pop.snapTo(1.35f); pop.animateTo(1f, androidx.compose.animation.core.spring(0.4f)) } }
+        SpinningCoin(Modifier.size(20.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value })
         Spacer(Modifier.width(4.dp))
-        Text(ltr(String.format(java.util.Locale.US, "%,d", amount)), color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(ltr(String.format(java.util.Locale.US, "%,d", shown)), color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
 }
 
 /** "+N" gold coins earned, for results screens and toasts. */
 @Composable
 fun CoinAmount(amount: Int, modifier: Modifier = Modifier, size: Int = 24) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        SpinningCoin(Modifier.size((size + 6).dp))
+    // The coins fly in from the top of the screen (where the fight was) and the number counts
+    // up as they land, each with a clink.
+    var landed by remember(amount) { mutableIntStateOf(0) }
+    var flown by remember(amount) { mutableStateOf(false) }
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    val dens = androidx.compose.ui.platform.LocalDensity.current.density
+    val count = (amount / 5 + 3).coerceIn(3, 14)
+    val target = if (flown) (amount.toLong() * landed / count).toInt() else 0
+    val shown = rememberCountUp(if (landed >= count) amount else target)
+    val pop = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(landed) { if (landed > 0) { pop.snapTo(1.25f); pop.animateTo(1f, androidx.compose.animation.core.tween(160)) } }
+    Row(
+        modifier.rootCenter { c ->
+            if (!flown && amount > 0) {
+                flown = true
+                RewardFx.flyCoins(Offset(conf.screenWidthDp * dens / 2f, conf.screenHeightDp * dens * 0.22f), c, count) { landed++ }
+            }
+        },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+    ) {
+        SpinningCoin(Modifier.size((size + 6).dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value })
         Spacer(Modifier.width(6.dp))
-        Text(ltr("+" + String.format(java.util.Locale.US, "%,d", amount)), style = glowStyle(Palette.gold, size))
+        Text(ltr("+" + String.format(java.util.Locale.US, "%,d", shown)), style = glowStyle(Palette.gold, size))
         Spacer(Modifier.width(6.dp))
         Text(tr(R.string.coins_name), color = Palette.gold.copy(alpha = 0.85f), fontSize = (size * 0.6f).sp, fontWeight = FontWeight.Bold)
     }

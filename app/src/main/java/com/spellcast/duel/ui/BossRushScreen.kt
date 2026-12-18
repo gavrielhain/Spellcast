@@ -231,7 +231,7 @@ private fun RushResults(
                 VerticalSpace(8.dp)
                 if (done) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
                 if (done && coins > 0) CoinAmount(coins, Modifier.fillMaxWidth())
-                levelUp?.let { lvl -> Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth()) }
+                levelUp?.let { lvl -> Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth().burstOnShow(lvl)) }
                 VerticalSpace(18.dp)
                 MagicButton(tr(R.string.bossrushscreen_new_run), color = Palette.ember, onClick = onRestart)
                 VerticalSpace(10.dp)

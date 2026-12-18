@@ -216,7 +216,7 @@ fun LevelUpBanner(level: Int, onDismiss: () -> Unit) {
     val unlocked = Spell.entries.filter { it.unlockLevel == level }
     LaunchedEffect(level) { kotlinx.coroutines.delay(3500); onDismiss() }
     Box(Modifier.fillMaxSize().padding(top = 140.dp), contentAlignment = Alignment.TopCenter) {
-        Panel(Modifier.padding(24.dp), border = Palette.gold) {
+        Panel(Modifier.padding(24.dp).burstOnShow(level), border = Palette.gold) {
             Text(tr(R.string.bossrushscreen_you_reached_level_x, level), style = glowStyle(Palette.gold, 28))
             for (s in unlocked) Text(tr(R.string.duelscreens_new_spell_unlocked_x_x, s.hebrewName, s.shapeName), color = Color(s.glow), fontSize = 16.sp)
             arenaUnlockLine(level)?.let { Text(it, color = Palette.cyan, fontSize = 16.sp) }
@@ -363,7 +363,7 @@ private fun DuelResults(
             VerticalSpace(10.dp)
             Text(ltr("+${if (won) xpWin else xpLoss} XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
             levelUp?.let { lvl ->
-                Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth().burstOnShow(lvl))
                 for (s in Spell.entries.filter { it.unlockLevel in (profile.level + 1)..lvl || it.unlockLevel == lvl }) {
                     Text(tr(R.string.duelscreens_unlocked_x, s.hebrewName), color = Color(s.glow), fontSize = 15.sp, modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)

@@ -68,6 +68,33 @@ class ResultsShotTest {
         shot("results_headers")
     }
 
+    @Test fun rewardJuice() {
+        RewardFx.clear()
+        show {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                FullScreenBox {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+                        CoinAmount(120, Modifier.fillMaxSize(0.2f))
+                        androidx.compose.material3.Text("LEVEL 12", modifier = Modifier.burstOnShow(12))
+                    }
+                }
+                RewardLayer()
+            }
+        }
+        for ((i, ms) in listOf(250L, 300L, 400L).withIndex()) {
+            rule.mainClock.advanceTimeBy(ms)
+            val view = rule.activity.window.decorView
+            val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bmp))
+            File("build/snapshots").mkdirs()
+            java.io.FileOutputStream(File("build/snapshots/reward_$i.png")).use { Bitmap.createScaledBitmap(bmp, bmp.width / 2, bmp.height / 2, true).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        rule.mainClock.advanceTimeBy(3000)
+        rule.waitForIdle()
+        org.junit.Assert.assertFalse("the effects end", RewardFx.active)
+        rule.onNodeWithText("120", substring = true).assertExists()
+    }
+
     @Test fun upgradeCards() {
         val engine = DuelEngine(Wizard("me", 0, 0, 60), Wizard("horde", 0, 0, 10))
         engine.playerSpells = Spell.classic

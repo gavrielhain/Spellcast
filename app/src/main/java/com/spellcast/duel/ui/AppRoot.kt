@@ -232,6 +232,7 @@ fun AppRoot() {
                     )
                 }
             }
+            RewardLayer()
             DailyToast()
             // Newly unlocked spells are introduced one by one on the main menu.
             val fresh = profile.newSpells

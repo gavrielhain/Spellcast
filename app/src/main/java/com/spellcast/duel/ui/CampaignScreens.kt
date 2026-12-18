@@ -811,7 +811,7 @@ private fun BossResults(
             if (recorded) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
             if (recorded && coins > 0) CoinAmount(coins, Modifier.fillMaxWidth().testTag("coinsEarned"))
             levelUp?.let { lvl ->
-                Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth().burstOnShow(lvl))
             }
             if (won && !hard && r?.firstClear == true && boss.index == Boss.CLASSIC_COUNT - 1) {
                 VerticalSpace(6.dp)

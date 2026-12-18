@@ -412,7 +412,7 @@ private fun SurvivalGameOver(engine: DuelEngine, d: SurvivalDirector, profile: P
             VerticalSpace(8.dp)
             if (recorded) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 24), modifier = Modifier.fillMaxWidth())
             if (recorded && coins > 0) CoinAmount(coins, Modifier.fillMaxWidth(), 20)
-            levelUp?.let { Text(tr(R.string.bossrushscreen_you_reached_level_x, it), style = glowStyle(Palette.gold, 20), modifier = Modifier.fillMaxWidth()) }
+            levelUp?.let { Text(tr(R.string.bossrushscreen_you_reached_level_x, it), style = glowStyle(Palette.gold, 20), modifier = Modifier.fillMaxWidth().burstOnShow(it)) }
             VerticalSpace(16.dp)
             MagicButton(tr(R.string.survivalscreens_play_again), color = Palette.red, onClick = onAgain)
             VerticalSpace(10.dp)

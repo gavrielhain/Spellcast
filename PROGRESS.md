@@ -187,7 +187,7 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
 - [x] 1a. Spells: rune circle on every cast, richer projectile cores and secondary particles, element remains on the floor after impacts (scorch, frost, cracks, sparks...) — already in AttackFx (pooled rune circles, cores, motes, remains); kept
 - [x] 1b. Cinematic moments for signature combos and ultimates: camera zoom, screen-distortion shockwave, slow motion and bloom — ScreenFx.shockwave (mesh-warped arena layers + chromatic ring) and ScreenFx.punch; snapshot SnapshotTest.cinematicCombo
 - [x] 1c. Characters and bosses: anticipation before a cast, follow-through, knockback on hits, a defeat animation for every boss (dissolve into light and particles) — DuelScene.updateFoeMotion (knock spring, cast follow-through, dissolve), WizardArt CAST crouch; snapshot SnapshotTest.bossDefeat
-- [ ] 1d. Juice outside battle: coins and magic points flying into the counter, level-up burst, reward particles on results screens
+- [x] 1d. Juice outside battle: coins and magic points flying into the counter, level-up burst, reward particles on results screens — ui/RewardFx.kt (RewardLayer in AppRoot: coins fly into CoinAmount and clink as the number counts up; CoinChip counts and pops; burstOnShow on every level-up); ResultsShotTest.rewardJuice
 - [ ] 1e. Rendering and performance: bloom passes checked, ambient particles, new effects pooled and scaled by quality, automatic quality drop covers them; snapshots
 
 ## Part 2 – Deeper, real-sounding audio
