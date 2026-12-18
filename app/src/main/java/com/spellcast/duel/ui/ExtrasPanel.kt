@@ -77,7 +77,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-private enum class Page { MAIN, BOSS, STATS, SAVES, LOG, BALANCE, EDITOR }
+private enum class Page { MAIN, BOSS, STATS, SAVES, LOG, BALANCE, EDITOR, NEWS }
 
 /** The menu behind the crown: every tool, its own switch, and the pages for the bigger ones. */
 @Composable
@@ -93,6 +93,7 @@ fun DiagnosticsPanel(onBack: () -> Unit, onBoss: (Boss, Int) -> Unit = { _, _ ->
         Page.LOG -> Lx.t(Lx.P_LOG)
         Page.BALANCE -> Lx.t(Lx.P_BAL)
         Page.EDITOR -> Lx.t(Lx.P_EDITOR)
+        Page.NEWS -> Lx.t(Lx.P_NEWS)
     }
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("diagPanel")) {
@@ -106,6 +107,7 @@ fun DiagnosticsPanel(onBack: () -> Unit, onBoss: (Boss, Int) -> Unit = { _, _ ->
                     Page.LOG -> LogPage()
                     Page.BALANCE -> BalancePage()
                     Page.EDITOR -> ConfigEditorPage(profile)
+                    Page.NEWS -> NewsPage()
                 }
                 VerticalSpace(24.dp)
             }
@@ -149,6 +151,7 @@ private fun MainPage(onBack: () -> Unit, onEffects: () -> Unit, open: (Page) -> 
         PageButton("🐞 " + Lx.t(Lx.P_LOG), "pLog") { open(Page.LOG) }
         PageButton("⚖ " + Lx.t(Lx.P_BAL), "pBal") { open(Page.BALANCE) }
         PageButton("🌐 " + Lx.t(Lx.P_EDITOR), "pEditor") { open(Page.EDITOR) }
+        PageButton("📰 " + Lx.t(Lx.P_NEWS), "pNews") { open(Page.NEWS) }
     }
     MagicButton(Lx.t(Lx.CLOSE), color = Palette.violet, height = 60.dp, sub = Lx.t(Lx.CLOSE_SUB), modifier = Modifier.testTag("diagClose")) {
         Extras.close()

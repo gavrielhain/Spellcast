@@ -136,6 +136,22 @@ object Lx {
     const val G_STAFF = 126
     const val G_SET = 127
     const val G_UNLOCK = 128
+    const val P_NEWS = 129
+    const val N_VERSION = 130
+    const val N_NEW = 131
+    const val N_BETTER = 132
+    const val N_FIX = 133
+    const val N_LINE_HE = 134
+    const val N_LINE_EN = 135
+    const val N_ADD = 136
+    const val N_COPY = 137
+    const val N_TO_CFG = 138
+    const val N_ADDED = 139
+    const val N_HOWTO = 140
+    const val N_HEADER = 141
+    const val N_MSG_TITLE = 142
+    const val N_CLEAR = 143
+    const val N_EMPTY = 144
 
     private val D = arrayOf(
         "MlhHPw==", "ppD0z6ey",
@@ -267,14 +283,33 @@ object Lx {
         "PVJEPx5FDEs1S2FQNx5e", "pqP0xKe5uq1svKbzxq+ql+Lgug==",
         "I1JCNh0=", "pqn0xKe9uqKb/w==",
         "MBdQKhVCBFggS1tQMxU=", "ppP08qe4uqFsvKzzz6+tl+bgsA==",
+        "Jl9CLldSTVcpHBJBMhFMLwM=", "ppX0z6eJuqNsvIbzyK+sYKag9MmniLqN",
+        "J1JRKRlOAw==", "pqX08qeAuq0=",
+        "P1JU", "pqD0yaeI",
+        "OFpTKB9XCF0=", "pp70w6eFuqybww==",
+        "N15bPxQ=", "pp30w6eGuqyb9A==",
+        "PV5NP1AJJVwuGVdTfw==", "pp70z6eJuq1sQ+WGgenv6Kau9PBZ",
+        "PV5NP1AJKFcrB1tXPlE=", "pp70z6eJuq1sQ+W0gdjv0qar9MOni0Q=",
+        "MFNHehEBAVAiDg==", "pqP0z6eAup2bwRLz/6+tl9ngtw==",
+        "MlhTI1BVBVxsH1dcIg==", "pqP0+KeLup6bwRLzwq+gl9bggo3o",
+        "MFNHehFSTVhsBldXJRlfJVFRTChQQAFVbBteRS8dSjM=", "pqP0z6eAup2b/xLzza+sl+TgsI3S9vkZm/flv4HkGJfl4IqN5/bK7uy8q/PL",
+        "MFNHPxQBGVZsH1pBdgtQIQNSR3oDRBlNJQVVV3YdXCkFWFFgUFEYWyACQUx2EUxgF0VMN1BVBVw+Dg==", "ppf0z6eAuppsvK7z9K+tl9nguXqntbqtm/nlt4HQ79WmnQON5Pbz7uW8p/P8r5yX5OCJYFD2+e7ovJrz96+tl+wX9MSniLqk",
+        "JV9GegREFU1sAkEEJB1ZJAgXVzVQUQxKOA4SRSVYTCgUF0c/A0IfUDwfW0s4WFcmUUNLP1BPCEE4S0dUMhlMJVEfVzIVAQ5WIQZbUHYVXTMCVkQ/WRtNTSQOEkUmCBgzGVhUKVBIGRklBRJQPh0YNQFTQi4VARpQIg9dU3hYcTRRVEI0UEABSiNLVUt2DFdgFEFGKAkBHVUtEldWdhlLYBAXTj8DUgxeKUcSUD4KVzUWXwMuGERNSiQKQEEyWEslBUNKNBdSQw==", "pqP0wqeGupib8xLzyK+tl+rgvHqnvbqtm/jltYHf79RR4LKN2vb07ty8p/P+WO/ppqsDjeT2z+7fvKnzw6+nYKaj9MunsU0Rm//lsYHr7+KmnQON5PfTWiMGX00iURRgpqL0zqe0uqlsvKzzw6+cl+jggXqnsLqum/flsYHnGJfl4IGN4/b27tm8rQSB6e/QppP0xqe4up6bzeW9gewWYKan9P6niLqRbLyg88tY79ymnvTGp7S6rmy8ovPDr5KX5Bf0xqe6uqVsvKbz/6+vl9bgg43p9vAZm/DlsIHt79OmlfTOXAG6qpvD5b52r6yX5eCxjeP2xe7ZvJgEgezv3qae9M+ni7qdm/7ljng=",
+        "JEdHOwRETRx9T0E=", "ppX0yae6uqyb9BIBZ1xL",
+        "Jl9CLldSTVcpHBJNOFgdcVVE", "pqn0zlD2+u7fvJsEgenv0qaf9PuntU0cfU9B",
+        "MltGOwI=", "ppf0w6eGuqyb8g==",
+        "P1gDNhlPCEpsEldQ", "ppX0yae4uqCb9BLzxq+hl+4X9POntLqRm/7ljg==",
     )
 
     private val K = byteArrayOf(113, 55, 35, 90, 112, 33, 109, 57, 76, 107, 50, 36, 86, 120, 56, 64)
     private val cache = HashMap<Int, String>()
 
     /** The text [id] in the app's language; [args] fill its %1$s, %2$s… */
-    fun t(id: Int, vararg args: Any?): String {
-        val i = id * 2 + if (Lang.isHebrew) 1 else 0
+    fun t(id: Int, vararg args: Any?): String = inLang(id, Lang.isHebrew, *args)
+
+    /** The text [id] in Hebrew or in English, whatever the app's language. */
+    fun inLang(id: Int, hebrew: Boolean, vararg args: Any?): String {
+        val i = id * 2 + if (hebrew) 1 else 0
         val s = cache.getOrPut(i) { decode(D[i]) }
         return if (args.isEmpty()) s else String.format(java.util.Locale.ROOT, s, *args)
     }

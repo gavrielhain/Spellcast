@@ -232,7 +232,7 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
   - Tests: `remote/RemoteTest`
 - [x] 4e. Gift codes: "קוד מתנה" in Settings (`GiftCodePanel`, `remote/Gifts.kt`); only salted PBKDF2 hashes in the public file; each code once per phone, expiry, five tries a minute; rewards coins, magic points and a skin (capped at 5000). A total count across all players would need a server, so it is not offered
 - [x] 4f. Internal tools: config editor (`ui/ConfigEditor.kt`): a form for messages, events, gift codes (salt and hash made on the phone; the plain code never reaches the file), the weekly challenge, balance, minimum version and skin of the week; copies the JSON, opens the GitHub edit page, short steps, and a preview of the banners
-- [ ] 4g. Internal tools: host tools and extras
+- [x] 4g. Internal tools: group room options (lock, remove a guest, fire-only spells, double HP, no combos, a time limit that ends the battle by HP, a random arena; `game/RoomRules.kt`, sent as a trailing roster field older phones skip), three extra wardrobe items (`GearUnlock.Hidden`), a "what's new" text editor (`ui/NewsEditor.kt`), and the build workflow skips pushes that only change `remote/`
 
 ## Final
 - [ ] README (public parts only), full test run, CI, short Hebrew summary

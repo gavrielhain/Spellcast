@@ -17,6 +17,10 @@ import com.spellcast.duel.game.Boss
 import com.spellcast.duel.game.Gear
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -176,5 +180,48 @@ class ExtrasPanelTest {
         rule.onNodeWithTag("ePreview").performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("eNote").assertExists()
+    }
+
+    @Test
+    fun whatsNewTextAndMessage() {
+        val lines = listOf(
+            NewsText.Line(NewsText.Kind.NEW, "סקינים חדשים", "New skins"),
+            NewsText.Line(NewsText.Kind.FIX, "תיקון בהישרדות", ""),
+        )
+        val text = NewsText.build("1.0.80", lines)
+        // Hebrew first (both lines), then English (only the line that has English).
+        assertTrue(text.startsWith("עדכון 1.0.80"))
+        assertTrue(text.contains("✨ חדש: סקינים חדשים") && text.contains("🐞 תיקון: תיקון בהישרדות"))
+        assertTrue(text.indexOf("Update 1.0.80") > text.indexOf("תיקון בהישרדות"))
+        assertTrue(text.contains("✨ New: New skins") && !text.contains("Fixed:"))
+        assertEquals("", NewsText.build("1", listOf(NewsText.Line(NewsText.Kind.NEW, " ", ""))))
+        val m = NewsText.message("1.0.80", lines)
+        assertEquals("news-1080", m.id)
+        assertTrue(m.titleHe.contains("1.0.80") && m.textEn == "✨ New skins")
+        // Kept between visits.
+        NewsText.save(rule.activity, "1.0.80", lines)
+        assertEquals("1.0.80" to lines, NewsText.load(rule.activity))
+        rule.activity.getSharedPreferences("ux_news", 0).edit().clear().commit()
+    }
+
+    @Test
+    fun whatsNewGoesToTheSharedSettings() {
+        open()
+        NewsText.save(rule.activity, "1.0.81", listOf(NewsText.Line(NewsText.Kind.BETTER, "מהיר יותר", "Faster")))
+        var page by mutableStateOf(0)
+        rule.setContent { SpellcastTheme { key(page) { DiagnosticsPanel(onBack = {}) } } }
+        rule.onNodeWithTag("pNews").performScrollTo().performClick()
+        rule.onNodeWithTag("nText").assertExists()
+        rule.onNodeWithTag("nToCfg").performScrollTo().performClick()
+        assertEquals("news-1081", NewsText.handoff?.id)
+        page = 1
+        rule.waitForIdle()
+        rule.onNodeWithTag("pEditor").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(null, NewsText.handoff)
+        rule.onNodeWithTag("ePreview").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("eNote").assertExists()
+        rule.activity.getSharedPreferences("ux_news", 0).edit().clear().commit()
     }
 }

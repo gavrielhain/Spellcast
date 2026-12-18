@@ -176,7 +176,7 @@ class ConfigDraft {
 internal fun ConfigEditorPage(profile: Profile) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var draft by remember { mutableStateOf(ConfigDraft.from(Remote.rawText)) }
+    var draft by remember { mutableStateOf(ConfigDraft.from(Remote.rawText).also { d -> NewsText.handoff?.let { d.messages.add(it); NewsText.handoff = null } }) }
     var preview by remember { mutableStateOf<RemoteConfig?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     val d = draft
@@ -294,7 +294,7 @@ internal fun ConfigEditorPage(profile: Profile) {
 }
 
 @Composable
-private fun Item(onRemove: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun Item(onRemove: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -305,7 +305,7 @@ private fun Item(onRemove: () -> Unit, content: @Composable ColumnScope.() -> Un
 }
 
 @Composable
-private fun Field(label: String, value: String, lines: Int = 1, mono: Boolean = false, onChange: (String) -> Unit) {
+internal fun Field(label: String, value: String, lines: Int = 1, mono: Boolean = false, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value, onValueChange = { onChange(it.take(if (lines > 1) 2000 else 200)) },
         label = { Text(label, fontSize = 12.sp) }, singleLine = lines == 1, minLines = lines,
