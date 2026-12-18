@@ -111,8 +111,10 @@ class GroupHost(
         if (roster().upgradesCount) UpgradeSet.parse(member(id)?.upgrades) else UpgradeSet.NONE
 
     /** Everything a member's spells are multiplied by, as the host applies it. */
-    fun powerOf(id: Int): SpellPower =
-        if (roster().upgradesCount) SpellPower(upgradesOf(id)) else SpellPower.NONE
+    fun powerOf(id: Int): SpellPower {
+        val t = com.spellcast.duel.diag.Extras.peer(member(id)?.extras).tweak
+        return SpellPower(if (roster().upgradesCount) upgradesOf(id) else UpgradeSet.NONE, t.damageK, t.cooldownK)
+    }
     val fighters: List<GroupMember> get() = members.filter { it.fighter }.sortedBy { it.id }
     val spectators: List<GroupMember> get() = members.filter { !it.fighter }
 

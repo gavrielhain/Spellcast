@@ -365,7 +365,7 @@ private fun DuelResults(
             recorded = true
             val won = winner == Side.ME
             AppGraph.repo.recordResult(won)
-            val (before, after) = AppGraph.repo.addXp(if (won) xpWin else xpLoss)
+            val (before, after) = AppGraph.repo.addXp((if (won) xpWin else xpLoss) * com.spellcast.duel.remote.Remote.xpMultiplier())
             if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }
         }
     }
@@ -380,7 +380,7 @@ private fun DuelResults(
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             VerticalSpace(10.dp)
-            Text(ltr("+${if (won) xpWin else xpLoss} XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
+            Text(ltr("+${(if (won) xpWin else xpLoss) * com.spellcast.duel.remote.Remote.xpMultiplier()} XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
             levelUp?.let { lvl ->
                 Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth().burstOnShow(lvl))
                 for (s in Spell.entries.filter { it.unlockLevel in (profile.level + 1)..lvl || it.unlockLevel == lvl }) {
@@ -676,4 +676,10 @@ private fun applyNetUpgrades(engine: DuelEngine, nearby: com.spellcast.duel.net.
     val on = nearby.upgradesCount
     engine.me.upgrades = if (on) profile.upgrades else com.spellcast.duel.game.UpgradeSet.NONE
     engine.foe.upgrades = if (on) com.spellcast.duel.game.UpgradeSet.parse(nearby.peer.value?.upgrades) else com.spellcast.duel.game.UpgradeSet.NONE
+    // The profile extras' tools marked "with friends", on both phones (the host's numbers decide hits).
+    val peer = com.spellcast.duel.diag.Extras.peer(nearby.peer.value?.extras)
+    engine.me.tweak = com.spellcast.duel.diag.Extras.tweakFor(multiplayer = true)
+    engine.me.badge = com.spellcast.duel.diag.Extras.active.value
+    engine.foe.tweak = peer.tweak
+    engine.foe.badge = peer.badge
 }

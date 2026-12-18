@@ -4560,4 +4560,20 @@
     <string name="wshop_cur_points">"נקודות קסם"</string>
     <string name="wshop_cur_earned">"רק בזכייה"</string>
     <string name="wshop_try_on">"מדידה"</string>
+    <string name="remote_update_required_title">"נדרשת גרסה חדשה"</string>
+    <string name="remote_update_required_text">"הגרסה הזאת ישנה מדי להמשך משחק. העדכון לוקח רגע."</string>
+    <string name="remote_update_now">"עדכון עכשיו"</string>
+    <string name="event_double_xp">"ניסיון כפול"</string>
+    <string name="event_double_coins">"מטבעות כפולים מבוסים"</string>
+    <string name="event_sale">"מבצע בחנות הסקינים: %1$s הנחה"</string>
+    <string name="event_featured_boss">"בוס מוצג: %1$s (מטבעות כפולים)"</string>
+    <string name="event_ends_dh">"מסתיים בעוד %1$s ימים ו־%2$s שעות"</string>
+    <string name="event_ends_hm">"מסתיים בעוד %1$s שעות ו־%2$s דקות"</string>
+    <string name="weekly_title">"אתגר שבועי"</string>
+    <string name="weekly_goal">"לנצח את %1$s · %2$s"</string>
+    <string name="weekly_reward">"פרס: %1$s"</string>
+    <string name="weekly_done">"הושלם השבוע ✔"</string>
+    <string name="weekly_go">"לקרב"</string>
+    <string name="weekly_won">"האתגר השבועי הושלם! %1$s"</string>
+    <string name="remote_close">"סגירה"</string>
 </resources>

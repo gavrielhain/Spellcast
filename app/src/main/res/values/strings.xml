@@ -4560,4 +4560,20 @@
     <string name="wshop_cur_points">"Magic points"</string>
     <string name="wshop_cur_earned">"Earned only"</string>
     <string name="wshop_try_on">"Try it on"</string>
+    <string name="remote_update_required_title">"A new version is required"</string>
+    <string name="remote_update_required_text">"This version is too old to keep playing. The update takes a moment."</string>
+    <string name="remote_update_now">"Update now"</string>
+    <string name="event_double_xp">"Double XP"</string>
+    <string name="event_double_coins">"Double coins from bosses"</string>
+    <string name="event_sale">"Sale in the skins shop: %1$s off"</string>
+    <string name="event_featured_boss">"Featured boss: %1$s (double coins)"</string>
+    <string name="event_ends_dh">"Ends in %1$s d %2$s h"</string>
+    <string name="event_ends_hm">"Ends in %1$s h %2$s min"</string>
+    <string name="weekly_title">"Weekly challenge"</string>
+    <string name="weekly_goal">"Defeat %1$s · %2$s"</string>
+    <string name="weekly_reward">"Reward: %1$s"</string>
+    <string name="weekly_done">"Done this week ✔"</string>
+    <string name="weekly_go">"To the fight"</string>
+    <string name="weekly_won">"Weekly challenge complete! %1$s"</string>
+    <string name="remote_close">"Close"</string>
 </resources>

@@ -60,13 +60,13 @@ import kotlinx.coroutines.launch
 fun groupMember(profile: Profile) = GroupMember(
     0, profile.name, profile.robe, profile.glow, profile.level,
     profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id, profile.spellPalette.encode(),
-    upgrades = profile.upgrades.encode(), extras = profile.gear.encodeExtras(),
+    upgrades = profile.upgrades.encode(), extras = profile.gear.encodeExtras() + com.spellcast.duel.diag.Extras.wire(),
 )
 
 fun groupJoin(profile: Profile, spectator: Boolean) = GroupMsg.Join(
     profile.name, profile.robe, profile.glow, profile.level,
     profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id, profile.spellPalette.encode(),
-    spectator, GroupHost.PROTOCOL_VERSION, profile.upgrades.encode(), profile.gear.encodeExtras(),
+    spectator, GroupHost.PROTOCOL_VERSION, profile.upgrades.encode(), profile.gear.encodeExtras() + com.spellcast.duel.diag.Extras.wire(),
 )
 
 /**
@@ -316,7 +316,7 @@ private fun MemberCard(m: GroupMember, c: GroupClient, host: GroupHost?, session
                 ) { Text("✕", color = Palette.red, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             }
         }
-        Text(m.name + if (m.id == c.myId) tr(R.string.groupbattlescreen_you) else "", color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(crowned(m.name, m.extras) + if (m.id == c.myId) tr(R.string.groupbattlescreen_you) else "", color = nameColor(m.extras), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(
             when {
                 m.role == MemberRole.BOT -> tr(R.string.grouplobbyscreen_bot)

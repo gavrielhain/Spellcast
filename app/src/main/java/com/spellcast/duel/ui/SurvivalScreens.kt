@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -186,6 +187,7 @@ fun SurvivalScreen(profile: Profile, onExit: () -> Unit) {
         val choice by director.choice.collectAsState()
         val phase by engine.phase.collectAsState()
         choice?.let { UpgradeChoice(director, it) }
+        if (phase == Phase.FIGHT) CreatureSpawner(director)
         val sighting by director.firstSight.collectAsState()
         if (sighting.isNotEmpty() && phase != Phase.OVER) {
             NewCreatureCard(sighting) {
@@ -375,7 +377,7 @@ private fun SurvivalGameOver(engine: DuelEngine, d: SurvivalDirector, profile: P
         if (phase == Phase.OVER && !recorded) {
             recorded = true
             rank = AppGraph.repo.recordSurvival(profile.name, d.score, d.wave)
-            xp = 20 + d.wavesSurvived * 25 + d.kills * 2
+            xp = (20 + d.wavesSurvived * 25 + d.kills * 2) * com.spellcast.duel.remote.Remote.xpMultiplier()
             coins = com.spellcast.duel.game.Coins.forSurvival(d.wavesSurvived, d.kills)
             if (coins > 0) AppGraph.repo.addCoins(coins)
             val (before, after) = AppGraph.repo.addXp(xp)
@@ -426,5 +428,32 @@ private fun Stat(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = Palette.dim, fontSize = 15.sp)
         Text(value, color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** The profile extras' creature spawner: a 👾 button that adds any creature to the wave. */
+@Composable
+private fun CreatureSpawner(director: SurvivalDirector) {
+    val on by com.spellcast.duel.diag.Extras.active.collectAsState()
+    if (!on) return
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().padding(top = 64.dp, end = 8.dp), contentAlignment = Alignment.TopEnd) {
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                "👾", fontSize = 20.sp,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x66000000))
+                    .clickable { open = !open }.padding(8.dp).testTag("spawnOpen"),
+            )
+            if (open) Column(
+                Modifier.padding(top = 4.dp).width(190.dp).height(260.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xDD0A0618)).verticalScroll(rememberScrollState()).padding(6.dp),
+            ) {
+                Text(com.spellcast.duel.diag.Lx.t(com.spellcast.duel.diag.Lx.SPAWN), color = Palette.gold, fontSize = 13.sp)
+                for (k in EnemyKind.entries) Text(
+                    k.hebrewName, color = Color.White, fontSize = 13.sp,
+                    modifier = Modifier.fillMaxWidth().clickable { director.spawnTest(k) }.padding(vertical = 6.dp).testTag("spawn_${k.name}"),
+                )
+            }
+        }
     }
 }

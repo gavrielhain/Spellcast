@@ -170,8 +170,9 @@ sealed class ShopPrice {
 
     companion object {
         fun of(item: GearItem): ShopPrice? = when (val u = item.unlock) {
-            is GearUnlock.Shop -> Points(u.price)
-            is GearUnlock.Coins -> Coins(u.price)
+            // A shop sale (remote config) lowers every sold item.
+            is GearUnlock.Shop -> Points(com.spellcast.duel.remote.Remote.sale(u.price))
+            is GearUnlock.Coins -> Coins(com.spellcast.duel.remote.Remote.sale(u.price))
             else -> null
         }
     }

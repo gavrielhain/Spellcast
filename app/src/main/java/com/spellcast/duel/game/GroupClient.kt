@@ -267,6 +267,9 @@ class GroupBridge(val client: GroupClient) : DuelNet {
         client.touch()
     }
 
+    /** A member's tools shared with friends (the profile extras), from the roster's extras field. */
+    private fun peerTweak(id: Int) = com.spellcast.duel.diag.Extras.peer(client.member(id)?.extras).tweak
+
     /** A member's upgrades, when they count in this room. */
     private fun upgradesOf(id: Int): UpgradeSet =
         if (client.upgradesCount) UpgradeSet.parse(client.member(id)?.upgrades) else UpgradeSet.NONE
@@ -278,6 +281,8 @@ class GroupBridge(val client: GroupClient) : DuelNet {
     fun onStart() {
         engine.me.upgrades = if (client.upgradesCount) myUpgrades else UpgradeSet.NONE
         engine.foe.upgrades = UpgradeSet.NONE
+        engine.me.tweak = com.spellcast.duel.diag.Extras.tweakFor(multiplayer = true)
+        engine.foe.tweak = com.spellcast.duel.game.Tweak.NONE
         engine.restart()
         engine.setIdBase(GroupIds.base(myId))
         supportTarget = null
@@ -305,6 +310,7 @@ class GroupBridge(val client: GroupClient) : DuelNet {
         f.gear = Gear.of(m.hat, m.robeStyle, m.staff).withExtras(m.extras)
         f.palette = SpellPalette.decode(m.colors)
         f.hp = client.hp[attackTarget]
+        f.badge = com.spellcast.duel.diag.Extras.peer(m.extras).badge
     }
 
     fun onCast(c: GroupMsg.Cast, spell: Spell, partner: Spell?, attacks: Boolean) {
@@ -312,7 +318,7 @@ class GroupBridge(val client: GroupClient) : DuelNet {
         val enemy = client.enemies(c.from, myId)
         when {
             c.target == myId && enemy && attacks -> {
-                engine.foe.upgrades = upgradesOf(c.from)
+                engine.foe.upgrades = upgradesOf(c.from); engine.foe.tweak = peerTweak(c.from)
                 engine.remoteCast(c.projId, spell, partner, c.comboCode, ELAPSED)
                 lastAttacker = c.from
                 lastAttackedAt = client.time
@@ -321,7 +327,7 @@ class GroupBridge(val client: GroupClient) : DuelNet {
             // The wizard we aim at raised a defense: show it on the stand-in.
             !attacks && partner == null && c.from == attackTarget && spell in GroupRules.MIRRORED &&
                 (c.target == c.from || client.enemies(c.from, c.target)) -> {
-                    engine.foe.upgrades = upgradesOf(c.from)
+                    engine.foe.upgrades = upgradesOf(c.from); engine.foe.tweak = peerTweak(c.from)
                     engine.remoteCast(c.projId, spell, null, c.comboCode, 0f)
                 }
         }

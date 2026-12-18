@@ -153,8 +153,8 @@ private fun RushResults(
             done = true
             AppGraph.repo.recordResult(won)
             newRecord = AppGraph.repo.recordRush(defeated, total, time.toInt(), short, mega)
-            xp = rushXp(defeated, won && last, short, mega)
-            coins = com.spellcast.duel.game.Coins.forRush(defeated, won && last, short, mega)
+            xp = rushXp(defeated, won && last, short, mega) * com.spellcast.duel.remote.Remote.xpMultiplier()
+            coins = com.spellcast.duel.game.Coins.forRush(defeated, won && last, short, mega) * com.spellcast.duel.remote.Remote.bossCoinMultiplier()
             if (coins > 0) AppGraph.repo.addCoins(coins)
             val (before, after) = AppGraph.repo.addXp(xp)
             if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }

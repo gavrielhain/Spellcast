@@ -248,10 +248,10 @@ class BossBrain(
     private val upgradeStrength: Float get() = if (adapts) engine.me.upgrades.strength() else 0f
 
     /** This fight's damage multiplier: the difficulty's, plus the adaptation to upgrades. */
-    val damageK: Float get() = difficulty.damageK * (1f + ADAPT_DAMAGE * upgradeStrength)
+    val damageK: Float get() = difficulty.damageK * (1f + ADAPT_DAMAGE * upgradeStrength) * com.spellcast.duel.remote.Remote.balance.hits(boss)
 
     private fun setupStats() {
-        val hp = boss.maxHp * difficulty.hpK * (1f + ADAPT_HP * upgradeStrength)
+        val hp = boss.maxHp * difficulty.hpK * (1f + ADAPT_HP * upgradeStrength) * com.spellcast.duel.remote.Remote.balance.hp(boss)
         foe.maxHp = hp
         foe.hp = hp
         foe.ghostHp = hp
@@ -325,6 +325,9 @@ class BossBrain(
 
     /** Delays the next normal attack. */
     fun delayAttack(seconds: Float) { attackTimer = max(attackTimer, seconds) }
+
+    /** The next normal attack comes now (the profile extras' effects tester). */
+    fun attackNow() { attackTimer = 0f }
 
     /** Replaces the figures with [n] copies in random lanes; one of them is real. */
     fun split(n: Int) {

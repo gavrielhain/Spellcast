@@ -162,16 +162,16 @@ fun WardrobeShop(profile: Profile) {
     var message by remember { mutableStateOf<Pair<String, Color>?>(null) }
     LaunchedEffect(message) { if (message != null) { delay(2500); message = null } }
     val deals = remember { Gear.dailyDeals(today()) }
-    val featured = remember { FeaturedSkin.of(today()) }
+    val featured = remember { FeaturedSkin.of(today(), com.spellcast.duel.remote.Remote.featuredSkinId()) }
     val gear = profile.gear
     val preview = trying?.let { gear.with(it) } ?: gear
 
     fun priceOf(item: GearItem): Int? {
-        val shop = item.unlock as? GearUnlock.Shop ?: return null
-        return deals.firstOrNull { it.first == item }?.second ?: shop.price
+        val shop = (ShopPrice.of(item) as? ShopPrice.Points)?.amount ?: return null
+        return deals.firstOrNull { it.first == item }?.second?.let { minOf(it, shop) } ?: shop
     }
 
-    fun coinPriceOf(item: GearItem): Int? = (item.unlock as? GearUnlock.Coins)?.price
+    fun coinPriceOf(item: GearItem): Int? = (ShopPrice.of(item) as? ShopPrice.Coins)?.amount
 
     fun buyWithCoins(item: GearItem) {
         scope.launch {
@@ -493,13 +493,13 @@ private fun ShopGearCard(profile: Profile, item: GearItem, gear: Gear, price: In
     ) {
         Box(contentAlignment = Alignment.Center) {
             WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(86.dp).alpha(if (unlocked) 1f else 0.55f), gear.with(item), celebrate = if (item is Victory) CELEBRATE_ALWAYS else 0)
-            val coinPrice = (item.unlock as? GearUnlock.Coins)?.price
+            val coinPrice = (ShopPrice.of(item) as? ShopPrice.Coins)?.amount
             if (!unlocked) Text(if (price != null) "🛒" else if (coinPrice != null) "💰" else "🏅", fontSize = 16.sp, modifier = Modifier.align(Alignment.BottomEnd))
         }
         Text(item.hebrewName, color = if (unlocked) Palette.text else Palette.dim, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
         Text(rarityLabel(item.rarity), color = rc, fontSize = 10.sp, maxLines = 1)
         Spacer(Modifier.height(2.dp))
-        val coins = (item.unlock as? GearUnlock.Coins)?.price
+        val coins = (ShopPrice.of(item) as? ShopPrice.Coins)?.amount
         if (!unlocked && !worn && coins != null) CoinPrice(coins, fontSize = 11) else Text(
             when {
                 worn -> tr(R.string.wardrobescreen_worn)

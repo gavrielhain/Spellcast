@@ -69,10 +69,24 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
         if (underTest) postDelayed(testTick, 16) else Choreographer.getInstance().postFrameCallback(this)
     }
 
+    private var slowAcc = 0f
+
     override fun doFrame(frameTimeNanos: Long) {
         if (!running) return
         val dt = if (lastFrameNs == 0L) 1f / 60f else ((frameTimeNanos - lastFrameNs) / 1e9f)
         lastFrameNs = frameTimeNanos
+        // The profile extras' weak-phone test: about 22 frames a second.
+        if (com.spellcast.duel.diag.Extras.live.lowEnd && !underTest) {
+            slowAcc += dt.coerceAtLeast(0f)
+            if (slowAcc < SLOW_FRAME) { postNext(); return }
+            val step = slowAcc
+            slowAcc = 0f
+            fps += ((1f / step.coerceAtLeast(0.001f)) - fps) * 0.05f
+            if (width > 0 && height > 0) scene?.update(step.coerceIn(0.001f, 0.1f), width, height)
+            invalidate()
+            postNext()
+            return
+        }
         val clamped = dt.coerceIn(0.001f, 0.05f)
         if (dt > 0f) fps += ((1f / dt.coerceAtLeast(0.001f)) - fps) * 0.05f
         if (width > 0 && height > 0) scene?.update(clamped, width, height)
@@ -88,5 +102,9 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         return scene?.onTouch(event) ?: false
+    }
+
+    private companion object {
+        const val SLOW_FRAME = 1f / 22f
     }
 }

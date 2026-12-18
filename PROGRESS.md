@@ -217,9 +217,16 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
 - [x] 4a. Internal tools: entry and storage
   - `diag/Gate` (salted hashes only), `diag/Extras` (own preferences file, apart from the save; attempt lock), `diag/ToolCfg`, `diag/Lx` (texts kept encoded; regenerate with a script: XOR key in the file, then Base64, English then Hebrew per entry)
   - `ui/ProfileExtras.kt`: `ProfileExtraField` (under the profile name), `ExtrasCrown` (main menu), `DiagnosticsPanel` (`Screen.Extras`); tests in `diag/ExtrasTest`
-- [ ] 4b. Internal tools: panel and single-player tools
-- [ ] 4c. Internal tools: multiplayer support
-- [ ] 4d. Remote config (`remote/config.json`, read on start and every few hours, cached, validated, safe fallbacks): messages to all players, events (double XP, double coins, shop sale, featured boss) with a countdown banner, remote balance within safe limits, a weekly challenge, a minimum version, a featured skin
+- [x] 4b. Internal tools: panel and single-player tools
+  - `ui/ExtrasPanel.kt`: one switch per tool plus a per-tool "with friends" switch, sliders and steppers, pages for jumping to a boss and phase, stats, save copies, the error log and balance results (`game/BalanceSim`, shared with `BossBalanceTest`)
+  - `game/SpellPower` multipliers and `Tweak` on each `Wizard`; `DuelScene` speed, freeze, standing opponents, overlay with hitboxes; `GameView` slow-frame simulation; survival start wave and `SurvivalDirector.spawnTest`
+  - `ProfileRepository`: `savedProfile` (always the stored values), an open view (`Profile.everythingOpen`, never written), `setStats`, `exportSave` / `importSave` / `resetSave` (`SaveDump` JSON); `diag/Keep.kt`: `SaveKeep` copies and `ErrorLog` (crash handler)
+  - `ui/EffectsLab.kt`: every spell, combo, triple, boss attack and sound on demand; tests in `ui/ExtrasPanelTest`
+- [x] 4c. Internal tools: multiplayer support
+  - The handshake's extras field carries "x" flags, "m" and "n" (only while open; older versions skip them); `Extras.wire` / `Extras.peer` (values clamped)
+  - Net duel: both phones set each wizard's `Tweak` (the host decides hits); group battles: the host's `powerOf` and each phone's stand-in foe use the sender's shared tools
+  - Crown and gold name everywhere a name shows while open (`crowned`, `nameColor`, `Wizard.badge`); games with friends use the real save unless that tool is also shared
+- [ ] 4d. (in progress: `remote/RemoteConfig.kt`, `remote/Remote.kt`, banners, events, balance, weekly challenge, forced update done) Remote config (`remote/config.json`, read on start and every few hours, cached, validated, safe fallbacks): messages to all players, events (double XP, double coins, shop sale, featured boss) with a countdown banner, remote balance within safe limits, a weekly challenge, a minimum version, a featured skin
 - [ ] 4e. Gift codes: "קוד מתנה" in Settings; only hashes in the public file; each code once per device; expiry and limits
 - [ ] 4f. Internal tools: config editor
 - [ ] 4g. Internal tools: host tools and extras

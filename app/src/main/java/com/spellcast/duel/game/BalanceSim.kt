@@ -1,0 +1,165 @@
+package com.spellcast.duel.game
+
+import kotlin.math.abs
+import kotlin.random.Random
+
+/**
+ * A human-ish player against a boss, simulated: casts every 1.4-2.4 s (85% of shapes
+ * recognized), shields about half the normal attacks and most telegraphed big attacks, mostly
+ * respects the boss mechanics and heals when low. Used by the balance tests and the profile
+ * extras' balance table. Sets [GameRandom.source] while it runs and restores it after.
+ */
+object BalanceSim {
+    data class Result(val won: Boolean, val seconds: Float, val bossLeft: Float = 0f, val phase: Int = 1)
+
+    private fun fightRaw(
+        boss: Boss, seed: Int, skill: Float = 1f, difficulty: BossDifficulty = BossDifficulty.NORMAL,
+        upgrades: UpgradeSet = UpgradeSet.NONE,
+    ): Result {
+        GameRandom.source = Random(seed * 7919 + 1)
+        val level = maxOf(4, boss.spellLevel)
+        val engine = DuelEngine(Wizard("me", 0, 0, level), Wizard(boss.hebrewName, boss.robe, boss.glow, 10))
+        engine.me.upgrades = upgrades
+        engine.me.tweak = Tweak.NONE
+        val brain = BossBrain(engine, boss, difficulty)
+        val rnd = Random(seed)
+        val trace = System.getProperty("bossBalance.trace") == boss.name && (seed == 17 + boss.ordinal || seed == boss.ordinal)
+        var t = 0f
+        var fightT = 0f
+        var next = 1.5f
+        val seen = HashSet<Int>()
+        val pendingShield = ArrayList<Pair<Float, Int>>()
+        var reactedSpecial: Any? = null
+        var chain: Spell? = null
+        fun cast(s: Spell, target: Int = -1, aim: Float? = null) {
+            if (rnd.nextFloat() > 0.85f) return // not recognized
+            // With copies on screen: aim at the shimmering one when it shows, else guess.
+            val alive = brain.figures.filter { it.alive }
+            val tentacles = brain.visuals.tentacles.filter { it.alive }
+            val mech = brain.mech
+            val targets = mech?.laneTargets.orEmpty().filter { it.alive }
+            val best = mech?.bestLane()
+            val lane = when {
+                aim != null -> aim
+                best != null -> if (rnd.nextFloat() < 0.85f * skill) best else -best
+                targets.isNotEmpty() -> if (rnd.nextFloat() < 0.7f * skill) targets[rnd.nextInt(targets.size)].lane else 0f
+                tentacles.isNotEmpty() -> if (rnd.nextFloat() < 0.85f * skill) tentacles[rnd.nextInt(tentacles.size)].lane else 0f
+                alive.isEmpty() -> 0f
+                alive.any { it.real && it.shimmer > 0.5f } && rnd.nextFloat() < 0.9f * skill -> brain.realLane
+                rnd.nextFloat() < 0.35f * skill -> brain.realLane // remembers where it was
+                else -> alive[rnd.nextInt(alive.size)].lane
+            }
+            engine.castLocal(s, level >= s.unlockLevel, target, lane)
+        }
+        while (engine.phase.value != Phase.OVER && t < 900f) {
+            val dt = 1f / 30f
+            t += dt
+            if (engine.phase.value == Phase.FIGHT) {
+                fightT += dt
+                // Normal projectiles: shield about half of them, after a reaction delay.
+                for (p in engine.incoming(Side.ME)) {
+                    if (p.id in seen) continue
+                    // Hidden in a sandstorm: noticed only once it shows.
+                    if ((brain.mech?.shotAlpha(p) ?: 1f) < 0.5f) continue
+                    seen.add(p.id)
+                    val left = p.duration - p.t
+                    if (boss == Boss.SNOW_GIANT && (p.kind == ShotKind.BOULDER || p.kind == ShotKind.AVALANCHE)) {
+                        // Waits for the last moment (perfect) most of the time, sometimes too early.
+                        if (rnd.nextFloat() < 0.85f * skill) pendingShield.add(t + (left - 0.2f - rnd.nextFloat() * 1.4f).coerceAtLeast(0f) to p.id)
+                        continue
+                    }
+                    val chance = if (p.signature) 0.7f * skill else when (p.kind) {
+                        ShotKind.NORMAL, ShotKind.DAGGER, ShotKind.SHADOW, ShotKind.SAND, ShotKind.TENTACLE, ShotKind.BOULDER, ShotKind.FROST_ORB,
+                        ShotKind.LAVA, ShotKind.SCYTHE, ShotKind.CHAOS -> 0.45f
+                        ShotKind.FANG -> 0.3f
+                        ShotKind.BAT -> 0.25f
+                        ShotKind.SKULL -> 0.2f
+                        else -> if (p.kind >= ShotKind.THORN) 0.45f else 0f // older special shots: from the telegraph below
+                    } * (if (p.signature) 1f else skill)
+                    // A spell that only shows up close is answered in a hurry.
+                    val react = if (p.progress > 0.5f) 0.25f + rnd.nextFloat() * 0.35f else 0.5f + rnd.nextFloat() * 0.5f
+                    if (rnd.nextFloat() < chance && react < left + 0.1f) pendingShield.add(t + react.coerceAtMost(left - 0.1f) to p.id)
+                }
+                val due = pendingShield.filter { it.first <= t }
+                pendingShield.removeAll(due)
+                for ((_, id) in due) {
+                    val p = engine.projectiles.firstOrNull { it.id == id } ?: continue
+                    if (p.duration - p.t < Spell.SHIELD_DURATION && engine.me.shield <= 0f) engine.castLocal(Spell.SHIELD, true)
+                    else if (engine.me.shield <= 0f) pendingShield.add(t + 0.3f to id)
+                }
+                // Telegraphed attacks: shield near the end of the charge most of the time.
+                val sp = brain.special
+                val quiet = setOf(BossBrain.Special.MIRROR, BossBrain.Special.HEAL, BossBrain.Special.TAKEOFF, BossBrain.Special.SPLIT,
+                    BossBrain.Special.PUPPET, BossBrain.Special.SWARM, BossBrain.Special.GRAB, BossBrain.Special.VANISH,
+                    BossBrain.Special.AVALANCHE, BossBrain.Special.GUST, BossBrain.Special.HOWL, BossBrain.Special.THAW,
+                    BossBrain.Special.SANDSTORM, BossBrain.Special.REWIND, BossBrain.Special.TIME_SLOW)
+                if (sp != null && sp !in quiet && !sp.quiet &&
+                    brain.charge > 0.75f && reactedSpecial !== brain.warning) {
+                    reactedSpecial = brain.warning
+                    if (rnd.nextFloat() < 0.7f * skill) engine.castLocal(Spell.SHIELD, true)
+                }
+                val mirrorDanger = brain.mirrored > 0f || (sp == BossBrain.Special.MIRROR && brain.charge > 0.4f) ||
+                    brain.visuals.strings > 0f || sp == BossBrain.Special.GRAB
+                if (t > next) {
+                    next = t + 1.4f + rnd.nextFloat()
+                    if (mirrorDanger && rnd.nextFloat() < 0.75f * skill) continue
+                    run turn@{
+                    val mech = brain.mech
+                    if (mech != null && mech.holdFire() && rnd.nextFloat() < 0.7f * skill) { next = t + 0.3f + rnd.nextFloat() * 0.3f; return@turn }
+                    val counter = mech?.counterSpell()?.takeIf { !engine.me.isSealed(it) && rnd.nextFloat() < 0.6f * skill }
+                    if (counter != null) {
+                        if (counter == Spell.SHIELD) engine.castLocal(Spell.SHIELD, true) else cast(counter)
+                        return@turn
+                    }
+                    val skull = engine.projectiles.firstOrNull { it.kind == ShotKind.SKULL }
+                    val wind = brain.visuals.wind
+                    val avoid = brain.mech?.avoid().orEmpty()
+                    val usable = listOf(Spell.FIREBALL, Spell.FIREBALL, Spell.ICE, Spell.LIGHTNING).filter { !engine.me.isSealed(it) }
+                        .let { l -> if (rnd.nextFloat() < 0.85f * skill) l.filter { it !in avoid }.ifEmpty { l } else l }
+                        .let { l -> if (rnd.nextFloat() < 0.85f * skill) l.filter { it !in brain.visuals.mirrorSpells && it != brain.visuals.foreseen }.ifEmpty { l } else l }
+                    // Hot lava: cast again soon to cool it down.
+                    if (brain.visuals.heat > 0.3f && rnd.nextFloat() < 0.7f * skill) next = t + 0.7f + rnd.nextFloat() * 0.5f
+                    // Against armor: follow up quickly with a different spell to make a combo.
+                    val follow = chain
+                    chain = null
+                    val stopClock = (sp == BossBrain.Special.REWIND || brain.visuals.timeSlow > 0.5f) && rnd.nextFloat() < 0.7f * skill
+                    if (follow != null) cast(usable.filter { it != follow }.ifEmpty { usable }.let { it[rnd.nextInt(it.size)] }) else
+                    when {
+                        engine.me.hp < 40f && rnd.nextFloat() < 0.5f -> cast(Spell.HEAL)
+                        engine.me.poison > 0f && engine.me.hp < 85f && rnd.nextFloat() < 0.45f * skill -> cast(Spell.HEAL)
+                        stopClock && Spell.ICE in usable -> cast(Spell.ICE)
+                        abs(wind) > 0.5f && rnd.nextFloat() < 0.5f * skill -> cast(Spell.LIGHTNING)
+                        abs(wind) > 0.5f && rnd.nextFloat() < 0.7f * skill ->
+                            cast(Spell.FIREBALL, aim = -wind * StormSpiritMech.WIND_SPEED * Spell.FIREBALL.travelTime + (rnd.nextFloat() - 0.5f) * 0.5f)
+                        boss == Boss.FROST_WOLF && brain.visuals.chill <= 0f && rnd.nextFloat() < 0.5f * skill -> cast(Spell.ICE)
+                        boss == Boss.ICE_GOLEM && rnd.nextFloat() < 0.75f * skill -> cast(Spell.FIREBALL)
+                        brain.visuals.bats > 0 && rnd.nextFloat() < 0.6f * skill -> cast(Spell.LIGHTNING)
+                        boss == Boss.VAMPIRE && rnd.nextFloat() < 0.6f * skill -> cast(Spell.FIREBALL)
+                        skull != null && rnd.nextFloat() < 0.6f * skill -> cast(Spell.FIREBALL, skull.id)
+                        brain.flying && rnd.nextFloat() < 0.75f * skill -> cast(Spell.LIGHTNING)
+                        else -> {
+                            val s = usable[rnd.nextInt(usable.size)]
+                            cast(s)
+                            val combos = boss == Boss.DEATH_KNIGHT || (boss == Boss.THE_VOID && brain.phase == 1) || brain.mech?.wantsCombos() == true
+                            if (combos && rnd.nextFloat() < 0.7f * skill) { chain = s; next = t + 0.6f + rnd.nextFloat() * 0.6f }
+                        }
+                    }
+                    }
+                }
+            }
+            if (trace && (t * 30).toInt() % 150 == 0) println("TRACE t=${t.toInt()} sp=${brain.special} cur=${(brain.mech as? MegaMech)?.current} me=${engine.me.hp.toInt()} mana=${engine.me.mana.toInt()} slow=${engine.me.slow} boss=${engine.foe.hp.toInt()} phase=${brain.phase} tent=${brain.visuals.tentacles.map { it.hp.toInt() }} tg=${brain.mech?.laneTargets?.map { it.hp.toInt() }} fig=${brain.figures.size} poison=${engine.me.poison > 0f}")
+            engine.update(dt); brain.update(dt)
+            for (e in engine.events) if (trace && e is GameEvent.Impact && e.target == Side.ME && e.damage > 0f) println("TRACE   hit ${e.p.kind} ${e.p.spell} ${e.outcome} ${e.damage}")
+            engine.events.clear()
+        }
+        return Result(engine.winner.value == Side.ME, fightT, engine.foe.hp / engine.foe.maxHp, brain.phase)
+    }
+
+    fun fight(
+        boss: Boss, seed: Int, skill: Float = 1f, difficulty: BossDifficulty = BossDifficulty.NORMAL,
+        upgrades: UpgradeSet = UpgradeSet.NONE,
+    ): Result {
+        val before = GameRandom.source
+        try { return fightRaw(boss, seed, skill, difficulty, upgrades) } finally { GameRandom.source = before }
+    }
+}

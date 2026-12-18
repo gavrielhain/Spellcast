@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -314,7 +315,8 @@ fun PlayerHeader(profile: Profile, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                TitleText(profile.name, Palette.text, 23, align = TextAlign.Start)
+                val crown by com.spellcast.duel.diag.Extras.active.collectAsState()
+                TitleText(if (crown) "👑 " + profile.name else profile.name, if (crown) Palette.gold else Palette.text, 23, align = TextAlign.Start)
                 profile.title?.let {
                     Text(profile.titleEmoji + " $it", style = glowStyle(Palette.ember, 14, FontWeight.Bold).copy(textAlign = TextAlign.Start), maxLines = 1)
                 }
@@ -371,6 +373,7 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
             PlayerHeader(profile) { nav.push(Screen.ProfileEdit(firstTime = false)) }
             Spacer(Modifier.height(18.dp))
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                RemoteBanners(profile) { w -> nav.push(Screen.BossFight(w.boss, w.difficulty)) }
                 DailyBanner(profile) { nav.push(Screen.Daily) }
                 SectionBanner(
                     tr(R.string.campaignscreens_wizard_s_journey),

@@ -17,6 +17,71 @@ object Lx {
     const val CLOSE = 7
     const val CLOSE_SUB = 8
     const val ACTIVE_HINT = 9
+    const val SEC_PLAYER = 10
+    const val SEC_SOLO = 11
+    const val SEC_MORE = 12
+    const val SHARED = 13
+    const val T_OPEN = 14
+    const val T_OPEN_SUB = 15
+    const val T_NOHP = 16
+    const val T_MANA = 17
+    const val T_DMG = 18
+    const val T_CD = 19
+    const val T_OVERLAY = 20
+    const val T_OVERLAY_SUB = 21
+    const val T_SPEED = 22
+    const val T_PHOTO = 23
+    const val T_PHOTO_SUB = 24
+    const val T_DUMMY = 25
+    const val T_DUMMY_SUB = 26
+    const val T_LOWEND = 27
+    const val T_LOWEND_SUB = 28
+    const val T_WAVE = 29
+    const val T_WAVE_SUB = 30
+    const val T_DAY = 31
+    const val P_BOSS = 32
+    const val P_STATS = 33
+    const val P_FX = 34
+    const val P_SAVES = 35
+    const val P_LOG = 36
+    const val P_BAL = 37
+    const val PHASE = 38
+    const val FIGHT = 39
+    const val S_LEVEL = 40
+    const val S_XP = 41
+    const val S_POINTS = 42
+    const val S_COINS = 43
+    const val S_UPG = 44
+    const val SAVE = 45
+    const val SAVED = 46
+    const val B_NOW = 47
+    const val B_COPY = 48
+    const val B_PASTE = 49
+    const val B_RESTORE = 50
+    const val B_DELETE = 51
+    const val B_RESET = 52
+    const val B_RESET_SURE = 53
+    const val B_DONE = 54
+    const val B_BAD = 55
+    const val B_NONE = 56
+    const val L_COPY = 57
+    const val L_CLEAR = 58
+    const val L_EMPTY = 59
+    const val COPIED = 60
+    const val BAL_RUN = 61
+    const val BAL_SUB = 62
+    const val BAL_ROW = 63
+    const val BAL_RUNNING = 64
+    const val FX_SPELLS = 65
+    const val FX_COMBOS = 66
+    const val FX_TRIPLES = 67
+    const val FX_BOSS = 68
+    const val FX_SOUNDS = 69
+    const val FX_ATTACK = 70
+    const val FX_SPECIAL = 71
+    const val FX_TARGET = 72
+    const val SPAWN = 73
+    const val DAYS = 74
 
     private val D = arrayOf(
         "MlhHPw==", "ppD0z6ey",
@@ -29,6 +94,71 @@ object Lx {
         "M1ZAMVBVAhktS1xLJBVZLFFHTzsJRB8=", "pqD0zKeJuq1svK7z/6+vl9bgvHqnibqrm/LluA==",
         "OV5HPwMBGVEpS1FWOQ9WYBBZR3oESQRKbAZXSiNYVy5RQ0szAwEdUSMFVx92DFAlUVRMPhUBAkkpBUEEIhBdLVFWRDsZTw==", "pqn0+6eLuqCbwxLzxq+SYKaj9MGni7qRbLyn88avkmCmo/Twp4W6kZvy5bx2r6mX6eC/jdT2+O7TS+Wwge7v1EoX9M6nhrqsm/gS8/KvrZfb4LR6p7G6rJvB5bl2r5GX5OCy",
         "JVhMNgMBAld2SxcVcgs=", "pqz0xqe4uqRsvJbz9K+hl+3guo3tG00cfU9B",
+        "IVtCIxVTTU0jBF5X", "pqz0xqe4Te7lvKXz8a+n",
+        "Il5NPRxETUkgCktBJFhXLh1O", "pqn086e2up5svKvzwa+hl+IX9Munvbqom/g=",
+        "PFhRP1BVAlYgGA==", "pqz0xqe4uqRsvJLzw6+Zl9Xguo3t",
+        "MFtQNVBIAxkrCl9BJVhPKQVfAzwCSAhXKBg=", "ppP0+Ke4uqVsvKDzy1jv0aap9POntrqebLyQ88tY79empvTyp7i6pA==",
+        "JFlPNRNKTVw6DkBdIhBRLhY=", "ppP08Ke4uq6bwRLzwq+jl+0=",
+        "MBdVMxVWTVYiB0sedgxQJVFFRjscAR5YOg4STSVYUyUBQwM7HkVNWiMGV1d2GlkjGhdUMhVPTU0kAkEEPwsYLxdR", "pp30/Ke0uqub/xLzx6+kl+DgsGBQ9vnu5bys88+vkJflF/TOp7G6p5vy5Y6B4e/qUeCDjdn28+7kvJgEge3v16ai9MynibqTbLyp8/+vrJfv4ImN4gG6opv65bGB4Q==",
+        "OFlVMx5CBFsgDg==", "pqD0+6e4upmb/uWOdq+ml+3gs43k",
+        "NFlHNhVSHhkhClxF", "pqn0yqeBuq1svKLzz6+Yl9Dgto3U9vTu5g==",
+        "NVZOOxdETVQ5B0ZNJhRRJQM=", "pqn0waeFuqCb9xLz9q+ul9Y=",
+        "Il9MKAREHxkvBF1IMhdPLgI=", "ppD0w6eHuqybwxLzwK+ml9Hgunqnubqbm/LlhIHs",
+        "NVJBLxcBAk8pGV5FLw==", "pp70waewupNsvJLzz6+cl+TgunqnsLqpm/nlvYHl",
+        "N0VCNxUBH1g4Dh4EPhFMIh5PRilcAQ9WPxgSVyIZTCVRVk0+UFEFWD8OHgQ5CEgvH1JNLlBFCFolGFtLOAsUYB9SVy0fUwY=", "ppD0/KewTe7ovJrzz6+hl+/guo3tDU3u3Lyk88OvkJfoF/T+p7O6oJvJ5bB6WO/eppH0y1D2+O7lvK7zx1jv1Kam9M+ngEEZm//ls4Hk79imovTwUPb57tW8mvPPr6lgpqL08qeIupM=",
+        "NlZOP1BSHVwpDw==", "pqn0zqe4upGb/uWOdq+sl+/gio3n9so=",
+        "IV9MLh8BAFYoDg==", "pqn0/KewTe7qvKvzyq+tl+w=",
+        "P1gDOAVVGVYiGBJLOFhLIwNSRjRLAQRXbB9aQXYeUScZQwO4/5lNXz4OV14zCxg0GVIDOxNVBFYi", "pqb0xqe4Te7XvJbz/K+tl9nguo3tAbqbm/cS88KvppfQ4LlhUPb87uu8mvPHWNrPyRf0xKeGup2b8uW0dq+ol9sX9M6nhbqbm/7luIHs",
+        "JUVCMx5IA15sD0dJOwE=", "pqb0z6ewupNsvKLzz6+ml+TgvA==",
+        "M1hQKRVSTVgiDxJLJghXLhRZVylQUhlYIg8SVyIRVCw=", "pqb0z6eAuqCb9hLzw6+hl9nguo3h9vTu0UvlhoHt796mpPTDp7xN7t28rPPxr62X7A==",
+        "JlJCMVBRBVYiDhJXPxVNLBBDSjUe", "pqP0yae/uqCb8uWOdq+gl+3gh43l9vIZm/zluIHR",
+        "MFVMLwQBXwtsDUBFOx1LYBAXUD8TTgNdbApcQHYUVzdRUFE7AEkEWj8=", "pqb0+KeJuqNsWQAEgdzv6Kau9MOnv7qgm/YS88evkZfR4LqN6fb5GZv+5baB0O/kpq70/ae1Te7svKzzw6+jl+U=",
+        "IkJRLBlXDFVsGEZFJAxLYBBDAy0RVwg=", "pqP0zqe4upCbw+W3ge3v6lHgvY3a9vru1byu88JY79GmpfTG",
+        "OFkDLhhETV8lDFpQeljI3+CJAzsURR4ZLQVLBDUKXSEFQlE/", "pqb0/aeJuqhgS8K7x8YYl+/gto3R9vTu70vlv4HkGJfo4IWN5fbF",
+        "NVZXP1BOCxk4A1cEMhlRLAgXQDIRTQFcIgxXBDcWXGAUQUY0BFI=", "pqP08KexupGb8uW+dq+Rl+0X9M6nsbqTm/nljHavrJfo4LaN7vb0GZv+5bCB6O/Zpp/0z6eDuqCb9g==",
+        "O0JOKlBVAhktS1BLJQs=", "ppD0/qe4up+b/xLzyq+pl+Tggg==",
+        "NFNKLlBSGVg4GA==", "ppX08qe4uqKbwRLz9q+Sl+Tgg43p9vA=",
+        "NFFFPxNVHhk4DkFQMwo=", "pqb0z6eyup5svKLz8q+fl+nguo3t",
+        "IlZVP1BDDFonHkJX", "pqX0w6ewuqyb8hLz/6+ml+jgi43k",
+        "NEVRNQIBAVYr", "pq70z6e/uqZsvJvzxK+hl+Hgto3a",
+        "M1ZPOx5CCBk+DkFROgxL", "pp30z6eHuqmb/uWOdq+ol+jgtY3l9vI=",
+        "IV9CKRU=", "pp70xqew",
+        "N15EMgQ=", "pqv0/aeJuqg=",
+        "PVJVPxw=", "pp/0xKe1",
+        "PVJVPxwBHVYlBUZXdlBgEFg=", "ppf0/ae0uqqb/uWOdq+Yl+jggo3p9vju0w==",
+        "PFZEMxMBHVYlBUZX", "ppf0/ae0uqqb/uWOdq+fl9Dgvg==",
+        "NlhPPlBCAlAiGA==", "pqn0wqewupub/uWOdq+ul+Xgsg==",
+        "IkdGNhwBGEkrGVNAMws=", "pp70yaeJuqyb+eW9dq+kl+bgio3p9vA=",
+        "IlZVPw==", "pp70xKe4upGb/w==",
+        "IlZVPxQ=", "ppf086e/upE=",
+        "M1ZAMVBUHRkiBEU=", "pqX0w6ewuqyb8hLz9K+jl9jguo3l",
+        "MlhTI1BVBVxsGFNSMw==", "pqP0+KeLup6bwRLzwq+Rl+/guo3Y9vk=",
+        "I1JQLh9TCBkqGV1JdgxQJVFUTzMAQwJYPg8=", "pp70zae3uqybwxLzyK+sl+3gto3n",
+        "I1JQLh9TCA==", "pp70zae3uqybww==",
+        "NVJPPwRE", "pqn0zae4up6b/w==",
+        "I1JQPwQBGVEpS0FFIB0=", "pqf0w6eFuqybyhLzwq+Rl+/guo3Y9vk=",
+        "JVZTehFGDFAiS0ZLdh1KIQJSAz8GRB9AOANbSjFYECFRVUI5G1QdGSUYEkk3HF1gF15RKQQI", "pqv0zae4up+b/xLz9q+tl9Dgh43aAbqnm/7ls4Hf7+pR4LeN6/bxGWS8oPPPr6mX5OC6eqeBupCb9eWMdq+fl+TgsI3tCA==",
+        "NVhNPw==", "pqb0z6eHups=",
+        "JV9KKVBIHhkiBEYEN1hLIQdSAzgRQgZMPA==", "pqH0zlD28e7cS+W2geHv0aai9MNQ9sTu0EvljYHm79mmn/TO",
+        "P1gDOBFCBkw8GBJdMww=", "ppX0yae4uqCb9BLzxq+hl+4X9MinuLqom/7lvYHh790=",
+        "MlhTI1BNAl4=", "pqP0+KeLup6bwRLzwq+hl+TgvY3v",
+        "MltGOwI=", "ppf0w6eGuqyb8g==",
+        "P1gDPwJTAks/S0BBNRdKJBRT", "pqv0ylD2ze7kvJvzyK+tYKae9MinuLqpm/7ljg==",
+        "MlhTMxVF", "pqP0z6eDupObzA==",
+        "I0JNegRJCBk/Al9ROhlMKR5Z", "pqP08qeHupNsvKbz96+hl+/gto3s9svu1bym",
+        "MBdQMx1UAVg4DlYEJhRZORRFAzwZRgVNP0tXUjMKQWATWFApUARcHT9LRk07HUs=", "pp70zaeGuqZsvKzzxa+tl+/gt3qngbqlm/zluXavqZfq4L96p7C6rJvKEgFnXEtgppP0+Ke/uqCb9g==",
+        "Bl5NKVAEXB0/S/CTdl0KZAIXUA==", "ppf0w6eHuq6b/uWEge3v6lESEn4DAa+ObE4AACVY7+mml/Tp",
+        "Il5OLxxAGVAiDBIBZ1xLYB5RA39CBR7bzM0=", "pqn0yae/uq1sTgMAJVjv3qad9M+nu00cfk9Bxtbe",
+        "IkdGNhxS", "pqv0zaeIuqCb9g==",
+        "MlhOOB9S", "ppD0z6e/uqib/g==",
+        "JUVKKhxETVojBlBLJQ==", "ppD0z6e/uqib/hLzyK+Rl+Tgv43Z",
+        "M1hQKVBAGU0tCFlX", "pqP08KeGup2b/uWOdq+pl+Tggg==",
+        "IlhWNBRS", "ppH0xqe4uqWb8uW5",
+        "MENXOxNKTVcjHA==", "pqP08KeGup2b/xLz9K+jl9jguo3l",
+        "IkdGORlAARktH0ZFNRMYLh5A", "pqP08KeGup2b/xLzyK+hl+TgtI3j9scZm8nlv4HR79mmog==",
+        "JUVCMx5IA15sH1NWMR1M", "pqn0wqeJupNsvKLzz6+ml+TgvA==",
+        "MFNHehEBDkspCkZRJB0=", "pqP0z6eAup2bwRLzz6+el+Tgiw==",
+        "FVZaKQ==", "pq70xKe4uqQ=",
     )
 
     private val K = byteArrayOf(113, 55, 35, 90, 112, 33, 109, 57, 76, 107, 50, 36, 86, 120, 56, 64)

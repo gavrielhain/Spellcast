@@ -118,6 +118,8 @@ class Wizard(
     /** "חנות הקסם" upgrades this wizard fights with (none for AI, bosses and fair PvP). Kept across rematches. */
     var upgrades: UpgradeSet = UpgradeSet.NONE
         set(v) { field = v; power = SpellPower(v, tweak.damageK, tweak.cooldownK) }
+    /** A crown next to the name: this player has the profile extras open (shown to everyone). */
+    var badge = false
     /** Test settings (the profile extras); [Tweak.NONE] in every normal game. */
     var tweak: Tweak = Tweak.NONE
         set(v) { field = v; power = SpellPower(upgrades, v.damageK, v.cooldownK) }

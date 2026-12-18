@@ -70,7 +70,7 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
         profile.name, profile.robe, profile.glow, profile.level, NearbyDuel.PROTOCOL_VERSION,
         profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id, profile.spellPalette.encode(),
         profile.upgrades.encode(), if (profile.fairPlay) NetMsg.FAIR_ON else NetMsg.FAIR_OFF,
-        com.spellcast.duel.BuildConfig.VERSION_CODE, profile.gear.encodeExtras(),
+        com.spellcast.duel.BuildConfig.VERSION_CODE, profile.gear.encodeExtras() + com.spellcast.duel.diag.Extras.wire(),
     )
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
@@ -158,7 +158,7 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
                     is LinkState.Connected -> {
                         Searching(tr(R.string.lobbyscreen_connected_to_x, s.peerName), if (peer == null) tr(R.string.lobbyscreen_exchanging_wizard_details) else tr(R.string.groupbattlescreen_the_fight_begins))
                         peer?.let { p ->
-                            Text(tr(R.string.lobbyscreen_x_level_x, p.name, p.level), color = Palette.gold, fontSize = 18.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                            Text(tr(R.string.lobbyscreen_x_level_x, crowned(p.name, p.extras), p.level), color = Palette.gold, fontSize = 18.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                             UpgradeTotal(tr(R.string.lobby_your_upgrades_total_level_x, ltr("${profile.upgrades.totalLevel}")), "upgradeTotal_me")
                             UpgradeTotal(
                                 tr(R.string.lobby_x_upgrades_total_level_x, p.name, ltr("${com.spellcast.duel.game.UpgradeSet.parse(p.upgrades).totalLevel}")),

@@ -390,6 +390,7 @@ class DuelScene(
             if (input.anyHandVisible) handPen.reset()
         }
         // A phone that cannot keep up gets a lighter picture for the rest of this fight.
+        if (tools.lowEnd && graphics != GraphicsQuality.LOW) graphics = GraphicsQuality.LOW
         val q = governor.feed(dt, fpsProvider(), graphics)
         if (q != graphics) {
             graphics = q
@@ -2733,9 +2734,9 @@ class DuelScene(
             drawBossBar(canvas, b, bx, bw)
         } else {
             text.textSize = dp(16f)
-            text.color = 0xFFFFFFFF.toInt()
+            text.color = if (foe.badge) 0xFFFFD050.toInt() else 0xFFFFFFFF.toInt()
             text.setShadowLayer(dp(6f), 0f, 0f, foe.glow)
-            canvas.drawText(foe.name, w / 2f, topPad + dp(14f), text)
+            canvas.drawText(if (foe.badge) "👑 " + foe.name else foe.name, w / 2f, topPad + dp(14f), text)
             text.clearShadowLayer()
             BarArt.draw(canvas, bx, topPad + dp(22f), bw, dp(14f), foe.hp / foe.maxHp, foe.ghostHp / foe.maxHp,
                 0xFFFF3D5A.toInt(), 0xFFFF9A6A.toInt(), time)

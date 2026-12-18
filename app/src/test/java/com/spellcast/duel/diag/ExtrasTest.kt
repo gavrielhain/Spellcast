@@ -111,5 +111,40 @@ class ExtrasTest {
         assertTrue(Extras.tweakFor(false).isNone)
     }
 
+    @Test
+    fun theHandshakeCarriesTheCrownAndOnlySharedTools() {
+        Extras.resetForTest(ctx)
+        Extras.gate = testGate
+        assertEquals("", Extras.wire())
+        assertEquals(Extras.Peer.NONE, Extras.peer(com.spellcast.duel.game.Gear.DEFAULT.encodeExtras()))
+        assertEquals(Extras.Result.OPENED, Extras.tryCode("test-code-42"))
+        // Open with no tools: only the crown.
+        val plain = Extras.peer("a0;t0;v0;c0" + Extras.wire())
+        assertTrue(plain.badge)
+        assertTrue(plain.tweak.isNone)
+        Extras.update { it.copy(noHpLoss = Tool(on = true, shared = true), freeMana = Tool(on = true), damage = Tool(on = true, shared = true), damageK = 2.5f) }
+        val p = Extras.peer("a3;t1;v0;c2" + Extras.wire())
+        assertTrue(p.tweak.noHpLoss)
+        assertFalse(p.tweak.freeMana)
+        assertEquals(2.5f, p.tweak.damageK, 1e-4f)
+        assertEquals(1f, p.tweak.cooldownK, 1e-4f)
+        // The gear part still reads the same, and a forged value stays inside the limits.
+        assertEquals(com.spellcast.duel.game.Aura.byId(3), com.spellcast.duel.game.Gear.DEFAULT.withExtras("a3;t1;v0;c2" + Extras.wire()).aura)
+        assertEquals(10f, Extras.peer("x9;m99999").tweak.damageK, 1e-4f)
+        assertEquals(Extras.Peer.NONE, Extras.peer("x8;m500"))
+        Extras.close()
+        assertEquals("", Extras.wire())
+    }
+
+    @Test
+    fun aNetDuelHostAppliesTheGuestsSharedTools() {
+        val host = com.spellcast.duel.game.DuelEngine(w(), w())
+        val peer = Extras.peer(";x11;m300;n100")
+        host.foe.tweak = peer.tweak
+        val s = com.spellcast.duel.game.Spell.FIREBALL
+        assertEquals(3f * host.me.power.damage(s), host.foe.power.damage(s), 1e-4f)
+        assertTrue(host.foe.tweak.noHpLoss)
+    }
+
     private fun w() = com.spellcast.duel.game.Wizard("W", 0, 0, 30)
 }

@@ -637,7 +637,7 @@ private fun IntroStat(label: String, value: String) {
 @Composable
 fun BossFightScreen(
     profile: Profile, boss: Boss, difficulty: BossDifficulty,
-    onExit: () -> Unit, onRetryEasy: () -> Unit, resume: String? = null,
+    onExit: () -> Unit, onRetryEasy: () -> Unit, resume: String? = null, startPhase: Int = 1,
 ) {
     val context = LocalContext.current
     val casting = remember { CastingSetup(HandTracker(context), profile.inputMode) }
@@ -649,7 +649,13 @@ fun BossFightScreen(
         ).also { it.me.upgrades = profile.upgrades }
     }
     // A fight kept with "שמור ויצא" goes on where it stopped (after the countdown).
-    val brain = remember { BossBrain(engine, boss, difficulty).also { b -> resume?.let { com.spellcast.duel.game.FightSave.restore(it, engine, b) } } }
+    val brain = remember {
+        BossBrain(engine, boss, difficulty).also { b ->
+            resume?.let { com.spellcast.duel.game.FightSave.restore(it, engine, b) }
+            // The profile extras' boss jump: start just past a phase marker.
+            b.phaseMarkers.getOrNull(startPhase - 2)?.let { m -> engine.foe.hp = engine.foe.maxHp * m * 0.98f }
+        }
+    }
     val scene = remember { duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, boss.spellLevel), arena = com.spellcast.duel.game.Arena.forBoss(boss)) }
     scene.debug = profile.debug
     var paused by remember { mutableStateOf(false) }
@@ -742,8 +748,9 @@ private fun BossResults(
     var xp by remember { mutableStateOf(0) }
     var coins by remember { mutableStateOf(0) }
     var levelUp by remember { mutableStateOf<Int?>(null) }
+    var weeklyPaid by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(phase) {
-        if (phase == Phase.COUNTDOWN) { recorded = false; record = null; levelUp = null; coins = 0 }
+        if (phase == Phase.COUNTDOWN) { recorded = false; record = null; levelUp = null; coins = 0; weeklyPaid = null }
         if (phase == Phase.OVER && !recorded) {
             recorded = true
             val won = winner == Side.ME
@@ -752,14 +759,19 @@ private fun BossResults(
             val hard = brain.difficulty == BossDifficulty.HARD
             val r = AppGraph.repo.recordBossFight(boss, won, stars, hard)
             record = r
-            xp = if (!won) Boss.XP_LOSS else boss.xpFor(if (hard) r.hardFirst else r.firstClear, brain.difficulty) +
-                (if (r.newThreeStars) Boss.XP_THREE_STARS else 0)
+            xp = (if (!won) Boss.XP_LOSS else boss.xpFor(if (hard) r.hardFirst else r.firstClear, brain.difficulty) +
+                (if (r.newThreeStars) Boss.XP_THREE_STARS else 0)) * com.spellcast.duel.remote.Remote.xpMultiplier()
             if (won) {
-                coins = com.spellcast.duel.game.Coins.forBoss(boss, if (hard && !boss.isMega) r.hardFirst else r.firstClear, stars, r.newThreeStars, brain.difficulty)
+                coins = com.spellcast.duel.game.Coins.forBoss(boss, if (hard && !boss.isMega) r.hardFirst else r.firstClear, stars, r.newThreeStars, brain.difficulty) *
+                    com.spellcast.duel.remote.Remote.bossCoinMultiplier() * (if (com.spellcast.duel.remote.Remote.featuredBoss() == boss) 2 else 1)
                 AppGraph.repo.addCoins(coins)
             }
             val (before, after) = AppGraph.repo.addXp(xp)
             if (after > before) { levelUp = after; SoundEngine.play(Sfx.LEVEL_UP) }
+            // The weekly challenge (remote config): this boss, at least that difficulty, once.
+            val w = com.spellcast.duel.remote.Remote.weekly()
+            if (won && w != null && w.boss == boss && brain.difficulty != BossDifficulty.RUSH && brain.difficulty.ordinal >= w.difficulty.ordinal &&
+                AppGraph.repo.claimWeekly(w.id, w.coins, w.points)) weeklyPaid = weeklyRewardText(w.coins, w.points)
         }
     }
     if (phase != Phase.OVER) return
@@ -770,6 +782,7 @@ private fun BossResults(
     val theme = Color(boss.theme)
     Box(Modifier.fillMaxSize().background(Color(if (chapterDone != null) 0x5005020C else 0xB005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(24.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (won) Palette.gold else Palette.red) {
+            weeklyPaid?.let { Text(tr(R.string.weekly_won, it), style = glowStyle(Palette.gold, 18), modifier = Modifier.fillMaxWidth().testTag("weeklyWon")) }
             if (won && hard && r?.hardDone == true) {
                 ResultHeader(tr(R.string.campaignscreens_legendary_victory), ResultMood.LEGEND)
                 val all = boss.index == Boss.EXPANSION_COUNT - 1

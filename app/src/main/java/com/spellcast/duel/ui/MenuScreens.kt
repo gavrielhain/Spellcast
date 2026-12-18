@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.mutableFloatStateOf
@@ -123,7 +124,8 @@ fun ProfileChip(profile: Profile, onClick: () -> Unit) {
             WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(64.dp), profile.gear)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(profile.name, color = Palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                val crown by com.spellcast.duel.diag.Extras.active.collectAsState()
+                Text(if (crown) "👑 " + profile.name else profile.name, color = if (crown) Palette.gold else Palette.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 profile.title?.let { Text(profile.titleEmoji + " $it", style = glowStyle(Palette.ember, 14, FontWeight.Bold).copy(textAlign = TextAlign.Start)) }
                 Text(tr(R.string.menuscreens_level_x_x_wins, profile.level, profile.wins), color = Palette.dim, fontSize = 13.sp)
                 VerticalSpace(6.dp)

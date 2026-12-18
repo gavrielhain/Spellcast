@@ -47,6 +47,7 @@ object AppGraph {
         if (!::repo.isInitialized) repo = ProfileRepository(context.applicationContext)
         if (!::updater.isInitialized) updater = com.spellcast.duel.update.Updater(context.applicationContext)
         com.spellcast.duel.diag.Extras.init(context)
+        com.spellcast.duel.remote.Remote.init(context)
     }
 
     /** Daily challenge progress made by a match (shown as a banner over any screen). */
@@ -110,7 +111,8 @@ sealed class Screen {
     data class Guide(val topic: String? = null) : Screen()
     data class GuideSpell(val spell: com.spellcast.duel.game.Spell) : Screen()
     /** [resume]: a fight kept with "שמור ויצא", taken out of the save to go on with. */
-    data class BossFight(val boss: Boss, val difficulty: BossDifficulty = BossDifficulty.NORMAL, val resume: String? = null) : Screen()
+    data class BossFight(val boss: Boss, val difficulty: BossDifficulty = BossDifficulty.NORMAL, val resume: String? = null, val startPhase: Int = 1) : Screen()
+    data class EffectsLab(val boss: Boss? = null) : Screen()
 }
 
 class Navigator(initial: Screen) {
@@ -131,6 +133,11 @@ fun AppRoot() {
     val nav = remember { Navigator(Screen.Splash) }
     val rootScope = rememberCoroutineScope()
     val profile by AppGraph.repo.profile.collectAsState(initial = Profile(created = true))
+    // Games with friends see the real save unless "unlock everything" is also marked for them.
+    val saved by AppGraph.repo.savedProfile.collectAsState(initial = Profile(created = true))
+    val tools by com.spellcast.duel.diag.Extras.cfg.collectAsState()
+    val toolsOn by com.spellcast.duel.diag.Extras.active.collectAsState()
+    val friendsProfile = if (toolsOn && tools.allOpen.on && !tools.allOpen.shared) saved else profile
 
     // Keep audio / haptics in sync with settings.
     // Recognition settings: precision and the player's own drawings ("למד את הצורות שלי").
@@ -148,7 +155,10 @@ fun AppRoot() {
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.DisposableEffect(lifecycle) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) AppGraph.updater.onResume()
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                AppGraph.updater.onResume()
+                com.spellcast.duel.remote.Remote.refreshIfDue()
+            }
         }
         lifecycle.addObserver(obs)
         onDispose { lifecycle.removeObserver(obs) }
@@ -195,13 +205,18 @@ fun AppRoot() {
                     Screen.AiSelect -> AiSelectScreen(profile, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) }) { nav.push(Screen.AiDuel(it)) }
                     Screen.ArenaSelect -> ArenaSelectScreen(profile) { nav.back() }
                     is Screen.AiDuel -> AiDuelScreen(profile, screen.difficulty, onExit = { nav.home() })
-                    Screen.Lobby -> LobbyScreen(profile, onBack = { nav.back() }, onStart = { nav.push(Screen.NetDuel) }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) })
-                    Screen.NetDuel -> NetDuelScreen(profile, onExit = { nav.home() })
-                    Screen.GroupLobby -> GroupLobbyScreen(profile, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }, onBattle = { nav.push(Screen.GroupBattle) })
-                    Screen.GroupBattle -> GroupBattleScreen(profile, onRoom = { nav.back() }, onExit = { AppGraph.leaveGroup(); nav.home() })
+                    Screen.Lobby -> LobbyScreen(friendsProfile, onBack = { nav.back() }, onStart = { nav.push(Screen.NetDuel) }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) })
+                    Screen.NetDuel -> NetDuelScreen(friendsProfile, onExit = { nav.home() })
+                    Screen.GroupLobby -> GroupLobbyScreen(friendsProfile, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }, onBattle = { nav.push(Screen.GroupBattle) })
+                    Screen.GroupBattle -> GroupBattleScreen(friendsProfile, onRoom = { nav.back() }, onExit = { AppGraph.leaveGroup(); nav.home() })
                     Screen.Spellbook -> SpellbookScreen(profile) { nav.back() }
                     is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime, onWardrobe = { nav.push(Screen.Wardrobe) }) { nav.back() }
-                    Screen.Extras -> DiagnosticsPanel { nav.back() }
+                    Screen.Extras -> DiagnosticsPanel(
+                        onBack = { nav.back() },
+                        onBoss = { b, ph -> nav.push(Screen.BossFight(b, startPhase = ph)) },
+                        onEffects = { nav.push(Screen.EffectsLab()) },
+                    )
+                    is Screen.EffectsLab -> EffectsLabScreen(profile, screen.boss, onExit = { nav.back() }) { b -> nav.replace(Screen.EffectsLab(b)) }
                     Screen.Settings -> SettingsScreen(profile, update, onLoadout = { nav.push(Screen.Loadout) }) { nav.back() }
                     Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { short -> nav.push(Screen.BossRush(short)) }, onMegaRush = { nav.push(Screen.BossRush(mega = true)) }, onBestiary = { nav.push(Screen.Bestiary()) }, onContinue = {
                         rootScope.launch {
@@ -230,7 +245,7 @@ fun AppRoot() {
                     }
                     is Screen.BossFight -> BossFightScreen(
                         profile, screen.boss, screen.difficulty,
-                        onExit = { nav.back() }, resume = screen.resume,
+                        onExit = { nav.back() }, resume = screen.resume, startPhase = screen.startPhase,
                         onRetryEasy = { nav.replace(Screen.BossFight(screen.boss, BossDifficulty.EASY)) },
                     )
                 }
@@ -250,6 +265,8 @@ fun AppRoot() {
                 )
             }
             // "גרסה חדשה זמינה!" waits for a menu: it never interrupts a duel, a lobby or training.
+            val remoteCfg by com.spellcast.duel.remote.Remote.config.collectAsState()
+            if (nav.current.isMenu() && remoteCfg.minVersion > com.spellcast.duel.BuildConfig.VERSION_CODE) UpdateRequiredOverlay()
             if (nav.current.isMenu() && !newSpellShown && update.showsDialog) {
                 UpdateDialog(update, AppGraph.updater)
             }

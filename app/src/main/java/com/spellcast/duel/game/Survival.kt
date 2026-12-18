@@ -230,7 +230,27 @@ class SurvivalDirector(val engine: DuelEngine, private val rnd: Random = GameRan
         engine.rules = this
         engine.foe.maxMana = 1000f
         engine.foe.manaRegen = 1000f
-        startWave(1)
+        // The profile extras may start a run further on (single player only, as survival is).
+        startWave(if (engine.net == null) com.spellcast.duel.diag.Extras.live.startWave.coerceIn(1, 500) else 1)
+    }
+
+    /**
+     * Adds one creature of [kind] to the wave on screen (the profile extras' spawner). Up to four
+     * stand at once; the others move to make room.
+     */
+    fun spawnTest(kind: EnemyKind): Boolean {
+        if (state != State.FIGHT && state != State.INTRO) return false
+        val alive = enemies.filter { it.alive }
+        if (alive.size >= LANES.size) return false
+        enemies.removeAll { !it.alive }
+        val e = Enemy(nextId++, kind, 0f, kind.hp * hpK, 0f)
+        e.timer = 1.2f + rnd.nextFloat()
+        setUp(e)
+        enemies.add(e)
+        val lanes = LANES[enemies.size - 1]
+        for ((i, x) in enemies.withIndex()) x.lane = lanes[i]
+        syncFoe()
+        return true
     }
 
     // ------------------------------------------------------------------

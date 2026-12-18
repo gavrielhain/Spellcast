@@ -117,26 +117,8 @@ fun ExtrasCrown(onClick: () -> Unit) {
     ) { Text("👑", fontSize = 24.sp) }
 }
 
-/** The menu behind the crown. */
-@Composable
-fun DiagnosticsPanel(onBack: () -> Unit) {
-    val cfg by Extras.cfg.collectAsState()
-    FullScreenBox {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("diagPanel")) {
-            ScreenHeader("👑 " + Lx.t(Lx.PANEL_TITLE), onBack, tint = Palette.gold)
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (cfg.anyOn) Text(Lx.t(Lx.ACTIVE_HINT, "✔"), color = Palette.gold, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                MagicButton(Lx.t(Lx.ALL_OFF), color = Palette.red, height = 52.dp, modifier = Modifier.testTag("diagAllOff")) {
-                    Extras.update { it.allOff() }
-                }
-                Row(Modifier.fillMaxWidth()) {
-                    MagicButton(Lx.t(Lx.CLOSE), color = Palette.violet, height = 60.dp, sub = Lx.t(Lx.CLOSE_SUB), modifier = Modifier.testTag("diagClose")) {
-                        Extras.close()
-                        onBack()
-                    }
-                }
-                VerticalSpace(24.dp)
-            }
-        }
-    }
-}
+/** A name with the crown in front when that player has the profile extras open (everyone sees it). */
+fun crowned(name: String, extras: String?): String = if (Extras.peer(extras).badge) "👑 $name" else name
+
+/** Gold for a crowned name. */
+fun nameColor(extras: String?): Color = if (Extras.peer(extras).badge) Palette.gold else Palette.text

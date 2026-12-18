@@ -34,6 +34,8 @@ import com.spellcast.duel.game.Staff
 import com.spellcast.duel.recognition.Precision
 import com.spellcast.duel.recognition.Pt
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 enum class InputMode(val hebrew: String) { AUTO(tr(R.string.profile_automatic)), AIR(tr(R.string.profile_air)), TOUCH(tr(R.string.profile_touch)) }
@@ -184,12 +186,16 @@ data class Profile(
     val seenCreatures: Set<String> = emptySet(),
     /** Story cards already read ("prologue" and chapter names). */
     val seenStories: Set<String> = emptySet(),
+    /** Weekly challenges (remote config ids) already won; each pays once. */
+    val weeklyDone: Set<String> = emptySet(),
     /** Upgrade level (0..5) of each spell. */
     val upgradeLevels: Map<Spell, Int> = emptyMap(),
     /** Epoch day of the last free "reset upgrades" (once a day). */
     val upgradeResetDay: Long = -10,
     /** "קרב הוגן": PvP without upgrades (when this phone hosts). On by default. */
     val fairPlay: Boolean = false,
+    /** A view with everything open (never saved: see [everythingOpen]). */
+    val openAll: Boolean = false,
 ) : GearProgress {
     val survivalBest: SurvivalScore? get() = survivalScores.firstOrNull()
 
@@ -201,16 +207,16 @@ data class Profile(
     override val gearLevel: Int get() = level
     override fun gearBossBeaten(b: Boss): Boolean = bossDefeated(b)
     override val gearBestStreak: Int get() = dailyBestStreak
-    override val gearBestWave: Int get() = survivalScores.maxOfOrNull { it.wave } ?: 0
+    override val gearBestWave: Int get() = if (openAll) Int.MAX_VALUE else survivalScores.maxOfOrNull { it.wave } ?: 0
     override fun gearChapterDone(c: Chapter): Boolean = chapterDone(c)
     override val gearThreeStars: Int get() = Boss.entries.count { stars(it) >= 3 }
-    override fun gearFeat(f: GearFeat): Boolean = when (f) {
+    override fun gearFeat(f: GearFeat): Boolean = openAll || when (f) {
         GearFeat.HARD_CLASSIC -> hardComplete
         GearFeat.HARD_FULL -> hardFullComplete
         GearFeat.RUSH_FULL -> rushFullComplete
         GearFeat.MEGA_SLAYER -> megaSlayer
     }
-    override fun gearOwned(key: String): Boolean = key in ownedGear
+    override fun gearOwned(key: String): Boolean = openAll || key in ownedGear
     fun gearUnlocked(item: GearItem) = Gear.unlocked(item, this)
     fun hatUnlocked(h: Hat) = gearUnlocked(h)
     fun robeStyleUnlocked(r: RobeStyle) = gearUnlocked(r)
@@ -576,12 +582,20 @@ class ProfileRepository(private val context: Context) {
         val SAVED_FIGHT = stringPreferencesKey("saved_fight")
         val SEEN_CREATURES = stringPreferencesKey("seen_creatures")
         val SEEN_STORIES = stringPreferencesKey("seen_stories")
+        val WEEKLY_DONE = stringPreferencesKey("weekly_done")
         val UPGRADES = stringPreferencesKey("spell_upgrades")
         val UPGRADE_RESET = longPreferencesKey("upgrade_reset_day")
         val FAIR_PLAY = booleanPreferencesKey("fair_play")
     }
 
-    val profile: Flow<Profile> = context.dataStore.data.map { read(it) }
+    /** The profile exactly as saved (never the everything-open view). */
+    val savedProfile: Flow<Profile> = context.dataStore.data.map { read(it) }
+
+    /** The saved profile (the profile extras may show it with everything open; the save never changes for that). */
+    val profile: Flow<Profile> = combine(context.dataStore.data, com.spellcast.duel.diag.Extras.active, com.spellcast.duel.diag.Extras.cfg) { prefs, _, _ ->
+        val p = read(prefs)
+        if (com.spellcast.duel.diag.Extras.live.allOpen.on) p.everythingOpen() else p
+    }
 
     private fun read(p: Preferences): Profile =
         Profile(
@@ -650,6 +664,7 @@ class ProfileRepository(private val context: Context) {
             savedFight = com.spellcast.duel.game.FightSave.summary(p[K.SAVED_FIGHT]),
             seenCreatures = p[K.SEEN_CREATURES]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             seenStories = p[K.SEEN_STORIES]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            weeklyDone = p[K.WEEKLY_DONE]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             upgradeLevels = com.spellcast.duel.game.UpgradeSet.decode(p[K.UPGRADES]),
             upgradeResetDay = p[K.UPGRADE_RESET] ?: -10L,
             fairPlay = p[K.FAIR_PLAY] ?: false,
@@ -733,6 +748,61 @@ class ProfileRepository(private val context: Context) {
     }
 
     /** Keeps a boss fight for later ("שמור ויצא"), replacing any fight kept before. */
+    /** Sets level points, magic points, gold coins and spell upgrade levels directly (the profile extras). */
+    suspend fun setStats(xp: Int? = null, magicPoints: Int? = null, goldCoins: Int? = null, upgrades: Map<Spell, Int>? = null) {
+        context.dataStore.edit { prefs ->
+            xp?.let { prefs[K.XP] = it.coerceIn(0, Progression.totalXpForLevel(Progression.MAX_LEVEL) * 4) }
+            magicPoints?.let { prefs[K.MAGIC_POINTS] = it.coerceIn(0, 99_999_999) }
+            goldCoins?.let { prefs[K.GOLD_COINS] = it.coerceIn(0, 99_999_999) }
+            if (upgrades != null) {
+                val set = com.spellcast.duel.game.UpgradeSet(upgrades)
+                if (set.levels.isEmpty()) prefs.remove(K.UPGRADES) else prefs[K.UPGRADES] = set.encode()
+            }
+        }
+    }
+
+    /** The whole save as JSON (every stored value with its type), for a backup. */
+    suspend fun exportSave(): String {
+        val prefs = context.dataStore.data.first()
+        return SaveDump.write(prefs.asMap().mapKeys { it.key.name })
+    }
+
+    /** Replaces the whole save with a backup from [exportSave]; false (and nothing changed) when it can't be read. */
+    suspend fun importSave(json: String): Boolean {
+        val values = SaveDump.read(json) ?: return false
+        context.dataStore.edit { prefs ->
+            prefs.clear()
+            for ((k, v) in values) when (v) {
+                is Int -> prefs[intPreferencesKey(k)] = v
+                is Long -> prefs[longPreferencesKey(k)] = v
+                is Float -> prefs[floatPreferencesKey(k)] = v
+                is Boolean -> prefs[booleanPreferencesKey(k)] = v
+                is String -> prefs[stringPreferencesKey(k)] = v
+            }
+        }
+        return true
+    }
+
+    /** Erases the whole save (a new player, as on a fresh install). */
+    suspend fun resetSave() {
+        context.dataStore.edit { it.clear() }
+    }
+
+    /** Pays a weekly challenge's reward once; false when it was already claimed. */
+    suspend fun claimWeekly(id: String, coins: Int, points: Int): Boolean {
+        var paid = false
+        context.dataStore.edit {
+            val done = it[K.WEEKLY_DONE]?.split(',')?.filter { s -> s.isNotBlank() }?.toSet() ?: emptySet()
+            if (id.isBlank() || id in done) return@edit
+            // Only the latest few ids are kept (old weeks never come back).
+            it[K.WEEKLY_DONE] = (done.toList().takeLast(30) + id.replace(",", "")).joinToString(",")
+            if (coins > 0) it[K.GOLD_COINS] = (it[K.GOLD_COINS] ?: 0) + coins
+            if (points > 0) it[K.MAGIC_POINTS] = (it[K.MAGIC_POINTS] ?: 0) + points
+            paid = true
+        }
+        return paid
+    }
+
     suspend fun saveFight(json: String) = context.dataStore.edit { it[K.SAVED_FIGHT] = json }
 
     /** Takes the kept fight out to play it: it is gone from the save from now on. */
@@ -758,7 +828,7 @@ class ProfileRepository(private val context: Context) {
 
     /** Buys a coin-only wardrobe item with gold coins. */
     suspend fun buyWithCoins(item: GearItem): BuyResult {
-        val price = (item.unlock as? GearUnlock.Coins)?.price ?: return BuyResult.LOCKED
+        val price = (com.spellcast.duel.game.ShopPrice.of(item) as? com.spellcast.duel.game.ShopPrice.Coins)?.amount ?: return BuyResult.LOCKED
         return buyKeyWithCoins(item.key, price)
     }
 
@@ -1180,5 +1250,67 @@ class ProfileRepository(private val context: Context) {
             val kv = part.split(":")
             if (kv.size != 2) null else kv[0].toIntOrNull()?.let { k -> kv[1].toIntOrNull()?.let { v -> k to v } }
         }.toMap()
+    }
+}
+
+/**
+ * This profile with every level, boss, star, color, gear piece and creature open: a view only,
+ * never written back (every save reads the stored values again), so turning it off shows the
+ * real save as it was.
+ */
+fun Profile.everythingOpen(): Profile = copy(
+    openAll = true,
+    xp = maxOf(xp, Progression.totalXpForLevel(Progression.MAX_LEVEL)),
+    campaignProgress = Boss.campaign.size,
+    hardProgress = Boss.campaign.size,
+    bossStars = Boss.entries.associateWith { 3 },
+    rushBest = maxOf(rushBest, Boss.EXPANSION_COUNT),
+    dailyBestStreak = maxOf(dailyBestStreak, 365),
+    cosmetics = cosmetics + (WizardColors.FREE until WizardColors.allRobes.size).map { "robe$it" } +
+        (WizardColors.FREE until WizardColors.allGlows.size).map { "glow$it" },
+    ownedGear = ownedGear + Gear.all.map { it.key },
+    seenCreatures = seenCreatures + com.spellcast.duel.game.EnemyKind.entries.map { it.name },
+)
+
+/** The save as typed JSON: {"v":1,"d":{"key":["i",5], ...}} (i int, l long, f float, b boolean, s string). */
+object SaveDump {
+    fun write(values: Map<String, Any?>): String {
+        val d = org.json.JSONObject()
+        for ((k, v) in values.toSortedMap()) {
+            val pair = when (v) {
+                is Int -> org.json.JSONArray().put("i").put(v)
+                is Long -> org.json.JSONArray().put("l").put(v)
+                is Float -> org.json.JSONArray().put("f").put(v.toDouble())
+                is Double -> org.json.JSONArray().put("f").put(v)
+                is Boolean -> org.json.JSONArray().put("b").put(v)
+                is String -> org.json.JSONArray().put("s").put(v)
+                else -> null
+            } ?: continue
+            d.put(k, pair)
+        }
+        return org.json.JSONObject().put("v", 1).put("d", d).toString()
+    }
+
+    fun read(json: String): Map<String, Any>? {
+        try {
+            val o = org.json.JSONObject(json)
+            if (o.optInt("v") != 1) return null
+            val d = o.getJSONObject("d")
+            val out = LinkedHashMap<String, Any>()
+            for (k in d.keys()) {
+                val a = d.getJSONArray(k)
+                out[k] = when (a.getString(0)) {
+                    "i" -> a.getInt(1)
+                    "l" -> a.getLong(1)
+                    "f" -> a.getDouble(1).toFloat()
+                    "b" -> a.getBoolean(1)
+                    "s" -> a.getString(1)
+                    else -> return null
+                }
+            }
+            return out
+        } catch (e: Exception) {
+            return null
+        }
     }
 }

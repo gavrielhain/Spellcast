@@ -106,7 +106,7 @@ fun GroupBattleScreen(profile: Profile, onRoom: () -> Unit, onExit: () -> Unit) 
             paidRound = c.round
             val won = c.iWon(over)
             AppGraph.repo.recordResult(won)
-            AppGraph.repo.addXp(if (won) XP_GROUP_WIN else XP_GROUP_LOSS)
+            AppGraph.repo.addXp((if (won) XP_GROUP_WIN else XP_GROUP_LOSS) * com.spellcast.duel.remote.Remote.xpMultiplier())
         }
     }
 
@@ -241,7 +241,7 @@ private fun AvatarBar(c: GroupClient, bridge: GroupBridge, modifier: Modifier) {
                         if (bridge.supportTarget == m.id) Text("💚", fontSize = 14.sp, modifier = Modifier.align(Alignment.TopEnd))
                     }
                     HpBar(c.hp.getOrElse(m.id) { 0f } / GroupRules.MAX_HP, if (enemy) Palette.red else Palette.green, Modifier.width(48.dp).height(5.dp))
-                    Text(m.name, color = Palette.text, fontSize = 10.sp, maxLines = 1)
+                    Text(crowned(m.name, m.extras), color = nameColor(m.extras), fontSize = 10.sp, maxLines = 1)
                 }
             }
         }
@@ -352,8 +352,8 @@ fun SpectatorView(session: GroupSession, modifier: Modifier) {
                         else { label.textSize = 54f * s; nc.drawText("☠", x, y + 10f * s, label) }
                         // Name and HP.
                         label.textSize = 26f * s
-                        label.color = if (alive) 0xFFF2EAFF.toInt() else 0xFF8A7FA0.toInt()
-                        nc.drawText(m.name, x, y + 118f * s, label)
+                        label.color = if (!alive) 0xFF8A7FA0.toInt() else if (com.spellcast.duel.diag.Extras.peer(m.extras).badge) 0xFFFFD050.toInt() else 0xFFF2EAFF.toInt()
+                        nc.drawText(crowned(m.name, m.extras), x, y + 118f * s, label)
                         val frac = (c.hp.getOrElse(m.id) { 0f } / GroupRules.MAX_HP).coerceIn(0f, 1f)
                         val bw = 120f * s
                         val by = y + 128f * s
@@ -526,7 +526,7 @@ fun GroupResults(c: GroupClient, over: GroupMsg.Over, session: GroupSession?, on
                 38,
             )
             Text(c.winnerLine(over), color = Palette.text, fontSize = 17.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-            if (player) Text(ltr("+${if (won) XP_GROUP_WIN else XP_GROUP_LOSS} XP"), style = glowStyle(Palette.cyan, 22), modifier = Modifier.fillMaxWidth())
+            if (player) Text(ltr("+${(if (won) XP_GROUP_WIN else XP_GROUP_LOSS) * com.spellcast.duel.remote.Remote.xpMultiplier()} XP"), style = glowStyle(Palette.cyan, 22), modifier = Modifier.fillMaxWidth())
             VerticalSpace(10.dp)
             // The table.
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
@@ -547,7 +547,7 @@ fun GroupResults(c: GroupClient, over: GroupMsg.Over, session: GroupSession?, on
                 ) {
                     Text(listOf("🥇", "🥈", "🥉").getOrElse(r.place - 1) { "${r.place}" }, fontSize = 18.sp, modifier = Modifier.weight(0.8f), textAlign = TextAlign.Center)
                     Column(Modifier.weight(2.2f)) {
-                        Text((m?.name ?: "?") + if (r.id == c.myId) tr(R.string.groupbattlescreen_you) else "", color = if (c.mode == GroupMode.TEAMS && m != null) Color(GroupClient.TEAM_COLORS[m.team.coerceIn(0, 1)]) else Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text((m?.let { crowned(it.name, it.extras) } ?: "?") + if (r.id == c.myId) tr(R.string.groupbattlescreen_you) else "", color = if (c.mode == GroupMode.TEAMS && m != null) Color(GroupClient.TEAM_COLORS[m.team.coerceIn(0, 1)]) else Palette.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         if (mvp) Text("⭐ MVP", color = Palette.gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                     Text("${r.damage.toInt()}", color = Palette.text, fontSize = 14.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)

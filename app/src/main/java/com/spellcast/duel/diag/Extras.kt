@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 /**
  * One switchable test tool: [on], and [shared] = it also applies in games with other phones
@@ -119,6 +120,7 @@ object Extras {
     var now: () -> Long = { System.currentTimeMillis() }
 
     fun init(context: Context) {
+        ErrorLog.install(context)
         if (prefs != null) return
         val p = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         prefs = p
@@ -181,6 +183,55 @@ object Extras {
             cooldownK = if (on(c.cooldown)) c.cooldownK else 1f,
         )
     }
+
+    /** What another phone learns from this one's handshake: the crown, and the tools shared with friends. */
+    data class Peer(val badge: Boolean, val tweak: com.spellcast.duel.game.Tweak) {
+        companion object {
+            val NONE = Peer(false, com.spellcast.duel.game.Tweak.NONE)
+        }
+    }
+
+    /**
+     * The part of the handshake's extras field for this phone: empty while closed; otherwise the
+     * crown flag and every tool marked "with friends" ("x" flags, "m" damage ×100, "n" cooldown ×100).
+     * Older versions skip letters they don't know.
+     */
+    fun wire(): String {
+        if (!_active.value) return ""
+        val c = _cfg.value
+        val t = tweakFor(multiplayer = true)
+        var flags = 1
+        if (t.noHpLoss) flags = flags or 2
+        if (t.freeMana) flags = flags or 4
+        if (c.damage.on && c.damage.shared) flags = flags or 8
+        if (c.cooldown.on && c.cooldown.shared) flags = flags or 16
+        if (c.allOpen.on && c.allOpen.shared) flags = flags or 32
+        return ";x$flags;m${(t.damageK * 100).roundToInt()};n${(t.cooldownK * 100).roundToInt()}"
+    }
+
+    /** Reads [wire] from another phone's extras field (absent or malformed: no crown, no tools). */
+    fun peer(extras: String?): Peer {
+        if (extras.isNullOrBlank()) return Peer.NONE
+        var flags = 0; var dm = 100; var cd = 100
+        for (part in extras.split(';')) {
+            if (part.length < 2) continue
+            val v = part.substring(1).toIntOrNull() ?: continue
+            when (part[0]) { 'x' -> flags = v; 'm' -> dm = v; 'n' -> cd = v }
+        }
+        if (flags and 1 == 0) return Peer.NONE
+        return Peer(
+            badge = true,
+            tweak = com.spellcast.duel.game.Tweak(
+                noHpLoss = flags and 2 != 0,
+                freeMana = flags and 4 != 0,
+                damageK = if (flags and 8 != 0) (dm / 100f).coerceIn(0.5f, 10f) else 1f,
+                cooldownK = if (flags and 16 != 0) (cd / 100f).coerceIn(0.1f, 1f) else 1f,
+            ),
+        )
+    }
+
+    /** Whether "unlock everything" also counts in games with friends (else they see the real save). */
+    val openWithFriends: Boolean get() = live.allOpen.on && live.allOpen.shared
 
     /** Today's epoch day as the daily challenge, the shop and events see it (the date tool shifts it). */
     fun today(): Long = java.time.LocalDate.now().toEpochDay() + live.dayShift
