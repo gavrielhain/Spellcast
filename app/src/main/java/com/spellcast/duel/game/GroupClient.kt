@@ -61,6 +61,12 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
         private set
     /** True once the host's link is gone. */
     var hostLost = false
+    /** True when the host removed this phone from the room. */
+    var kicked = false
+        private set
+    /** The room's special rules. */
+    var rules: RoomRules = RoomRules.NONE
+        private set
     var time = 0f
         private set
     /** Seconds of fight (after the countdown). */
@@ -93,6 +99,7 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
                 members = msg.members
                 fairPlay = msg.fairPlay
                 upgradesCount = msg.upgradesCount
+                rules = RoomRules.parse(msg.rules)
                 // The host took everyone back to the room after the results.
                 if (msg.lobby && phase == Phase.OVER) phase = Phase.LOBBY
             }
@@ -126,7 +133,8 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
                 add(winnerLine(msg), 0xFFFFD27A.toInt())
                 bridge?.onOver(msg)
             }
-            is GroupMsg.Leave -> Unit
+            // The host only sends a Leave to the phone it removes.
+            is GroupMsg.Leave -> if (msg.id == myId && myId > 0) { kicked = true; hostLost = true }
             is GroupMsg.MyHp, is GroupMsg.Join -> Unit
         }
         _rev.value++
@@ -195,7 +203,13 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
         bursts.removeAll { time > it.at + 1.2f }
         auras.removeAll { time > it.second.second + 1.5f }
         bridge?.tick()
+        // A timed room's clock: the UI redraws once a second.
+        if (rules.timeLimit > 0 && phase == Phase.FIGHT) {
+            val sec = kotlin.math.floor(fightTime).toInt()
+            if (sec != clockSec) { clockSec = sec; touch() }
+        }
     }
+    private var clockSec = Int.MIN_VALUE
 
     fun leave() = send(GroupMsg.Leave(myId))
 
@@ -283,6 +297,7 @@ class GroupBridge(val client: GroupClient) : DuelNet {
         engine.foe.upgrades = UpgradeSet.NONE
         engine.me.tweak = com.spellcast.duel.diag.Extras.tweakFor(multiplayer = true)
         engine.foe.tweak = com.spellcast.duel.game.Tweak.NONE
+        engine.room = client.rules
         engine.restart()
         engine.setIdBase(GroupIds.base(myId))
         supportTarget = null

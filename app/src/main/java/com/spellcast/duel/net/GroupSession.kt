@@ -12,6 +12,8 @@ interface GroupTransport {
     /** Guest: to the host. */
     fun sendHost(bytes: ByteArray)
     fun close()
+    /** Host: ends the link to one guest (after what was sent to it goes out). */
+    fun drop(member: Int) {}
 }
 
 /**
@@ -90,6 +92,9 @@ class GroupSession private constructor(
         host?.tick(dt)
         client.tick(dt)
     }
+
+    /** Host: removes a guest from the room and ends its link. */
+    fun kick(id: Int) = post { if (host?.kick(id) == true) transport?.drop(id) }
 
     /** Runs [action] on the host, in order with the messages. */
     fun hostAction(action: GroupHost.() -> Unit) = post { host?.action() }

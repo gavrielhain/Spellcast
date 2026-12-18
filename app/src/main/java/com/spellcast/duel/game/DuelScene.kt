@@ -1086,6 +1086,7 @@ class DuelScene(
             CastFail.LOCKED -> tr(R.string.duelscene_x_unlocks_at_level_x, e.spell.hebrewName, e.spell.unlockLevel)
             CastFail.SEALED -> tr(R.string.duelscene_x_is_frozen_x_more_seconds, e.spell.hebrewName, engine.me.sealed.toInt() + 1)
             CastFail.NOT_FULL -> tr(R.string.duelscene_nova_needs_full_mana)
+            CastFail.RULE -> com.spellcast.duel.diag.Lx.t(com.spellcast.duel.diag.Lx.R_FIRE_FAIL)
             CastFail.NOT_NOW, CastFail.DUAL_COOLDOWN, CastFail.DUAL_METEOR -> return
         }
         fx.addText(w / 2f, h * 0.68f, msg, 0xFFB8C4FF.toInt(), dp(22f), 1.2f, vy = -30f, pop = false)

@@ -79,7 +79,7 @@ interface BossRules {
 
 enum class Phase { COUNTDOWN, FIGHT, KO, OVER }
 
-enum class CastFail { NO_MANA, COOLDOWN, LOCKED, NOT_NOW, DUAL_COOLDOWN, DUAL_METEOR, STUNNED, SEALED, NOT_FULL }
+enum class CastFail { NO_MANA, COOLDOWN, LOCKED, NOT_NOW, DUAL_COOLDOWN, DUAL_METEOR, STUNNED, SEALED, NOT_FULL, RULE }
 
 /** Why a combo didn't happen although the two (or three) spells were cast in time. */
 enum class ComboFail { NO_MANA, COOLDOWN, REPEAT }
@@ -415,6 +415,8 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
 
     /** Boss rules (campaign only). */
     var rules: BossRules? = null
+    /** A group room's special rules (group battles only). */
+    var room: RoomRules = RoomRules.NONE
     /** Tests: sees every named combo and its strength as it starts. */
     internal var comboProbe: ((Combo, Float) -> Unit)? = null
 
@@ -481,6 +483,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if (_phase.value != Phase.FIGHT || paused) return CastFail.NOT_NOW
         if (!me.canCast) return CastFail.STUNNED
         if (!unlockedA || !unlockedB) return CastFail.LOCKED
+        if (!room.allows(a) || !room.allows(b)) return CastFail.RULE
         if (me.isSealed(a) || me.isSealed(b)) return CastFail.SEALED
         if (a.isUltimate || b.isUltimate) return CastFail.DUAL_METEOR
         if (me.dualCooldown > 0f) return CastFail.DUAL_COOLDOWN
@@ -534,6 +537,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if (_phase.value != Phase.FIGHT || paused) return CastFail.NOT_NOW
         if (!w.canCast) return CastFail.STUNNED
         if (!unlocked) return CastFail.LOCKED
+        if (!room.allows(spell)) return CastFail.RULE
         if (w.isSealed(spell)) return CastFail.SEALED
         if (w.cooldowns[spell.id] > 0f) return CastFail.COOLDOWN
         // Nova needs a full mana bar.
@@ -566,6 +570,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
      * Call after the spells' own mana was paid.
      */
     private fun pickCombo(w: Wizard, spell: Spell, second: Spell?): Pair<Combo?, Pair<Combo, ComboFail>?> {
+        if (room.noCombos) return null to null
         val dual = second != null
         val gain = if (second != null) manaGain(spell, second) else manaGain(spell)
         val candidates = ArrayList<Combo>(2)
@@ -1818,7 +1823,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val w = wizard(target)
         if (w.invulnerable > 0f) return
         if (w.tweak.noHpLoss) { w.hitFlash = max(w.hitFlash, 0.5f); return }
-        w.hp = max(0f, w.hp - damage)
+        w.hp = max(0f, w.hp - damage * room.damageTakenK)
         if (flash) w.hitFlash = 1f else w.hitFlash = max(w.hitFlash, 0.35f)
         hpChanged()
     }

@@ -90,6 +90,8 @@ sealed class GroupMsg {
         val code: String, val mode: Int, val members: List<GroupMember>, val lobby: Boolean = true,
         /** The host's "fair battle" choice (an older host sends none: fair). */
         val fairPlay: Boolean = true,
+        /** [com.spellcast.duel.game.RoomRules.encode]; empty from an older host. */
+        val rules: String = "",
     ) : GroupMsg() {
         /** Upgrades count only when the host allows them and every fighter's version applies them. */
         val upgradesCount: Boolean get() = !fairPlay && members.filter { it.fighter }.all { it.knowsUpgrades }
@@ -133,6 +135,7 @@ sealed class GroupMsg {
                 o.writeBoolean(fairPlay)
                 for (m in members) { o.writeUTF(m.upgrades); o.writeBoolean(m.knowsUpgrades) }
                 for (m in members) o.writeUTF(m.extras)
+                o.writeUTF(rules)
             }
             is Start -> { o.writeByte(T_START); o.writeByte(arena); o.writeShort(round) }
             is Cast -> { o.writeByte(T_CAST); o.writeByte(from); o.writeByte(target); o.writeInt(projId); o.writeByte(spellId); o.writeByte(partnerId); o.writeShort(comboCode) }
@@ -198,7 +201,8 @@ sealed class GroupMsg {
                         val fair = i.readBoolean()
                         val withUp = members.map { it.copy(upgrades = i.readUTF(), knowsUpgrades = i.readBoolean()) }
                         val withExtras = if (i.available() >= 2 * withUp.size) withUp.map { it.copy(extras = i.readUTF()) } else withUp
-                        Roster(code, mode, withExtras, lobby, fair)
+                        val rules = if (i.available() >= 2) i.readUTF() else ""
+                        Roster(code, mode, withExtras, lobby, fair, rules)
                     } else {
                         // An older host: nobody's upgrades count.
                         Roster(code, mode, members.map { it.copy(knowsUpgrades = false) }, lobby, fairPlay = true)

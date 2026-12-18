@@ -124,6 +124,13 @@ class NearbyGroup(context: Context) : GroupTransport {
 
     override fun close() = stop()
 
+    override fun drop(member: Int) {
+        val ep = endpoints.remove(member) ?: return
+        members.remove(ep)
+        connected.remove(ep)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ client.disconnectFromEndpoint(ep) }, 800)
+    }
+
     fun stop() {
         try {
             client.stopAdvertising()

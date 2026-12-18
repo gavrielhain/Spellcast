@@ -134,6 +134,7 @@ class GroupHost(
 
     /** A guest asks to join. Returns its member id, or -1 when there is no room for it. */
     fun join(j: GroupMsg.Join): Int {
+        if (rules.locked) return -1
         val m = GroupMember(
             -1, j.name, j.robe, j.glow, j.level, j.hat, j.robeStyle, j.staff, j.colors,
             upgrades = j.upgrades ?: "", knowsUpgrades = j.upgrades != null, extras = j.extras,
@@ -186,6 +187,43 @@ class GroupHost(
         if (members.removeAll { it.id == id }) changed()
     }
 
+    /** The room's special rules (set from the host's own tools). */
+    var rules = RoomRules.NONE
+        private set
+
+    fun setRules(r: RoomRules) {
+        val next = if (phase == Phase.FIGHT) r.copy(fireOnly = rules.fireOnly, doubleHp = rules.doubleHp, noCombos = rules.noCombos, timeLimit = rules.timeLimit) else r
+        if (next == rules) return
+        rules = next
+        changed()
+    }
+
+    /**
+     * Removes a guest from the room (mid-battle it counts as leaving). Returns false for the
+     * host itself, a bot (use [remove]) or someone who isn't here.
+     */
+    fun kick(id: Int): Boolean {
+        val m = member(id) ?: return false
+        if (id == 0 || m.role == MemberRole.BOT) return false
+        out(id, GroupMsg.Leave(id))
+        if (phase == Phase.FIGHT && m.fighter && alive.getOrElse(id) { false }) {
+            members.remove(m)
+            out(ALL, GroupMsg.Out(id, -1, true))
+            alive[id] = false
+            hp[id] = 0f
+            outAt[id] = fightTime
+            lastOut = id
+            bots.remove(id)
+            sendHp()
+            changed()
+            checkOver()
+        } else {
+            members.remove(m)
+            changed()
+        }
+        return true
+    }
+
     /** "Fair battle": nobody's spell upgrades count (the default). */
     var fairPlay = false
         private set
@@ -226,7 +264,7 @@ class GroupHost(
         onChange?.invoke()
     }
 
-    fun roster() = GroupMsg.Roster(code, mode.ordinal, members.sortedBy { it.id }, lobby = phase == Phase.LOBBY, fairPlay = fairPlay)
+    fun roster() = GroupMsg.Roster(code, mode.ordinal, members.sortedBy { it.id }, lobby = phase == Phase.LOBBY, fairPlay = fairPlay, rules = if (rules.isNone) "" else rules.encode())
 
     // ------------------------------------------------------------------
     // The battle
@@ -236,6 +274,7 @@ class GroupHost(
         if (startProblem() != null || phase == Phase.FIGHT) return false
         round++
         members.removeAll { !it.connected }
+        if (rules.randomArena) arena = rnd.nextInt(Arena.entries.size)
         phase = Phase.FIGHT
         casts.clear()
         lastOut = -1
@@ -391,7 +430,39 @@ class GroupHost(
     fun tick(dt: Float) {
         time += dt
         if (!fighting) return
+        if (rules.timeLimit > 0 && fightTime >= rules.timeLimit) { timeUp(); return }
         for (b in bots.values.toList()) b.tick(dt)
+    }
+
+    /** Seconds left in a timed battle (null when there's no limit or no battle). */
+    fun timeLeft(): Float? = if (rules.timeLimit > 0 && phase == Phase.FIGHT) max(0f, rules.timeLimit - max(0f, fightTime)) else null
+
+    /** The time limit ran out: the most HP (or the team with the most) wins. */
+    private fun timeUp() {
+        val living = (0 until GroupMember.MAX_FIGHTERS).filter { alive[it] }
+        if (living.size <= 1) { checkOver(); return }
+        val losers = when (mode) {
+            GroupMode.FFA -> {
+                val best = living.maxBy { hp[it] }
+                living.filter { it != best }
+            }
+            GroupMode.TEAMS -> {
+                val byTeam = living.groupBy { member(it)?.team ?: 0 }
+                val bestTeam = byTeam.maxBy { (_, seats) -> seats.sumOf { hp[it].toDouble() } }.key
+                living.filter { (member(it)?.team ?: 0) != bestTeam }
+            }
+        }
+        // Lowest HP goes out first (for the ranking).
+        for (id in losers.sortedBy { hp[it] }) {
+            alive[id] = false
+            outAt[id] = fightTime
+            lastOut = id
+            bots.remove(id)
+            out(ALL, GroupMsg.Out(id, -1, false))
+        }
+        sendHp()
+        checkOver()
+        onChange?.invoke()
     }
 
     // ------------------------------------------------------------------
@@ -423,11 +494,11 @@ class GroupHost(
             val enemies = fighters.filter { alive[it.id] && GroupRules.enemies(mode, me, it) }
             if (enemies.isEmpty()) return
             // Heal itself or a hurt teammate.
-            if (mana >= Spell.HEAL.manaCost && rnd.nextFloat() < 0.5f) {
+            if (!rules.fireOnly && mana >= Spell.HEAL.manaCost && rnd.nextFloat() < 0.5f) {
                 val friend = fighters.filter { alive[it.id] && !GroupRules.enemies(mode, me, it) && hp[it.id] < 45f }.minByOrNull { hp[it.id] }
                 if (friend != null) { cast(Spell.HEAL, friend.id); return }
             }
-            val spell = listOf(Spell.FIREBALL, Spell.FIREBALL, Spell.LIGHTNING, Spell.ICE, Spell.SHADOW_BOLT).random(rnd)
+            val spell = if (rules.fireOnly) Spell.FIREBALL else listOf(Spell.FIREBALL, Spell.FIREBALL, Spell.LIGHTNING, Spell.ICE, Spell.SHADOW_BOLT).random(rnd)
             if (mana < spell.manaCost) return
             val target = if (rnd.nextFloat() < 0.45f) enemies.minBy { hp[it.id] } else enemies.random(rnd)
             cast(spell, target.id)
@@ -455,7 +526,7 @@ class GroupHost(
             if (!GroupRules.attacks(spell, rec.partner, rec.combo)) return
             val travel = max(spell.travelTime, rec.partner?.travelTime ?: 0f).coerceAtLeast(0.6f)
             // Sometimes it sees it coming and raises a shield.
-            if (rnd.nextFloat() < 0.3f && mana >= Spell.SHIELD.manaCost) {
+            if (!rules.fireOnly && rnd.nextFloat() < 0.3f && mana >= Spell.SHIELD.manaCost) {
                 pending.add(time + travel * 0.5f to {
                     mana -= Spell.SHIELD.manaCost
                     shieldFor = Spell.SHIELD_DURATION
@@ -467,7 +538,7 @@ class GroupHost(
 
         private fun resolve(c: GroupMsg.Cast, rec: CastRec) {
             if (phase != Phase.FIGHT) return
-            val full = GroupRules.damageOf(rec.spell, rec.partner, rec.combo, powerOf(c.from))
+            val full = GroupRules.damageOf(rec.spell, rec.partner, if (rules.noCombos) Combo.NONE else rec.combo, powerOf(c.from)) * rules.damageTakenK
             val (outcome, dmg) = when {
                 shieldFor > 0f && rec.spell == Spell.LIGHTNING -> Outcome.PIERCE to full * 0.4f
                 shieldFor > 0f -> Outcome.BLOCK to 0f

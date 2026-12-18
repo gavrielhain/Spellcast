@@ -55,6 +55,7 @@ import com.spellcast.duel.net.GroupSession
 import com.spellcast.duel.net.MemberRole
 import com.spellcast.duel.net.NearbyGroup
 import kotlinx.coroutines.launch
+import com.spellcast.duel.diag.Lx
 
 /** This phone's wizard as a room member. */
 fun groupMember(profile: Profile) = GroupMember(
@@ -200,12 +201,15 @@ private fun GroupRoom(profile: Profile, session: GroupSession, onLeave: () -> Un
     LaunchedEffect(profile.fairPlay) { session.hostAction { setFairPlay(profile.fairPlay) } }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val practice = host != null && host.code.isEmpty()
+    val extrasOn by com.spellcast.duel.diag.Extras.active.collectAsState()
+    // The room tools belong to the host's open extras: closing them clears the room's rules.
+    LaunchedEffect(extrasOn) { if (!extrasOn) session.hostAction { setRules(com.spellcast.duel.game.RoomRules.NONE) } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ScreenHeader(if (practice) tr(R.string.grouplobbyscreen_group_practice) else tr(R.string.grouplobbyscreen_battle_room), onBack = onLeave)
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (c.hostLost) {
                 Panel(Modifier.fillMaxWidth(), border = Palette.red) {
-                    Text(tr(R.string.grouplobbyscreen_the_host_closed_the_room), style = glowStyle(Palette.red, 24), modifier = Modifier.fillMaxWidth())
+                    Text(if (c.kicked) tr(R.string.groupclient_removed_by_host) else tr(R.string.grouplobbyscreen_the_host_closed_the_room), style = glowStyle(Palette.red, 24), modifier = Modifier.fillMaxWidth())
                     VerticalSpace(8.dp)
                     MagicButton(tr(R.string.theme_back), color = Palette.violet, height = 52.dp, onClick = onLeave)
                 }
@@ -249,6 +253,8 @@ private fun GroupRoom(profile: Profile, session: GroupSession, onLeave: () -> Un
                     }
                 }
             }
+            if (!c.rules.isNone) RoomRulesLine(c.rules)
+            if (host != null && extrasOn) RoomTools(c, host, session)
             FairPlayChip(
                 c.fairPlay,
                 onToggle = if (host != null) ({ scope.launch { AppGraph.repo.setFairPlay(!profile.fairPlay) } }) else null,
@@ -358,5 +364,61 @@ private fun EmptySeat(canAddBot: Boolean, modifier: Modifier, onAddBot: () -> Un
         Text(if (canAddBot) "🤖" else "⌛", fontSize = 30.sp)
         Text(tr(R.string.grouplobbyscreen_empty_spot), color = Palette.dim, fontSize = 14.sp)
         if (canAddBot) Text(tr(R.string.grouplobbyscreen_add_a_bot), color = Palette.green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** The room's special rules, for everyone in the room. */
+@Composable
+private fun RoomRulesLine(r: com.spellcast.duel.game.RoomRules) {
+    val parts = buildList {
+        if (r.locked) add(Lx.t(Lx.H_LOCKED))
+        if (r.fireOnly) add("🔥 " + Lx.t(Lx.H_FIRE))
+        if (r.doubleHp) add("❤ " + Lx.t(Lx.H_HP))
+        if (r.noCombos) add("🚫 " + Lx.t(Lx.H_NOCOMBO))
+        if (r.timeLimit > 0) add("⏱ " + Lx.t(Lx.H_TIME) + " " + ltr(clock(r.timeLimit.toFloat())))
+        if (r.randomArena) add("🎲 " + Lx.t(Lx.H_ARENA))
+    }
+    Text(
+        Lx.t(Lx.H_RULES, parts.joinToString(" · ")),
+        color = Palette.gold, fontSize = 14.sp, textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().testTag("roomRules"),
+    )
+}
+
+/** m:ss */
+internal fun clock(seconds: Float): String {
+    val s = kotlin.math.ceil(seconds.coerceAtLeast(0f)).toInt()
+    return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
+}
+
+/** The host's room tools (shown only while the profile extras are open). */
+@Composable
+private fun RoomTools(c: GroupClient, host: GroupHost, session: GroupSession) {
+    c.observe()
+    val r = host.rules
+    fun set(next: com.spellcast.duel.game.RoomRules) = session.hostAction { setRules(next) }
+    Section("👑 " + Lx.t(Lx.H_TITLE)) {
+        Toggle(Lx.t(Lx.H_LOCK), null, r.locked, "hLock") { set(r.copy(locked = it)) }
+        Toggle(Lx.t(Lx.H_FIRE), null, r.fireOnly, "hFire") { set(r.copy(fireOnly = it)) }
+        Toggle(Lx.t(Lx.H_HP), null, r.doubleHp, "hHp") { set(r.copy(doubleHp = it)) }
+        Toggle(Lx.t(Lx.H_NOCOMBO), null, r.noCombos, "hNoCombo") { set(r.copy(noCombos = it)) }
+        Toggle(Lx.t(Lx.H_ARENA), null, r.randomArena, "hArena") { set(r.copy(randomArena = it)) }
+        Text(Lx.t(Lx.H_TIME), color = Palette.text, fontSize = 15.sp)
+        for (line in com.spellcast.duel.game.RoomRules.TIME_CHOICES.chunked(3)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (t in line) {
+                    val label = if (t == 0) Lx.t(Lx.H_TIME_OFF) else clock(t.toFloat())
+                    XChip((if (r.timeLimit == t) "● " else "") + label, if (r.timeLimit == t) Palette.gold else Palette.violet, "hTime_$t") { set(r.copy(timeLimit = t)) }
+                }
+            }
+        }
+        Text(Lx.t(Lx.H_NOTE), color = Palette.dim, fontSize = 12.sp)
+        val guests = c.members.filter { it.id != 0 && it.role != MemberRole.BOT }
+        for (g in guests) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(g.name, color = Palette.text, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                XChip("✕ " + Lx.t(Lx.H_KICK), Palette.red, "hKick_${g.id}") { session.kick(g.id) }
+            }
+        }
     }
 }

@@ -118,6 +118,19 @@ object Lx {
     const val E_DIFF = 108
     const val E_COPIED_CODE = 109
     const val E_OK = 110
+    const val R_FIRE_FAIL = 111
+    const val H_TITLE = 112
+    const val H_LOCK = 113
+    const val H_FIRE = 114
+    const val H_HP = 115
+    const val H_NOCOMBO = 116
+    const val H_TIME = 117
+    const val H_TIME_OFF = 118
+    const val H_ARENA = 119
+    const val H_KICK = 120
+    const val H_LOCKED = 121
+    const val H_RULES = 122
+    const val H_NOTE = 123
 
     private val D = arrayOf(
         "MlhHPw==", "ppD0z6ey",
@@ -231,6 +244,19 @@ object Lx {
         "NV5FPBlCGFU4Eg==", "pp/0xKeLTe7rvKfz/6+h",
         "OVZQMhVFQxkYA1cENRdcJVFDTHoDSQxLKVESAWdcSw==", "ppf0z6eHupFsvKDzz6+pl+TgsnRQ9vnu67yn88VY79ymnvTDp4u6rJvICARzSRwz",
         "I1JCPgMBGlwgBwgEc0kcM1FaRikDQApcP0cSAWRcS2AUQUY0BFJBGWlYFld2G1ckFEQ=", "ppf0/aeJuqlsvKbzz6+gl+ANA39BBR4Zm//lsYHr7+KmovTwXAFIC2gYEvPGr6GX2eC2jdL29O7RRxIBZVxLYKaQ9M+nsrqgm/Y=",
+        "PllPI1BHBEspS0FUMxRUM1FeTXoESQRKbBldSzs=", "pqb0zaeyupFsvKbzwK+sYKaf9P1Q9vbu5byW889Y79Cmng==",
+        "I1hMN1BVAlYgGA==", "pqz0xqe4Te7bvKHz/g==",
+        "PVhAMVBVBVxsGV1LOw==", "ppf0+Ke4uqWbwRLzwq+vl+Lgiw==",
+        "PllPI1BHBEspS0FUMxRUMw==", "pp/0/VD29u7lvJbzz1jv0Kae",
+        "NVhWOBxETXEc", "pqD0w6e4uqRsvKnz8q+tl+3guo3t",
+        "P1gDOR9MD1Y/", "pqb0xqe4Te7rvKfzyK+pl+Q=",
+        "JV5OP1BNBFQlHw==", "pqP0yKewuqWbwRLzwK+ml+4=",
+        "P1hNPw==", "pqv0xqex",
+        "I1ZNPh9MTVg+DlxF", "pqH0w6eJuq1svKLz8a+Ql+Hguo3a",
+        "I1JONQZETV8+BF8EIhBdYANYTDc=", "pqP0z6eHuqmb/xLzyK+sl+bgsI3Y",
+        "gai3yFB1BVxsGV1LO1hRM1FbTDkbRAk=", "gai3yFD2+e7bvKHz/ljv4KaV9M+nvQ==",
+        "I1hMN1BTGFUpGAgEc0kcMw==", "pqD0z6eGuqBsvKbzwa+rl9kNA39BBR4=",
+        "N15EMgQBH0wgDkEENwhILAgXRSgfTE1NJA4SSjMATGATVlcuHEQ=", "pqD0z6eGuqBsvKbz8a+Ql+AX9M2nvbqgm/YS88ivrJfW4IuN4QG6rZv65bQ=",
     )
 
     private val K = byteArrayOf(113, 55, 35, 90, 112, 33, 109, 57, 76, 107, 50, 36, 86, 120, 56, 64)

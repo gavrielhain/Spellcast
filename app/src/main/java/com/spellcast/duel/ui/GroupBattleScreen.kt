@@ -144,7 +144,7 @@ fun GroupBattleScreen(profile: Profile, onRoom: () -> Unit, onExit: () -> Unit) 
         if (c.hostLost) {
             Box(Modifier.fillMaxSize().background(Color(0xD005020C)), contentAlignment = Alignment.Center) {
                 Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.red) {
-                    Text(tr(R.string.groupbattlescreen_the_host_disconnected), style = glowStyle(Palette.red, 30), modifier = Modifier.fillMaxWidth())
+                    Text(if (c.kicked) tr(R.string.groupclient_removed_by_host) else tr(R.string.groupbattlescreen_the_host_disconnected), style = glowStyle(Palette.red, 30), modifier = Modifier.fillMaxWidth())
                     VerticalSpace(8.dp)
                     Text(tr(R.string.groupbattlescreen_lost_contact_with_the_host_s_phone_a), color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     VerticalSpace(14.dp)
@@ -244,6 +244,14 @@ private fun AvatarBar(c: GroupClient, bridge: GroupBridge, modifier: Modifier) {
                     Text(crowned(m.name, m.extras), color = nameColor(m.extras), fontSize = 10.sp, maxLines = 1)
                 }
             }
+        }
+        val limit = c.rules.timeLimit
+        if (limit > 0 && c.phase == GroupClient.Phase.FIGHT) {
+            val left = limit - c.fightTime.coerceAtLeast(0f)
+            Text(
+                "⏱ " + clock(left), color = if (left < 10f) Palette.red else Palette.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x88000000)).padding(horizontal = 8.dp, vertical = 2.dp).testTag("roomClock"),
+            )
         }
         if (c.phase == GroupClient.Phase.FIGHT && c.fightTime < 8f) {
             Text(

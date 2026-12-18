@@ -104,8 +104,8 @@ class FairPlayTest {
         val old = GroupMsg.decode(bytes.copyOf(bytes.size - 5)) as GroupMsg.Join
         assertNull(old.upgrades)
         val rb = GroupMsg.Roster("1", 0, listOf(GroupMember(0, "א", 1, 1, 1)), fairPlay = false).encode()
-        // fair flag (1) + upgrades UTF (2) + knowsUpgrades (1) + extras UTF (2).
-        val oldRoster = GroupMsg.decode(rb.copyOf(rb.size - 6)) as GroupMsg.Roster
+        // fair flag (1) + upgrades UTF (2) + knowsUpgrades (1) + extras UTF (2) + rules UTF (2).
+        val oldRoster = GroupMsg.decode(rb.copyOf(rb.size - 8)) as GroupMsg.Roster
         assertTrue(oldRoster.fairPlay)
         assertFalse(oldRoster.upgradesCount)
     }
