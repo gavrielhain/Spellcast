@@ -175,4 +175,4 @@ Order: quick fixes first (10, 11, 12, 3, 2), then the rest. Every ticked line is
 - [x] 9c. Before/after snapshots: `docs/snapshots/characters_before_after.png` (wizards), `docs/snapshots/graphics_part9_before_after.png` (duel, boss, combo), `docs/snapshots/boss_intro.png` (intro frames)
 
 ## Final
-- [ ] README (Hebrew and English), full test run, CI
+- [x] README (Hebrew and English), full test run, CI. The full run (335 tests) found two failures, both fixed: the Archon was trivial with 100 upgrade levels (its barrier and scales now grow with the boss's HP scale; plain fights unchanged), and a coins test compared the first mega boss with the last campaign boss
