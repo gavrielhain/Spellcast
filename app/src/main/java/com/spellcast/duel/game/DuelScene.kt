@@ -1495,7 +1495,7 @@ class DuelScene(
             val x = pos[0]; val y = pos[1]
             attackFx.travelMotes(x, y, pal(p.from).color(p.spell), p.spell.element, dt)
             staffOf(p.from)?.let { staffTrail(it, engine.wizard(p.from).gear.topRarity >= Rarity.LEGENDARY, x, y, dt) }
-            if (staffOf(p.from) != null) cosmeticTrail(engine.wizard(p.from).gear.trail, x, y, dt)
+            if (staffOf(p.from) != null) cosmeticTrail(com.spellcast.duel.fx.HeroArt.trailOf(engine.wizard(p.from).gear), x, y, dt)
             val n = max(1, (dt * 240f).toInt())
             val k = if (p.dual) 1.5f else 1f
             if (p.combo?.isClassic == false && comboFx.trail(p, x, y, n)) continue

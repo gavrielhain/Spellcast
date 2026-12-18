@@ -170,6 +170,9 @@ data class Profile(
     val trailId: Int = 0,
     val victoryId: Int = 0,
     val themeId: Int = 0,
+    /** The chosen character ([com.spellcast.duel.game.Hero] id, 0 = the original wizard) and its color set. */
+    val heroId: Int = 0,
+    val heroVariant: Int = 0,
     val seenGear: Set<String> = emptySet(),
     /** Gear bought in the shop ("h17", "r16", "s18"). */
     val ownedGear: Set<String> = emptySet(),
@@ -233,7 +236,13 @@ data class Profile(
         com.spellcast.duel.game.Trail.byId(trailId).takeIf { gearUnlocked(it) } ?: com.spellcast.duel.game.Trail.NONE,
         com.spellcast.duel.game.Victory.byId(victoryId).takeIf { gearUnlocked(it) } ?: com.spellcast.duel.game.Victory.NONE,
         com.spellcast.duel.game.SpellTheme.byId(themeId).takeIf { gearUnlocked(it) } ?: com.spellcast.duel.game.SpellTheme.NONE,
+        hero = hero, heroVariant = heroVariant.takeIf { com.spellcast.duel.game.Hero.variantUnlocked(hero, it, this) } ?: 0,
     )
+    /** The character played, the original wizard if the chosen one is locked. */
+    val hero: com.spellcast.duel.game.Hero get() =
+        com.spellcast.duel.game.Hero.byId(heroId).takeIf { com.spellcast.duel.game.Hero.unlocked(it, this) } ?: com.spellcast.duel.game.Hero.CLASSIC
+    fun heroUnlocked(h: com.spellcast.duel.game.Hero) = com.spellcast.duel.game.Hero.unlocked(h, this)
+    fun heroVariantUnlocked(h: com.spellcast.duel.game.Hero, v: Int) = com.spellcast.duel.game.Hero.variantUnlocked(h, v, this)
     /** Unlocked items not yet seen in the wardrobe (the free ones never count). */
     val newGearKeys: List<String> get() = Gear.all.filter { it.unlock != GearUnlock.Free && gearUnlocked(it) }.map { it.key }
     val newGear: List<String> get() = newGearKeys.filter { it !in seenGear }
@@ -576,6 +585,8 @@ class ProfileRepository(private val context: Context) {
         val GEAR_THEME = intPreferencesKey("gear_theme")
         val GEAR_SEEN = stringPreferencesKey("gear_seen")
         val GEAR_OWNED = stringPreferencesKey("gear_owned")
+        val HERO_ID = intPreferencesKey("hero_id")
+        val HERO_VARIANT = intPreferencesKey("hero_variant")
         val SPELL_COLORS = stringPreferencesKey("spell_colors")
         val PRECISION = intPreferencesKey("precision")
         val MY_SHAPES = stringPreferencesKey("my_shapes")
@@ -657,6 +668,8 @@ class ProfileRepository(private val context: Context) {
             trailId = p[K.GEAR_TRAIL] ?: 0,
             victoryId = p[K.GEAR_VICTORY] ?: 0,
             themeId = p[K.GEAR_THEME] ?: 0,
+            heroId = p[K.HERO_ID] ?: 0,
+            heroVariant = p[K.HERO_VARIANT] ?: 0,
             seenGear = p[K.GEAR_SEEN]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             ownedGear = p[K.GEAR_OWNED]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             spellLooks = SpellPalette.decode(p[K.SPELL_COLORS]),
@@ -998,6 +1011,47 @@ class ProfileRepository(private val context: Context) {
                 it[K.GEAR_AURA] = sk.aura.id; it[K.GEAR_TRAIL] = sk.trail.id; it[K.GEAR_VICTORY] = sk.victory.id
             }
         }
+    }
+
+    /** Plays as [h] in color set [v] (only if both are unlocked). */
+    suspend fun setHero(h: com.spellcast.duel.game.Hero, v: Int = 0) = context.dataStore.edit {
+        val profile = read(it)
+        if (!profile.heroUnlocked(h) || !profile.heroVariantUnlocked(h, v)) return@edit
+        it[K.HERO_ID] = h.id
+        it[K.HERO_VARIANT] = v
+    }
+
+    /**
+     * Gets character [h] (or, with [variant], one of its color sets): bought with gold coins or magic
+     * points as its unlock says, or claimed free while an event is on for event gifts.
+     */
+    suspend fun buyHero(h: com.spellcast.duel.game.Hero, variant: Int? = null): BuyResult {
+        val unlock = if (variant == null) h.unlock else h.palettes.getOrNull(variant)?.unlock ?: return BuyResult.LOCKED
+        val key = if (variant == null) h.key else h.variantKey(variant)
+        var result = BuyResult.LOCKED
+        context.dataStore.edit { prefs ->
+            val profile = read(prefs)
+            val owned = if (variant == null) profile.heroUnlocked(h) else profile.heroVariantUnlocked(h, variant)
+            if (owned || (variant != null && !profile.heroUnlocked(h))) { result = BuyResult.LOCKED; return@edit }
+            when (unlock) {
+                is GearUnlock.Coins -> {
+                    val price = com.spellcast.duel.remote.Remote.sale(unlock.price)
+                    if (profile.goldCoins < price) { result = BuyResult.NOT_ENOUGH; return@edit }
+                    prefs[K.GOLD_COINS] = profile.goldCoins - price
+                }
+                is GearUnlock.Shop -> {
+                    val price = com.spellcast.duel.remote.Remote.sale(unlock.price)
+                    if (profile.magicPoints < price) { result = BuyResult.NOT_ENOUGH; return@edit }
+                    prefs[K.MAGIC_POINTS] = profile.magicPoints - price
+                }
+                GearUnlock.Event -> if (!com.spellcast.duel.remote.Remote.eventOpen()) { result = BuyResult.LOCKED; return@edit }
+                else -> { result = BuyResult.LOCKED; return@edit }
+            }
+            prefs[K.GEAR_OWNED] = (profile.ownedGear + key).joinToString(",")
+            prefs[K.GEAR_SEEN] = (profile.seenGear + key).joinToString(",")
+            result = BuyResult.BOUGHT
+        }
+        return result
     }
 
     /** Sets the look of [spell] ([SpellLook] with no color and no effect = the spell's own). */
