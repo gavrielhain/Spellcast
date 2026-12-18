@@ -176,3 +176,41 @@ Order: quick fixes first (10, 11, 12, 3, 2), then the rest. Every ticked line is
 
 ## Final
 - [x] README (Hebrew and English), full test run, CI. The full run (335 tests) found two failures, both fixed: the Archon was trivial with 100 upgrade levels (its barrier and scales now grow with the boss's HP scale; plain fights unchanged), and a coins test compared the first mega boss with the last campaign boss
+
+# Premium update – progress
+
+A checklist for the premium update (4 parts). Every finished sub-step is committed and pushed to
+`main` and ticked here, so a new session can continue where work stopped. Rules: CI green, never
+break saved progress, new text in Hebrew and English (string resources), RTL correct.
+
+## Part 1 – Premium graphics, animation and VFX
+- [ ] 1a. Spells: rune circle on every cast, richer projectile cores and secondary particles, element remains on the floor after impacts (scorch, frost, cracks, sparks...)
+- [ ] 1b. Cinematic moments for signature combos and ultimates: camera zoom, screen-distortion shockwave, slow motion and bloom
+- [ ] 1c. Characters and bosses: anticipation before a cast, follow-through, knockback on hits, a defeat animation for every boss (dissolve into light and particles)
+- [ ] 1d. Juice outside battle: coins and magic points flying into the counter, level-up burst, reward particles on results screens
+- [ ] 1e. Rendering and performance: bloom passes checked, ambient particles, new effects pooled and scaled by quality, automatic quality drop covers them; snapshots
+
+## Part 2 – Deeper, real-sounding audio
+- [ ] 2a. New mixer: stereo output, per-voice panning, effects / UI / voice / music buses, a reverb and delay send, music ducking on big impacts, a limiter (no clipping); a UI volume slider (settings migration)
+- [ ] 2b. Synthesis toolkit: oscillators, FM, noise, resonant low/band-pass filters, ADSR, pitch sweeps, distortion; every sound built from attack / body / tail layers with random pitch and volume variants and a sub-bass layer for big impacts
+- [ ] 2c. Element sounds rebuilt: fire, ice, lightning, earth, shadow, light, arcane (and the other elements) for cast, travel and impact; panning follows the spell's position
+- [ ] 2d. Boss voices: a roar / voice per boss from formant synthesis; warning sounds before big attacks
+- [ ] 2e. Procedural music per world that intensifies in boss fights and at low HP, with crossfades
+
+## Part 3 – Skins shop
+- [ ] 3a. Data: a fifth rarity (מיתי / Mythic), new slots (full skins, auras, victory animations, spell color themes), earned-only exclusives; saves keep every owned and equipped item
+- [ ] 3b. Art: new hats, robes and staffs up to mythic, full-character skins, auras and victory animations, all drawn in code with particles for legendary and mythic
+- [ ] 3c. Shop: big animated try-on preview, filters, daily deal, bundles and sets, prices in gold coins (some in magic points), featured skin of the week
+- [ ] 3d. "My skins": equip and mix every slot; skins sent to the other players in multiplayer
+
+## Part 4 – Internal tools and remote config
+- [ ] 4a. Internal tools: entry and storage
+- [ ] 4b. Internal tools: panel and single-player tools
+- [ ] 4c. Internal tools: multiplayer support
+- [ ] 4d. Remote config (`remote/config.json`, read on start and every few hours, cached, validated, safe fallbacks): messages to all players, events (double XP, double coins, shop sale, featured boss) with a countdown banner, remote balance within safe limits, a weekly challenge, a minimum version, a featured skin
+- [ ] 4e. Gift codes: "קוד מתנה" in Settings; only hashes in the public file; each code once per device; expiry and limits
+- [ ] 4f. Internal tools: config editor
+- [ ] 4g. Internal tools: host tools and extras
+
+## Final
+- [ ] README (public parts only), full test run, CI, short Hebrew summary
