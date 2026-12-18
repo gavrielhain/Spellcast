@@ -442,6 +442,7 @@ fun SettingsScreen(
                     ToggleRow(tr(R.string.menuscreens_vibration), profile.haptics) { v -> scope.launch { AppGraph.repo.setHaptics(v) } }
                     ToggleRow(tr(R.string.menuscreens_debug_mode_fps_latency), profile.debug) { v -> scope.launch { AppGraph.repo.setDebug(v) } }
                 }
+                GiftCodePanel()
                 UpdateSettingsPanel(update, AppGraph.updater)
                 Text(tr(R.string.menuscreens_spellcast_version_x_build_x, ltr(BuildConfig.VERSION_NAME), BuildConfig.VERSION_CODE), color = Palette.dim, fontSize = 13.sp)
                 VerticalSpace(20.dp)

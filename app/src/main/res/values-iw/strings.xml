@@ -4576,4 +4576,15 @@
     <string name="weekly_go">"לקרב"</string>
     <string name="weekly_won">"האתגר השבועי הושלם! %1$s"</string>
     <string name="remote_close">"סגירה"</string>
+    <string name="gift_title">"קוד מתנה"</string>
+    <string name="gift_hint">"קודים מתפרסמים בהודעות ובאירועים"</string>
+    <string name="gift_field">"קוד"</string>
+    <string name="gift_redeem">"מימוש"</string>
+    <string name="gift_ok">"המתנה התקבלה! %1$s"</string>
+    <string name="gift_bad">"הקוד הזה לא עובד"</string>
+    <string name="gift_used">"הקוד הזה כבר מומש בטלפון הזה"</string>
+    <string name="gift_expired">"תוקף הקוד הסתיים"</string>
+    <string name="gift_checking">"בודקים…"</string>
+    <string name="gift_wait">"יותר מדי ניסיונות. אפשר לנסות שוב בעוד דקה"</string>
+    <string name="gift_skin">"סקין: %1$s"</string>
 </resources>

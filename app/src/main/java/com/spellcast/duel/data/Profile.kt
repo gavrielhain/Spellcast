@@ -788,6 +788,18 @@ class ProfileRepository(private val context: Context) {
         context.dataStore.edit { it.clear() }
     }
 
+    /** A gift code's reward: coins, magic points and a skin (or any sold item) by its key. */
+    suspend fun redeemGift(coins: Int, points: Int, gearKey: String?) {
+        context.dataStore.edit {
+            if (coins > 0) it[K.GOLD_COINS] = (it[K.GOLD_COINS] ?: 0) + coins
+            if (points > 0) it[K.MAGIC_POINTS] = (it[K.MAGIC_POINTS] ?: 0) + points
+            if (gearKey != null) {
+                val profile = read(it)
+                it[K.GEAR_OWNED] = (profile.ownedGear + gearKey).joinToString(",")
+            }
+        }
+    }
+
     /** Pays a weekly challenge's reward once; false when it was already claimed. */
     suspend fun claimWeekly(id: String, coins: Int, points: Int): Boolean {
         var paid = false

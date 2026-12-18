@@ -4576,4 +4576,15 @@
     <string name="weekly_go">"To the fight"</string>
     <string name="weekly_won">"Weekly challenge complete! %1$s"</string>
     <string name="remote_close">"Close"</string>
+    <string name="gift_title">"Gift code"</string>
+    <string name="gift_hint">"Codes are shared in messages and events"</string>
+    <string name="gift_field">"Code"</string>
+    <string name="gift_redeem">"Redeem"</string>
+    <string name="gift_ok">"Gift received! %1$s"</string>
+    <string name="gift_bad">"This code doesn\'t work"</string>
+    <string name="gift_used">"This code was already used on this phone"</string>
+    <string name="gift_expired">"This code has expired"</string>
+    <string name="gift_checking">"Checking…"</string>
+    <string name="gift_wait">"Too many tries. Try again in a minute"</string>
+    <string name="gift_skin">"Skin: %1$s"</string>
 </resources>

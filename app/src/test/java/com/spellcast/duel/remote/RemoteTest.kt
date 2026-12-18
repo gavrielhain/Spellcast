@@ -114,4 +114,25 @@ class RemoteTest {
         assertNull(Remote.findGift("wizard2028"))
         assertNull(Remote.findGift(""))
     }
+    @Test
+    fun eachPhoneRedeemsACodeOnceBeforeItExpires() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        Gifts.resetForTest(ctx)
+        val salt = "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+        val json = """{"gifts": [
+            {"salt": "$salt", "hash": "${Remote.giftHash(salt, "NEWYEAR")}", "coins": 300, "skin": "1", "expires": "2027-01-10"},
+            {"salt": "$salt", "hash": "${Remote.giftHash(salt, "OLD1")}", "points": 50, "expires": "2026-01-01"}
+        ]}"""
+        Remote.setForTest(RemoteConfig.parse(json, zone)!!)
+        val now = at("2027-01-05T12:00")
+        val ok = Gifts.check(ctx, "newyear", now)
+        assertEquals(Gifts.Outcome.OK, ok.outcome)
+        assertEquals(300, ok.gift!!.coins)
+        assertEquals(com.spellcast.duel.game.Skin.byId(1), ok.skin)
+        assertEquals(Gifts.Outcome.USED, Gifts.check(ctx, "NEWYEAR", now).outcome)
+        assertEquals(Gifts.Outcome.EXPIRED, Gifts.check(ctx, "OLD1", now).outcome)
+        repeat(5) { assertEquals(Gifts.Outcome.BAD, Gifts.check(ctx, "guess$it", now).outcome) }
+        assertEquals(Gifts.Outcome.WAIT, Gifts.check(ctx, "guess9", now).outcome)
+        Gifts.resetForTest(ctx)
+    }
 }

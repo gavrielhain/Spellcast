@@ -226,8 +226,11 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
   - The handshake's extras field carries "x" flags, "m" and "n" (only while open; older versions skip them); `Extras.wire` / `Extras.peer` (values clamped)
   - Net duel: both phones set each wizard's `Tweak` (the host decides hits); group battles: the host's `powerOf` and each phone's stand-in foe use the sender's shared tools
   - Crown and gold name everywhere a name shows while open (`crowned`, `nameColor`, `Wizard.badge`); games with friends use the real save unless that tool is also shared
-- [ ] 4d. (in progress: `remote/RemoteConfig.kt`, `remote/Remote.kt`, banners, events, balance, weekly challenge, forced update done) Remote config (`remote/config.json`, read on start and every few hours, cached, validated, safe fallbacks): messages to all players, events (double XP, double coins, shop sale, featured boss) with a countdown banner, remote balance within safe limits, a weekly challenge, a minimum version, a featured skin
-- [ ] 4e. Gift codes: "קוד מתנה" in Settings; only hashes in the public file; each code once per device; expiry and limits
+- [x] 4d. Shared config (`remote/config.json`, read on start and on return at most every 3 hours, cached in a file, checked item by item, safe limits, an unreadable file changes nothing)
+  - `remote/RemoteConfig.kt` (model and validation), `remote/Remote.kt` (fetch, cache, what is on now; the date tool shifts its clock)
+  - Main menu: messages (closable), events with a countdown, the weekly challenge (`ProfileRepository.claimWeekly`, paid once per id); double XP and double boss coins at every reward, a shop sale on sold gear and skins (not upgrades, so refunds stay exact), a featured boss (double coins), the skin of the week, remote balance in `SpellPower` and `BossBrain` (0.7–1.3), and a minimum version that blocks the menus until the update
+  - Tests: `remote/RemoteTest`
+- [x] 4e. Gift codes: "קוד מתנה" in Settings (`GiftCodePanel`, `remote/Gifts.kt`); only salted PBKDF2 hashes in the public file; each code once per phone, expiry, five tries a minute; rewards coins, magic points and a skin (capped at 5000). A total count across all players would need a server, so it is not offered
 - [ ] 4f. Internal tools: config editor
 - [ ] 4g. Internal tools: host tools and extras
 
