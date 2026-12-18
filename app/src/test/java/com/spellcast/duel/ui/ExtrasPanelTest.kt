@@ -146,4 +146,35 @@ class ExtrasPanelTest {
         ErrorLog.clear()
         assertEquals("", ErrorLog.text())
     }
+    @Test
+    fun theEditorWritesAFileThatReadsTheSameAndHashesNewCodes() {
+        val json = """{"messages":[{"id":"m1","title":{"he":"שלום","en":"Hi"},"text":"x","style":"gold","start":"2026-12-20","end":"2026-12-30"}],
+            "events":[{"id":"e1","type":"shop_sale","sale":40},{"id":"e2","type":"featured_boss","boss":"DRAGON","end":"2027-01-01T20:00"}],
+            "weekly":{"id":"w1","boss":"DRAGON","difficulty":"hard","coins":300},
+            "balance":{"spellDamage":{"FIREBALL":1.1}},"minVersion":12,"featuredSkin":"SAKURA_MYSTIC"}"""
+        val draft = com.spellcast.duel.ui.ConfigDraft.from(json)
+        val again = com.spellcast.duel.remote.RemoteConfig.parse(draft.toJson())
+        assertEquals(com.spellcast.duel.remote.RemoteConfig.parse(json), again)
+        // A new code: only salt and hash reach the file, and the code opens it.
+        val g = com.spellcast.duel.ui.GiftDraft(coins = 50, code = "HELLO42")
+        g.salt = com.spellcast.duel.ui.ConfigDraft.newSalt()
+        g.hash = com.spellcast.duel.remote.Remote.giftHash(g.salt, g.code)
+        draft.gifts.add(g)
+        val text = draft.toJson()
+        assertFalse(text.contains("HELLO42"))
+        com.spellcast.duel.remote.Remote.setForTest(com.spellcast.duel.remote.RemoteConfig.parse(text)!!)
+        assertNotNull(com.spellcast.duel.remote.Remote.findGift("hello42"))
+        com.spellcast.duel.remote.Remote.setForTest(com.spellcast.duel.remote.RemoteConfig.EMPTY)
+    }
+
+    @Test
+    fun theEditorPreviewsAMessage() {
+        open()
+        rule.setContent { SpellcastTheme { DiagnosticsPanel(onBack = {}) } }
+        rule.onNodeWithTag("pEditor").performScrollTo().performClick()
+        rule.onNodeWithTag("eAddMsg").performScrollTo().performClick()
+        rule.onNodeWithTag("ePreview").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("eNote").assertExists()
+    }
 }

@@ -77,11 +77,11 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-private enum class Page { MAIN, BOSS, STATS, SAVES, LOG, BALANCE }
+private enum class Page { MAIN, BOSS, STATS, SAVES, LOG, BALANCE, EDITOR }
 
 /** The menu behind the crown: every tool, its own switch, and the pages for the bigger ones. */
 @Composable
-fun DiagnosticsPanel(onBack: () -> Unit, onBoss: (Boss, Int) -> Unit = { _, _ -> }, onEffects: () -> Unit = {}) {
+fun DiagnosticsPanel(onBack: () -> Unit, onBoss: (Boss, Int) -> Unit = { _, _ -> }, onEffects: () -> Unit = {}, profile: com.spellcast.duel.data.Profile = com.spellcast.duel.data.Profile(created = true)) {
     var page by remember { mutableStateOf(Page.MAIN) }
     val back = { if (page == Page.MAIN) onBack() else page = Page.MAIN }
     androidx.activity.compose.BackHandler(enabled = page != Page.MAIN) { page = Page.MAIN }
@@ -92,6 +92,7 @@ fun DiagnosticsPanel(onBack: () -> Unit, onBoss: (Boss, Int) -> Unit = { _, _ ->
         Page.SAVES -> Lx.t(Lx.P_SAVES)
         Page.LOG -> Lx.t(Lx.P_LOG)
         Page.BALANCE -> Lx.t(Lx.P_BAL)
+        Page.EDITOR -> Lx.t(Lx.P_EDITOR)
     }
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("diagPanel")) {
@@ -104,6 +105,7 @@ fun DiagnosticsPanel(onBack: () -> Unit, onBoss: (Boss, Int) -> Unit = { _, _ ->
                     Page.SAVES -> SavesPage()
                     Page.LOG -> LogPage()
                     Page.BALANCE -> BalancePage()
+                    Page.EDITOR -> ConfigEditorPage(profile)
                 }
                 VerticalSpace(24.dp)
             }
@@ -146,6 +148,7 @@ private fun MainPage(onBack: () -> Unit, onEffects: () -> Unit, open: (Page) -> 
         PageButton("💾 " + Lx.t(Lx.P_SAVES), "pSaves") { open(Page.SAVES) }
         PageButton("🐞 " + Lx.t(Lx.P_LOG), "pLog") { open(Page.LOG) }
         PageButton("⚖ " + Lx.t(Lx.P_BAL), "pBal") { open(Page.BALANCE) }
+        PageButton("🌐 " + Lx.t(Lx.P_EDITOR), "pEditor") { open(Page.EDITOR) }
     }
     MagicButton(Lx.t(Lx.CLOSE), color = Palette.violet, height = 60.dp, sub = Lx.t(Lx.CLOSE_SUB), modifier = Modifier.testTag("diagClose")) {
         Extras.close()
@@ -338,7 +341,7 @@ private fun BalancePage() {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Panel(Modifier.fillMaxWidth(), border = Palette.gold.copy(alpha = 0.6f)) {
         Text(title, color = Palette.gold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         VerticalSpace(6.dp)
@@ -347,7 +350,7 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 }
 
 @Composable
-private fun Toggle(label: String, sub: String?, value: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+internal fun Toggle(label: String, sub: String?, value: Boolean, tag: String, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, color = Palette.text, fontSize = 15.sp)
@@ -376,7 +379,7 @@ private fun ToolToggle(label: String, sub: String?, tool: Tool, tag: String, set
 }
 
 @Composable
-private fun ValueSlider(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, fmt: (Float) -> String, tag: String, onDone: (Float) -> Unit) {
+internal fun ValueSlider(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, fmt: (Float) -> String, tag: String, onDone: (Float) -> Unit) {
     var v by remember(value) { mutableFloatStateOf(value) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Slider(
@@ -390,7 +393,7 @@ private fun ValueSlider(value: Float, range: ClosedFloatingPointRange<Float>, st
 }
 
 @Composable
-private fun Stepper(label: String, sub: String?, value: Int, shown: String, tag: String, range: IntRange, big: Int = 10, onChange: (Int) -> Unit) {
+internal fun Stepper(label: String, sub: String?, value: Int, shown: String, tag: String, range: IntRange, big: Int = 10, onChange: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Text(label, color = Palette.text, fontSize = 15.sp)
         if (sub != null) Text(sub, color = Palette.dim, fontSize = 12.sp)
@@ -408,7 +411,7 @@ private fun Stepper(label: String, sub: String?, value: Int, shown: String, tag:
 }
 
 @Composable
-private fun NumberField(label: String, value: String, tag: String, onChange: (String) -> Unit) {
+internal fun NumberField(label: String, value: String, tag: String, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value, onValueChange = { s -> onChange(s.filter { it.isDigit() }.take(9)) },
         label = { Text(label) }, singleLine = true,

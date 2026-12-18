@@ -82,6 +82,42 @@ object Lx {
     const val FX_TARGET = 72
     const val SPAWN = 73
     const val DAYS = 74
+    const val P_EDITOR = 75
+    const val E_MESSAGES = 76
+    const val E_EVENTS = 77
+    const val E_GIFTS = 78
+    const val E_BALANCE = 79
+    const val E_WEEKLY = 80
+    const val E_OTHER = 81
+    const val E_ADD = 82
+    const val E_REMOVE = 83
+    const val E_ID = 84
+    const val E_TITLE_HE = 85
+    const val E_TITLE_EN = 86
+    const val E_TEXT_HE = 87
+    const val E_TEXT_EN = 88
+    const val E_START = 89
+    const val E_END = 90
+    const val E_SALE = 91
+    const val E_CODE = 92
+    const val E_SKIN = 93
+    const val E_NONE = 94
+    const val E_EXPIRES = 95
+    const val E_HASHED = 96
+    const val E_MINVER = 97
+    const val E_COPY = 98
+    const val E_OPEN = 99
+    const val E_PREVIEW = 100
+    const val E_HOWTO = 101
+    const val E_INVALID = 102
+    const val E_RELOAD = 103
+    const val E_CODE_SHORT = 104
+    const val E_BOSS = 105
+    const val E_TYPE = 106
+    const val E_STYLE = 107
+    const val E_DIFF = 108
+    const val E_COPIED_CODE = 109
+    const val E_OK = 110
 
     private val D = arrayOf(
         "MlhHPw==", "ppD0z6ey",
@@ -159,6 +195,42 @@ object Lx {
         "JUVCMx5IA15sH1NWMR1M", "pqn0wqeJupNsvKLzz6+ml+TgvA==",
         "MFNHehEBDkspCkZRJB0=", "pqP0z6eAup2bwRLzz6+el+Tgiw==",
         "FVZaKQ==", "pq70xKe4uqQ=",
+        "Il9CKBVFTVojBVRNMVhdJBhDTCg=", "ppX0z6eJuqNsvKbzwq+ql+Lgi43l9scZm//luoHR79WmnfT+p7S6kw==",
+        "PFJQKRFGCEpsH10ENxRUYAFbQiMVUx4=", "pqP0z6eyupub/uWOdq+kl+rgv3qntbqQm/zlg4HY79mmqg==",
+        "NEFGNARS", "pqf0w6eJuqybyeW9geU=",
+        "Nl5FLlBCAl0pGA==", "ppD0z6eyuqBsvKzz/K+Yl+U=",
+        "M1ZPOx5CCBlkIWFrGFQYLQRbVzMATQRcPhgSFHhP2sDiBg1pWQ==", "pqf0w6e3uqyb9BIMHCt3Dl0X9MSnurqdm/LluIHh791RBw1tkqH+CGJYGw==",
+        "JlJGMRxYTVokCl5IMxZfJQ==", "pqf08KezupFsvJvzx6+tl9Pgug==",
+        "J1JRKRlOAxktBVYEJRNRLlFYRXoESQgZOw5XTw==", "pqX08qeAuq1svKfz96+fl+jgvHqntbqQm/rlsYHa",
+        "MFNH", "pqP0z6eAup2b/w==",
+        "I1JONQZE", "pqP0+6eJuq0=",
+        "OFMDchxEGU0pGUEENxZcYBVeRDMEUkEZOQVbVSMdEQ==", "pqn0zKe1uq1sQ+W0ge3v6qau9M+ni03u2byT8/KvkJfk4Il2UPb07tW8pfPDr6uX6B4=",
+        "JV5XNhUBRXEpCUBBIVE=", "pqz0z6eLupGbwRIMgdrv0aaf9MOni0Q=",
+        "JV5XNhUBRXwiDF5NJRAR", "pqz0z6eLupGbwRIMgejv4Kal9ManuLqTZQ==",
+        "JVJbLlAJJVwuGVdTfw==", "pq/0/aeAuqFsQ+WGgenv6Kau9PBZ",
+        "JVJbLlAJKFcrB1tXPlE=", "pq/0/aeAuqFsQ+W0gdjv0qar9MOni0Q=",
+        "IkNCKAQBRQt8WQQJZ0oVckEXTChQE10LekYDFntKCBRADxlqQBpNXCEbRl12RRguHkAK", "pqP08Ke2uqWb/xIMZEgKdlwGEXdCEU3u3LynBGRICnZcBhF3QhE5CHRRAhRtWO/opq70/VAcTe7SvJDzza+Rl+jgtnM=",
+        "NFlHelhEAEk4EhIZdhZXYBRZR3M=", "ppb0w6e0uqRsQ+WMgeHv51EKA43h9vHu1UvlhYHt7+NY",
+        "IlZPP1BRCEsvDlxQ", "pqf0zae0uq9svKbz9q+vl+U=",
+        "MlhHP1BVAhk/A1NWM1gQMwVWWilQTgMZOANbV3YIUC8fUgo=", "pqP0/ae0uqpsvK7z/6+hl9vgto3TAUXu7Lyb88avkGCmn/T9UPb87tS8rvPyr62X7h4=",
+        "IlxKNA==", "ppb0/ae4uqY=",
+        "P1hNPw==", "pqb0xqe4",
+        "J1ZPMxQBGFc4Al4Efh1VMAVOA2dQQAFOLRJBDQ==", "pqb08Ke0up6byBLz9K+rYFngi43p9soZcUvljoHm79mmpAo=",
+        "IlZVPxQBDlYoDhIMORZUOVFeVylQSQxKJEtbV3YITSIdXkBz", "ppD0z6eyTe7lvKzzw6+QYFngi43XAbqtm/nlvYHp79WmpgON2fbx7tlL5YCB7e/epqb0w1k=",
+        "PF5NMx1UABk6DkBXPxdWYFlVVjMcRU1XOQZQQSRDGDQZXlB6AEkCVylLWkUlWB1xVUQK", "pqX08qeAuq1svKzzz6+Yl+jgvY3s9vTu5ksa88ivmZfV4It6p7C6mZvy5b2B7ANgpqb0wqe9up2b/uW7dq+sl+fgt3pVEElKZQ==",
+        "MlhTI1BVBVxsIWFrGA==", "pqP0+KeLup6bwRLzwq6GCiJ4bQ==",
+        "PkdGNFBVBVxsDVtIM1hXLlFwSi44VA8=", "ppP08Ke4uq6bwRLzwq+fl+Tgso3VAbqomtV1TSIwTSI=",
+        "IUVGLBlEGhkqBEAEJhRZORRFUA==", "pp30/Ke0uqub/xLzyK+fl+Lguo3u9vkZm/fljYHv7+eml/TDp7w=",
+        "IkNGKlAQVxkqAl5IdhFWYAVfRnoWTh9UbApcQHYMWTBRFWA1AFhNTSQOEm4FN3ZiXz1wLhVRTQt2S0ZFJlgaDwFSTXoESQgZKgJeQXYXVmA2XlcSBUNPGWQYW0M4HVxgGFkDLh8BGVEpS1NHNRdNLgUeDVAjVQhJbFgIBDkWGDQZVld6AEAKXGwYV0gzG0xgEFtPegRJCBk4DkpQdlBULx9QAyoCRB5KYEtGTDMWGBMUW0Y5BAEMVSBCEkU4HBgkFFtGLhUBBE1iYWFQMwgYdEsXUzsDVQgZOANXBBwrdw5fPXAuFVFNDHZLRkUmWBoDHlpOMwQBDlEtBVVBJVYWblMXQjQUARlRKQUSBhUXVS0YQwM5GEADXikYEAQ3H1kpHxkpCQREHRl6URJUOhlBJQNEAz0VVU1QOEtFTDMWGDQZUgM9EUwIGSMbV0olVBgvAxdUMwRJBFdsWBJMOQ1KM18=", "pp70xqewTQh2S+W6geHv3Kai9MNQ9vnu1Lyn8/KvmWCmovTGp7a6oJvN5bB2r5qX7Rf07qe1upubweWDgdIYl+XhnRAjbiPu+EU48/+vpJfgFxFgUPbx7tu8q/Pwr6xgppX0xlD22e7ovJjzz6+vl9sX9M6nhrqsm/rlgXavqZbPcEouOFQP7vhLGvP0r6VgpqP0zaeIuqib/uW7dq+ml+bgto3h9sUQYmHljYHk79FRBBl6p7C6qpvIEvP/r5iX1eCJjecNTe7tvKvzyK+tl+4X9MGnvU3u2Lyq8/GvmZfpFwuN7Pb67tW8lPPCWO/Qpp/0z6e6uq1svKfzxq+uYKaD9MuntrqRbLym882vpJfFHgON5fbz7tu8q/Pxr6xue+CKjez2/Bl4URLzwq+rl+DghI3aAbqtmtV4dxk2FkqmnvTGp7BNDHZL5biB7+/ZppH0zlD2z+7QS+WQFRdVLRhDAzkYQANeKRgcCnivjGCmovTKp7dN7uW8p/PHWO/ipqsDjcRiAlQhAkYENRBZLhZSUI3ED2fu5byu88dYDnpR4LeN2fb67uu8kvPPr6Vgpq70/aewuqWb/hLzxq+SYKaj9POnuLqZm/7lvXavqZfV4ImN6fb67uZL5bCB5u/ppqD0/VwBuqmb/hLz/K+tl+sXEHqniLqbm/7ljng=",
+        "JV9GejpyIndsD11BJRYfNFFFRjsU", "pqP15DpyIndsvK7zxljv4KaQ9PKnsQ==",
+        "PVhCPlBVBVxsCEdWJB1WNFFRSjYV", "pq/0+Ke4upmbwRLzwq+fl+Tgso3VAbqtm8vlsYHj79emrg==",
+        "MBdANRRETVcpDlZXdhlMYB1SQikEAVkZIA5GUDMKS2AeRQM+GUYETT8=", "ppD0z6eyTe7qvJrzz6+iYKar9P6ntrqsm8ESEHavqJfk4ImN6fb47uZL5bSB7RiX0OCHjdj2+O7m",
+        "M1hQKQ==", "pqb0z6eA",
+        "JU5TPw==", "ppb0z6ez",
+        "IkNaNhU=", "ppb0yKeBuqyb9A==",
+        "NV5FPBlCGFU4Eg==", "pp/0xKeLTe7rvKfz/6+h",
+        "OVZQMhVFQxkYA1cENRdcJVFDTHoDSQxLKVESAWdcSw==", "ppf0z6eHupFsvKDzz6+pl+TgsnRQ9vnu67yn88VY79ymnvTDp4u6rJvICARzSRwz",
+        "I1JCPgMBGlwgBwgEc0kcM1FaRikDQApcP0cSAWRcS2AUQUY0BFJBGWlYFld2G1ckFEQ=", "ppf0/aeJuqlsvKbzz6+gl+ANA39BBR4Zm//lsYHr7+KmovTwXAFIC2gYEvPGr6GX2eC2jdL29O7RRxIBZVxLYKaQ9M+nsrqgm/Y=",
     )
 
     private val K = byteArrayOf(113, 55, 35, 90, 112, 33, 109, 57, 76, 107, 50, 36, 86, 120, 56, 64)

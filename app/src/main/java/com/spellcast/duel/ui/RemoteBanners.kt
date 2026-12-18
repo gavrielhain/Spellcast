@@ -93,15 +93,16 @@ private fun dismissed(context: Context) = context.getSharedPreferences("remote_s
  * with a countdown, and the weekly challenge. Nothing shows when the config is empty.
  */
 @Composable
-fun RemoteBanners(profile: Profile, onWeekly: (com.spellcast.duel.remote.WeeklyChallenge) -> Unit) {
-    val cfg by Remote.config.collectAsState()
+fun RemoteBanners(profile: Profile, preview: com.spellcast.duel.remote.RemoteConfig? = null, onWeekly: (com.spellcast.duel.remote.WeeklyChallenge) -> Unit) {
+    val live by Remote.config.collectAsState()
+    val cfg = preview ?: live
     var t by remember { mutableLongStateOf(Remote.clock()) }
     LaunchedEffect(cfg) { while (true) { t = Remote.clock(); delay(30_000) } }
     val context = LocalContext.current
     var closed by remember { mutableStateOf(dismissed(context).getStringSet("ids", emptySet()).orEmpty()) }
-    val messages = remember(cfg, t, closed) { Remote.messages(t).filter { it.id !in closed } }
-    val events = remember(cfg, t) { Remote.events(t) }
-    val weekly = remember(cfg, t) { Remote.weekly(t) }
+    val messages = remember(cfg, t, closed) { Remote.messages(t, cfg).filter { preview != null || it.id !in closed } }
+    val events = remember(cfg, t) { Remote.events(t, cfg) }
+    val weekly = remember(cfg, t) { Remote.weekly(t, cfg) }
     if (messages.isEmpty() && events.isEmpty() && weekly == null) return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().testTag("remoteBanners")) {
         for (m in messages) MessageCard(m) {

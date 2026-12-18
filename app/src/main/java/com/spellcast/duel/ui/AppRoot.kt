@@ -215,6 +215,7 @@ fun AppRoot() {
                         onBack = { nav.back() },
                         onBoss = { b, ph -> nav.push(Screen.BossFight(b, startPhase = ph)) },
                         onEffects = { nav.push(Screen.EffectsLab()) },
+                        profile = profile,
                     )
                     is Screen.EffectsLab -> EffectsLabScreen(profile, screen.boss, onExit = { nav.back() }) { b -> nav.replace(Screen.EffectsLab(b)) }
                     Screen.Settings -> SettingsScreen(profile, update, onLoadout = { nav.push(Screen.Loadout) }) { nav.back() }

@@ -32,6 +32,9 @@ object Remote {
     private val _config = MutableStateFlow(RemoteConfig.EMPTY)
     val config: StateFlow<RemoteConfig> = _config
     val now: RemoteConfig get() = _config.value
+    /** The file as last read (the editor starts from it). */
+    @Volatile var rawText: String = "{}"
+        private set
 
     /** The network call (tests replace it). */
     var http: (String) -> String = ::get
@@ -46,7 +49,9 @@ object Remote {
         if (cache != null) return
         val f = File(context.applicationContext.filesDir, "remote_config.json")
         cache = f
-        if (f.exists()) runCatching { RemoteConfig.parse(f.readText()) }.getOrNull()?.let { _config.value = it }
+        if (f.exists()) runCatching { f.readText() }.getOrNull()?.let { text ->
+            RemoteConfig.parse(text)?.let { _config.value = it; rawText = text }
+        }
     }
 
     /** On start and when the app comes back: fetches when the last try is old enough. */
@@ -62,6 +67,7 @@ object Remote {
         val text = runCatching { http(URL) }.getOrNull() ?: return false
         val cfg = RemoteConfig.parse(text) ?: return false
         _config.value = cfg
+        rawText = text
         runCatching { cache?.writeText(text) }
         return true
     }
@@ -83,8 +89,8 @@ object Remote {
 
     // ---------------------------------------------------------------- what is on now
 
-    fun messages(t: Long = clock()): List<RemoteMessage> = now.messages.filter { it.window.contains(t) }
-    fun events(t: Long = clock()): List<RemoteEvent> = now.events.filter { it.window.contains(t) }
+    fun messages(t: Long = clock(), c: RemoteConfig = now): List<RemoteMessage> = c.messages.filter { it.window.contains(t) }
+    fun events(t: Long = clock(), c: RemoteConfig = now): List<RemoteEvent> = c.events.filter { it.window.contains(t) }
     private fun on(kind: EventKind, t: Long = clock()) = events(t).firstOrNull { it.kind == kind }
 
     /** Level points are doubled during a double-XP event. */
@@ -95,7 +101,7 @@ object Remote {
     fun salePct(t: Long = clock()): Int = on(EventKind.SHOP_SALE, t)?.salePct ?: 0
     fun sale(price: Int, t: Long = clock()): Int = if (salePct(t) == 0) price else (price * (100 - salePct(t)) / 100).coerceAtLeast(1)
     fun featuredBoss(t: Long = clock()): Boss? = on(EventKind.FEATURED_BOSS, t)?.boss
-    fun weekly(t: Long = clock()): WeeklyChallenge? = now.weekly?.takeIf { it.window.contains(t) }
+    fun weekly(t: Long = clock(), c: RemoteConfig = now): WeeklyChallenge? = c.weekly?.takeIf { it.window.contains(t) }
     val balance: RemoteBalance get() = now.balance
 
     /** The skin of the week the config picks (a skin's name or number), if any. */

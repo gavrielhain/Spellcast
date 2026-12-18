@@ -231,7 +231,7 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
   - Main menu: messages (closable), events with a countdown, the weekly challenge (`ProfileRepository.claimWeekly`, paid once per id); double XP and double boss coins at every reward, a shop sale on sold gear and skins (not upgrades, so refunds stay exact), a featured boss (double coins), the skin of the week, remote balance in `SpellPower` and `BossBrain` (0.7–1.3), and a minimum version that blocks the menus until the update
   - Tests: `remote/RemoteTest`
 - [x] 4e. Gift codes: "קוד מתנה" in Settings (`GiftCodePanel`, `remote/Gifts.kt`); only salted PBKDF2 hashes in the public file; each code once per phone, expiry, five tries a minute; rewards coins, magic points and a skin (capped at 5000). A total count across all players would need a server, so it is not offered
-- [ ] 4f. Internal tools: config editor
+- [x] 4f. Internal tools: config editor (`ui/ConfigEditor.kt`): a form for messages, events, gift codes (salt and hash made on the phone; the plain code never reaches the file), the weekly challenge, balance, minimum version and skin of the week; copies the JSON, opens the GitHub edit page, short steps, and a preview of the banners
 - [ ] 4g. Internal tools: host tools and extras
 
 ## Final
