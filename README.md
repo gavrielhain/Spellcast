@@ -173,6 +173,24 @@
   ותנועות רכות. השוואות לפני ואחרי בתיקייה `docs/snapshots`.
 - **תיקונים**: הבונוס הנסתר לפי שם הוסר, אין יותר מספרי "+0" בריפוי, ובוסים לא נעלמים יותר בריצת הבוסים.
 
+## מה חדש בעדכון הפרימיום
+- **גרפיקה ואפקטים** ✨: עיגול רונות בכל הטלה, ליבות לחשים עשירות יותר, סימנים שנשארים על הרצפה אחרי פגיעה (חריכה, כפור, סדקים),
+  רגעים קולנועיים לשילובים חזקים ולמכות־על (זום, גל הדף שמעוות את הזירה, הילוך איטי וזוהר), תנועה לפני ואחרי הטלה, הדיפה בפגיעה,
+  ובוסים שמתפרקים לאור וחלקיקים כשהם מובסים. גם מחוץ לקרב: מטבעות ונקודות קסם עפים אל המונה, ופרץ אור בעליית רמה.
+  בטלפונים חדשים (Android 12 ומעלה) יש זוהר (bloom) מחושב במעבד הגרפי.
+- **סאונד** 🔊: מנוע שמע חדש בסטריאו, עם הד, השהיה ומגביל עוצמה; כל צליל בנוי משכבות (התקפה, גוף, זנב) עם וריאציות,
+  צלילים חדשים לכל יסוד שזזים בין הרמקולים לפי מקום הלחש, קול שאגה לכל בוס, צופר אזהרה לפני מכות גדולות,
+  ומוזיקה לכל עולם שמתעצמת בקרב בוס ובחיים נמוכים. בהגדרות יש עכשיו גם עוצמה נפרדת לצלילי התפריטים.
+- **חנות הסקינים** 👗: דרגה חמישית – **מיתי**; סקינים מלאים (כובע, גלימה, מטה, הילה, שובל ואנימציית ניצחון בלחיצה אחת),
+  הילות, שובלים ללחשים, אנימציות ניצחון וערכות צבע ללחשים; ארבעה סטים חדשים (סאקורה, שעונים, שמימי, תהום).
+  בחנות: תצוגה מונפשת גדולה עם מדידה לפני קנייה, סינון לפי מחיר, מבצע יומי, חבילות סטים בהנחה ו**סקין השבוע**.
+  ב"הסקינים שלי" משלבים כל חלק בנפרד, והשחקנים האחרים רואים את המראה גם במשחק עם חברים.
+- **אירועים והודעות** 📣: מדי פעם מופיעים במסך הראשי הודעות ואירועים מוגבלים בזמן – ניסיון כפול, מטבעות כפולים מבוסים,
+  מבצע בחנות הסקינים או בוס מוצג – עם ספירה לאחור, ו**אתגר שבועי** עם פרס. המשחק בודק אם יש חדש בפתיחה ופעם בכמה שעות,
+  ובלי אינטרנט הכול ממשיך לעבוד כרגיל.
+- **קודי מתנה** 🎁: בהגדרות → **"קוד מתנה"** מקלידים קוד שפורסם ומקבלים מטבעות, נקודות קסם או סקין.
+  כל קוד עובד פעם אחת בכל טלפון, ולחלק מהקודים יש תאריך תפוגה.
+
 ## איך מורידים ומתקינים (מהטלפון)
 1. פתח בדפדפן בטלפון את דף ה־Releases של הפרויקט:
    `https://github.com/gavrielhain/Spellcast/releases/tag/latest`
@@ -271,6 +289,13 @@ The game is in Hebrew by default; choose **English** in Settings → Language.
 - **Characters**: a full-body wizard (face, hair, hands and boots under the gear) with idle, cast, hit, victory and defeat poses; every opponent has its own look; every boss breathes, lunges, recoils, swells on a new phase, sinks when beaten and gloats when it wins.
 - **Graphics**: lighting and depth in the arenas, a cinematic intro for every boss fight and smooth easing; before/after pictures in `docs/snapshots`.
 - **Fixes**: the hidden name bonus is gone, no more "+0" heal numbers, and bosses no longer vanish in Boss Rush.
+
+### What's new in the premium update
+- **Graphics and effects**: a rune circle on every cast, richer spell cores, marks left on the floor after impacts (scorch, frost, cracks), cinematic moments for big combos and ultimates (zoom, a shockwave that bends the arena, slow motion, bloom), anticipation and follow-through on casts, knockback on hits, and bosses that dissolve into light when beaten. Outside battle, coins and magic points fly into the counter and a level-up bursts with light. Phones on Android 12+ get GPU bloom.
+- **Sound**: a new stereo mixer with reverb, delay and a limiter; every sound is layered (attack, body, tail) with variations; new element sounds panned to where the spell is; a voice for every boss, a warning horn before big attacks, and music for every world that builds up in boss fights and at low HP. Settings also have a separate menu sound volume.
+- **Skins shop**: a fifth rarity (**Mythic**); full skins (hat, robe, staff, aura, trail and victory animation in one tap), auras, spell trails, victory animations and spell color themes; four new sets (Sakura, Clockwork, Celestial, Abyss). The shop has a big animated try-on preview, price filters, a daily deal, discounted set bundles and a **skin of the week**. "My skins" mixes every slot, and other players see your look in multiplayer.
+- **Events and messages**: the main screen sometimes shows messages and limited-time events (double XP, double coins from bosses, a skins shop sale, a featured boss) with a countdown, and a **weekly challenge** with a reward. The game checks for news when it opens and every few hours; offline, everything works as usual.
+- **Gift codes**: Settings → **Gift code**: type a published code to get coins, magic points or a skin. Each code works once per phone, and some codes expire.
 
 ### Local duel
 1. Install the game on both phones (same version).
