@@ -337,6 +337,8 @@ class DuelScene(
 
     private val atmosphere = com.spellcast.duel.fx.Atmosphere()
 
+    private val bloom = com.spellcast.duel.fx.Bloom()
+
     /** For tests: a shockwave is rippling right now. */
     internal val cinematicProbe: Boolean get() = screen.waveActive
 
@@ -1965,6 +1967,15 @@ class DuelScene(
         input.draw(canvas, dp(5f))
         input.drawHandCursors(canvas, density, add)
         canvas.restore()
+        // The glowing layer again, blurred twice and added on top: a real bloom (Android 12+).
+        bloom.strength = when (graphics) { GraphicsQuality.HIGH -> 1f; GraphicsQuality.MEDIUM -> 0.7f; GraphicsQuality.LOW -> 0f }
+        bloom.begin(canvas, w, h)?.let { rc ->
+            screen.apply(rc)
+            drawProjectiles(rc)
+            fx.drawEmissive(rc)
+            attackFx.drawOver(rc)
+            bloom.end(canvas, w, h)
+        }
         screen.drawBloom(canvas, w.toFloat(), h.toFloat())
         if (graphics != GraphicsQuality.LOW) screen.drawWave(canvas, w.toFloat(), h.toFloat(), density)
         atmosphere.drawFront(canvas, w, h, density, time, arena, graphics, arenaBg.camera, arenaBg.parallaxNow())

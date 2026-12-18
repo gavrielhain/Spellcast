@@ -159,6 +159,19 @@ class EffectLayer {
         particles.drawSmoke(canvas)
     }
 
+    /** Only the glowing parts (rings, glow particles, bolts), for the bloom layer. */
+    fun drawEmissive(canvas: Canvas) {
+        for (r in rings) {
+            val t = 1f - r.life / r.maxLife
+            val rad = r.r0 + (r.r1 - r.r0) * (1f - (1f - t) * (1f - t))
+            ringPaint.color = ParticleSystem.withAlpha(r.color, 1f - t)
+            ringPaint.strokeWidth = r.width * 2f
+            canvas.drawCircle(r.x, r.y, rad, ringPaint)
+        }
+        particles.drawGlow(canvas)
+        for (b in bolts) drawBolt(canvas, b.segs, b.color, b.width, b.life / b.maxLife)
+    }
+
     fun drawOver(canvas: Canvas) {
         for (r in rings) {
             val t = 1f - r.life / r.maxLife
