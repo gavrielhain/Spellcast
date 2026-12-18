@@ -198,7 +198,10 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
 - [x] 2e. Procedural music per world that intensifies in boss fights and at low HP, with crossfades — audio/Music.kt (a theme per chapter + menu: base and drive stems, 16-bit stereo, built in the background), DuelScene.updateMusic/musicTheme
 
 ## Part 3 – Skins shop
-- [ ] 3a. Data: a fifth rarity (מיתי / Mythic), new slots (full skins, auras, victory animations, spell color themes), earned-only exclusives; saves keep every owned and equipped item
+- [x] 3a. Data: a fifth rarity (מיתי / Mythic), new slots (full skins, auras, victory animations, spell color themes), earned-only exclusives; saves keep every owned and equipped item
+  - `game/Cosmetics.kt`: `Aura` (12), `Trail` (10), `Victory` (7), `SpellTheme` (8), `Skin` (7 full looks: each sets hat, robe, staff, aura, trail and victory). New sets SAKURA, CLOCKWORK, CELESTIAL, ABYSS (hat/robe/staff each, drawn in `GearArt`). `Rarity.MYTHIC`
+  - Profile keys `gear_aura`, `gear_trail`, `gear_victory`, `gear_theme` (absent in old saves = none); owning a skin unlocks its pieces
+  - Network: a trailing `extras` string ("a#;t#;v#;c#") on `NetMsg.Hello`, `GroupMsg.Join` and each roster member (older versions stop reading before it); peers draw it with `Gear.withExtras`
 - [ ] 3b. Art: new hats, robes and staffs up to mythic, full-character skins, auras and victory animations, all drawn in code with particles for legendary and mythic
 - [ ] 3c. Shop: big animated try-on preview, filters, daily deal, bundles and sets, prices in gold coins (some in magic points), featured skin of the week
 - [ ] 3d. "My skins": equip and mix every slot; skins sent to the other players in multiplayer

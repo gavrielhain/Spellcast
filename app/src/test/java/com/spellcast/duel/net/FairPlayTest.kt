@@ -100,12 +100,12 @@ class FairPlayTest {
     @Test
     fun olderJoinAndRosterStillDecode() {
         val bytes = GroupMsg.Join("ישן", 0, 0, 5, 0, 0, 0, "", false, 3, "x").encode()
-        // Without the trailing upgrades: what an older phone sends.
-        val old = GroupMsg.decode(bytes.copyOf(bytes.size - 3)) as GroupMsg.Join
+        // Without the trailing upgrades (3) and extras (2): what an older phone sends.
+        val old = GroupMsg.decode(bytes.copyOf(bytes.size - 5)) as GroupMsg.Join
         assertNull(old.upgrades)
         val rb = GroupMsg.Roster("1", 0, listOf(GroupMember(0, "א", 1, 1, 1)), fairPlay = false).encode()
-        // fair flag (1) + upgrades UTF (2) + knowsUpgrades (1).
-        val oldRoster = GroupMsg.decode(rb.copyOf(rb.size - 4)) as GroupMsg.Roster
+        // fair flag (1) + upgrades UTF (2) + knowsUpgrades (1) + extras UTF (2).
+        val oldRoster = GroupMsg.decode(rb.copyOf(rb.size - 6)) as GroupMsg.Roster
         assertTrue(oldRoster.fairPlay)
         assertFalse(oldRoster.upgradesCount)
     }

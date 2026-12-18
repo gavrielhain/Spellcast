@@ -234,7 +234,7 @@ private fun AvatarBar(c: GroupClient, bridge: GroupBridge, modifier: Modifier) {
                         WizardPortrait(
                             WizardColors.allRobes.getOrElse(m.robe) { WizardColors.allRobes[0] },
                             WizardColors.allGlows.getOrElse(m.glow) { WizardColors.allGlows[0] },
-                            Modifier.size(50.dp).clip(CircleShape), Gear.of(m.hat, m.robeStyle, m.staff),
+                            Modifier.size(50.dp).clip(CircleShape), Gear.of(m.hat, m.robeStyle, m.staff).withExtras(m.extras),
                         )
                         if (!alive) Text("☠", fontSize = 24.sp)
                         if (bridge.attackTarget == m.id) Text("🎯", fontSize = 14.sp, modifier = Modifier.align(Alignment.TopEnd))
@@ -345,7 +345,7 @@ fun SpectatorView(session: GroupSession, modifier: Modifier) {
                         if (c.mode == GroupMode.TEAMS) WizardArt.glowSprite(nc, x, y + 70f * s, 90f * s, GroupClient.TEAM_COLORS[m.team.coerceIn(0, 1)], 0.35f)
                         val hit = c.bursts.filter { it.target == m.id && it.damage > 0f }.maxOfOrNull { 1f - (c.time - it.at) / 0.5f } ?: 0f
                         if (alive) WizardArt.draw(
-                            nc, x, y, s, robe, glow, c.time + m.id, hit.coerceIn(0f, 1f), 0f, Gear.of(m.hat, m.robeStyle, m.staff),
+                            nc, x, y, s, robe, glow, c.time + m.id, hit.coerceIn(0f, 1f), 0f, Gear.of(m.hat, m.robeStyle, m.staff).withExtras(m.extras),
                             if (c.phase == GroupClient.Phase.OVER) com.spellcast.duel.fx.WizardPose.VICTORY else null, 1f,
                             com.spellcast.duel.fx.WizardLook.of(m.id * 31 + m.robe),
                         )
@@ -464,10 +464,10 @@ fun FinalBlowFrame(c: GroupClient, blow: com.spellcast.duel.net.FinalBlow, t: Fl
             drawIntoCanvas { cc ->
                 val nc = cc.nativeCanvas
                 WizardArt.glowSprite(nc, w / 2, h / 2, min(w, h) * 0.6f, 0xFF2A1450.toInt(), 0.6f)
-                if (a != null) WizardArt.draw(nc, ax, ay, s, WizardColors.allRobes.getOrElse(a.robe) { WizardColors.allRobes[0] }, WizardColors.allGlows.getOrElse(a.glow) { WizardColors.allGlows[0] }, t * 0.25f, 0f, if (p < 0.15f) 1f else 0f, Gear.of(a.hat, a.robeStyle, a.staff))
+                if (a != null) WizardArt.draw(nc, ax, ay, s, WizardColors.allRobes.getOrElse(a.robe) { WizardColors.allRobes[0] }, WizardColors.allGlows.getOrElse(a.glow) { WizardColors.allGlows[0] }, t * 0.25f, 0f, if (p < 0.15f) 1f else 0f, Gear.of(a.hat, a.robeStyle, a.staff).withExtras(a.extras))
                 if (v != null) {
                     val fall = boom * boom * 60f * s
-                    if (boom < 0.95f) WizardArt.draw(nc, vx, vy + fall, s * (1f - boom * 0.2f), WizardColors.allRobes.getOrElse(v.robe) { WizardColors.allRobes[0] }, WizardColors.allGlows.getOrElse(v.glow) { WizardColors.allGlows[0] }, t * 0.25f, if (boom > 0f) 1f - boom else 0f, 0f, Gear.of(v.hat, v.robeStyle, v.staff))
+                    if (boom < 0.95f) WizardArt.draw(nc, vx, vy + fall, s * (1f - boom * 0.2f), WizardColors.allRobes.getOrElse(v.robe) { WizardColors.allRobes[0] }, WizardColors.allGlows.getOrElse(v.glow) { WizardColors.allGlows[0] }, t * 0.25f, if (boom > 0f) 1f - boom else 0f, 0f, Gear.of(v.hat, v.robeStyle, v.staff).withExtras(v.extras))
                 }
                 if (boom <= 0f) {
                     for (k in 0..9) {

@@ -12,6 +12,15 @@ enum class GearSlot(val hebrewName: String, val emoji: String) {
     HAT(tr(R.string.gear_hats), "🎩"),
     ROBE(tr(R.string.gear_robes), "🧥"),
     STAFF(tr(R.string.gear_staffs), "🪄"),
+    AURA(tr(R.string.gear_auras), "✨"),
+    TRAIL(tr(R.string.gear_trails), "☄"),
+    VICTORY(tr(R.string.gear_victories), "🏆"),
+    THEME(tr(R.string.gear_themes), "🎨"),
+    SKIN(tr(R.string.gear_skins), "👑"),
+    ;
+
+    /** The save key letter of this slot's items. */
+    val letter: String get() = when (this) { HAT -> "h"; ROBE -> "r"; STAFF -> "s"; AURA -> "a"; TRAIL -> "t"; VICTORY -> "v"; THEME -> "c"; SKIN -> "k" }
 }
 
 /** How rare an item is; each tier is drawn more richly than the last. */
@@ -20,6 +29,8 @@ enum class Rarity(val hebrewName: String, val color: Int, val stars: Int) {
     RARE(tr(R.string.gear_rarity_rare), 0xFF4FA8FF.toInt(), 2),
     EPIC(tr(R.string.gear_rarity_epic), 0xFFB45CFF.toInt(), 3),
     LEGENDARY(tr(R.string.gear_rarity_legendary), 0xFFFFB02E.toInt(), 4),
+    /** Above legendary: prismatic, with their own particles everywhere they appear. */
+    MYTHIC(tr(R.string.gear_rarity_mythic), 0xFFFF4D8D.toInt(), 5),
 }
 
 /** Hard goals that give the best legendary items. */
@@ -108,6 +119,10 @@ enum class GearSet(val hebrewName: String, val aura: Int, val aura2: Int) {
     /** Sold only for gold coins. */
     SUN(tr(R.string.gear_set_sun), 0xFFFFD050.toInt(), 0xFFFFFFE0.toInt()),
     AURORA(tr(R.string.gear_set_aurora), 0xFF5AFFC8.toInt(), 0xFFB08CFF.toInt()),
+    SAKURA(tr(R.string.gear_set_sakura), 0xFFFFA8D0.toInt(), 0xFFFFFFFF.toInt()),
+    CLOCKWORK(tr(R.string.gear_set_clockwork), 0xFFE8A048.toInt(), 0xFF7AE0FF.toInt()),
+    CELESTIAL(tr(R.string.gear_set_celestial), 0xFFFF6AD5.toInt(), 0xFF6AF0FF.toInt()),
+    ABYSS(tr(R.string.gear_set_abyss), 0xFF6A2AFF.toInt(), 0xFF00FFC8.toInt()),
     ;
 
     val hat: Hat get() = Hat.entries.first { it.set == this }
@@ -124,7 +139,7 @@ interface GearItem {
     val rarity: Rarity
     val set: GearSet?
     /** The save / shop key: "h3", "r1", "s7". */
-    val key: String get() = when (slot) { GearSlot.HAT -> "h"; GearSlot.ROBE -> "r"; GearSlot.STAFF -> "s" } + id
+    val key: String get() = slot.letter + id
 }
 
 
@@ -155,6 +170,10 @@ enum class Hat(override val id: Int, override val hebrewName: String, override v
     ARCHMAGE(23, tr(R.string.gear_archmage_s_hat), GearUnlock.Feat(GearFeat.MEGA_SLAYER), Rarity.LEGENDARY, GearSet.ARCHMAGE),
     SUN_CROWN(24, tr(R.string.gear_sun_crown), GearUnlock.Coins(1200), Rarity.LEGENDARY, GearSet.SUN),
     AURORA_HOOD(25, tr(R.string.gear_aurora_hood), GearUnlock.Coins(800), Rarity.EPIC, GearSet.AURORA),
+    SAKURA(26, tr(R.string.gear_sakura_hat), GearUnlock.Coins(700), Rarity.EPIC, GearSet.SAKURA),
+    CLOCKWORK(27, tr(R.string.gear_clockwork_hat), GearUnlock.Coins(1300), Rarity.LEGENDARY, GearSet.CLOCKWORK),
+    CELESTIAL(28, tr(R.string.gear_celestial_crown), GearUnlock.Coins(2800), Rarity.MYTHIC, GearSet.CELESTIAL),
+    ABYSS(29, tr(R.string.gear_abyss_crown), GearUnlock.BossWin(Boss.MEGA_STAR), Rarity.MYTHIC, GearSet.ABYSS),
     ;
 
     override val slot get() = GearSlot.HAT
@@ -191,6 +210,10 @@ enum class RobeStyle(override val id: Int, override val hebrewName: String, over
     ARCHMAGE(23, tr(R.string.gear_archmage_s_robe), GearUnlock.Feat(GearFeat.RUSH_FULL), Rarity.LEGENDARY, GearSet.ARCHMAGE),
     SUN(24, tr(R.string.gear_sun_robe), GearUnlock.Coins(1500), Rarity.LEGENDARY, GearSet.SUN),
     AURORA(25, tr(R.string.gear_aurora_robe), GearUnlock.Coins(1000), Rarity.EPIC, GearSet.AURORA),
+    SAKURA(26, tr(R.string.gear_sakura_robe), GearUnlock.Coins(900), Rarity.EPIC, GearSet.SAKURA),
+    CLOCKWORK(27, tr(R.string.gear_clockwork_robe), GearUnlock.Coins(1600), Rarity.LEGENDARY, GearSet.CLOCKWORK),
+    CELESTIAL(28, tr(R.string.gear_celestial_robe), GearUnlock.Coins(3400), Rarity.MYTHIC, GearSet.CELESTIAL),
+    ABYSS(29, tr(R.string.gear_abyss_robe), GearUnlock.Feat(GearFeat.MEGA_SLAYER), Rarity.MYTHIC, GearSet.ABYSS),
     ;
 
     override val slot get() = GearSlot.ROBE
@@ -235,6 +258,10 @@ enum class Staff(
     AURORA(25, tr(R.string.gear_aurora_staff), GearUnlock.Coins(900), Rarity.EPIC, GearSet.AURORA, tip = 0xFF7AFFC8.toInt(), sparkle = Sparkle.WISPS),
     COMET(26, tr(R.string.gear_comet_staff), GearUnlock.Coins(2200), Rarity.LEGENDARY, tip = 0xFFBFE0FF.toInt(), sparkle = Sparkle.STARS),
     PRISM(27, tr(R.string.gear_prism_staff), GearUnlock.Coins(2600), Rarity.LEGENDARY, tip = 0xFFFFFFFF.toInt(), sparkle = Sparkle.DIAMONDS),
+    SAKURA(28, tr(R.string.gear_sakura_staff), GearUnlock.Coins(800), Rarity.EPIC, GearSet.SAKURA, tip = 0xFFFFB8DA.toInt(), sparkle = Sparkle.LEAVES),
+    CLOCKWORK(29, tr(R.string.gear_clockwork_staff), GearUnlock.Coins(1500), Rarity.LEGENDARY, GearSet.CLOCKWORK, tip = 0xFF7AE0FF.toInt(), sparkle = Sparkle.ZAPS),
+    CELESTIAL(30, tr(R.string.gear_celestial_staff), GearUnlock.Coins(3200), Rarity.MYTHIC, GearSet.CELESTIAL, tip = 0xFFFFE6FF.toInt(), sparkle = Sparkle.STARS),
+    ABYSS(31, tr(R.string.gear_abyss_staff), GearUnlock.ChapterDone(Chapter.GATE), Rarity.MYTHIC, GearSet.ABYSS, tip = 0xFF00FFC8.toInt(), sparkle = Sparkle.RUNES),
     ;
 
     override val slot get() = GearSlot.STAFF
@@ -262,11 +289,16 @@ object GearPrices {
         Rarity.RARE -> RARE
         Rarity.EPIC -> EPIC
         Rarity.LEGENDARY -> 8000
+        Rarity.MYTHIC -> 15000
     }
 }
 
 /** One wizard's outfit. */
-data class Gear(val hat: Hat = Hat.CLASSIC, val robe: RobeStyle = RobeStyle.CLASSIC, val staff: Staff = Staff.CLASSIC) {
+data class Gear(
+    val hat: Hat = Hat.CLASSIC, val robe: RobeStyle = RobeStyle.CLASSIC, val staff: Staff = Staff.CLASSIC,
+    val aura: Aura = Aura.NONE, val trail: Trail = Trail.NONE, val victory: Victory = Victory.NONE,
+    val theme: SpellTheme = SpellTheme.NONE,
+) {
     /** The set this outfit completes, if all three pieces match. */
     val fullSet: GearSet? get() = hat.set?.takeIf { it == robe.set && it == staff.set }
 
@@ -275,11 +307,51 @@ data class Gear(val hat: Hat = Hat.CLASSIC, val robe: RobeStyle = RobeStyle.CLAS
         is Hat -> copy(hat = item)
         is RobeStyle -> copy(robe = item)
         is Staff -> copy(staff = item)
+        is Aura -> copy(aura = item)
+        is Trail -> copy(trail = item)
+        is Victory -> copy(victory = item)
+        is SpellTheme -> copy(theme = item)
+        is Skin -> item.gear(theme)
         else -> this
     }
 
-    /** The rarest piece worn (legendary pieces bring their own particles). */
-    val topRarity: Rarity get() = maxOf(hat.rarity, robe.rarity, staff.rarity)
+    /** The item worn in [slot] (a skin is worn when every piece of it is). */
+    fun worn(slot: GearSlot): GearItem? = when (slot) {
+        GearSlot.HAT -> hat
+        GearSlot.ROBE -> robe
+        GearSlot.STAFF -> staff
+        GearSlot.AURA -> aura
+        GearSlot.TRAIL -> trail
+        GearSlot.VICTORY -> victory
+        GearSlot.THEME -> theme
+        GearSlot.SKIN -> Skin.entries.firstOrNull { it.gear(theme) == this }
+    }
+
+    /** The rarest piece worn (legendary and mythic pieces bring their own particles). */
+    val topRarity: Rarity get() = maxOf(maxOf(hat.rarity, robe.rarity, staff.rarity), aura.rarity)
+
+    /**
+     * The skins beyond hat, robe and staff, for the network ("a3;t2;v1;c4"). Older versions do
+     * not send it; unknown letters are skipped, so newer slots can be added later.
+     */
+    fun encodeExtras(): String = "a${aura.id};t${trail.id};v${victory.id};c${theme.id}"
+
+    fun withExtras(extras: String?): Gear {
+        if (extras.isNullOrBlank()) return this
+        var g = this
+        for (part in extras.split(';')) {
+            if (part.length < 2) continue
+            val id = part.substring(1).toIntOrNull() ?: continue
+            g = when (part[0]) {
+                'a' -> g.copy(aura = Aura.byId(id))
+                't' -> g.copy(trail = Trail.byId(id))
+                'v' -> g.copy(victory = Victory.byId(id))
+                'c' -> g.copy(theme = SpellTheme.byId(id))
+                else -> g
+            }
+        }
+        return g
+    }
 
     companion object {
         val DEFAULT = Gear()
@@ -287,7 +359,8 @@ data class Gear(val hat: Hat = Hat.CLASSIC, val robe: RobeStyle = RobeStyle.CLAS
         fun of(hat: Int, robe: Int, staff: Int) = Gear(Hat.byId(hat), RobeStyle.byId(robe), Staff.byId(staff))
 
         /** Every item, hats first. */
-        val all: List<GearItem> get() = Hat.entries + RobeStyle.entries + Staff.entries
+        val all: List<GearItem> get() = Hat.entries + RobeStyle.entries + Staff.entries +
+            Aura.entries + Trail.entries + Victory.entries + SpellTheme.entries + Skin.entries
 
         fun byKey(key: String): GearItem? = all.firstOrNull { it.key == key }
 
@@ -297,7 +370,11 @@ data class Gear(val hat: Hat = Hat.CLASSIC, val robe: RobeStyle = RobeStyle.CLAS
         /** The exclusive items sold for gold coins. */
         val coinItems: List<GearItem> get() = all.filter { it.unlock is GearUnlock.Coins }
 
+        /** Unlocked on its own, or as a piece of a skin the player has. */
         fun unlocked(item: GearItem, p: GearProgress): Boolean =
+            own(item, p) || (item !is Skin && Skin.entries.any { s -> own(s, p) && item in s.pieces })
+
+        private fun own(item: GearItem, p: GearProgress): Boolean =
             unlocked(item.unlock, p) || ((item.unlock is GearUnlock.Shop || item.unlock is GearUnlock.Coins) && p.gearOwned(item.key))
 
         fun unlocked(u: GearUnlock, p: GearProgress): Boolean = when (u) {

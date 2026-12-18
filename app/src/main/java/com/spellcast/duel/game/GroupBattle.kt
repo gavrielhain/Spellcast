@@ -134,7 +134,7 @@ class GroupHost(
     fun join(j: GroupMsg.Join): Int {
         val m = GroupMember(
             -1, j.name, j.robe, j.glow, j.level, j.hat, j.robeStyle, j.staff, j.colors,
-            upgrades = j.upgrades ?: "", knowsUpgrades = j.upgrades != null,
+            upgrades = j.upgrades ?: "", knowsUpgrades = j.upgrades != null, extras = j.extras,
         )
         val id = if (j.spectator || phase == Phase.FIGHT) {
             val used = spectators.map { it.id }.toSet()

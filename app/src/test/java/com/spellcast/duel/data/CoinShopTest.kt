@@ -30,7 +30,7 @@ class CoinShopTest {
         val items = Gear.coinItems
         assertTrue(items.size >= 8)
         for (set in listOf(GearSet.SUN, GearSet.AURORA)) {
-            for (slot in GearSlot.entries) assertTrue("$set $slot", items.any { it.set == set && it.slot == slot })
+            for (slot in listOf(GearSlot.HAT, GearSlot.ROBE, GearSlot.STAFF)) assertTrue("$set $slot", items.any { it.set == set && it.slot == slot })
         }
         assertTrue(items.count { it.slot == GearSlot.STAFF && it.rarity == Rarity.LEGENDARY } >= 3)
         for (item in items) {

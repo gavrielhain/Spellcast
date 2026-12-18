@@ -160,6 +160,11 @@ data class Profile(
     val hatId: Int = 0,
     val robeStyleId: Int = 0,
     val staffId: Int = 0,
+    /** Equipped aura, spell trail, victory move and spell color theme ids (0 = none). */
+    val auraId: Int = 0,
+    val trailId: Int = 0,
+    val victoryId: Int = 0,
+    val themeId: Int = 0,
     val seenGear: Set<String> = emptySet(),
     /** Gear bought in the shop ("h17", "r16", "s18"). */
     val ownedGear: Set<String> = emptySet(),
@@ -215,6 +220,10 @@ data class Profile(
         Hat.byId(hatId).takeIf { hatUnlocked(it) } ?: Hat.CLASSIC,
         RobeStyle.byId(robeStyleId).takeIf { robeStyleUnlocked(it) } ?: RobeStyle.CLASSIC,
         Staff.byId(staffId).takeIf { staffUnlocked(it) } ?: Staff.CLASSIC,
+        com.spellcast.duel.game.Aura.byId(auraId).takeIf { gearUnlocked(it) } ?: com.spellcast.duel.game.Aura.NONE,
+        com.spellcast.duel.game.Trail.byId(trailId).takeIf { gearUnlocked(it) } ?: com.spellcast.duel.game.Trail.NONE,
+        com.spellcast.duel.game.Victory.byId(victoryId).takeIf { gearUnlocked(it) } ?: com.spellcast.duel.game.Victory.NONE,
+        com.spellcast.duel.game.SpellTheme.byId(themeId).takeIf { gearUnlocked(it) } ?: com.spellcast.duel.game.SpellTheme.NONE,
     )
     /** Unlocked items not yet seen in the wardrobe (the free ones never count). */
     val newGearKeys: List<String> get() = Gear.all.filter { it.unlock != GearUnlock.Free && gearUnlocked(it) }.map { it.key }
@@ -232,9 +241,11 @@ data class Profile(
     val precision: Precision get() = Precision.byId(precisionId)
 
     /** The spell colors to play with: a locked effect falls back to the spell's color choice. */
-    val spellPalette: SpellPalette get() = SpellPalette(
-        spellLooks.looks.mapValues { (_, l) -> if (effectUnlocked(l.effect)) l else l.copy(effect = ColorEffect.NONE) }
-            .filterValues { !it.isDefault },
+    val spellPalette: SpellPalette get() = gear.theme.under(
+        SpellPalette(
+            spellLooks.looks.mapValues { (_, l) -> if (effectUnlocked(l.effect)) l else l.copy(effect = ColorEffect.NONE) }
+                .filterValues { !it.isDefault },
+        ),
     )
     val level: Int get() = Progression.levelForXp(xp)
     /** The arena for AI and local duels: the saved choice, if it's still unlocked. */
@@ -550,6 +561,10 @@ class ProfileRepository(private val context: Context) {
         val GEAR_HAT = intPreferencesKey("gear_hat")
         val GEAR_ROBE = intPreferencesKey("gear_robe")
         val GEAR_STAFF = intPreferencesKey("gear_staff")
+        val GEAR_AURA = intPreferencesKey("gear_aura")
+        val GEAR_TRAIL = intPreferencesKey("gear_trail")
+        val GEAR_VICTORY = intPreferencesKey("gear_victory")
+        val GEAR_THEME = intPreferencesKey("gear_theme")
         val GEAR_SEEN = stringPreferencesKey("gear_seen")
         val GEAR_OWNED = stringPreferencesKey("gear_owned")
         val SPELL_COLORS = stringPreferencesKey("spell_colors")
@@ -621,6 +636,10 @@ class ProfileRepository(private val context: Context) {
             hatId = p[K.GEAR_HAT] ?: 0,
             robeStyleId = p[K.GEAR_ROBE] ?: 0,
             staffId = p[K.GEAR_STAFF] ?: 0,
+            auraId = p[K.GEAR_AURA] ?: 0,
+            trailId = p[K.GEAR_TRAIL] ?: 0,
+            victoryId = p[K.GEAR_VICTORY] ?: 0,
+            themeId = p[K.GEAR_THEME] ?: 0,
             seenGear = p[K.GEAR_SEEN]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             ownedGear = p[K.GEAR_OWNED]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             spellLooks = SpellPalette.decode(p[K.SPELL_COLORS]),
@@ -863,6 +882,15 @@ class ProfileRepository(private val context: Context) {
             GearSlot.HAT -> it[K.GEAR_HAT] = id
             GearSlot.ROBE -> it[K.GEAR_ROBE] = id
             GearSlot.STAFF -> it[K.GEAR_STAFF] = id
+            GearSlot.AURA -> it[K.GEAR_AURA] = id
+            GearSlot.TRAIL -> it[K.GEAR_TRAIL] = id
+            GearSlot.VICTORY -> it[K.GEAR_VICTORY] = id
+            GearSlot.THEME -> it[K.GEAR_THEME] = id
+            GearSlot.SKIN -> com.spellcast.duel.game.Skin.byId(id)?.let { sk ->
+                // A full skin puts on all its pieces at once.
+                it[K.GEAR_HAT] = sk.hat.id; it[K.GEAR_ROBE] = sk.robe.id; it[K.GEAR_STAFF] = sk.staff.id
+                it[K.GEAR_AURA] = sk.aura.id; it[K.GEAR_TRAIL] = sk.trail.id; it[K.GEAR_VICTORY] = sk.victory.id
+            }
         }
     }
 

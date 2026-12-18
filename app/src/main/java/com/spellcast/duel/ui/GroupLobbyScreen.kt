@@ -60,13 +60,13 @@ import kotlinx.coroutines.launch
 fun groupMember(profile: Profile) = GroupMember(
     0, profile.name, profile.robe, profile.glow, profile.level,
     profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id, profile.spellPalette.encode(),
-    upgrades = profile.upgrades.encode(),
+    upgrades = profile.upgrades.encode(), extras = profile.gear.encodeExtras(),
 )
 
 fun groupJoin(profile: Profile, spectator: Boolean) = GroupMsg.Join(
     profile.name, profile.robe, profile.glow, profile.level,
     profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id, profile.spellPalette.encode(),
-    spectator, GroupHost.PROTOCOL_VERSION, profile.upgrades.encode(),
+    spectator, GroupHost.PROTOCOL_VERSION, profile.upgrades.encode(), profile.gear.encodeExtras(),
 )
 
 /**
@@ -305,7 +305,7 @@ private fun MemberCard(m: GroupMember, c: GroupClient, host: GroupHost?, session
             WizardPortrait(
                 WizardColors.allRobes.getOrElse(m.robe) { WizardColors.allRobes[0] },
                 WizardColors.allGlows.getOrElse(m.glow) { WizardColors.allGlows[0] },
-                Modifier.size(78.dp), Gear.of(m.hat, m.robeStyle, m.staff),
+                Modifier.size(78.dp), Gear.of(m.hat, m.robeStyle, m.staff).withExtras(m.extras),
             )
             if (host != null && m.role == MemberRole.BOT) {
                 Box(

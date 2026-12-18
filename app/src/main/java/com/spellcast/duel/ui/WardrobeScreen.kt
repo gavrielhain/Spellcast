@@ -58,11 +58,7 @@ private class GearEntry(val item: com.spellcast.duel.game.GearItem, val unlocked
 private fun items(profile: Profile, slot: GearSlot): List<GearEntry> =
     Gear.all.filter { it.slot == slot }.map { GearEntry(it, profile.gearUnlocked(it)) }
 
-private fun worn(g: Gear, slot: GearSlot) = when (slot) {
-    GearSlot.HAT -> g.hat.id
-    GearSlot.ROBE -> g.robe.id
-    GearSlot.STAFF -> g.staff.id
-}
+private fun worn(g: Gear, slot: GearSlot): Int = g.worn(slot)?.id ?: -1
 
 /**
  * "ארון הבגדים": hats, robes and staffs. Tapping an item puts it on; a locked item is tried

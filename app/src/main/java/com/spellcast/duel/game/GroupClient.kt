@@ -302,7 +302,7 @@ class GroupBridge(val client: GroupClient) : DuelNet {
         f.robe = com.spellcast.duel.data.WizardColors.allRobes.getOrElse(m.robe) { f.robe }
         f.glow = com.spellcast.duel.data.WizardColors.allGlows.getOrElse(m.glow) { f.glow }
         f.level = m.level
-        f.gear = Gear.of(m.hat, m.robeStyle, m.staff)
+        f.gear = Gear.of(m.hat, m.robeStyle, m.staff).withExtras(m.extras)
         f.palette = SpellPalette.decode(m.colors)
         f.hp = client.hp[attackTarget]
     }

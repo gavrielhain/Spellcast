@@ -36,7 +36,9 @@ class GearTest {
         // Every rarity in every slot, keys are unique, and every set is complete.
         for (slot in GearSlot.entries) {
             val items = Gear.all.filter { it.slot == slot }
-            assertEquals(Rarity.entries.toSet(), items.map { it.rarity }.toSet())
+            // Full skins start at epic; every other slot has every tier.
+            val tiers = if (slot == GearSlot.SKIN) Rarity.entries.filter { it >= Rarity.EPIC } else Rarity.entries
+            assertEquals(slot.name, tiers.toSet(), items.map { it.rarity }.toSet())
         }
         assertEquals(Gear.all.size, Gear.all.map { it.key }.toSet().size)
         for (set in GearSet.entries) {
@@ -54,6 +56,12 @@ class GearTest {
         assertTrue(shop.size >= 10)
         for (item in shop) {
             val price = (item.unlock as GearUnlock.Shop).price
+            // A full skin is a bundle: cheaper than buying its pieces one by one.
+            if (item is Skin) {
+                val pieces = item.pieces.sumOf { GearPrices.of(it.rarity) }
+                assertTrue(item.name, price in 1 until pieces)
+                continue
+            }
             assertTrue(item.rarity != Rarity.LEGENDARY)
             assertEquals(item.hebrewName, GearPrices.of(item.rarity), price)
         }
@@ -109,5 +117,23 @@ class GearTest {
         val old = NetMsg.decode(bos.toByteArray()) as NetMsg.Hello
         assertEquals(Gear.DEFAULT, Gear.of(old.hat, old.robeStyle, old.staff))
         assertEquals("ישן", old.name)
+        assertEquals("", old.extras)
+    }
+
+    @Test
+    fun cosmeticsTravelAsExtrasAndUnknownFieldsAreSkipped() {
+        val g = Gear(Hat.SAKURA, RobeStyle.SAKURA, Staff.SAKURA, Aura.PETALS, Trail.COMET, Victory.FIREWORKS, SpellTheme.NEON)
+        val h = NetMsg.Hello("א", 1, 1, 1, 9, g.hat.id, g.robe.id, g.staff.id, extras = g.encodeExtras())
+        val back = NetMsg.decode(h.encode()) as NetMsg.Hello
+        assertEquals(g, Gear.of(back.hat, back.robeStyle, back.staff).withExtras(back.extras))
+        // A newer phone may add fields this one doesn't know; garbage never crashes.
+        assertEquals(Aura.VOID, Gear.DEFAULT.withExtras("a11;z9;q;t;;vX").aura)
+        assertEquals(Gear.DEFAULT, Gear.DEFAULT.withExtras(null))
+        assertEquals(Gear.DEFAULT, Gear.DEFAULT.withExtras("a999"))
+        // Skins put on all their pieces; every piece of an owned skin is unlocked.
+        val sun = Gear.DEFAULT.with(Skin.SUN_KING)
+        assertEquals(Skin.SUN_KING, sun.worn(GearSlot.SKIN))
+        val p = Profile(ownedGear = setOf(Skin.SUN_KING.key))
+        for (piece in Skin.SUN_KING.pieces) assertTrue(piece.key, p.gearUnlocked(piece))
     }
 }

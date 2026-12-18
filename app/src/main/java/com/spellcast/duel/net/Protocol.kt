@@ -19,6 +19,11 @@ sealed class NetMsg {
         val fairPlay: Int = FAIR_UNKNOWN,
         /** The sender's app build number (versionCode); 0 = an older version that did not send it. */
         val appVersion: Int = 0,
+        /**
+         * Extra key=value fields separated by ';' (cosmetics such as "a3;t2;v1;c4"), empty from an
+         * older version. New fields go here so the binary layout never has to change again.
+         */
+        val extras: String = "",
     ) : NetMsg()
     /** Host -> guest: start (or restart) a duel; both run a countdown. */
     object Start : NetMsg()
@@ -58,6 +63,7 @@ sealed class NetMsg {
                 o.writeUTF(colors)
                 o.writeUTF(upgrades); o.writeByte(fairPlay)
                 o.writeInt(appVersion)
+                o.writeUTF(extras)
             }
             is Start -> o.writeByte(T_START)
             is Cast -> { o.writeByte(T_CAST); o.writeInt(projId); o.writeByte(spellId); o.writeByte(partnerId); o.writeLong(castTime); o.writeShort(comboCode) }
@@ -120,7 +126,8 @@ sealed class NetMsg {
                     val c = if (i.available() >= 2) g.copy(colors = i.readUTF()) else g
                     // Older versions send no upgrades and no fair duel choice.
                     val u = if (i.available() >= 3) c.copy(upgrades = i.readUTF(), fairPlay = i.readUnsignedByte()) else c
-                    if (i.available() >= 4) u.copy(appVersion = i.readInt()) else u
+                    val v = if (i.available() >= 4) u.copy(appVersion = i.readInt()) else u
+                    if (i.available() >= 2) v.copy(extras = i.readUTF()) else v
                 }
                 T_START -> Start
                 T_CAST -> Cast(i.readInt(), i.readUnsignedByte(), i.readUnsignedByte(), i.readLong(), i.readUnsignedShort())

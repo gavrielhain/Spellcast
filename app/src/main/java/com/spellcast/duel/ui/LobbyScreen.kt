@@ -70,7 +70,7 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
         profile.name, profile.robe, profile.glow, profile.level, NearbyDuel.PROTOCOL_VERSION,
         profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id, profile.spellPalette.encode(),
         profile.upgrades.encode(), if (profile.fairPlay) NetMsg.FAIR_ON else NetMsg.FAIR_OFF,
-        com.spellcast.duel.BuildConfig.VERSION_CODE,
+        com.spellcast.duel.BuildConfig.VERSION_CODE, profile.gear.encodeExtras(),
     )
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 

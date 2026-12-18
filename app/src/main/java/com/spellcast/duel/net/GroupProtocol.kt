@@ -41,6 +41,8 @@ data class GroupMember(
     val upgrades: String = "",
     /** False for an older version that doesn't know upgrades (the battle then stays fair). */
     val knowsUpgrades: Boolean = true,
+    /** Extra fields (see [NetMsg.Hello.extras]); empty from an older version. */
+    val extras: String = "",
 ) {
     val fighter: Boolean get() = role != MemberRole.SPECTATOR
 
@@ -78,6 +80,8 @@ sealed class GroupMsg {
         val spectator: Boolean, val version: Int,
         /** Null from an older version. */
         val upgrades: String? = "",
+        /** Extra fields (see [NetMsg.Hello.extras]); empty from an older version. */
+        val extras: String = "",
     ) : GroupMsg()
     /** Host -> guest: your member id (or -1: the room is full / the battle already started). */
     data class Welcome(val id: Int, val version: Int) : GroupMsg()
@@ -115,6 +119,7 @@ sealed class GroupMsg {
                 o.writeByte(T_JOIN); o.writeUTF(name); o.writeByte(robe); o.writeByte(glow); o.writeByte(level)
                 o.writeByte(hat); o.writeByte(robeStyle); o.writeByte(staff); o.writeUTF(colors); o.writeBoolean(spectator); o.writeShort(version)
                 o.writeUTF(upgrades ?: "")
+                o.writeUTF(extras)
             }
             is Welcome -> { o.writeByte(T_WELCOME); o.writeByte(id + 1); o.writeShort(version) }
             is Roster -> {
@@ -127,6 +132,7 @@ sealed class GroupMsg {
                 // Trailing (older versions stop reading before it).
                 o.writeBoolean(fairPlay)
                 for (m in members) { o.writeUTF(m.upgrades); o.writeBoolean(m.knowsUpgrades) }
+                for (m in members) o.writeUTF(m.extras)
             }
             is Start -> { o.writeByte(T_START); o.writeByte(arena); o.writeShort(round) }
             is Cast -> { o.writeByte(T_CAST); o.writeByte(from); o.writeByte(target); o.writeInt(projId); o.writeByte(spellId); o.writeByte(partnerId); o.writeShort(comboCode) }
@@ -169,10 +175,13 @@ sealed class GroupMsg {
             val i = DataInputStream(ByteArrayInputStream(bytes))
             fun b() = i.readUnsignedByte()
             when (b()) {
-                T_JOIN -> Join(
-                    i.readUTF(), b(), b(), b(), b(), b(), b(), i.readUTF(), i.readBoolean(), i.readUnsignedShort(),
-                    if (i.available() >= 2) i.readUTF() else null,
-                )
+                T_JOIN -> {
+                    val j = Join(
+                        i.readUTF(), b(), b(), b(), b(), b(), b(), i.readUTF(), i.readBoolean(), i.readUnsignedShort(),
+                        if (i.available() >= 2) i.readUTF() else null,
+                    )
+                    if (i.available() >= 2) j.copy(extras = i.readUTF()) else j
+                }
                 T_WELCOME -> Welcome(b() - 1, i.readUnsignedShort())
                 T_ROSTER -> {
                     val code = i.readUTF()
@@ -187,7 +196,9 @@ sealed class GroupMsg {
                     }
                     if (i.available() >= 1) {
                         val fair = i.readBoolean()
-                        Roster(code, mode, members.map { it.copy(upgrades = i.readUTF(), knowsUpgrades = i.readBoolean()) }, lobby, fair)
+                        val withUp = members.map { it.copy(upgrades = i.readUTF(), knowsUpgrades = i.readBoolean()) }
+                        val withExtras = if (i.available() >= 2 * withUp.size) withUp.map { it.copy(extras = i.readUTF()) } else withUp
+                        Roster(code, mode, withExtras, lobby, fair)
                     } else {
                         // An older host: nobody's upgrades count.
                         Roster(code, mode, members.map { it.copy(knowsUpgrades = false) }, lobby, fairPlay = true)
