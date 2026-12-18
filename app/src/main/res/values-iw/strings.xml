@@ -4588,4 +4588,16 @@
     <string name="gift_wait">"יותר מדי ניסיונות. אפשר לנסות שוב בעוד דקה"</string>
     <string name="gift_skin">"סקין: %1$s"</string>
     <string name="groupclient_removed_by_host">"המארח הוציא אותך מהחדר"</string>
+    <string name="crash_fight_title">"משהו השתבש בקרב"</string>
+    <string name="crash_fight_body">"הקרב נעצר כדי שהמשחק לא ייסגר. שליחת הדוח עוזרת לתקן את התקלה."</string>
+    <string name="crash_send">"שליחת דוח"</string>
+    <string name="crash_copied">"הדוח הועתק: אפשר להדביק אותו בהודעה למפתח"</string>
+    <string name="crash_last_title">"בפעם הקודמת המשחק נסגר בלי כוונה"</string>
+    <string name="crash_last_body">"שליחת הדוח עוזרת לתקן את התקלה. ההתקדמות השמורה לא נפגעה."</string>
+    <string name="crash_back">"חזרה לתפריט"</string>
+    <string name="profile_brass_spark">"ניצוץ פליז"</string>
+    <string name="profile_prism_light">"אור פריזמה"</string>
+    <string name="profile_carnival_flame">"להבת קרנבל"</string>
+    <string name="profile_dream_mist">"ערפל חלומות"</string>
+    <string name="profile_gate_starlight">"אור השער"</string>
 </resources>

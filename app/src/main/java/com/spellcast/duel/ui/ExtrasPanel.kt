@@ -291,7 +291,7 @@ private fun LogPage() {
     var text by remember { mutableStateOf(ErrorLog.text()) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MagicButton("📋 " + Lx.t(Lx.L_COPY), color = Palette.cyan, height = 48.dp, modifier = Modifier.weight(1f).testTag("lCopy")) {
-            copy(context, netReport() + "\n\n" + text)
+            copy(context, ErrorLog.report(netReport() + "\n\n" + text))
         }
         MagicButton(Lx.t(Lx.L_CLEAR), color = Palette.red, height = 48.dp, modifier = Modifier.weight(1f).testTag("lClear")) {
             ErrorLog.clear(); text = ""

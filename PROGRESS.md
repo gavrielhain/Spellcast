@@ -236,3 +236,20 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
 
 ## Final
 - [x] README (public parts only), full test run (376 tests; only the known `BossBalanceTest.upgradeLevelsHelpButNeverTrivialize` MEGA_CIRCUS check fails, the same as before this update), CI green, short summary
+
+# Stability update: worlds 10–14, then new characters
+
+## P0 – Crashes from world 10 on
+- [x] Root cause: the mega bosses of worlds 10–14 had no reward glow (`WizardColors.megaGlows` held 9 colors for 14 mega bosses), so opening their intro (and anything showing that glow) read past the list and closed the app. Five glows added at the end of the list (saved colors keep their numbers)
+- [x] Audio: the mixer thread had no guard, so any error there (for example a backwards or NaN pitch reading before a sound's start) closed the app; every voice's rate, gain, pan and send are now made safe, a failed block is logged once and played as silence, and a NaN can't silence the reverb or limiter for good
+- [x] Safety net: `GameView` catches an error in a frame's update, draw or touch, logs it once per kind and goes on; a scene that keeps failing stops and the fight shows "something went wrong" with "send report" (copies the report) and a way back, instead of closing
+- [x] Crash reports: `ErrorLog` keeps the last errors with the screen, the boss, its phase and both sides' health; a crash that closed the app is offered on the next start ("send report" copies it with the app version and phone model); the internal log page copies the same report
+- [x] Tests:
+  - `LateWorldsCrashTest` (one class per world, `-Dtest.forks=3`): every boss and mega boss of worlds 10–14 won with a save and resume every 11 s, lost on Hard, and started at every phase, every frame drawn
+  - `LateWorldsUiTest`: each world's story card and map tab, and per boss the intro, the fight screen, save and resume, and the results after a win and a loss; it fails on any error the game caught too
+  - `WorldDataTest`: per-world and per-mega data covers every world
+  - `CrashReportTest`, `MixerTest.badPitchOrGainNeverBreaksTheMix`
+  - `LateWorldsCostProbe` (`-Dcost.probe=1`): frame cost per world (the later worlds cost the same as the first)
+
+## New characters
+- [ ] 20 characters, shop tab, collection, everywhere the player shows

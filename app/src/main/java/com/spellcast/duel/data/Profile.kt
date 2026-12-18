@@ -63,9 +63,12 @@ object WizardColors {
     val megaGlows = listOf(
         0xFFFF5A1A.toInt(), 0xFF9A4AFF.toInt(), 0xFFA8F4FF.toInt(), 0xFFFFD84A.toInt(), 0xFFFF1A5A.toInt(),
         0xFF8AFF4A.toInt(), 0xFF2AFFC8.toInt(), 0xFFFFA860.toInt(), 0xFFFF8AE0.toInt(),
+        // Worlds 10-14 (their mega bosses had no glow: the intro and rewards read past the list).
+        0xFFE0A848.toInt(), 0xFFC8B4FF.toInt(), 0xFFFF4AA8.toInt(), 0xFFA8B8FF.toInt(), 0xFFFFF0A8.toInt(),
     )
     val megaGlowNames = listOf(
         tr(R.string.profile_titan_fire), tr(R.string.profile_night_purple), tr(R.string.profile_winter_ice), tr(R.string.profile_sphinx_gold), tr(R.string.profile_heart_s_blood), tr(R.string.profile_tree_green), tr(R.string.profile_serpent_venom), tr(R.string.profile_burning_stone), tr(R.string.profile_twilight_pink),
+        tr(R.string.profile_brass_spark), tr(R.string.profile_prism_light), tr(R.string.profile_carnival_flame), tr(R.string.profile_dream_mist), tr(R.string.profile_gate_starlight),
     )
     val allRobes get() = robes + specialRobes
     val allRobeNames get() = robeNames + specialRobeNames

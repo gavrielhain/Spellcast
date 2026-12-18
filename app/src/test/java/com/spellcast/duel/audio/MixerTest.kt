@@ -42,6 +42,28 @@ class MixerTest {
     }
 
     @Test
+    fun badPitchOrGainNeverBreaksTheMix() {
+        // A pitch or gain worked out from the game can be negative, zero or NaN: the mixer
+        // thread must keep going (an error there closes the app) and stay audible after.
+        SoundEngine.clearForTest()
+        SoundEngine.setVolumes(0f, 1f, 1f)
+        for (rate in floatArrayOf(-1f, -0.01f, 0f, Float.NaN, Float.POSITIVE_INFINITY, 1000f)) {
+            SoundEngine.addForTest(tone(0.3f, 300f), 0.5f, 0f, rate = rate, send = 0.3f)
+        }
+        SoundEngine.addForTest(tone(0.3f, 300f), Float.NaN, Float.NaN, send = Float.NaN)
+        SoundEngine.addForTest(FloatArray(0), 1f, 0f)
+        SoundEngine.addForTest(FloatArray(1), 1f, 0f)
+        val out = FloatArray(1024)
+        repeat(40) { SoundEngine.mix(out); for (v in out) assertTrue(v.isFinite()) }
+        SoundEngine.clearForTest()
+        SoundEngine.addForTest(tone(0.3f, 440f), 0.5f, 0f)
+        var sum = 0f
+        repeat(4) { SoundEngine.mix(out); for (v in out) sum += abs(v) }
+        assertTrue("still audible: $sum", sum > 1f)
+        SoundEngine.clearForTest()
+    }
+
+    @Test
     fun limiterHoldsTheCeiling() {
         val lim = Dsp.Limiter(0.9f)
         var peak = 0f

@@ -4588,4 +4588,16 @@
     <string name="gift_wait">"Too many tries. Try again in a minute"</string>
     <string name="gift_skin">"Skin: %1$s"</string>
     <string name="groupclient_removed_by_host">"The host removed you from the room"</string>
+    <string name="crash_fight_title">"Something went wrong in this fight"</string>
+    <string name="crash_fight_body">"The fight stopped so the game won\'t close. Sending the report helps fix it."</string>
+    <string name="crash_send">"Send report"</string>
+    <string name="crash_copied">"The report was copied: paste it in a message to the developer"</string>
+    <string name="crash_last_title">"The game closed unexpectedly last time"</string>
+    <string name="crash_last_body">"Sending the report helps fix it. Saved progress is safe."</string>
+    <string name="crash_back">"Back to the menu"</string>
+    <string name="profile_brass_spark">"Brass Spark"</string>
+    <string name="profile_prism_light">"Prism Light"</string>
+    <string name="profile_carnival_flame">"Carnival Flame"</string>
+    <string name="profile_dream_mist">"Dream Mist"</string>
+    <string name="profile_gate_starlight">"Gate Starlight"</string>
 </resources>

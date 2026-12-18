@@ -63,6 +63,7 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.maxHeapSize = "3g"
+                System.getProperty("test.forks")?.let { v -> it.maxParallelForks = v.toInt() }
                 // Lets a balance run focus on some bosses: -DbossBalance.only=VAMPIRE,BAT_KING
                 System.getProperty("bossBalance.only")?.let { v -> it.systemProperty("bossBalance.only", v) }
                 System.getProperty("bossBalance.trace")?.let { v -> it.systemProperty("bossBalance.trace", v) }
@@ -71,6 +72,8 @@ android {
                 System.getProperty("snap.bosses")?.let { v -> it.systemProperty("snap.bosses", v) }
                 System.getProperty("attack.only")?.let { v -> it.systemProperty("attack.only", v) }
                 System.getProperty("rush.only")?.let { v -> it.systemProperty("rush.only", v) }
+                System.getProperty("late.only")?.let { v -> it.systemProperty("late.only", v) }
+                System.getProperty("cost.probe")?.let { v -> it.systemProperty("cost.probe", v) }
                 System.getProperty("gfx.tag")?.let { v -> it.systemProperty("gfx.tag", v) }
                 System.getProperty("sound.dump")?.let { v -> it.systemProperty("sound.dump", v) }
             }

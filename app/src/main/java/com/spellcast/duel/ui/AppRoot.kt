@@ -149,6 +149,8 @@ fun AppRoot() {
     }
 
     BackHandler(enabled = nav.stack.size > 1) { nav.back() }
+    // Crash reports say which screen was open.
+    com.spellcast.duel.diag.ErrorLog.screen = nav.current.toString().take(80)
 
     // Updates: checked on start and when the app comes back (at most once every few hours),
     // and continued after the player allows "install unknown apps" in Android's settings.
@@ -268,6 +270,8 @@ fun AppRoot() {
             // "גרסה חדשה זמינה!" waits for a menu: it never interrupts a duel, a lobby or training.
             val remoteCfg by com.spellcast.duel.remote.Remote.config.collectAsState()
             if (nav.current.isMenu() && remoteCfg.minVersion > com.spellcast.duel.BuildConfig.VERSION_CODE) UpdateRequiredOverlay()
+            // After the app closed by a crash: the report is offered once, on a menu.
+            if (nav.current.isMenu()) PendingCrashDialog()
             if (nav.current.isMenu() && !newSpellShown && update.showsDialog) {
                 UpdateDialog(update, AppGraph.updater)
             }

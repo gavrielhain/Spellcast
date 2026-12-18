@@ -202,6 +202,13 @@ internal object Dsp {
             outL = l; outR = r
         }
 
+        /** Silences the tail (after a broken block, so nothing bad keeps ringing). */
+        fun reset() {
+            for (c in combL) c.reset(); for (c in combR) c.reset()
+            for (a in apL) a.reset(); for (a in apR) a.reset()
+            outL = 0f; outR = 0f
+        }
+
         private class Comb(len: Int) {
             private val buf = FloatArray(len.coerceAtLeast(8))
             private var i = 0
@@ -213,6 +220,7 @@ internal object Dsp {
                 i = (i + 1) % buf.size
                 return y
             }
+            fun reset() { java.util.Arrays.fill(buf, 0f); store = 0f }
         }
 
         private class AllPass(len: Int) {
@@ -224,6 +232,7 @@ internal object Dsp {
                 i = (i + 1) % buf.size
                 return b - x
             }
+            fun reset() { java.util.Arrays.fill(buf, 0f) }
         }
     }
 
@@ -240,6 +249,7 @@ internal object Dsp {
             gain = if (want < gain) want else want + (gain - want) * rel
             return gain
         }
+        fun reset() { gain = 1f }
         fun clip(x: Float): Float = if (abs(x) < 0.8f) x else tanh(x * 1.1f) / tanh(1.1f) * if (abs(x) > 1.4f) 0.98f else 1f
     }
 

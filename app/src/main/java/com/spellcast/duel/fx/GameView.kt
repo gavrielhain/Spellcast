@@ -24,6 +24,36 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
     private var lastFrameNs = 0L
     private var running = false
 
+    /**
+     * Called once if the scene keeps failing (an error every frame): the game stops the scene
+     * and the screen offers a way out instead of the app closing. Single errors are logged and
+     * the frame is skipped.
+     */
+    var onBroken: ((entry: String) -> Unit)? = null
+    /** The log entry of the error that stopped the scene. */
+    var brokenEntry: String? = null
+        private set
+    private var failures = 0
+    var broken = false
+        private set
+
+    private inline fun guard(what: String, block: () -> Unit) {
+        if (broken) return
+        try {
+            block()
+            if (failures > 0) failures--
+        } catch (e: Throwable) {
+            com.spellcast.duel.diag.ErrorLog.recovered(what, e)
+            failures += FAILURE_COST
+            if (failures >= BROKEN_AT) {
+                broken = true
+                val entry = com.spellcast.duel.diag.ErrorLog.note("scene stopped", e)
+                brokenEntry = entry
+                onBroken?.invoke(entry)
+            }
+        }
+    }
+
     /** Smoothed frames per second, for the debug overlay. */
     var fps = 60f
         private set
@@ -82,29 +112,34 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
             val step = slowAcc
             slowAcc = 0f
             fps += ((1f / step.coerceAtLeast(0.001f)) - fps) * 0.05f
-            if (width > 0 && height > 0) scene?.update(step.coerceIn(0.001f, 0.1f), width, height)
+            if (width > 0 && height > 0) guard("update") { scene?.update(step.coerceIn(0.001f, 0.1f), width, height) }
             invalidate()
             postNext()
             return
         }
         val clamped = dt.coerceIn(0.001f, 0.05f)
         if (dt > 0f) fps += ((1f / dt.coerceAtLeast(0.001f)) - fps) * 0.05f
-        if (width > 0 && height > 0) scene?.update(clamped, width, height)
+        if (width > 0 && height > 0) guard("update") { scene?.update(clamped, width, height) }
         invalidate()
         postNext()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        scene?.draw(canvas, width, height)
+        guard("draw") { scene?.draw(canvas, width, height) }
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        return scene?.onTouch(event) ?: false
+        var used = false
+        guard("touch") { used = scene?.onTouch(event) ?: false }
+        return used
     }
 
     private companion object {
         const val SLOW_FRAME = 1f / 22f
+        /** An error costs this much; a good frame takes one off. Errors on 30 frames in a row stop the scene. */
+        const val FAILURE_COST = 10
+        const val BROKEN_AT = 300
     }
 }

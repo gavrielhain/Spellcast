@@ -306,9 +306,23 @@ internal fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSet
             SoundEngine.setTheme(com.spellcast.duel.audio.Music.MENU)
         }
     }
+    // The safety net: a fight whose scene keeps failing stops and offers a report.
+    var brokenEntry by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(view) {
+        view?.let { v -> v.onBroken = { entry -> brokenEntry = entry }; v.brokenEntry?.let { brokenEntry = it } }
+    }
+    val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Box(Modifier.fillMaxSize().background(Palette.night)) {
         CastingCamera(casting)
         GameSurface(scene, Modifier.fillMaxSize()) { view = it }
+        brokenEntry?.let { entry ->
+            engine.paused = true
+            CrashPanel(
+                tr(R.string.crash_fight_title), tr(R.string.crash_fight_body), entry,
+                onDone = { backDispatcher?.onBackPressed() }, doneLabel = tr(R.string.crash_back), tag = "fightBroken",
+            )
+            return@Box
+        }
         // Photo mode (profile extras): no UI at all, only a small switch back.
         val tools by com.spellcast.duel.diag.Extras.cfg.collectAsState()
         val extrasOn by com.spellcast.duel.diag.Extras.active.collectAsState()

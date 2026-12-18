@@ -658,6 +658,13 @@ fun BossFightScreen(
     }
     val scene = remember { duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, boss.spellLevel), arena = com.spellcast.duel.game.Arena.forBoss(boss)) }
     scene.debug = profile.debug
+    androidx.compose.runtime.DisposableEffect(brain) {
+        // Crash reports name the boss, its phase and both sides' health.
+        com.spellcast.duel.diag.ErrorLog.fight = {
+            "boss=${boss.name} difficulty=$difficulty phase=${brain.phase} bossHp=${engine.foe.hp.toInt()}/${engine.foe.maxHp.toInt()} playerHp=${engine.me.hp.toInt()}"
+        }
+        onDispose { com.spellcast.duel.diag.ErrorLog.fight = null }
+    }
     var paused by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (engine.phase.value != Phase.OVER) { paused = true; engine.paused = true }
@@ -736,7 +743,7 @@ internal fun BossPauseOverlay(
 
 /** Victory / defeat after a boss: stars, XP, campaign progress and chapter titles. */
 @Composable
-private fun BossResults(
+internal fun BossResults(
     engine: DuelEngine, brain: BossBrain, profile: Profile,
     onRetry: () -> Unit, onRetryEasy: () -> Unit, onExit: () -> Unit,
 ) {

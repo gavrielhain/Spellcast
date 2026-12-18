@@ -41,9 +41,17 @@ object SoundEngine {
      * the room reverb and [bus] picks its volume slider (effects, interface or voices).
      */
     private class Voice(
-        val data: FloatArray, var pos: Float, val rate: Float, val gain: Float, val loop: Boolean, val tag: Int,
-        val vocal: Boolean = false, val pan: Float = 0f, val send: Float = 0.16f, val bus: Int = BUS_SFX,
+        val data: FloatArray, pos0: Float, rate0: Float, gain0: Float, val loop: Boolean, val tag: Int,
+        val vocal: Boolean = false, pan: Float = 0f, send: Float = 0.16f, val bus: Int = BUS_SFX,
     ) {
+        // A pitch, gain or pan worked out from the game (a ratio, a health fraction) can be
+        // negative, zero or NaN: a backwards rate would read before the sound's start and stop
+        // the mixer thread, NaN would poison the reverb. Every voice is made safe here.
+        var pos = if (pos0.isFinite()) pos0.coerceAtLeast(0f) else 0f
+        val rate = if (rate0.isFinite() && rate0 > 0f) rate0.coerceIn(0.05f, 8f) else 1f
+        val gain = if (gain0.isFinite()) gain0.coerceIn(0f, 4f) else 0f
+        val pan = if (pan.isFinite()) pan.coerceIn(-1f, 1f) else 0f
+        val send = if (send.isFinite()) send.coerceIn(0f, 1f) else 0f
         val gl = Dsp.panL(pan)
         val gr = Dsp.panR(pan)
     }
@@ -172,7 +180,8 @@ object SoundEngine {
     }
 
     /** For tests: plays raw [data] at [gain] and [pan] on the effects bus. */
-    internal fun addForTest(data: FloatArray, gain: Float, pan: Float) = add(Voice(data, 0f, 1f, gain, false, 9999, pan = pan, send = 0f))
+    internal fun addForTest(data: FloatArray, gain: Float, pan: Float, rate: Float = 1f, send: Float = 0f) =
+        add(Voice(data, 0f, rate, gain, false, 9999, pan = pan, send = send))
 
     /** For tests: stops every playing sound. */
     internal fun clearForTest() = synchronized(lock) { voices.clear() }
@@ -368,11 +377,25 @@ object SoundEngine {
                 try { Thread.sleep(40) } catch (_: InterruptedException) {}
                 continue
             }
-            if (!playing) { track.play(); playing = true }
-            mix(out)
-            track.write(out, 0, BLOCK * 2, AudioTrack.WRITE_BLOCKING)
+            // The mixer thread must never die: an uncaught error here would close the app.
+            // A failed block is written once to the log and played as silence.
+            try {
+                if (!playing) { track.play(); playing = true }
+                mix(out)
+            } catch (e: Throwable) {
+                com.spellcast.duel.diag.ErrorLog.recovered("audio mix", e)
+                java.util.Arrays.fill(out, 0f)
+                synchronized(lock) { voices.clear() }
+                room.reset(); limiter.reset()
+            }
+            try {
+                track.write(out, 0, BLOCK * 2, AudioTrack.WRITE_BLOCKING)
+            } catch (e: Throwable) {
+                com.spellcast.duel.diag.ErrorLog.recovered("audio write", e)
+                try { Thread.sleep(40) } catch (_: InterruptedException) {}
+            }
         }
-        track.release()
+        runCatching { track.release() }
     }
 
     private val music = Music.Player()
@@ -517,6 +540,10 @@ object SoundEngine {
             out[2 * i] = ol
             out[2 * i + 1] = or
             peak = max(peak, max(abs(ol), abs(or)))
+        }
+        // A NaN anywhere would keep the reverb and limiter silent for good: start them fresh.
+        if (!peak.isFinite() || !limiter.gain.isFinite()) {
+            java.util.Arrays.fill(out, 0f); room.reset(); limiter.reset(); peak = 0f
         }
         lastPeak = peak
     }
