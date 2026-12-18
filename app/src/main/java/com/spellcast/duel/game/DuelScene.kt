@@ -504,6 +504,7 @@ class DuelScene(
         if (!released) {
             if (!sp.quiet) {
                 SoundEngine.bossCharge(b.specialDuration)
+                SoundEngine.play(Sfx.WARNING, 0.65f)
                 SoundEngine.vocal(Vocal.BOSS_ROAR, 0.85f, 0.85f + Random.nextFloat() * 0.3f)
                 telegraphFlash = 1f
             } else SoundEngine.vocal(Vocal.BOSS_GROWL, 0.7f)
@@ -1413,8 +1414,17 @@ class DuelScene(
     private fun foeCastPose(): Float =
         if (engine.foe.drawing != null) engine.foe.drawProgress else Ease.outCubic(foeCastLook)
 
+    private var lastVoicePhase = 1
+
     private fun updateBoss(dt: Float) {
         val b = boss ?: return
+        SoundEngine.setBossVoice(b.boss)
+        if (b.phase > lastVoicePhase && engine.phase.value == Phase.FIGHT) {
+            // A new phase: the boss roars and the horn warns that it got stronger.
+            SoundEngine.vocal(Vocal.BOSS_ROAR, 1f, 0.85f)
+            SoundEngine.play(Sfx.WARNING, 0.8f)
+        }
+        lastVoicePhase = b.phase
         pose.charge = b.charge
         pose.charging = b.special != null
         pose.mirrored = b.mirrored > 0f
@@ -1429,6 +1439,7 @@ class DuelScene(
         val warning = b.warning
         if (warning != null && warning != lastWarning) {
             SoundEngine.play(Sfx.TICK)
+            SoundEngine.play(Sfx.WARNING, 0.5f, 1.12f)
             Haptics.tick()
         }
         lastWarning = warning

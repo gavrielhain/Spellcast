@@ -301,6 +301,7 @@ internal fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSet
         onDispose {
             scene.onArenaChanged = null
             SoundEngine.setArena(-1)
+            SoundEngine.setBossVoice(null)
             SoundEngine.setMusicIntensity(0f)
             SoundEngine.setTheme(com.spellcast.duel.audio.Music.MENU)
         }

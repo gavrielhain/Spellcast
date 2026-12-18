@@ -82,3 +82,27 @@ class MixerTest {
         assertTrue("music synthesis took $sec s", sec < 40)
     }
 }
+
+/** Every boss has its own voice and the warning horn is real. */
+class BossVoiceTest {
+    @Test
+    fun bossesSoundDifferent() {
+        val t0 = System.nanoTime()
+        val bosses = listOf(com.spellcast.duel.game.Boss.ICE_WITCH, com.spellcast.duel.game.Boss.NECROMANCER, com.spellcast.duel.game.Boss.megas.first(), com.spellcast.duel.game.Boss.campaign.last())
+        val roars = bosses.map { b ->
+            val v = BossVoices.build(b)
+            for ((k, set) in v) for (x in set) {
+                assertTrue("$b $k silent", Dsp.rms(x) > 0.02f)
+                for (s in x) assertTrue("$b $k bad sample", s.isFinite() && abs(s) <= 1f)
+            }
+            v.getValue(Vocal.BOSS_ROAR)[0]
+        }
+        for (i in roars.indices) for (j in i + 1 until roars.size) {
+            assertTrue("${bosses[i]} and ${bosses[j]} sound alike", BossVoices.distance(roars[i], roars[j]) > 0.01f)
+        }
+        val horn = BossVoices.warningHorn()
+        assertTrue(Dsp.rms(horn) > 0.05f)
+        val sec = (System.nanoTime() - t0) / 1e9
+        assertTrue("boss voices took $sec s", sec < 10)
+    }
+}

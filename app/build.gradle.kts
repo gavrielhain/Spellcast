@@ -72,6 +72,7 @@ android {
                 System.getProperty("attack.only")?.let { v -> it.systemProperty("attack.only", v) }
                 System.getProperty("rush.only")?.let { v -> it.systemProperty("rush.only", v) }
                 System.getProperty("gfx.tag")?.let { v -> it.systemProperty("gfx.tag", v) }
+                System.getProperty("sound.dump")?.let { v -> it.systemProperty("sound.dump", v) }
             }
         }
     }

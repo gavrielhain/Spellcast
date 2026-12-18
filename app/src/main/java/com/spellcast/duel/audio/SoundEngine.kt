@@ -24,6 +24,8 @@ enum class Sfx {
     RUMBLE, CRYSTAL,
     /** Interface: a coin landing in the counter, and a reward sparkle. */
     COIN, REWARD,
+    /** A low horn before a boss's big attack or a new phase. */
+    WARNING,
 }
 
 /**
@@ -234,10 +236,29 @@ object SoundEngine {
         add(Voice(r, 0f, rate, gain * gainJitter(), false, 4400))
     }
 
+    // The current boss's own voice (roar, growl, laugh), built when the fight starts.
+    @Volatile private var bossVoice: Map<Vocal, Array<FloatArray>>? = null
+    @Volatile private var bossVoiceOf: com.spellcast.duel.game.Boss? = null
+
+    /** Gives [boss] its own voice for the boss sounds (null: the generic ones). Builds in the background. */
+    fun setBossVoice(boss: com.spellcast.duel.game.Boss?) {
+        if (boss == bossVoiceOf) return
+        bossVoiceOf = boss
+        bossVoice = null
+        if (boss == null) return
+        Thread({
+            try {
+                val v = BossVoices.build(boss)
+                if (bossVoiceOf == boss) bossVoice = v
+            } catch (_: Throwable) {
+            }
+        }, "spellcast-boss-voice").apply { priority = Thread.NORM_PRIORITY - 1; start() }
+    }
+
     /** A wordless voice (grunts, roars, laughs, muttering) on the voices volume. */
     fun vocal(v: Vocal, gain: Float = 1f, pitch: Float = 1f) {
         if (!ready || effVoice() <= 0f) return
-        val set = vocals[v] ?: return
+        val set = bossVoice?.get(v) ?: vocals[v] ?: return
         val data = set[Random.nextInt(set.size)]
         add(Voice(data, 0f, pitch * jitter(0.08f), gain * gainJitter(), false, 5000 + v.ordinal, vocal = true, send = 0.2f, bus = BUS_VOICE))
     }
@@ -537,6 +558,7 @@ object SoundEngine {
         buffers[Sfx.RUMBLE] = reverb(layer(2.6f, rumble(2.4f, 1f) to 0f, boom(1.6f, 48f, 0.9f) to 0.15f, crackle(1.8f, 30f, 0.25f) to 0.4f), 0.35f)
         buffers[Sfx.CRYSTAL] = reverb(chimes(floatArrayOf(1760f, 2637f, 3520f), 0.03f, 1.1f, soft = true), 0.5f)
         buffers[Sfx.COIN] = coinClink()
+        buffers[Sfx.WARNING] = BossVoices.warningHorn()
         buffers[Sfx.REWARD] = reverb(chimes(floatArrayOf(1319f, 1568f, 2093f, 2637f), 0.05f, 0.9f, soft = true), 0.35f)
         drone = ambientDrone()
         drums = warDrums()

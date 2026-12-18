@@ -33,4 +33,27 @@ class SynthTest {
         val sec = (System.nanoTime() - t0) / 1e9
         assertTrue("synthesis took $sec s", sec < 20)
     }
+
+    /** With -Dsound.dump=1, writes every element sound as a WAV into build/sounds for listening. */
+    @Test
+    fun dumpForListening() {
+        if (System.getProperty("sound.dump") == null) return
+        val dir = java.io.File("build/sounds").apply { mkdirs() }
+        for (e in Element.entries) {
+            val kit = ElementSounds.kit(e)
+            wav(java.io.File(dir, "${e.name.lowercase()}_cast.wav"), kit.charge)
+            kit.impacts.forEachIndexed { i, x -> wav(java.io.File(dir, "${e.name.lowercase()}_impact$i.wav"), x) }
+        }
+        val m = Music.build(0)
+        val mono = FloatArray(m.base.size / 2) { i -> (m.base[2 * i] + m.drive[2 * i]) / 32767f * 0.6f }
+        wav(java.io.File(dir, "music_0.wav"), mono)
+    }
+
+    private fun wav(f: java.io.File, x: FloatArray) {
+        val bb = java.nio.ByteBuffer.allocate(44 + x.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        bb.put("RIFF".toByteArray()).putInt(36 + x.size * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
+            .putInt(SoundEngine.RATE).putInt(SoundEngine.RATE * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(x.size * 2)
+        for (v in x) bb.putShort((v.coerceIn(-1f, 1f) * 32767).toInt().toShort())
+        f.writeBytes(bb.array())
+    }
 }

@@ -35,7 +35,16 @@ import kotlin.random.Random
 internal object ElementSounds {
     class Kit(val charge: FloatArray, val travel: FloatArray, val impacts: Array<FloatArray>)
 
-    fun kit(e: Element): Kit = Kit(charge(e), travel(e), Array(2) { impact(e) })
+    /**
+     * Every element's kit: the cast (a sharp attack over the element's charge-up), the flight,
+     * and three impact variants built from attack, body and tail layers.
+     */
+    fun kit(e: Element): Kit {
+        val rnd = Random(e.ordinal * 7919 + 17)
+        val cast = layer(0.75f, ElementLayers.castAttack(e, rnd) to 0f, charge(e) to 0.02f)
+        val impacts = Array(3) { i -> ElementLayers.impact(e, 0.92f + 0.08f * i + rnd.nextFloat() * 0.04f, rnd) }
+        return Kit(cast, travel(e), impacts)
+    }
 
     /** A deep sub-bass thump with a punchy click; [k] varies its pitch. */
     fun subBoom(k: Int): FloatArray {
@@ -116,26 +125,7 @@ internal object ElementSounds {
         Element.TIME -> layer(0.7f, whoosh(0.6f, 500f, 2600f) to 0f, tick(2800f) to 0.2f, tick(2800f) to 0.4f)
     }
 
-    // ------------------------------------------------------------------
-    // Impact: the body of the hit and the element's remains.
-    // ------------------------------------------------------------------
-
-    private fun impact(e: Element): FloatArray {
-        val v = 0.9f + Random.nextFloat() * 0.2f // each variant is built a little differently
-        return when (e) {
-            Element.FIRE -> reverb(layer(1.3f, boom(0.7f, 95f * v, 0.7f) to 0f, roar(0.9f, 160f * v, 700f, 1.1f, rising = false) to 0f, crackle(1.2f, 55f, 0.4f) to 0.1f), 0.25f)
-            Element.ICE -> reverb(layer(1.2f, shatter(0.9f, v) to 0f, boom(0.35f, 140f * v, 0.3f) to 0f, chimes(floatArrayOf(2637f * v, 3520f * v), 0.05f, 0.7f, soft = true) to 0.08f), 0.4f)
-            Element.LIGHTNING -> reverb(layer(1.6f, zapCrack(0.25f) to 0f, thunder(1.4f, v) to 0.04f), 0.35f)
-            Element.EARTH -> reverb(layer(1.3f, boom(0.9f, 70f * v, 1f) to 0f, gravel(0.9f) to 0.03f, rumble(1f, 0.6f) to 0f), 0.25f)
-            Element.WATER -> reverb(layer(1.1f, splash(0.7f, v) to 0f, drip(800f * v) to 0.2f, drip(1100f * v) to 0.32f, drip(950f * v) to 0.45f), 0.3f)
-            Element.AIR -> reverb(layer(1.0f, gust(0.8f, v) to 0f, boom(0.4f, 110f * v, 0.4f) to 0f), 0.3f)
-            Element.NATURE -> reverb(layer(1.0f, crackle(0.5f, 160f, 0.55f) to 0f, boom(0.5f, 100f * v, 0.6f) to 0f, rustle() to 0.05f), 0.25f)
-            Element.SHADOW -> reverb(layer(1.4f, boom(0.8f, 75f * v, 0.5f) to 0f, whisper(1.0f, 1.1f) to 0f, sweep(0.9f, 220f * v, 55f, 0.25f, 3f) to 0f), 0.55f)
-            Element.LIGHT -> reverb(layer(1.4f, chimes(floatArrayOf(2093f * v, 2637f * v, 3136f * v, 4186f * v), 0.025f, 1.1f) to 0f, choirChord(floatArrayOf(523.3f, 659.3f, 784f), 0.9f) to 0f, boom(0.4f, 120f, 0.3f) to 0f), 0.5f)
-            Element.ARCANE -> reverb(layer(1.2f, sweep(0.45f, 1800f * v, 300f, 0.25f, 0f) to 0f, arcaneHum(0.9f, 110f * v, 55f) to 0f, boom(0.5f, 100f * v, 0.5f) to 0f), 0.45f)
-            Element.TIME -> reverb(layer(1.4f, bell(1.2f, 660f * v) to 0f, tick(3000f) to 0f, tick(2400f) to 0.06f, boom(0.45f, 110f, 0.4f) to 0f), 0.5f)
-        }
-    }
+    // Impacts: see ElementLayers (attack, body and tail).
 
     // ------------------------------------------------------------------
     // Building blocks.
