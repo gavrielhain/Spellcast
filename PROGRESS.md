@@ -252,4 +252,10 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
   - `LateWorldsCostProbe` (`-Dcost.probe=1`): frame cost per world (the later worlds cost the same as the first)
 
 ## New characters
-- [ ] 20 characters, shop tab, collection, everywhere the player shows
+- [x] A. Data model (`game/Hero.kt`: 25 heroes, 3 colour sets each, rarity, unlocks, own cast style and trail),
+  rig and cel-shading framework (`fx/HeroArt.kt`), `Gear.hero`/`heroVariant` (network letters p/q),
+  first six bodies (young mage, elf, dwarf, fox, dragon kin, lich), review sheets (`HeroSheetTest`)
+- [ ] B. The other 19 bodies
+- [ ] C. Profile selection and ownership, shop tab, collection screen
+- [ ] D. Shown everywhere (header, battles, map, results, multiplayer), AI opponents
+- [ ] E. docs/characters.png, README

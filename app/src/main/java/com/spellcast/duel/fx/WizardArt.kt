@@ -52,6 +52,8 @@ object WizardArt {
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val add = FxAssets.additive()
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    /** The contact-shadow paint (shared with [HeroArt]). */
+    internal val shadowPaint get() = shadow
     private val path = Path()
     private val rect = RectF()
 
@@ -70,6 +72,10 @@ object WizardArt {
         canvas: Canvas, cx: Float, cy0: Float, s: Float, robe: Int, glow: Int, time: Float, hitFlash: Float, casting: Float,
         gear: Gear = Gear.DEFAULT, pose: WizardPose? = null, poseT: Float = 1f, look: WizardLook = WizardLook.PLAYER,
     ) {
+        if (gear.hero != com.spellcast.duel.game.Hero.CLASSIC) {
+            HeroArt.draw(canvas, cx, cy0, s, glow, time, hitFlash, casting, gear, pose, poseT)
+            return
+        }
         val p = pose ?: when {
             hitFlash > 0.05f -> WizardPose.HIT
             casting > 0f -> WizardPose.CAST

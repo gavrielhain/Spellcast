@@ -72,6 +72,7 @@ android {
                 System.getProperty("snap.bosses")?.let { v -> it.systemProperty("snap.bosses", v) }
                 System.getProperty("attack.only")?.let { v -> it.systemProperty("attack.only", v) }
                 System.getProperty("rush.only")?.let { v -> it.systemProperty("rush.only", v) }
+                System.getProperty("hero.only")?.let { v -> it.systemProperty("hero.only", v) }
                 System.getProperty("late.only")?.let { v -> it.systemProperty("late.only", v) }
                 System.getProperty("cost.probe")?.let { v -> it.systemProperty("cost.probe", v) }
                 System.getProperty("gfx.tag")?.let { v -> it.systemProperty("gfx.tag", v) }

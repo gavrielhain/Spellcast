@@ -59,6 +59,8 @@ sealed class GearUnlock {
     data class Coins(val price: Int) : GearUnlock()
     /** Never earned: shown and worn only while the profile extras are open. */
     object Hidden : GearUnlock()
+    /** Given away during a special event (a remote setting opens it). */
+    object Event : GearUnlock()
 
     /** The condition, in Hebrew, for a locked item. */
     val hebrew: String get() = when (this) {
@@ -73,6 +75,7 @@ sealed class GearUnlock {
         is Feat -> feat.hebrew
         is Coins -> tr(R.string.gear_buy_with_coins, price)
         Hidden -> com.spellcast.duel.diag.Lx.t(com.spellcast.duel.diag.Lx.G_UNLOCK)
+        Event -> tr(R.string.gear_event_gift)
     }
 
     val emoji: String get() = when (this) {
@@ -87,10 +90,11 @@ sealed class GearUnlock {
         is Feat -> "🏆"
         is Coins -> "💰"
         Hidden -> "👑"
+        Event -> "🎁"
     }
 
     /** Earned by playing (everything but the shops). */
-    val isProgress: Boolean get() = this !is Shop && this !is Coins && this !is Hidden
+    val isProgress: Boolean get() = this !is Shop && this !is Coins && this !is Hidden && this !is Event
 }
 
 /** What a player's progress looks like to the unlock rules (kept apart from the Profile class). */
@@ -306,6 +310,8 @@ data class Gear(
     val hat: Hat = Hat.CLASSIC, val robe: RobeStyle = RobeStyle.CLASSIC, val staff: Staff = Staff.CLASSIC,
     val aura: Aura = Aura.NONE, val trail: Trail = Trail.NONE, val victory: Victory = Victory.NONE,
     val theme: SpellTheme = SpellTheme.NONE,
+    /** The character wearing it ([Hero.CLASSIC] is the original wizard) and its color set. */
+    val hero: Hero = Hero.CLASSIC, val heroVariant: Int = 0,
 ) {
     /** The set this outfit completes, if all three pieces match. */
     val fullSet: GearSet? get() = hat.set?.takeIf { it == robe.set && it == staff.set }
@@ -319,7 +325,7 @@ data class Gear(
         is Trail -> copy(trail = item)
         is Victory -> copy(victory = item)
         is SpellTheme -> copy(theme = item)
-        is Skin -> item.gear(theme)
+        is Skin -> item.gear(theme).copy(hero = hero, heroVariant = heroVariant)
         else -> this
     }
 
@@ -332,7 +338,7 @@ data class Gear(
         GearSlot.TRAIL -> trail
         GearSlot.VICTORY -> victory
         GearSlot.THEME -> theme
-        GearSlot.SKIN -> Skin.entries.firstOrNull { it.gear(theme) == this }
+        GearSlot.SKIN -> Skin.entries.firstOrNull { it.gear(theme) == copy(hero = Hero.CLASSIC, heroVariant = 0) }
     }
 
     /** The rarest piece worn (legendary and mythic pieces bring their own particles). */
@@ -342,7 +348,11 @@ data class Gear(
      * The skins beyond hat, robe and staff, for the network ("a3;t2;v1;c4"). Older versions do
      * not send it; unknown letters are skipped, so newer slots can be added later.
      */
-    fun encodeExtras(): String = "a${aura.id};t${trail.id};v${victory.id};c${theme.id}"
+    fun encodeExtras(): String = "a${aura.id};t${trail.id};v${victory.id};c${theme.id}" +
+        if (hero == Hero.CLASSIC) "" else ";p${hero.id};q$heroVariant"
+
+    /** This outfit worn by [h] in color set [v]. */
+    fun on(h: Hero, v: Int = 0): Gear = copy(hero = h, heroVariant = if (v in h.palettes.indices) v else 0)
 
     fun withExtras(extras: String?): Gear {
         if (extras.isNullOrBlank()) return this
@@ -355,10 +365,12 @@ data class Gear(
                 't' -> g.copy(trail = Trail.byId(id))
                 'v' -> g.copy(victory = Victory.byId(id))
                 'c' -> g.copy(theme = SpellTheme.byId(id))
+                'p' -> g.copy(hero = Hero.byId(id))
+                'q' -> g.copy(heroVariant = id)
                 else -> g
             }
         }
-        return g
+        return if (g.heroVariant in g.hero.palettes.indices) g else g.copy(heroVariant = 0)
     }
 
     companion object {
@@ -403,6 +415,7 @@ data class Gear(
             is GearUnlock.Feat -> p.gearFeat(u.feat)
             is GearUnlock.Coins -> false
             GearUnlock.Hidden -> hiddenShown()
+            GearUnlock.Event -> false
         }
 
         /** Every item a boss's first victory gives, as (slot, Hebrew name). */

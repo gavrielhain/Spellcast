@@ -100,6 +100,8 @@ object Remote {
     /** Percent off in the shops during a sale (0 when none). */
     fun salePct(t: Long = clock()): Int = on(EventKind.SHOP_SALE, t)?.salePct ?: 0
     fun sale(price: Int, t: Long = clock()): Int = if (salePct(t) == 0) price else (price * (100 - salePct(t)) / 100).coerceAtLeast(1)
+    /** Whether any event is on now (event gifts can be claimed while one is). */
+    fun eventOpen(t: Long = clock()): Boolean = events(t).isNotEmpty()
     fun featuredBoss(t: Long = clock()): Boss? = on(EventKind.FEATURED_BOSS, t)?.boss
     fun weekly(t: Long = clock(), c: RemoteConfig = now): WeeklyChallenge? = c.weekly?.takeIf { it.window.contains(t) }
     val balance: RemoteBalance get() = now.balance

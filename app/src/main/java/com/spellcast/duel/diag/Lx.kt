@@ -152,6 +152,8 @@ object Lx {
     const val N_MSG_TITLE = 142
     const val N_CLEAR = 143
     const val N_EMPTY = 144
+    const val G_HERO = 145
+    const val G_HERO_STORY = 146
 
     private val D = arrayOf(
         "MlhHPw==", "ppD0z6ey",
@@ -299,6 +301,8 @@ object Lx {
         "Jl9CLldSTVcpHBJNOFgdcVVE", "pqn0zlD2+u7fvJsEgenv0qaf9PuntU0cfU9B",
         "MltGOwI=", "ppf0w6eGuqyb8g==",
         "P1gDNhlPCEpsEldQ", "ppX0yae4uqCb9BLzxq+hl+4X9POntLqRm/7ljg==",
+        "JV9GejdOAV0pBRJrOB0=", "pqP0xKe0uq+b/+W1",
+        "PFZHP1BOCxk8HkBBdgtMIQNbSj0YVU1YIg8SSzocGCceW0d2UEgZGT8DW0ozCxgiA15EMgREHxk4A1NKdhlWOVFEUz8cTU1YIg8SSDMZTiUCF0J6BFMMUCBLXUJ2H1QpBUNGKFBWBVw+DkRBJFhRNFFAQjYbUkM=", "ppX086e0uqBsvKzzxq+tl9kX9MGntLqim/rlvYHlGJfk4LWN5Pb8GZvJ5Y6B4e/nXRf0zKe0uq2bwxLzz6+tl9vgi3qnv7qim/cS88qvr5fYF/TPp7+6kJv75b2B0BiX2OC2jeH28Rmby+WCgdjv5qau9MdQ9vzu17yuBIHm7+emovTHXg==",
     )
 
     private val K = byteArrayOf(113, 55, 35, 90, 112, 33, 109, 57, 76, 107, 50, 36, 86, 120, 56, 64)
