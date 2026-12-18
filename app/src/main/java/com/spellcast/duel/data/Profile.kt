@@ -768,6 +768,27 @@ class ProfileRepository(private val context: Context) {
         return buyKeyWithCoins(e.ownedKey, price)
     }
 
+    /**
+     * Buys every missing item of [items] at once for [price] (a set bundle, or a discounted skin),
+     * in gold coins when [coins], else magic points. Each item must be sold in that currency.
+     */
+    suspend fun buyBundle(items: List<GearItem>, price: Int, coins: Boolean): BuyResult {
+        var result = BuyResult.LOCKED
+        context.dataStore.edit { prefs ->
+            val profile = read(prefs)
+            val missing = items.filter { !profile.gearUnlocked(it) }
+            val sold = items.all { if (coins) it.unlock is GearUnlock.Coins else it.unlock is GearUnlock.Shop }
+            val full = missing.sumOf { com.spellcast.duel.game.GearBundle.listPrice(it) }
+            if (missing.isEmpty() || !sold || price <= 0 || price > full) { result = BuyResult.LOCKED; return@edit }
+            if ((if (coins) profile.goldCoins else profile.magicPoints) < price) { result = BuyResult.NOT_ENOUGH; return@edit }
+            prefs[K.GEAR_OWNED] = (profile.ownedGear + missing.map { it.key }).joinToString(",")
+            prefs[K.GEAR_SEEN] = (profile.seenGear + missing.map { it.key }).joinToString(",")
+            if (coins) prefs[K.GOLD_COINS] = profile.goldCoins - price else prefs[K.MAGIC_POINTS] = profile.magicPoints - price
+            result = BuyResult.BOUGHT
+        }
+        return result
+    }
+
     private suspend fun buyKeyWithCoins(key: String, price: Int): BuyResult {
         var result = BuyResult.LOCKED
         context.dataStore.edit { prefs ->

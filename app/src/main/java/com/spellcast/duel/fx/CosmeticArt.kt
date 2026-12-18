@@ -355,6 +355,59 @@ object CosmeticArt {
     }
 
     // ------------------------------------------------------------------
+    // Previews (the wardrobe shop).
+    // ------------------------------------------------------------------
+
+    /**
+     * A spell orb looping around the wizard on an ellipse (rx, ry), leaving [trail] behind it, so a
+     * trail can be seen before buying it. [core] is the orb's own color.
+     */
+    fun trailPreview(c: Canvas, trail: com.spellcast.duel.game.Trail, cx: Float, cy: Float, rx: Float, ry: Float, s: Float, time: Float, core: Int) {
+        val speed = 1.4f
+        val n = 22
+        for (i in n downTo 1) {
+            val a = time * speed - i * 0.07f
+            val x = cx + cos(a) * rx
+            val y = cy + sin(a) * ry
+            val f = 1f - i / (n + 1f)
+            val col = when (trail) {
+                com.spellcast.duel.game.Trail.RAINBOW -> hue(time * 200f + i * 16f)
+                else -> if (i % 2 == 0) trail.c1 else trail.c2
+            }
+            when (trail) {
+                com.spellcast.duel.game.Trail.NONE -> glow(c, x, y, 8f * s * f, core, 0.25f * f)
+                com.spellcast.duel.game.Trail.BUBBLES -> {
+                    addStroke.strokeWidth = 1.2f * s; addStroke.color = alpha(col, 0.8f * f)
+                    c.drawCircle(x + jitter(i) * 6f * s, y - (1f - f) * 18f * s, (2f + (1f - f) * 5f) * s, addStroke)
+                }
+                com.spellcast.duel.game.Trail.PETALS -> petal(c, x + jitter(i) * 8f * s, y + (1f - f) * 20f * s, 3.4f * s, time * 120f + i * 40f, col, f)
+                com.spellcast.duel.game.Trail.RUNES -> if (i % 3 == 0) {
+                    addStroke.strokeWidth = 1.4f * s; addStroke.color = alpha(col, f)
+                    rune(c, x, y - (1f - f) * 8f * s, 4f * s, i)
+                }
+                com.spellcast.duel.game.Trail.LIGHTNING -> if (i < n - 1) {
+                    val a2 = time * speed - (i + 1) * 0.07f
+                    addStroke.strokeWidth = 2f * s * f; addStroke.color = alpha(col, f)
+                    c.drawLine(x + jitter(i + (time * 20f).toInt()) * 5f * s, y + jitter(i, 2) * 5f * s, cx + cos(a2) * rx, cy + sin(a2) * ry, addStroke)
+                }
+                com.spellcast.duel.game.Trail.RIBBON -> {
+                    val w = sin(a * 7f) * 9f * s
+                    glow(c, x, y + w, 6f * s * f + 2f * s, trail.c1, 0.8f * f)
+                    glow(c, x, y - w, 6f * s * f + 2f * s, trail.c2, 0.8f * f)
+                }
+                com.spellcast.duel.game.Trail.STARDUST -> glow(c, x + jitter(i) * 5f * s, y + (1f - f) * 16f * s, 3.5f * s, col, f)
+                com.spellcast.duel.game.Trail.SPARKLE -> if (i % 2 == 0) star(c, x + jitter(i) * 6f * s, y + jitter(i, 3) * 6f * s, 3.5f * s * f + 1f, col, f) else glow(c, x, y, 5f * s, col, 0.5f * f)
+                else -> glow(c, x, y, (12f * f + 2f) * s, col, 0.85f * f)
+            }
+        }
+        val x = cx + cos(time * speed) * rx
+        val y = cy + sin(time * speed) * ry
+        glow(c, x, y, 22f * s, core, 0.7f)
+        add.color = 0xFFFFFFFF.toInt()
+        c.drawCircle(x, y, 4f * s, add)
+    }
+
+    // ------------------------------------------------------------------
     // Shapes.
     // ------------------------------------------------------------------
 

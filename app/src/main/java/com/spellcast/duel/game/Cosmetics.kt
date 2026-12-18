@@ -162,3 +162,76 @@ enum class Skin(
         fun byId(id: Int): Skin? = entries.firstOrNull { it.id == id }
     }
 }
+
+/** What an item costs in the shop: magic points, gold coins, or nothing (earned only, or free). */
+sealed class ShopPrice {
+    data class Points(val amount: Int) : ShopPrice()
+    data class Coins(val amount: Int) : ShopPrice()
+
+    companion object {
+        fun of(item: GearItem): ShopPrice? = when (val u = item.unlock) {
+            is GearUnlock.Shop -> Points(u.price)
+            is GearUnlock.Coins -> Coins(u.price)
+            else -> null
+        }
+    }
+}
+
+/** Earned only: never sold (mega bosses, achievements, challenges). */
+val GearItem.exclusive: Boolean get() = unlock != GearUnlock.Free && ShopPrice.of(this) == null
+
+/**
+ * A matching set sold as one: the pieces still missing, [DISCOUNT] percent cheaper than one by
+ * one. Only sets whose three pieces are all sold in the same currency are bundles.
+ */
+data class GearBundle(val set: GearSet, val items: List<GearItem>, val coins: Boolean) {
+    fun missing(p: GearProgress): List<GearItem> = items.filter { !Gear.unlocked(it, p) }
+
+    /** The price of what is still missing (0 once the whole set is owned). */
+    fun price(p: GearProgress): Int = missing(p).sumOf { listPrice(it) } * (100 - DISCOUNT) / 100
+
+    companion object {
+        const val DISCOUNT = 20
+
+        fun listPrice(item: GearItem): Int = when (val pr = ShopPrice.of(item)) {
+            is ShopPrice.Points -> pr.amount
+            is ShopPrice.Coins -> pr.amount
+            null -> 0
+        }
+
+        val all: List<GearBundle> by lazy {
+            GearSet.entries.mapNotNull { set ->
+                val items = listOf(set.hat, set.robe, set.staff)
+                when {
+                    items.all { it.unlock is GearUnlock.Coins } -> GearBundle(set, items, coins = true)
+                    items.all { it.unlock is GearUnlock.Shop } -> GearBundle(set, items, coins = false)
+                    else -> null
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The skin of the week: one skin that is sold, [DISCOUNT] percent off, the same for everyone all
+ * week (weeks start on Sunday) and changing every week. A remote setting may pick it instead.
+ */
+object FeaturedSkin {
+    const val DISCOUNT = 25
+
+    /** Week number of an epoch day (epoch day 0 was a Thursday, so +4 starts weeks on Sunday). */
+    fun week(day: Long): Long = Math.floorDiv(day + 4, 7L)
+
+    /** Days left until the next skin (1..7). */
+    fun daysLeft(day: Long): Int = (7 - Math.floorMod(day + 4, 7L)).toInt()
+
+    val forSale: List<Skin> get() = Skin.entries.filter { ShopPrice.of(it) != null }
+
+    fun of(day: Long, override: Int? = null): Skin {
+        override?.let { id -> forSale.firstOrNull { it.id == id }?.let { return it } }
+        val list = forSale
+        return list[Math.floorMod(week(day), list.size.toLong()).toInt()]
+    }
+
+    fun price(s: Skin): Int = GearBundle.listPrice(s) * (100 - DISCOUNT) / 100
+}

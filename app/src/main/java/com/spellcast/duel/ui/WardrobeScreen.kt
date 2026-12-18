@@ -61,8 +61,9 @@ private fun items(profile: Profile, slot: GearSlot): List<GearEntry> =
 private fun worn(g: Gear, slot: GearSlot): Int = g.worn(slot)?.id ?: -1
 
 /**
- * "ארון הבגדים": hats, robes and staffs. Tapping an item puts it on; a locked item is tried
- * on in the preview and shows what unlocks it.
+ * "ארון הבגדים" (my skins): hats, robes, staffs, auras, spell trails, victory animations, spell
+ * color themes and full skins, mixed freely. Tapping an item puts it on; a locked item is tried on
+ * in the preview and shows what unlocks it. What is worn here is what other players see.
  */
 @Composable
 fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () -> Unit) {
@@ -92,7 +93,14 @@ fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () 
                     Modifier.size(220.dp).clip(RoundedCornerShape(110.dp))
                         .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(profile.glowColor).copy(alpha = 0.25f), Color(0x00000000)))),
                 )
-                WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(240.dp).testTag("wardrobePreview"), preview)
+                val showing = trying?.item ?: when (tab) {
+                    GearSlot.TRAIL -> gear.trail
+                    GearSlot.THEME -> gear.theme
+                    GearSlot.VICTORY -> gear.victory
+                    else -> null
+                }
+                WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(240.dp).testTag("wardrobePreview"), preview, celebrate = celebrateFor(showing))
+                CosmeticOverlay(showing, profile.glowColor, Modifier.size(240.dp))
             }
             val t = trying
             if (t != null && !t.unlocked) {
@@ -100,14 +108,18 @@ fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () 
                 Text(rarityLabel(t.item.rarity), color = Color(t.item.rarity.color), fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Text(t.unlock.emoji + " " + t.unlock.hebrew, color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             } else {
-                Text("${gear.hat.hebrewName} · ${gear.robe.hebrewName} · ${gear.staff.hebrewName}", color = Palette.dim, fontSize = 14.sp,
-                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                val skin = gear.worn(GearSlot.SKIN)
+                val parts = if (skin != null) listOf(skin.hebrewName) else listOf(gear.hat.hebrewName, gear.robe.hebrewName, gear.staff.hebrewName)
+                val extras = listOf(gear.aura, gear.trail, gear.victory, gear.theme).filter { it.id != 0 && skin == null }.map { it.hebrewName } +
+                    (if (skin != null && gear.theme.id != 0) listOf(gear.theme.hebrewName) else emptyList())
+                Text((parts + extras).joinToString(" · "), color = Palette.dim, fontSize = 14.sp,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("wornSummary"))
                 Text(tr(R.string.wardrobescreen_this_is_how_opponents_will_see_you_i), color = Palette.dim.copy(alpha = 0.7f), fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             VerticalSpace(10.dp)
-            // Tabs.
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (s in GearSlot.entries) {
+            // Tabs, in two rows: the outfit, then the effects and full skins.
+            for (tabRow in GearSlot.entries.chunked(4)) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (s in tabRow) {
                     val sel = s == tab
                     val list = items(profile, s)
                     val newHere = list.any { it.key in fresh }
@@ -120,7 +132,8 @@ fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () 
                         contentAlignment = Alignment.Center,
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${s.emoji} ${s.hebrewName}" + (if (newHere) " •" else ""), color = if (sel) Palette.text else Palette.dim, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(s.emoji, fontSize = 16.sp)
+                            Text(s.hebrewName + (if (newHere) " •" else ""), color = if (sel) Palette.text else Palette.dim, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             Text(ltr("${list.count { it.unlocked }}/${list.size}"), color = Palette.dim, fontSize = 12.sp)
                         }
                     }
@@ -160,16 +173,21 @@ private fun GearCard(profile: Profile, item: GearEntry, gear: Gear, selected: Bo
         item.unlocked -> Color(item.item.rarity.color).copy(alpha = 0.8f)
         else -> Palette.dim.copy(alpha = 0.5f)
     }
+    val mythic = item.unlocked && !selected && item.item.rarity == com.spellcast.duel.game.Rarity.MYTHIC
     Column(
         modifier.clip(RoundedCornerShape(16.dp))
             .tabFrame(selected, border, 16.dp)
+            .then(if (mythic) Modifier.border(1.5.dp, rarityBrush(item.item.rarity), RoundedCornerShape(16.dp)) else Modifier)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() }
             .padding(6.dp)
             .testTag("gear_${item.key}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(92.dp).alpha(if (item.unlocked) 1f else 0.45f), item.on(gear))
+            WizardPortrait(
+                profile.robeColor, profile.glowColor, Modifier.size(92.dp).alpha(if (item.unlocked) 1f else 0.45f), item.on(gear),
+                celebrate = if (item.slot == GearSlot.VICTORY) CELEBRATE_ALWAYS else 0,
+            )
             if (!item.unlocked) Text("🔒", fontSize = 18.sp, modifier = Modifier.align(Alignment.BottomEnd))
             if (isNew) {
                 Text(

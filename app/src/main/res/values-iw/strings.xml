@@ -4548,4 +4548,16 @@
     <string name="cos_skin_storm">"קריאת הסערה"</string>
     <string name="cos_skin_moon">"אריג הירח"</string>
     <string name="cos_skin_sun">"הוד השמש"</string>
+    <string name="wshop_featured">"סקין השבוע"</string>
+    <string name="wshop_featured_ends">"סקין חדש בעוד %1$s ימים"</string>
+    <string name="wshop_skin_includes">"כולל כובע, גלימה, מטה, הילה, שובל לכישופים וחגיגת ניצחון"</string>
+    <string name="wshop_exclusive">"בלעדי · רק בזכייה, לא למכירה"</string>
+    <string name="wshop_bundles">"חבילות וסטים"</string>
+    <string name="wshop_bundles_sub">"כל החלקים החסרים בסט יחד, בהנחה של %1$s"</string>
+    <string name="wshop_bundle_pieces">"פריטים: %1$s"</string>
+    <string name="wshop_price">"מחיר"</string>
+    <string name="wshop_cur_coins">"מטבעות זהב"</string>
+    <string name="wshop_cur_points">"נקודות קסם"</string>
+    <string name="wshop_cur_earned">"רק בזכייה"</string>
+    <string name="wshop_try_on">"מדידה"</string>
 </resources>

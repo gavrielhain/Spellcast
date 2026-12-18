@@ -207,8 +207,11 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
   - `fx/CosmeticArt.kt`: 11 auras and 6 victory animations, all a function of time (shown the same in battle, previews and lobbies); `WizardArt` draws them behind and in front of the body; spin, levitation and throne change the victory pose itself
   - `DuelScene.cosmeticTrail`: 9 spell trails in the particle system (the caster's skin, looks only)
   - Snapshot: `WizardSnapshotTest.skins` (skins_now.png)
-- [ ] 3c. Shop: big animated try-on preview, filters, daily deal, bundles and sets, prices in gold coins (some in magic points), featured skin of the week
-- [ ] 3d. "My skins": equip and mix every slot; skins sent to the other players in multiplayer
+- [x] 3c. Shop: big animated try-on preview, filters, daily deal, bundles and sets, prices in gold coins (some in magic points), featured skin of the week
+  - `WardrobeShop`: skin of the week panel (`FeaturedSkin`, 25% off, changes every Sunday, a remote id may pick it later), set bundles (`GearBundle`, the missing pieces 20% off, `ProfileRepository.buyBundle`), price filter (coins / points / earned only), "exclusive, never sold" label, rainbow frames for mythic, the preview plays victory animations, loops a spell orb with the trail being tried and shows a theme's spell colors (`CosmeticOverlay`, `CosmeticArt.trailPreview`)
+  - Test: `ShopScreenTest.skinOfTheWeekAndSetBundles`
+- [x] 3d. "My skins": equip and mix every slot; skins sent to the other players in multiplayer
+  - `WardrobeScreen`: 8 tabs in two rows (hat, robe, staff, aura, trail, victory, theme, skin), the preview shows the trail / theme / victory of the open tab, the summary line lists what is worn; peers see aura, trail and victory through the `extras` field (3a)
 
 ## Part 4 – Internal tools and remote config
 - [ ] 4a. Internal tools: entry and storage

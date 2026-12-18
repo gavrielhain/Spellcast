@@ -51,6 +51,28 @@ import com.spellcast.duel.game.GearItem
 import com.spellcast.duel.game.GearSlot
 import com.spellcast.duel.game.GearUnlock
 import com.spellcast.duel.game.Rarity
+import com.spellcast.duel.game.ColorEffect
+import com.spellcast.duel.game.FeaturedSkin
+import com.spellcast.duel.game.GearBundle
+import com.spellcast.duel.game.ShopPrice
+import com.spellcast.duel.game.Skin
+import com.spellcast.duel.game.Spell
+import com.spellcast.duel.game.SpellColors
+import com.spellcast.duel.game.SpellTheme
+import com.spellcast.duel.game.Trail
+import com.spellcast.duel.game.Victory
+import com.spellcast.duel.game.exclusive
+import com.spellcast.duel.fx.CosmeticArt
+import com.spellcast.duel.fx.WizardArt
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -62,6 +84,67 @@ internal fun rarityLabel(r: Rarity) = "★".repeat(r.stars) + " " + r.hebrewName
 
 /** What a filter chip shows: everything, mine (unlocked or bought) or still locked. */
 private enum class Owned { ALL, MINE, LOCKED }
+
+/** How an item is had: for gold coins, for magic points, or earned only. */
+private enum class Currency { COINS, POINTS, EARNED }
+
+private fun currencyOf(item: GearItem): Currency = when (ShopPrice.of(item)) {
+    is ShopPrice.Coins -> Currency.COINS
+    is ShopPrice.Points -> Currency.POINTS
+    null -> Currency.EARNED
+}
+
+/** A rarity's frame: mythic items get a rainbow. */
+internal fun rarityBrush(r: Rarity, a: Float = 1f): Brush =
+    if (r == Rarity.MYTHIC) Brush.sweepGradient(MYTHIC_COLORS.map { it.copy(alpha = a) })
+    else SolidColor(Color(r.color).copy(alpha = a))
+
+private val MYTHIC_COLORS = listOf(
+    Color(0xFFFF4D8D), Color(0xFFFFB84D), Color(0xFFFFF27A), Color(0xFF6AFFB0), Color(0xFF6AD8FF), Color(0xFFB07AFF), Color(0xFFFF4D8D),
+)
+
+/** Victory animations show themselves; a full skin celebrates now and then. */
+internal fun celebrateFor(item: GearItem?): Int = when (item) {
+    is Victory -> CELEBRATE_ALWAYS
+    is Skin -> CELEBRATE_SOMETIMES
+    else -> 0
+}
+
+/**
+ * Over the big preview: a spell orb looping around the wizard with the trail being tried (or the
+ * skin's trail), or spell orbs in the colors of the theme being tried.
+ */
+@Composable
+internal fun CosmeticOverlay(item: GearItem?, glow: Int, modifier: Modifier) {
+    val trail = when (item) { is Trail -> item; is Skin -> item.trail; else -> null }
+    val theme = item as? SpellTheme
+    if (trail == null && theme == null) return
+    val time by rememberInfiniteTransition(label = "cos").animateFloat(
+        0f, 600f, infiniteRepeatable(tween(600_000, easing = LinearEasing)), label = "t",
+    )
+    Canvas(modifier) {
+        drawIntoCanvas { c ->
+            val s = size.minDimension / 220f
+            val cx = size.width / 2f - 10f * s
+            val cy = size.height / 2f + 10f * s
+            if (trail != null) {
+                CosmeticArt.trailPreview(c.nativeCanvas, trail, cx, cy, 92f * s, 34f * s, s, time, glow)
+            } else if (theme != null) {
+                val spells = Spell.entries.take(7)
+                for ((i, sp) in spells.withIndex()) {
+                    val a = -Math.PI.toFloat() * (0.15f + 0.7f * i / (spells.size - 1f))
+                    val look = theme.lookOf(sp)
+                    val col = if (look?.effect == ColorEffect.RAINBOW) SpellColors.hsv((time * 90f + i * 50f) % 360f, 0.8f, 1f)
+                        else look?.color ?: glow
+                    val x = cx + kotlin.math.cos(a) * 96f * s
+                    val y = cy - 20f * s + kotlin.math.sin(a) * 86f * s + kotlin.math.sin(time * 2f + i) * 3f * s
+                    WizardArt.glowSprite(c.nativeCanvas, x, y, 18f * s, col, 0.9f)
+                    WizardArt.glowSprite(c.nativeCanvas, x, y, 6f * s, 0xFFFFFFFF.toInt(), 0.9f)
+                }
+            }
+        }
+    }
+}
 
 /**
  * The Magic Shop's "ארון בגדים" tab: a big animated preview, trying anything on before buying, the
@@ -75,9 +158,11 @@ fun WardrobeShop(profile: Profile) {
     var slotFilter by remember { mutableStateOf<GearSlot?>(null) }
     var rarityFilter by remember { mutableStateOf<Rarity?>(null) }
     var owned by remember { mutableStateOf(Owned.ALL) }
+    var currency by remember { mutableStateOf<Currency?>(null) }
     var message by remember { mutableStateOf<Pair<String, Color>?>(null) }
     LaunchedEffect(message) { if (message != null) { delay(2500); message = null } }
     val deals = remember { Gear.dailyDeals(today()) }
+    val featured = remember { FeaturedSkin.of(today()) }
     val gear = profile.gear
     val preview = trying?.let { gear.with(it) } ?: gear
 
@@ -103,6 +188,22 @@ fun WardrobeShop(profile: Profile) {
         }
     }
 
+    /** Buys a set bundle or the discounted skin of the week, and puts it on. */
+    fun buyBundle(items: List<GearItem>, price: Int, coins: Boolean, name: String, wear: () -> Unit) {
+        scope.launch {
+            message = when (AppGraph.repo.buyBundle(items, price, coins)) {
+                ProfileRepository.BuyResult.BOUGHT -> {
+                    SoundEngine.play(Sfx.LEVEL_UP, 0.7f)
+                    wear()
+                    trying = null
+                    tr(R.string.coin_bought, name) to Palette.gold
+                }
+                ProfileRepository.BuyResult.NOT_ENOUGH -> (if (coins) tr(R.string.coin_not_enough) else tr(R.string.shopscreen_not_enough_magic_points)) to Palette.red
+                ProfileRepository.BuyResult.LOCKED -> null
+            }
+        }
+    }
+
     fun buy(item: GearItem) {
         val price = priceOf(item) ?: return
         scope.launch {
@@ -122,6 +223,7 @@ fun WardrobeShop(profile: Profile) {
     val list = Gear.all.filter { item ->
         (slotFilter == null || item.slot == slotFilter) &&
             (rarityFilter == null || item.rarity == rarityFilter) &&
+            (currency == null || currencyOf(item) == currency) &&
             when (owned) {
                 Owned.ALL -> true
                 Owned.MINE -> profile.gearUnlocked(item)
@@ -146,7 +248,8 @@ fun WardrobeShop(profile: Profile) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val auraC = preview.fullSet?.let { Color(it.aura) } ?: Color(profile.glowColor)
                     Box(Modifier.size(250.dp).clip(RoundedCornerShape(125.dp)).background(Brush.radialGradient(listOf(auraC.copy(alpha = 0.28f), Color(0x00000000)))))
-                    WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(270.dp).testTag("shopPreview"), preview)
+                    WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(270.dp).testTag("shopPreview"), preview, celebrate = celebrateFor(trying))
+                    CosmeticOverlay(trying, profile.glowColor, Modifier.size(270.dp))
                 }
                 val t = trying
                 if (t == null) {
@@ -155,6 +258,8 @@ fun WardrobeShop(profile: Profile) {
                     val unlocked = profile.gearUnlocked(t)
                     Text(tr(R.string.wshop_trying_on) + ": " + t.hebrewName, style = glowStyle(Color(t.rarity.color), 20), modifier = Modifier.fillMaxWidth().testTag("tryingName"))
                     Text(rarityLabel(t.rarity), color = Color(t.rarity.color), fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    if (t is Skin) Text(tr(R.string.wshop_skin_includes), color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    if (t.exclusive) Text("🏅 " + tr(R.string.wshop_exclusive), color = Palette.gold, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("exclusive"))
                     t.set?.let { set ->
                         Text(tr(R.string.wshop_set_x, set.hebrewName), color = Color(set.aura), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
@@ -201,6 +306,10 @@ fun WardrobeShop(profile: Profile) {
         message?.let { (text, color) ->
             item { Text(text, color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().testTag("wardrobeMessage"), textAlign = TextAlign.Center) }
         }
+        // The skin of the week.
+        item { FeaturedSkinPanel(profile, featured, trying == featured, onTry = { trying = featured }) { price, coins ->
+            buyBundle(listOf(featured), price, coins, featured.hebrewName) { scope.launch { AppGraph.repo.setGear(GearSlot.SKIN, featured.id) } }
+        } }
         // The daily deal.
         item {
             Panel(Modifier.fillMaxWidth().testTag("dailyDeal"), border = Palette.gold) {
@@ -266,11 +375,62 @@ fun WardrobeShop(profile: Profile) {
                 }
             }
         }
+        // Bundles: whole sets for less.
+        item {
+            Panel(Modifier.fillMaxWidth().testTag("bundles"), border = Palette.violet) {
+                Text("🎁 " + tr(R.string.wshop_bundles), style = glowStyle(Palette.violet, 20), modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.wshop_bundles_sub, ltr("${GearBundle.DISCOUNT}%")), color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                VerticalSpace(8.dp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (b in GearBundle.all) {
+                        val missing = b.missing(profile)
+                        val price = b.price(profile)
+                        val full = missing.sumOf { GearBundle.listPrice(it) }
+                        val look = gear.with(b.set.hat).with(b.set.robe).with(b.set.staff)
+                        val top = b.items.maxOf { it.rarity }
+                        Column(
+                            Modifier.width(132.dp).clip(RoundedCornerShape(14.dp))
+                                .background(Brush.verticalGradient(listOf(Color(b.set.aura).copy(alpha = 0.2f), Color(0x88000000))))
+                                .border(1.dp, rarityBrush(top), RoundedCornerShape(14.dp))
+                                .padding(6.dp).testTag("bundle_${b.set.name}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(104.dp), look)
+                            Text(b.set.hebrewName, color = Color(b.set.aura), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
+                            Text(rarityLabel(top), color = Color(top.color), fontSize = 10.sp, maxLines = 1)
+                            if (missing.isEmpty()) {
+                                Text(tr(R.string.wshop_owned), color = Palette.green, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            } else {
+                                Text(tr(R.string.wshop_bundle_pieces, ltr("${missing.size}")), color = Palette.dim, fontSize = 11.sp)
+                                Text(if (b.coins) ltr("%,d".format(java.util.Locale.US, full)) else pts(full), color = Palette.dim, fontSize = 11.sp, textDecoration = TextDecoration.LineThrough)
+                                val enough = if (b.coins) profile.goldCoins >= price else profile.magicPoints >= price
+                                MagicButton(
+                                    (if (b.coins) "💰 " else "🛒 ") + pts(price), color = Palette.gold, height = 40.dp, enabled = enough,
+                                    modifier = Modifier.testTag("buyBundle_${b.set.name}"),
+                                ) {
+                                    buyBundle(b.items, price, b.coins, b.set.hebrewName) {
+                                        scope.launch { for (piece in b.items) AppGraph.repo.setGear(piece.slot, piece.id) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         // Filters.
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterRow(tr(R.string.wshop_type), listOf<Pair<String, GearSlot?>>(tr(R.string.wshop_all) to null) + GearSlot.entries.map { "${it.emoji} ${it.hebrewName}" to it }, slotFilter, "fType") { slotFilter = it }
                 FilterRow(tr(R.string.wshop_rarity), listOf<Pair<String, Rarity?>>(tr(R.string.wshop_all) to null) + Rarity.entries.map { it.hebrewName to it }, rarityFilter, "fRarity") { rarityFilter = it }
+                FilterRow(
+                    tr(R.string.wshop_price),
+                    listOf<Pair<String, Currency?>>(
+                        tr(R.string.wshop_all) to null, "💰 " + tr(R.string.wshop_cur_coins) to Currency.COINS,
+                        "🛒 " + tr(R.string.wshop_cur_points) to Currency.POINTS, "🏅 " + tr(R.string.wshop_cur_earned) to Currency.EARNED,
+                    ),
+                    currency, "fCurrency",
+                ) { currency = it }
                 FilterRow(
                     tr(R.string.wshop_show),
                     listOf(tr(R.string.wshop_all) to Owned.ALL, tr(R.string.wshop_owned) to Owned.MINE, tr(R.string.wshop_locked) to Owned.LOCKED),
@@ -321,16 +481,20 @@ private fun ShopGearCard(profile: Profile, item: GearItem, gear: Gear, price: In
     Column(
         modifier.clip(RoundedCornerShape(16.dp))
             .background(Brush.verticalGradient(listOf(rc.copy(alpha = if (unlocked) 0.18f else 0.08f), Color(0x66000000))))
-            .border(if (tried || worn) 2.dp else 1.dp, if (tried) Palette.cyan else if (worn) Palette.gold else rc.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+            .border(
+                if (tried || worn) 2.dp else 1.dp,
+                if (tried) SolidColor(Palette.cyan) else if (worn) SolidColor(Palette.gold) else rarityBrush(item.rarity, 0.7f),
+                RoundedCornerShape(16.dp),
+            )
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() }
             .padding(5.dp)
             .testTag("shopGear_${item.key}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(86.dp).alpha(if (unlocked) 1f else 0.55f), gear.with(item))
+            WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(86.dp).alpha(if (unlocked) 1f else 0.55f), gear.with(item), celebrate = if (item is Victory) CELEBRATE_ALWAYS else 0)
             val coinPrice = (item.unlock as? GearUnlock.Coins)?.price
-            if (!unlocked) Text(if (price != null) "🛒" else if (coinPrice != null) "💰" else "🔒", fontSize = 16.sp, modifier = Modifier.align(Alignment.BottomEnd))
+            if (!unlocked) Text(if (price != null) "🛒" else if (coinPrice != null) "💰" else "🏅", fontSize = 16.sp, modifier = Modifier.align(Alignment.BottomEnd))
         }
         Text(item.hebrewName, color = if (unlocked) Palette.text else Palette.dim, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
         Text(rarityLabel(item.rarity), color = rc, fontSize = 10.sp, maxLines = 1)
@@ -346,5 +510,50 @@ private fun ShopGearCard(profile: Profile, item: GearItem, gear: Gear, price: In
             color = when { worn -> Palette.gold; unlocked -> Palette.green; price != null -> Palette.gold; else -> Palette.dim },
             fontSize = 10.sp, textAlign = TextAlign.Center, lineHeight = 12.sp, maxLines = 3,
         )
+    }
+}
+
+/** The skin of the week: a big look at it, its discount, and buy or try it. */
+@Composable
+private fun FeaturedSkinPanel(profile: Profile, skin: Skin, tried: Boolean, onTry: () -> Unit, onBuy: (price: Int, coins: Boolean) -> Unit) {
+    val have = profile.gearUnlocked(skin)
+    val full = GearBundle.listPrice(skin)
+    val price = FeaturedSkin.price(skin)
+    val coins = ShopPrice.of(skin) is ShopPrice.Coins
+    Panel(Modifier.fillMaxWidth().testTag("featuredSkin"), border = Color(skin.rarity.color)) {
+        Text("👑 " + tr(R.string.wshop_featured), style = glowStyle(Color(skin.rarity.color), 22), modifier = Modifier.fillMaxWidth())
+        Text(tr(R.string.wshop_featured_ends, ltr("${FeaturedSkin.daysLeft(today())}")), color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(150.dp).clip(RoundedCornerShape(20.dp)).border(2.dp, rarityBrush(skin.rarity), RoundedCornerShape(20.dp))
+                    .background(Brush.radialGradient(listOf(Color(skin.aura.c1).copy(alpha = 0.3f), Color(0x00000000))))
+                    .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); onTry() },
+                contentAlignment = Alignment.Center,
+            ) {
+                WizardPortrait(profile.robeColor, profile.glowColor, Modifier.size(146.dp), Gear.DEFAULT.with(skin), celebrate = CELEBRATE_SOMETIMES)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(skin.hebrewName, style = glowStyle(Color(skin.rarity.color), 19), modifier = Modifier.fillMaxWidth())
+                Text(rarityLabel(skin.rarity), color = Color(skin.rarity.color), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(tr(R.string.wshop_skin_includes), color = Palette.dim, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 13.sp)
+                VerticalSpace(6.dp)
+                if (have) {
+                    Text(tr(R.string.wshop_owned), color = Palette.green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                } else {
+                    Text(pts(full), color = Palette.dim, fontSize = 12.sp, textDecoration = TextDecoration.LineThrough)
+                    Text(tr(R.string.wshop_off_x, ltr("${FeaturedSkin.DISCOUNT}%")), color = Palette.red, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    val enough = if (coins) profile.goldCoins >= price else profile.magicPoints >= price
+                    MagicButton(
+                        (if (coins) "💰 " else "🛒 ") + pts(price), color = Palette.gold, height = 46.dp, enabled = enough,
+                        modifier = Modifier.testTag("buyFeatured"),
+                    ) { onBuy(price, coins) }
+                }
+                if (!tried) Text(
+                    tr(R.string.wshop_try_on), color = Palette.cyan, fontSize = 13.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.clickable { SoundEngine.play(Sfx.CLICK, 0.5f); onTry() }.padding(6.dp).testTag("tryFeatured"),
+                )
+            }
+        }
     }
 }

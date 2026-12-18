@@ -4548,4 +4548,16 @@
     <string name="cos_skin_storm">"Stormcaller"</string>
     <string name="cos_skin_moon">"Moonweaver"</string>
     <string name="cos_skin_sun">"Sun Majesty"</string>
+    <string name="wshop_featured">"Skin of the week"</string>
+    <string name="wshop_featured_ends">"A new skin in %1$s days"</string>
+    <string name="wshop_skin_includes">"Includes a hat, robe, staff, aura, spell trail and victory animation"</string>
+    <string name="wshop_exclusive">"Exclusive · earned only, never sold"</string>
+    <string name="wshop_bundles">"Bundles and sets"</string>
+    <string name="wshop_bundles_sub">"Every missing piece of a set together, %1$s off"</string>
+    <string name="wshop_bundle_pieces">"Pieces: %1$s"</string>
+    <string name="wshop_price">"Price"</string>
+    <string name="wshop_cur_coins">"Gold coins"</string>
+    <string name="wshop_cur_points">"Magic points"</string>
+    <string name="wshop_cur_earned">"Earned only"</string>
+    <string name="wshop_try_on">"Try it on"</string>
 </resources>

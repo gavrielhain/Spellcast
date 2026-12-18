@@ -68,6 +68,7 @@ import com.spellcast.duel.data.Profile
 import com.spellcast.duel.data.Progression
 import com.spellcast.duel.data.WizardColors
 import com.spellcast.duel.fx.WizardArt
+import com.spellcast.duel.fx.WizardPose
 import com.spellcast.duel.game.Combo
 import com.spellcast.duel.game.Difficulty
 import com.spellcast.duel.game.MenuScene
@@ -133,7 +134,11 @@ fun ProfileChip(profile: Profile, onClick: () -> Unit) {
 }
 
 @Composable
-fun WizardPortrait(robe: Int, glow: Int, modifier: Modifier, gear: com.spellcast.duel.game.Gear = com.spellcast.duel.game.Gear.DEFAULT) {
+fun WizardPortrait(
+    robe: Int, glow: Int, modifier: Modifier, gear: com.spellcast.duel.game.Gear = com.spellcast.duel.game.Gear.DEFAULT,
+    /** Celebrate: [CELEBRATE_ALWAYS] shows the victory animation, [CELEBRATE_SOMETIMES] now and then. */
+    celebrate: Int = 0,
+) {
     val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "portrait").animateFloat(
         initialValue = 0f, targetValue = 600f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
@@ -147,10 +152,19 @@ fun WizardPortrait(robe: Int, glow: Int, modifier: Modifier, gear: com.spellcast
             // Now and then a small flourish: the free hand gathers a spark.
             val f = t % 9f
             val flourish = if (f < 1.6f) kotlin.math.sin(f / 1.6f * Math.PI.toFloat()) else 0f
-            WizardArt.draw(c.nativeCanvas, size.width / 2f - 10f * s, size.height / 2f + 10f * s, s, robe, glow, t, 0f, flourish, gear)
+            val win = celebrate == CELEBRATE_ALWAYS || (celebrate == CELEBRATE_SOMETIMES && t % 8f > 5f)
+            if (win) {
+                val k = if (celebrate == CELEBRATE_ALWAYS) 1f else ((t % 8f - 5f) / 0.4f).coerceAtMost(1f)
+                WizardArt.draw(c.nativeCanvas, size.width / 2f - 10f * s, size.height / 2f + 10f * s, s, robe, glow, t, 0f, 0f, gear, WizardPose.VICTORY, k)
+            } else {
+                WizardArt.draw(c.nativeCanvas, size.width / 2f - 10f * s, size.height / 2f + 10f * s, s, robe, glow, t, 0f, flourish, gear)
+            }
         }
     }
 }
+
+const val CELEBRATE_ALWAYS = 2
+const val CELEBRATE_SOMETIMES = 1
 
 @Composable
 fun AiSelectScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit = {}, onLoadout: (() -> Unit)? = null, onPick: (Difficulty) -> Unit) {

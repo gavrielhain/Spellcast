@@ -24,6 +24,7 @@ import com.spellcast.duel.game.Spell
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,7 +104,8 @@ class ShopScreenTest {
         rule.onNodeWithTag("shopTab_wardrobe").performClick()
         rule.onNodeWithTag("wardrobePoints").assertIsDisplayed()
         rule.onNodeWithTag("shopPreview").assertIsDisplayed()
-        rule.onNodeWithTag("dailyDeal").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("dailyDeal"))
+        rule.onNodeWithTag("dailyDeal").assertIsDisplayed()
         shot("wardrobe_shop")
         // Hats that are still locked.
         rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("fType_1"))
@@ -161,5 +163,50 @@ class ShopScreenTest {
         rule.onNodeWithTag("buyTriedCoins").performClick()
         rule.waitUntil(5000) { runBlocking { repo.profile.first().gear.hat == crown } }
         assertEquals(300, runBlocking { repo.profile.first().goldCoins })
+    }
+
+    @Test
+    fun skinOfTheWeekAndSetBundles() {
+        AppGraph.init(rule.activity)
+        val repo = AppGraph.repo
+        runBlocking {
+            repo.clearForTest()
+            repo.writeRaw("xp", Progression.totalXpForLevel(12))
+            repo.writeRaw("gold_coins", 30000)
+            repo.writeRaw("magic_points", 30000)
+        }
+        rule.setContent {
+            val p by repo.profile.collectAsState(initial = Profile(created = true))
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                SpellcastTheme { ShopScreen(p) {} }
+            }
+        }
+        rule.onNodeWithTag("shopTab_wardrobe").performClick()
+        val skin = com.spellcast.duel.game.FeaturedSkin.of(today())
+        val coins = com.spellcast.duel.game.ShopPrice.of(skin) is com.spellcast.duel.game.ShopPrice.Coins
+        val price = com.spellcast.duel.game.FeaturedSkin.price(skin)
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("featuredSkin"))
+        shot("wardrobe_featured")
+        rule.onNodeWithTag("tryFeatured").performClick()
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("tryingName"))
+        rule.onNodeWithTag("tryingName").assertExists()
+        shot("wardrobe_featured_trying")
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("buyFeatured"))
+        rule.onNodeWithTag("buyFeatured").performClick()
+        rule.waitUntil(5000) { runBlocking { repo.profile.first().gear.worn(com.spellcast.duel.game.GearSlot.SKIN) == skin } }
+        val after = runBlocking { repo.profile.first() }
+        assertEquals(30000 - price, if (coins) after.goldCoins else after.magicPoints)
+        for (piece in skin.pieces) assertTrue(piece.key, after.gearUnlocked(piece))
+        // A whole set for less: every piece is owned and worn.
+        val bundle = com.spellcast.duel.game.GearBundle.all.first { b -> b.coins && b.items.none { it in skin.pieces } }
+        val bundlePrice = bundle.price(after)
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("bundles"))
+        rule.onNodeWithTag("buyBundle_${bundle.set.name}").performScrollTo().performClick()
+        rule.waitUntil(5000) { runBlocking { repo.profile.first().gear.fullSet == bundle.set } }
+        val done = runBlocking { repo.profile.first() }
+        assertEquals(after.goldCoins - bundlePrice, done.goldCoins)
+        assertTrue(bundle.items.all { done.gearUnlocked(it) })
+        rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("bundles"))
+        shot("wardrobe_bundles")
     }
 }
