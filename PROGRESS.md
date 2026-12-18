@@ -255,7 +255,7 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
 - [x] A. Data model (`game/Hero.kt`: 25 heroes, 3 colour sets each, rarity, unlocks, own cast style and trail),
   rig and cel-shading framework (`fx/HeroArt.kt`), `Gear.hero`/`heroVariant` (network letters p/q),
   first six bodies (young mage, elf, dwarf, fox, dragon kin, lich), review sheets (`HeroSheetTest`)
-- [ ] B. The other 19 bodies (done: star fairy, rune golem, ninja mage, moon witch, knight of light, ice queen, spell pirate)
+- [ ] B. The other 19 bodies (done: star fairy, rune golem, ninja mage, moon witch, knight of light, ice queen, spell pirate, wizard cat, robo mage, red imp, angel, storm shaman, ancient mummy, void lord)
 - [ ] C. Profile selection and ownership, shop tab, collection screen
 - [ ] D. Shown everywhere (header, battles, map, results, multiplayer), AI opponents
 - [ ] E. docs/characters.png, README
