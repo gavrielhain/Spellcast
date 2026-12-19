@@ -119,9 +119,10 @@ class SpellSheetTest {
             for (part in s.name.split('\n')) { c.drawText(part, 14f, ty, if (ty == y + 40f) text else sub); ty += 30f }
             c.drawLine(0f, y.toFloat(), out.width.toFloat(), y.toFloat(), grid)
         }
-        for (d in listOfNotNull(File("build/snapshots/spells"), if (toDocs) File("../docs/spells") else null)) {
-            d.mkdirs()
-            File(d, file).outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File("build/snapshots/spells").also { it.mkdirs() }.let { d -> File(d, file).outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        // The copies kept in the repository are JPEG: a full set of PNGs would be over 20 MB.
+        if (toDocs) File("../docs/spells").also { it.mkdirs() }.let { d ->
+            File(d, file.replace(".png", ".jpg")).outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 85, it) }
         }
     }
 
