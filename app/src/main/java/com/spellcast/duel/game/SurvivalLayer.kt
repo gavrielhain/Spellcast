@@ -366,7 +366,7 @@ internal class SurvivalLayer(private val sc: DuelScene, private val d: SurvivalD
         text.setShadowLayer(dp(8f), 0f, 0f, 0xFFFF8A3D.toInt())
         text.textSize = dp(30f)
         text.color = 0xFFFFE08A.toInt()
-        canvas.drawText("%,d".format(d.score), w / 2f, top + dp(28f), text)
+        canvas.drawText(com.spellcast.duel.ui.Num.plain(d.score.toLong()), w / 2f, top + dp(28f), text)
         text.clearShadowLayer()
         text.textSize = dp(17f)
         text.color = 0xFFFFFFFF.toInt()

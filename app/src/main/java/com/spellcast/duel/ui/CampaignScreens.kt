@@ -633,7 +633,7 @@ private fun HpLine(label: String, frac: Float, color: Color) {
             Box(Modifier.fillMaxWidth(frac.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
         }
         Spacer(Modifier.width(6.dp))
-        Text(ltr("${(frac * 100).roundToInt()}%"), color = Palette.text, fontSize = 11.sp)
+        Text(ltr("${(frac * 100).roundToInt()}%"), maxLines = 1, softWrap = false, color = Palette.text, fontSize = 11.sp)
     }
 }
 
@@ -844,7 +844,7 @@ internal fun BossResults(
                 }
             }
             VerticalSpace(10.dp)
-            if (recorded) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
+            if (recorded) Text(ltr("+" + Num.plain(xp.toLong()) + " XP"), maxLines = 1, softWrap = false, style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
             if (recorded && coins > 0) CoinAmount(coins, Modifier.fillMaxWidth().testTag("coinsEarned"))
             levelUp?.let { lvl ->
                 Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth().burstOnShow(lvl))

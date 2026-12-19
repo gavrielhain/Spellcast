@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.spellcast.duel.ui
 
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -216,38 +219,22 @@ fun GlowXpBar(progress: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** A small pill with an amount (magic points; gold coins come later). */
+/** A balance pill with a text icon (magic points ✨), styled like [CoinChip]. */
 @Composable
-fun CurrencyChip(icon: String, amount: Int, tint: Color, modifier: Modifier = Modifier) {
-    Row(
-        modifier.clip(RoundedCornerShape(50)).background(Color(0xAA000000))
-            .border(1.dp, tint.copy(alpha = 0.7f), RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(icon, fontSize = 14.sp)
-        Spacer(Modifier.width(4.dp))
-        Text(ltr(String.format(java.util.Locale.US, "%,d", amount)), color = tint, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-    }
+fun CurrencyChip(icon: String, amount: Int, tint: Color, modifier: Modifier = Modifier, compactFrom: Long = 100_000) {
+    AmountPill(amount.toLong(), tint, modifier, compactFrom) { Text(icon, fontSize = 14.sp, maxLines = 1, softWrap = false) }
 }
 
 /** The gold-coin balance: a spinning coin and the amount. */
 @Composable
-fun CoinChip(amount: Int, modifier: Modifier = Modifier) {
-    Row(
-        modifier.clip(RoundedCornerShape(50)).background(Color(0xAA000000))
-            .border(1.dp, Palette.gold.copy(alpha = 0.8f), RoundedCornerShape(50))
-            .padding(start = 4.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // When the balance changes on screen it counts to the new amount, and the coin pops.
-        val first = remember { amount }
-        val shown = rememberCountUp(amount, first)
-        val pop = remember { androidx.compose.animation.core.Animatable(1f) }
-        LaunchedEffect(amount) { if (amount != first) { pop.snapTo(1.35f); pop.animateTo(1f, androidx.compose.animation.core.spring(0.4f)) } }
-        SpinningCoin(Modifier.size(20.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value })
-        Spacer(Modifier.width(4.dp))
-        Text(ltr(String.format(java.util.Locale.US, "%,d", shown)), color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+fun CoinChip(amount: Int, modifier: Modifier = Modifier, compactFrom: Long = 100_000) {
+    // When the balance changes on screen it counts to the new amount, and the coin pops.
+    val first = remember { amount }
+    val shown = rememberCountUp(amount, first)
+    val pop = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(amount) { if (amount != first) { pop.snapTo(1.35f); pop.animateTo(1f, androidx.compose.animation.core.spring(0.4f)) } }
+    AmountPill(shown.toLong(), Palette.gold, modifier, compactFrom) {
+        SpinningCoin(Modifier.size(PILL_ICON).graphicsLayer { scaleX = pop.value; scaleY = pop.value })
     }
 }
 
@@ -276,7 +263,7 @@ fun CoinAmount(amount: Int, modifier: Modifier = Modifier, size: Int = 24) {
     ) {
         SpinningCoin(Modifier.size((size + 6).dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value })
         Spacer(Modifier.width(6.dp))
-        Text(ltr("+" + String.format(java.util.Locale.US, "%,d", shown)), style = glowStyle(Palette.gold, size))
+        NumberText(shown.toLong(), glowStyle(Palette.gold, size), prefix = "+")
         Spacer(Modifier.width(6.dp))
         Text(tr(R.string.coins_name), color = Palette.gold.copy(alpha = 0.85f), fontSize = (size * 0.6f).sp, fontWeight = FontWeight.Bold)
     }
@@ -288,7 +275,7 @@ fun CoinPrice(amount: Int, modifier: Modifier = Modifier, fontSize: Int = 13, sp
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         SpinningCoin(Modifier.size((fontSize + 5).dp), spin)
         Spacer(Modifier.width(3.dp))
-        Text(ltr(String.format(java.util.Locale.US, "%,d", amount)), color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = fontSize.sp)
+        NumberText(amount.toLong(), TextStyle(color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = fontSize.sp))
     }
 }
 
@@ -311,7 +298,7 @@ fun PlayerHeader(profile: Profile, onClick: () -> Unit) {
                         .background(Brush.verticalGradient(listOf(Color(0xFFFFE9A0), Color(0xFFC07A18))))
                         .border(1.5.dp, Color(0xFF3A1E08), RoundedCornerShape(50))
                         .padding(horizontal = 8.dp),
-                ) { Text(ltr("${profile.level}"), color = Color(0xFF2A1404), fontWeight = FontWeight.Black, fontSize = 13.sp) }
+                ) { Text(ltr("${profile.level}"), maxLines = 1, softWrap = false, color = Color(0xFF2A1404), fontWeight = FontWeight.Black, fontSize = 13.sp) }
             }
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
@@ -324,9 +311,14 @@ fun PlayerHeader(profile: Profile, onClick: () -> Unit) {
                 Spacer(Modifier.height(5.dp))
                 GlowXpBar(Progression.levelProgress(profile.xp), Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CoinChip(profile.goldCoins, Modifier.testTag("coinChip"))
-                    CurrencyChip("✨", profile.magicPoints, Palette.cyan)
+                // The balances: one line each; if both can't fit side by side the second goes below.
+                // On a narrow screen five-digit amounts are shortened (29.1K; a long press shows them whole).
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val from: Long = if (maxWidth < 200.dp) 10_000 else 100_000
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        CoinChip(profile.goldCoins, Modifier.testTag("coinChip"), from)
+                        CurrencyChip("✨", profile.magicPoints, Palette.cyan, Modifier.testTag("pointsChip"), from)
+                    }
                 }
             }
             Spacer(Modifier.width(4.dp))
@@ -442,7 +434,7 @@ fun HubScreen(hub: HubKind, profile: Profile, nav: Navigator) {
                             SectionBanner(tr(R.string.duelscreens_training), tr(R.string.menuscreens_practice_every_spell_with_a_demo_and), EmblemKind.TRAINING, SectionTint.training) { nav.push(Screen.Training()) }
                             SectionBanner(
                                 tr(R.string.menuscreens_survival),
-                                profile.survivalBest?.let { tr(R.string.menuscreens_endless_waves_best) + ltr("%,d".format(it.score)) + tr(R.string.menuscreens_wave) + ltr("${it.wave}") + ")" }
+                                profile.survivalBest?.let { tr(R.string.menuscreens_endless_waves_best) + Num.full(it.score) + tr(R.string.menuscreens_wave) + ltr("${it.wave}") + ")" }
                                     ?: tr(R.string.menuscreens_endless_waves_of_enemies),
                                 EmblemKind.SURVIVAL, SectionTint.survival,
                             ) { nav.push(Screen.SurvivalLobby) }
@@ -456,12 +448,12 @@ fun HubScreen(hub: HubKind, profile: Profile, nav: Navigator) {
                         HubKind.SPELLBOOK -> {
                             SectionBanner(tr(R.string.loadoutscreens_my_spellbook), tr(R.string.menuscreens_pick_7_spells_for_battle_x, profile.loadoutName(profile.activeLoadout)), EmblemKind.SPELLBOOK, SectionTint.spellbook) { nav.push(Screen.Loadout) }
                             SectionBanner(tr(R.string.menuscreens_spells_and_combos), tr(R.string.hub_spells_sub), EmblemKind.ORB, SectionTint.spells) { nav.push(Screen.Spellbook) }
-                            SectionBanner(tr(R.string.hub_upgrades), tr(R.string.menuscreens_upgrade_your_spells) + ltr(String.format(java.util.Locale.US, "%,d", profile.magicPoints)) + tr(R.string.menuscreens_magic_points), EmblemKind.COIN, SectionTint.shop) { nav.push(Screen.Shop) }
+                            SectionBanner(tr(R.string.hub_upgrades), tr(R.string.menuscreens_upgrade_your_spells) + Num.full(profile.magicPoints) + tr(R.string.menuscreens_magic_points), EmblemKind.COIN, SectionTint.shop) { nav.push(Screen.Shop) }
                         }
                         HubKind.SHOP -> {
                             SectionBanner(
                                 tr(R.string.menuscreens_magic_shop),
-                                tr(R.string.menuscreens_upgrade_your_spells) + ltr(String.format(java.util.Locale.US, "%,d", profile.magicPoints)) + tr(R.string.menuscreens_magic_points),
+                                tr(R.string.menuscreens_upgrade_your_spells) + Num.full(profile.magicPoints) + tr(R.string.menuscreens_magic_points),
                                 EmblemKind.SHOP, SectionTint.shop, modifier = Modifier.testTag("menuShop"),
                             ) { nav.push(Screen.Shop) }
                             val newGear = profile.newGear.size

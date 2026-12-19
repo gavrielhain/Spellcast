@@ -77,7 +77,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
-private fun pts(n: Int) = ltr(String.format(java.util.Locale.US, "%,d", n))
+private fun pts(n: Int) = Num.full(n)
 
 /** The rarity as stars and its name, e.g. "★★★ אפי". */
 internal fun rarityLabel(r: Rarity) = "★".repeat(r.stars) + " " + r.hebrewName
@@ -334,8 +334,8 @@ fun WardrobeShop(profile: Profile) {
                             if (have) {
                                 Text(tr(R.string.wshop_owned), color = Palette.green, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             } else {
-                                Text(pts(full), color = Palette.dim, fontSize = 11.sp, textDecoration = TextDecoration.LineThrough)
-                                Text("🛒 " + pts(price), color = Palette.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(pts(full), maxLines = 1, softWrap = false, color = Palette.dim, fontSize = 11.sp, textDecoration = TextDecoration.LineThrough)
+                                Text("🛒 " + pts(price), maxLines = 1, softWrap = false, color = Palette.gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Text(tr(R.string.wshop_off_x, ltr("${100 - price * 100 / full}%")), color = Palette.red, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -402,7 +402,7 @@ fun WardrobeShop(profile: Profile) {
                                 Text(tr(R.string.wshop_owned), color = Palette.green, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             } else {
                                 Text(tr(R.string.wshop_bundle_pieces, ltr("${missing.size}")), color = Palette.dim, fontSize = 11.sp)
-                                Text(if (b.coins) ltr("%,d".format(java.util.Locale.US, full)) else pts(full), color = Palette.dim, fontSize = 11.sp, textDecoration = TextDecoration.LineThrough)
+                                Text(if (b.coins) Num.full(full) else pts(full), color = Palette.dim, fontSize = 11.sp, textDecoration = TextDecoration.LineThrough)
                                 val enough = if (b.coins) profile.goldCoins >= price else profile.magicPoints >= price
                                 MagicButton(
                                     (if (b.coins) "💰 " else "🛒 ") + pts(price), color = Palette.gold, height = 40.dp, enabled = enough,
@@ -541,7 +541,7 @@ private fun FeaturedSkinPanel(profile: Profile, skin: Skin, tried: Boolean, onTr
                 if (have) {
                     Text(tr(R.string.wshop_owned), color = Palette.green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 } else {
-                    Text(pts(full), color = Palette.dim, fontSize = 12.sp, textDecoration = TextDecoration.LineThrough)
+                    Text(pts(full), maxLines = 1, softWrap = false, color = Palette.dim, fontSize = 12.sp, textDecoration = TextDecoration.LineThrough)
                     Text(tr(R.string.wshop_off_x, ltr("${FeaturedSkin.DISCOUNT}%")), color = Palette.red, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     val enough = if (coins) profile.goldCoins >= price else profile.magicPoints >= price
                     MagicButton(

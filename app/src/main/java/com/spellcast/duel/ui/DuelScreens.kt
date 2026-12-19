@@ -395,7 +395,7 @@ private fun DuelResults(
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             VerticalSpace(10.dp)
-            Text(ltr("+${(if (won) xpWin else xpLoss) * com.spellcast.duel.remote.Remote.xpMultiplier()} XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
+            Text(ltr("+${(if (won) xpWin else xpLoss) * com.spellcast.duel.remote.Remote.xpMultiplier()} XP"), maxLines = 1, softWrap = false, style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
             levelUp?.let { lvl ->
                 Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth().burstOnShow(lvl))
                 for (s in Spell.entries.filter { it.unlockLevel in (profile.level + 1)..lvl || it.unlockLevel == lvl }) {

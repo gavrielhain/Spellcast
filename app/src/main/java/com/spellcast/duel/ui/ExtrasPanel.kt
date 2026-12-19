@@ -255,7 +255,7 @@ private fun SavesPage() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(c.time))
-            Text(ltr(time) + "  ·  " + ltr("${(c.bytes + 1023) / 1024} KB"), color = Palette.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(ltr(time) + "  ·  " + ltr("${(c.bytes + 1023) / 1024} KB"), maxLines = 1, softWrap = false, color = Palette.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
             XChip(Lx.t(Lx.B_RESTORE), Palette.gold, "bRestore") {
                 val json = SaveKeep.read(c)
                 scope.launch {
@@ -391,7 +391,7 @@ internal fun ValueSlider(value: Float, range: ClosedFloatingPointRange<Float>, s
             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Palette.gold),
             modifier = Modifier.weight(1f).testTag(tag),
         )
-        Text(ltr(fmt(v)), color = Palette.gold, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+        Text(ltr(fmt(v)), maxLines = 1, softWrap = false, color = Palette.gold, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
     }
 }
 

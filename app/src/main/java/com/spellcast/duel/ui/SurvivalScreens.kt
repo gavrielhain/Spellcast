@@ -139,10 +139,10 @@ private fun HighScoreTable(scores: List<SurvivalScore>, highlight: Int?) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                     .background(if (me) Palette.gold.copy(alpha = 0.15f) else Color.Transparent).padding(vertical = 3.dp),
             ) {
-                Text(ltr("${i + 1}"), color = c, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(28.dp))
+                Text(ltr("${i + 1}"), maxLines = 1, softWrap = false, color = c, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(28.dp))
                 Text(s.name, color = c, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                Text(ltr("%,d".format(s.score)), color = c, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(72.dp))
-                Text(ltr("${s.wave}"), color = c, fontSize = 14.sp, modifier = Modifier.width(34.dp))
+                Text(Num.compact(s.score, 1_000_000), color = c, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.width(72.dp))
+                Text(ltr("${s.wave}"), maxLines = 1, softWrap = false, color = c, fontSize = 14.sp, modifier = Modifier.width(34.dp))
                 Text(shortDate(s.day), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.width(64.dp))
             }
         }
@@ -401,7 +401,7 @@ private fun SurvivalGameOver(engine: DuelEngine, d: SurvivalDirector, profile: P
                     ResultMood.LOSS, 36,
                 )
             }
-            Text(ltr("%,d".format(d.score)) + tr(R.string.survivalscreens_points), style = glowStyle(Palette.gold, 28), modifier = Modifier.fillMaxWidth())
+            Text(Num.full(d.score) + tr(R.string.survivalscreens_points), maxLines = 1, softWrap = false, style = glowStyle(Palette.gold, 28), modifier = Modifier.fillMaxWidth())
             if (recorded && rank > 1) {
                 Text(tr(R.string.survivalscreens_you_made_the_leaderboard_in_place) + ltr("$rank") + "!", color = Palette.cyan, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -413,7 +413,7 @@ private fun SurvivalGameOver(engine: DuelEngine, d: SurvivalDirector, profile: P
             Stat(tr(R.string.survivalscreens_strongest_combo), d.bestCombo?.hebrewName ?: "—")
             Stat(tr(R.string.survivalscreens_spells_cast), ltr("${d.spellsCast}"))
             VerticalSpace(8.dp)
-            if (recorded) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 24), modifier = Modifier.fillMaxWidth())
+            if (recorded) Text(ltr("+" + Num.plain(xp.toLong()) + " XP"), maxLines = 1, softWrap = false, style = glowStyle(Palette.cyan, 24), modifier = Modifier.fillMaxWidth())
             if (recorded && coins > 0) CoinAmount(coins, Modifier.fillMaxWidth(), 20)
             levelUp?.let { Text(tr(R.string.bossrushscreen_you_reached_level_x, it), style = glowStyle(Palette.gold, 20), modifier = Modifier.fillMaxWidth().burstOnShow(it)) }
             VerticalSpace(16.dp)

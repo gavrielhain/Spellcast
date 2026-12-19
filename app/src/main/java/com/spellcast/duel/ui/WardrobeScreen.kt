@@ -134,7 +134,7 @@ fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () 
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(s.emoji, fontSize = 16.sp)
                             Text(s.hebrewName + (if (newHere) " •" else ""), color = if (sel) Palette.text else Palette.dim, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(ltr("${list.count { it.unlocked }}/${list.size}"), color = Palette.dim, fontSize = 12.sp)
+                            Text(ltr("${list.count { it.unlocked }}/${list.size}"), maxLines = 1, softWrap = false, color = Palette.dim, fontSize = 12.sp)
                         }
                     }
                 }

@@ -132,7 +132,7 @@ fun DailyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> Unit)? =
                         VerticalSpace(4.dp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(if (c.kind.cumulative) tr(R.string.dailyscreens_adds_up_over_the_day) else tr(R.string.dailyscreens_in_one_fight), color = Palette.dim, fontSize = 12.sp)
-                            Text(ltr("${"%,d".format(p)}/${"%,d".format(c.goal)}"), color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(ltr(Num.plain(p.toLong()) + "/" + Num.plain(c.goal.toLong())), maxLines = 1, softWrap = false, color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                         VerticalSpace(10.dp)
                         Text(
@@ -180,7 +180,7 @@ fun DailyScreen(profile: Profile, onBack: () -> Unit, onLoadout: (() -> Unit)? =
                                 color = if (reached) Palette.green else Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.weight(1f),
                             )
-                            Text(ltr("+$xp XP") + " 🎁", color = Palette.gold, fontSize = 14.sp)
+                            Text(ltr("+" + Num.plain(xp.toLong()) + " XP") + " 🎁", maxLines = 1, softWrap = false, color = Palette.gold, fontSize = 14.sp)
                         }
                     }
                     VerticalSpace(6.dp)
@@ -250,7 +250,7 @@ fun DailyToast() {
                     o.milestone?.let { Text(tr(R.string.dailyscreens_streak_bonus_of) + ltr("$it") + tr(R.string.dailyscreens_days), color = Palette.ember, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
                     for (id in o.cosmetics) Text(tr(R.string.dailyscreens_unlocked) + WizardColors.cosmeticName(id), color = Palette.cyan, fontSize = 14.sp)
                 } else {
-                    Text(tr(R.string.dailyscreens_daily_challenge_2) + ltr("${"%,d".format(o.after)}/${"%,d".format(o.challenge.goal)}"), color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(tr(R.string.dailyscreens_daily_challenge_2) + ltr(Num.plain(o.after.toLong()) + "/" + Num.plain(o.challenge.goal.toLong())), color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text(o.challenge.text, color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
             }

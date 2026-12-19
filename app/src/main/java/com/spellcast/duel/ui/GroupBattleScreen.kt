@@ -534,7 +534,7 @@ fun GroupResults(c: GroupClient, over: GroupMsg.Over, session: GroupSession?, on
                 38,
             )
             Text(c.winnerLine(over), color = Palette.text, fontSize = 17.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-            if (player) Text(ltr("+${(if (won) XP_GROUP_WIN else XP_GROUP_LOSS) * com.spellcast.duel.remote.Remote.xpMultiplier()} XP"), style = glowStyle(Palette.cyan, 22), modifier = Modifier.fillMaxWidth())
+            if (player) Text(ltr("+${(if (won) XP_GROUP_WIN else XP_GROUP_LOSS) * com.spellcast.duel.remote.Remote.xpMultiplier()} XP"), maxLines = 1, softWrap = false, style = glowStyle(Palette.cyan, 22), modifier = Modifier.fillMaxWidth())
             VerticalSpace(10.dp)
             // The table.
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {

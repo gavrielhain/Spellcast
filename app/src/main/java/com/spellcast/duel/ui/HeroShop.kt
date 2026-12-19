@@ -70,7 +70,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 
-private fun num(n: Int) = ltr(String.format(java.util.Locale.US, "%,d", n))
+private fun num(n: Int) = Num.full(n)
 
 /** Dark, flat fill for the characters not yet collected: only their outline shows. */
 private val silhouette = Paint().apply { colorFilter = PorterDuffColorFilter(0xFF2A2040.toInt(), PorterDuff.Mode.SRC_IN) }

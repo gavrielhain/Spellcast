@@ -230,7 +230,7 @@ private fun RushResults(
                     Text("⚔ $newTitle ⚔", style = glowStyle(Palette.ember, 30), modifier = Modifier.fillMaxWidth())
                 }
                 VerticalSpace(8.dp)
-                if (done) Text(ltr("+$xp XP"), style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
+                if (done) Text(ltr("+" + Num.plain(xp.toLong()) + " XP"), maxLines = 1, softWrap = false, style = glowStyle(Palette.cyan, 26), modifier = Modifier.fillMaxWidth())
                 if (done && coins > 0) CoinAmount(coins, Modifier.fillMaxWidth())
                 levelUp?.let { lvl -> Text(tr(R.string.bossrushscreen_you_reached_level_x, lvl), style = glowStyle(Palette.gold, 22), modifier = Modifier.fillMaxWidth().burstOnShow(lvl)) }
                 VerticalSpace(18.dp)

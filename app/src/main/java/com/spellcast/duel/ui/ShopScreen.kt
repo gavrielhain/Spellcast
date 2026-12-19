@@ -45,7 +45,7 @@ import com.spellcast.duel.game.SpellUpgrades
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private fun points(n: Int) = ltr(String.format(java.util.Locale.US, "%,d", n))
+private fun points(n: Int) = Num.full(n)
 
 /**
  * "חנות הקסם": spend magic points to upgrade every unlocked spell, with no level limit. Each card
@@ -200,7 +200,7 @@ private fun SpellUpgradeCard(profile: Profile, s: Spell, expanded: Boolean, onTo
                         .padding(horizontal = 6.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(ltr("$lv."), color = Palette.dim, fontSize = 13.sp, modifier = Modifier.width(30.dp))
+                    Text(ltr("$lv."), maxLines = 1, softWrap = false, color = Palette.dim, fontSize = 13.sp, modifier = Modifier.width(30.dp))
                     Text(SpellUpgrades.summary(s, lv, examples = false), color = Palette.text, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Text("${points(SpellUpgrades.cost(lv - 1))} ✨", color = Palette.gold, fontSize = 12.sp)
                 }
