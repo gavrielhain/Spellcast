@@ -580,6 +580,9 @@ class SpellArt(private val density: Float) {
         var alive = false
         /** A healing column instead of an explosion. */
         var heal = false
+        /** A combo's merged impact (what its two elements make), or null. */
+        var reaction: Reaction? = null
+        var color2 = 0
         var e = Element.FIRE
         var x = 0f; var y = 0f
         var t = 0f; var life = 1f
@@ -606,7 +609,7 @@ class SpellArt(private val density: Float) {
     fun blast(e: Element, x: Float, y: Float, color: Int, strength: Float) {
         val b = blasts.firstOrNull { !it.alive } ?: blasts.maxByOrNull { it.t / it.life } ?: return
         val st = strength.coerceIn(0f, 1f)
-        b.alive = true; b.heal = false; b.e = e; b.x = x; b.y = y; b.t = 0f
+        b.alive = true; b.heal = false; b.reaction = null; b.e = e; b.x = x; b.y = y; b.t = 0f
         b.size = dp(70f + 70f * st) * (if (quality == GraphicsQuality.ULTRA) 1.1f else 1f)
         b.life = when (e) { Element.FIRE, Element.EARTH, Element.SHADOW -> 1.1f; Element.ICE, Element.NATURE -> 1.2f; else -> 0.8f } * (0.85f + 0.3f * st)
         b.color = color
@@ -640,7 +643,7 @@ class SpellArt(private val density: Float) {
     fun clearBlasts() { for (b in blasts) b.alive = false }
 
     fun drawBlasts(canvas: Canvas) {
-        for (b in blasts) if (b.alive) { if (b.heal) drawHeal(canvas, b) else drawBlast(canvas, b) }
+        for (b in blasts) if (b.alive) { if (b.heal) drawHeal(canvas, b) else if (b.reaction != null) drawReaction(canvas, b) else drawBlast(canvas, b) }
     }
 
     private fun ring(canvas: Canvas, x: Float, y: Float, r: Float, width: Float, color: Int, a: Float, flat: Float = 1f) {
@@ -981,7 +984,7 @@ class SpellArt(private val density: Float) {
      */
     fun heal(x: Float, y: Float, color: Int, strength: Float) {
         val b = blasts.firstOrNull { !it.alive } ?: return
-        b.alive = true; b.heal = true; b.x = x; b.y = y; b.t = 0f
+        b.alive = true; b.heal = true; b.reaction = null; b.x = x; b.y = y; b.t = 0f
         b.size = dp(80f + 40f * strength.coerceIn(0f, 1f)); b.life = 1.5f; b.color = color; b.seed = Random.nextInt(1000); b.pieces = 0
     }
 
@@ -1020,10 +1023,267 @@ class SpellArt(private val density: Float) {
         }
     }
 
-    private companion object {
-        const val LEN = 16
-        const val MAX_TRAILS = 24
-        const val MAX_BLASTS = 12
-        const val PIECES = 16
+    // ------------------------------------------------------------------
+    // Combos: two elements merging into a reaction
+    // ------------------------------------------------------------------
+
+    /** What two elements become together. */
+    enum class Reaction { STEAM, STORM, MAGMA, MUD, BLOOM, BLIZZARD, PLASMA, WILDFIRE, ECLIPSE, CORRUPTION, RIFT, SANDSTORM, TWIN }
+
+    companion object {
+        private const val LEN = 16
+        private const val MAX_TRAILS = 24
+        private const val MAX_BLASTS = 16
+        private const val PIECES = 16
+
+        fun reactionOf(a: Element, b: Element): Reaction {
+            fun has(x: Element, y: Element) = (a == x && b == y) || (a == y && b == x)
+            fun any(x: Element) = a == x || b == x
+            return when {
+                a == b -> Reaction.TWIN
+                has(Element.FIRE, Element.ICE) || has(Element.FIRE, Element.WATER) -> Reaction.STEAM
+                has(Element.LIGHTNING, Element.WATER) || has(Element.LIGHTNING, Element.AIR) -> Reaction.STORM
+                has(Element.FIRE, Element.EARTH) -> Reaction.MAGMA
+                has(Element.EARTH, Element.WATER) -> Reaction.MUD
+                has(Element.NATURE, Element.WATER) || has(Element.NATURE, Element.LIGHT) || has(Element.NATURE, Element.EARTH) -> Reaction.BLOOM
+                has(Element.ICE, Element.AIR) || has(Element.ICE, Element.WATER) -> Reaction.BLIZZARD
+                has(Element.FIRE, Element.LIGHTNING) || has(Element.ARCANE, Element.LIGHTNING) || has(Element.ICE, Element.LIGHTNING) -> Reaction.PLASMA
+                has(Element.FIRE, Element.AIR) || has(Element.FIRE, Element.NATURE) -> Reaction.WILDFIRE
+                has(Element.SHADOW, Element.LIGHT) -> Reaction.ECLIPSE
+                any(Element.SHADOW) -> Reaction.CORRUPTION
+                any(Element.ARCANE) || any(Element.TIME) -> Reaction.RIFT
+                has(Element.EARTH, Element.AIR) -> Reaction.SANDSTORM
+                else -> Reaction.TWIN
+            }
+        }
     }
+
+    /**
+     * The merging look of a shot carrying two elements: both colors braid around each other along
+     * the trail and meet in the head, wrapped in what they make together (steam, a storm cloud,
+     * magma...).
+     */
+    fun reaction(canvas: Canvas, id: Int, a: Element, b: Element, x: Float, y: Float, ca: Int, cb: Int, k: Float, time: Float) {
+        val tr = trailOf(id)
+        val r = dp(34f) * k
+        // The braid: two streams twisting around the path, closing in towards the head.
+        if (tr != null && tr.n > 2) {
+            val nx = -sin(tr.angle); val ny = cos(tr.angle)
+            for (i in tr.n - 1 downTo 1) {
+                val f = i / tr.n.toFloat()
+                val off = sin(i * 0.9f - time * 14f) * r * 0.7f * f
+                val px = tr.x(i); val py = tr.y(i)
+                glow(canvas, px + nx * off, py + ny * off, dp(9f) * k * (1f - f * 0.5f), ca, 0.8f * (1f - f))
+                glow(canvas, px - nx * off, py - ny * off, dp(9f) * k * (1f - f * 0.5f), cb, 0.8f * (1f - f))
+            }
+        }
+        val mix = ParticleSystem.lerpColor(ca, cb, 0.5f)
+        if (!SpellTex.ready) { glow(canvas, x, y, r * 1.5f, mix, 0.5f); return }
+        when (reactionOf(a, b)) {
+            Reaction.STEAM -> for (i in 0 until 5) {
+                val an = time * 2f + i * 1.2566f
+                sprite(canvas, SpellTex.smoke[(i + id) % 4], x + cos(an) * r * 0.9f, y + sin(an) * r * 0.6f - r * 0.2f, r * (0.8f + 0.2f * sin(time * 3f + i)), 0xFFEAF2F8.toInt(), 0.5f, norm)
+            }
+            Reaction.STORM -> {
+                sprite(canvas, SpellTex.frame(SpellTex.churn, time, 10f, id), x, y - r * 0.3f, r * 1.7f, 0xFF2A3446.toInt(), 0.85f, norm)
+                sprite(canvas, SpellTex.frame(SpellTex.churn, time, 10f, id + 4), x, y - r * 0.4f, r * 1.3f, 0xFF4A5A74.toInt(), 0.6f, norm)
+                if ((time * 9f + id).toInt() % 3 != 0) for (i in 0 until 2) {
+                    val px = x + (Random.nextFloat() - 0.5f) * r * 1.6f
+                    arc(canvas, px, y - r * 0.4f, px + (Random.nextFloat() - 0.5f) * r, y + r * 1.4f, ca, dp(1.8f), 1f, r * 0.2f)
+                }
+                glow(canvas, x, y - r * 0.3f, r * 1.2f, cb, 0.35f)
+            }
+            Reaction.MAGMA -> {
+                glow(canvas, x, y, r * 2f, 0xFFFF5010.toInt(), 0.45f)
+                sprite(canvas, SpellTex.frame(SpellTex.churn, time, 6f, id), x, y, r * 1.0f, 0xFF3A1A0A.toInt(), 0.9f, norm)
+                sprite(canvas, SpellTex.frame(SpellTex.caustic, time, 10f, id), x, y, r * 0.95f, 0xFFFF7A20.toInt(), 0.9f)
+            }
+            Reaction.MUD -> {
+                sprite(canvas, SpellTex.frame(SpellTex.churn, time, 8f, id), x, y, r * 1.3f, 0xFF5A4028.toInt(), 0.85f, norm)
+                sprite(canvas, SpellTex.frame(SpellTex.caustic, time, 10f, id), x, y, r * 0.9f, cb, 0.35f)
+            }
+            Reaction.BLOOM -> for (i in 0 until 8) {
+                val an = time * 3f + i * 0.785f
+                leaf(canvas, x + cos(an) * r, y + sin(an) * r, dp(9f) * k, deg(an), if (i % 2 == 0) 0xFFFF9AD0.toInt() else 0xFFFFE070.toInt(), 0.95f)
+            }
+            Reaction.BLIZZARD -> {
+                sprite(canvas, SpellTex.frame(SpellTex.swirl, time, 40f, id), x, y, r * 1.5f, 0xFFF0FCFF.toInt(), 0.8f)
+                for (i in 0 until 6) {
+                    val an = time * 6f + i * 1.047f
+                    shard(canvas, x + cos(an) * r * 1.1f, y + sin(an) * r * 0.8f, dp(7f) * k, deg(an) + time * 300f, ca, 1f)
+                }
+            }
+            Reaction.PLASMA -> {
+                sprite(canvas, SpellTex.frame(SpellTex.plasma, time, 34f, id), x, y, r * 1.4f, mix, 1f)
+                for (i in 0 until 3) {
+                    val an = Random.nextFloat() * 6.2832f
+                    arc(canvas, x, y, x + cos(an) * r * 2f, y + sin(an) * r * 2f, if (i % 2 == 0) ca else cb, dp(1.6f), 1f, r * 0.3f)
+                }
+            }
+            Reaction.WILDFIRE -> for (i in 0 until 4) {
+                val an = time * 7f + i * 1.5708f
+                spriteRot(canvas, SpellTex.frame(SpellTex.fire, time, 24f, i + id), x + cos(an) * r * 0.9f, y + sin(an) * r * 0.9f, r * 0.45f, r * 0.9f, deg(an), 0xFFFFFFFF.toInt(), 0.9f)
+            }
+            Reaction.ECLIPSE -> {
+                glow(canvas, x, y, r * 2.2f, if (a == Element.LIGHT) ca else cb, 0.6f)
+                addStroke.strokeWidth = dp(4f) * k
+                addStroke.color = 0xFFFFF4D0.toInt()
+                canvas.drawCircle(x, y, r * 0.72f, addStroke)
+                fill.color = 0xFF050208.toInt()
+                canvas.drawCircle(x, y, r * 0.68f, fill)
+            }
+            Reaction.CORRUPTION -> {
+                val other = if (a == Element.SHADOW) cb else ca
+                sprite(canvas, SpellTex.frame(SpellTex.churn, time, 12f, id), x, y, r * 1.5f, 0xFF08040E.toInt(), 0.7f, norm)
+                for (i in 0 until 5) {
+                    val an = time * 2.5f + i * 1.2566f
+                    arc(canvas, x, y, x + cos(an) * r * 1.6f, y + sin(an) * r * 1.6f, other, dp(2f), 0.8f, r * 0.15f)
+                }
+            }
+            Reaction.RIFT -> {
+                runeRing(canvas, x, y, r * 1.3f, ca, time * 150f, 0.9f, 6)
+                runeRing(canvas, x, y, r * 0.95f, cb, -time * 230f, 0.9f, 4)
+                sprite(canvas, SpellTex.frame(SpellTex.swirl, time, 30f, id), x, y, r * 1.1f, mix, 0.7f)
+            }
+            Reaction.SANDSTORM -> {
+                sprite(canvas, SpellTex.frame(SpellTex.swirl, time, 40f, id), x, y, r * 1.6f, 0xFFD8B070.toInt(), 0.75f)
+                sprite(canvas, SpellTex.smoke[id.mod(4)], x, y, r * 1.4f, 0xFFB08850.toInt(), 0.4f, norm)
+            }
+            Reaction.TWIN -> {
+                glow(canvas, x + cos(time * 9f) * r * 0.4f, y + sin(time * 9f) * r * 0.4f, r * 0.8f, ca, 0.8f)
+                glow(canvas, x - cos(time * 9f) * r * 0.4f, y - sin(time * 9f) * r * 0.4f, r * 0.8f, cb, 0.8f)
+            }
+        }
+        glow(canvas, x, y, r * 0.55f, lighten(mix, 0.5f), 0.8f)
+    }
+
+    /** The impact of a merged shot: what its two elements make together, on top of each element's own blast. */
+    fun reactionBlast(a: Element, b: Element, x: Float, y: Float, ca: Int, cb: Int, strength: Float) {
+        val bl = blasts.firstOrNull { !it.alive } ?: return
+        bl.alive = true; bl.heal = false; bl.reaction = reactionOf(a, b); bl.e = a
+        bl.x = x; bl.y = y; bl.t = 0f
+        bl.size = dp(80f + 70f * strength.coerceIn(0f, 1f))
+        bl.life = when (bl.reaction) { Reaction.STEAM, Reaction.STORM, Reaction.MUD, Reaction.SANDSTORM -> 2f; else -> 1.2f }
+        bl.color = ca; bl.color2 = cb; bl.seed = Random.nextInt(1000); bl.pieces = 0
+    }
+
+    private fun drawReaction(canvas: Canvas, b: Blast) {
+        val u = b.t / b.life
+        val x = b.x; val y = b.y; val s = b.size
+        val inA = (b.t / 0.12f).coerceAtMost(1f)
+        val fade = inA * (1f - u)
+        val out = 1f - (1f - u) * (1f - u)
+        val mix = ParticleSystem.lerpColor(b.color, b.color2, 0.5f)
+        // Both colors spiral out of the hit and meet: two arms each.
+        for (arm in 0 until 4) {
+            val c = if (arm % 2 == 0) b.color else b.color2
+            for (j in 0 until 6) {
+                val t = j / 6f
+                val an = arm * 1.5708f + t * 2.2f + b.t * 4f
+                val d = s * (0.2f + 1.6f * out) * t
+                glow(canvas, x + cos(an) * d, y + sin(an) * d * 0.7f, dp(10f) * (1f - t * 0.5f), c, 0.7f * fade * (1f - t * 0.5f))
+            }
+        }
+        if (!SpellTex.ready) return
+        when (b.reaction ?: return) {
+            Reaction.STEAM -> for (i in 0 until (9 * detail).toInt().coerceAtLeast(4)) {
+                val an = i * 0.7f + b.seed
+                val d = s * (0.3f + 1.3f * out) * (0.6f + (i % 3) * 0.2f)
+                sprite(canvas, SpellTex.smoke[(i + b.seed) % 4], x + cos(an) * d, y + sin(an) * d * 0.5f - s * 0.8f * u, s * (0.45f + 0.7f * out), 0xFFF2F6FA.toInt(), 0.6f * fade, norm)
+            }
+            Reaction.STORM -> {
+                val cy = y - s * 1.3f
+                sprite(canvas, SpellTex.frame(SpellTex.churn, b.t, 8f, b.seed), x, cy, s * (1.2f + 0.6f * out), 0xFF242C3C.toInt(), 0.9f * fade, norm)
+                sprite(canvas, SpellTex.frame(SpellTex.churn, b.t, 8f, b.seed + 5), x + s * 0.4f, cy + s * 0.1f, s * (0.9f + 0.5f * out), 0xFF3A4660.toInt(), 0.8f * fade, norm)
+                // Strikes from the cloud at three moments, and rain.
+                for (k in 0 until 3) {
+                    val at = 0.12f + k * 0.22f
+                    if (u in at..at + 0.08f) {
+                        val px = x + (k - 1) * s * 0.4f
+                        arc(canvas, px, cy + s * 0.3f, x + (k - 1) * s * 0.15f, y, b.color, dp(2.4f), 1f, s * 0.15f)
+                        glow(canvas, x, y, s * 0.8f, b.color, 0.5f)
+                    }
+                }
+                line.strokeWidth = dp(1.4f)
+                line.color = ParticleSystem.withAlpha(b.color2, 0.45f * fade)
+                for (i in 0 until (14 * detail).toInt()) {
+                    val rx = x + ((i * 53 + b.seed) % 100 - 50) / 50f * s * 1.1f
+                    val ry = cy + s * 0.3f + ((b.t * 900f + i * 37f) % (s * 1.6f))
+                    canvas.drawLine(rx, ry, rx - dp(3f), ry + dp(14f), line)
+                }
+            }
+            Reaction.MAGMA -> {
+                canvas.save(); canvas.scale(1f, 0.35f, x, y + s * 0.5f)
+                sprite(canvas, SpellTex.frame(SpellTex.caustic, b.t, 6f, b.seed), x, y + s * 0.5f, s * (0.8f + 0.6f * out), 0xFFFF6A10.toInt(), 0.9f * fade)
+                canvas.restore()
+                for (i in 0 until 6) {
+                    val an = 3.4f + i * 0.5f
+                    val d = s * 1.3f * out
+                    glow(canvas, x + cos(an) * d, y + sin(an) * d + s * 1.6f * u * u, dp(9f), 0xFFFFA030.toInt(), fade)
+                }
+            }
+            Reaction.MUD -> for (i in 0 until 6) {
+                val an = i * 1.047f + b.seed
+                sprite(canvas, SpellTex.smoke[(i + b.seed) % 4], x + cos(an) * s * out, y + s * 0.3f + sin(an) * s * 0.3f * out, s * 0.5f, 0xFF5A4028.toInt(), 0.7f * fade, norm)
+            }
+            Reaction.BLOOM -> for (i in 0 until (16 * detail).toInt()) {
+                val an = i * 0.393f + b.seed
+                val d = s * (0.3f + 1.4f * out)
+                leaf(canvas, x + cos(an) * d, y + sin(an) * d * 0.8f, dp(9f), deg(an) + b.t * 200f, if (i % 2 == 0) 0xFFFF9AD0.toInt() else 0xFFFFE070.toInt(), fade)
+            }
+            Reaction.BLIZZARD -> {
+                sprite(canvas, SpellTex.frame(SpellTex.swirl, b.t, 40f, b.seed), x, y, s * (0.8f + 1.4f * out), 0xFFF0FCFF.toInt(), 0.8f * fade)
+                for (i in 0 until 10) {
+                    val an = i * 0.628f + b.t * 5f
+                    val d = s * (0.4f + 1.3f * out)
+                    shard(canvas, x + cos(an) * d, y + sin(an) * d * 0.7f, dp(8f), deg(an) + b.t * 400f, b.color, fade)
+                }
+            }
+            Reaction.PLASMA -> {
+                sprite(canvas, SpellTex.frame(SpellTex.plasma, b.t, 40f, b.seed), x, y, s * (0.7f + 0.7f * out), mix, fade)
+                if (u < 0.5f) for (i in 0 until 6) {
+                    val an = Random.nextFloat() * 6.2832f
+                    arc(canvas, x, y, x + cos(an) * s * 1.8f, y + sin(an) * s * 1.4f, if (i % 2 == 0) b.color else b.color2, dp(2f), 1f - u * 2f, s * 0.2f)
+                }
+            }
+            Reaction.WILDFIRE -> for (i in 0 until 8) {
+                val an = i * 0.785f + b.t * 6f
+                val d = s * (0.3f + 1.2f * out)
+                spriteRot(canvas, SpellTex.frame(SpellTex.fire, b.t, 24f, i), x + cos(an) * d, y + sin(an) * d * 0.7f, s * 0.35f, s * 0.7f, deg(an), 0xFFFFFFFF.toInt(), fade)
+            }
+            Reaction.ECLIPSE -> {
+                val light = if (b.e == Element.LIGHT) b.color else b.color2
+                glow(canvas, x, y, s * (1.2f + 1.8f * out), light, 0.6f * fade)
+                for (i in 0 until 12) {
+                    val an = i * 0.5236f
+                    spriteRot(canvas, FxAssets.glow, x + cos(an) * s * 1.1f, y + sin(an) * s * 1.1f, s * 0.6f * out + dp(4f), dp(3f), deg(an), light, 0.7f * fade)
+                }
+                fill.color = ParticleSystem.withAlpha(0xFF050208.toInt(), fade)
+                canvas.drawCircle(x, y, s * (0.5f + 0.4f * out), fill)
+                addStroke.strokeWidth = dp(3f); addStroke.color = ParticleSystem.withAlpha(0xFFFFF4D0.toInt(), fade)
+                canvas.drawCircle(x, y, s * (0.5f + 0.4f * out), addStroke)
+            }
+            Reaction.CORRUPTION -> {
+                sprite(canvas, SpellTex.frame(SpellTex.churn, b.t, 10f, b.seed), x, y, s * (0.8f + out), 0xFF08040E.toInt(), 0.75f * fade, norm)
+                val other = if (b.e == Element.SHADOW) b.color2 else b.color
+                if (u < 0.7f) for (i in 0 until 7) {
+                    val an = i * 0.9f + b.seed
+                    arc(canvas, x, y, x + cos(an) * s * 1.7f * out, y + sin(an) * s * 1.3f * out, other, dp(2f), fade, s * 0.12f)
+                }
+            }
+            Reaction.RIFT -> {
+                runeRing(canvas, x, y, s * (0.5f + 0.7f * out), b.color, b.t * 200f, fade, 8)
+                runeRing(canvas, x, y, s * (0.35f + 0.5f * out), b.color2, -b.t * 300f, fade, 6)
+                fill.color = ParticleSystem.withAlpha(0xFF0A0616.toInt(), 0.8f * fade * (1f - u))
+                rect.set(x - s * 0.5f * (1f - u), y - s * 0.12f, x + s * 0.5f * (1f - u), y + s * 0.12f)
+                canvas.drawOval(rect, fill)
+            }
+            Reaction.SANDSTORM -> {
+                sprite(canvas, SpellTex.frame(SpellTex.swirl, b.t, 40f, b.seed), x, y, s * (1f + 1.2f * out), 0xFFD8B070.toInt(), 0.75f * fade)
+                for (i in 0 until 5) sprite(canvas, SpellTex.smoke[(i + b.seed) % 4], x + (i - 2) * s * 0.5f * out, y + s * 0.2f, s * 0.6f, 0xFFB08850.toInt(), 0.5f * fade, norm)
+            }
+            Reaction.TWIN -> glow(canvas, x, y, s * (0.8f + out), mix, 0.5f * fade)
+        }
+    }
+
 }

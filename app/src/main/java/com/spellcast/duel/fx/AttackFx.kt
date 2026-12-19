@@ -124,8 +124,8 @@ class AttackFx(private val density: Float, private val fx: EffectLayer) {
         val r = dp(38f + 30f * p)
         rune(x, y, r, color, 0.5f + 0.25f * p, sidesOf(element), if (Random.nextBoolean()) 1f else -1f)
         if (p > 0.6f && quality != GraphicsQuality.LOW) rune(x, y, r * 0.62f, lighten(color), 0.55f + 0.2f * p, sidesOf(element), -1.6f)
-        glow(x, y, r * 1.5f, color, 0.38f, grow = true)
-        glow(x, y, r * 0.55f, 0xFFFFFFFF.toInt(), 0.3f, grow = true)
+        glow(x, y, r * 1.5f, color, 0.26f, grow = true)
+        glow(x, y, r * 0.55f, lighten(color), 0.3f, grow = true)
         // Motes drawn in from all around, arriving together.
         val ps = fx.particles
         val life = 0.26f

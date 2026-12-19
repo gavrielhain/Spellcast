@@ -620,7 +620,7 @@ class DuelScene(
         // Boss attacks of their own kind (bites, boulders, sand...) flash in the boss's colors.
         val own = e.side == Side.FOE && boss != null && e.projectile != null && e.projectile.kind != ShotKind.NORMAL
         val c = if (own) boss!!.boss.theme else spell.color
-        fx.particles.burst(x, y, if (own) 20 else 40, dp(260f), c, dp(12f), 0.6f)
+        fx.particles.burst(x, y, if (own) 20 else if (e.named != null) 18 else 30, dp(260f), c, dp(10f), 0.6f)
         fx.particles.sparks(x, y, 16, dp(500f), if (own) boss!!.boss.glow else spell.glow, dp(2.5f), 0.4f, 0f)
         fx.addRing(x, y, dp(10f), dp(90f), c, 0.4f, dp(4f))
         if (e.side == Side.ME && e.partner == null) Haptics.cast(spell)
@@ -665,8 +665,28 @@ class DuelScene(
     }
 
     /** The big moment of a named combo: glowing name, a unique burst, sound and haptics. */
+    /** Runs [block] with fewer particles: big moments stay readable instead of washing out to white. */
+    private inline fun calmer(k: Float, block: () -> Unit) {
+        val d = fx.particles.density
+        val fl = screen.flashLimit
+        fx.particles.density = d * k
+        screen.flashLimit = fl * 0.5f
+        try { block() } finally { fx.particles.density = d; screen.flashLimit = fl }
+    }
+
     private fun comboBurst(side: Side, c: Combo, k: Float, lower: Boolean = false) {
         if (c.isTriple) { legendaryBurst(side, c, k); return }
+        calmer(0.45f) { comboBurstInner(side, c, k, lower) }
+        // The two elements visibly meet at the moment of casting.
+        val ea = c.a.element; val eb = c.b.element
+        if (ea != eb) {
+            target(side, pos)
+            val cy = if (side == Side.ME) pos[1] - dp(90f) else pos[1] + dp(30f)
+            spellArt.reactionBlast(ea, eb, pos[0], cy, pal(side).color(c.a), pal(side).color(c.b), 0.8f)
+        }
+    }
+
+    private fun comboBurstInner(side: Side, c: Combo, k: Float, lower: Boolean) {
         val cy = (if (side == Side.ME) h * 0.6f else h * 0.4f) + if (lower) dp(30f) else 0f
         val cx = w / 2f
         val ps = fx.particles
@@ -802,17 +822,17 @@ class DuelScene(
             GraphicsQuality.LOW -> if (big) screen.shake(dp(12f))
             GraphicsQuality.MEDIUM -> if (big) {
                 screen.shake(dp(16f))
-                screen.bloom(c.glow, 0.55f, x, y)
+                screen.bloom(c.color, 0.3f, x, y)
                 screen.shockwave(x, y, 0.7f)
                 if (!online && !c.isClassic) screen.slowMo(0.35f, 0.55f, 1f, x, y)
-            } else screen.bloom(c.glow, 0.25f, x, y)
+            } else screen.bloom(c.color, 0.15f, x, y)
             GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> if (big) {
                 screen.shake(dp(20f))
-                screen.bloom(c.glow, 0.85f, x, y)
+                screen.bloom(c.color, 0.45f, x, y)
                 screen.shockwave(x, y, 1f)
                 screen.punch(0.06f, x, y)
                 if (!online && !c.isClassic) screen.slowMo(0.55f, 0.4f, 1.07f, x, y)
-            } else screen.bloom(c.glow, 0.4f, x, y)
+            } else screen.bloom(c.color, 0.22f, x, y)
         }
     }
 
@@ -1186,6 +1206,12 @@ class DuelScene(
 
     /** Impacts of combo projectiles. Returns true if fully handled. */
     private fun comboImpact(e: GameEvent.Impact, x: Float, y: Float): Boolean {
+        var done = false
+        calmer(0.5f) { done = comboImpactInner(e, x, y) }
+        return done
+    }
+
+    private fun comboImpactInner(e: GameEvent.Impact, x: Float, y: Float): Boolean {
         val p = e.p
         val ps = fx.particles
         comboFx.impact(p, x, y)
@@ -1248,6 +1274,7 @@ class DuelScene(
         spellArt.blast(p.spell.element, x, y, color, bst)
         p.spell.element2?.let { if (it != p.spell.element) spellArt.blast(it, x, y, color, bst * 0.7f) }
         p.partner?.let { if (it.element != p.spell.element) { attackFx.impact(x, y, it.element, it.color, st * 0.6f); spellArt.blast(it.element, x, y, it.color, st * 0.7f) } }
+        secondOf(p)?.let { spellArt.reactionBlast(p.spell.element, it.element, x, y, color, pal(p.from).color(it), max(bst, 0.6f)) }
         damageText(x, y, e.damage, prefix)
         hitFeedback(e.target == Side.ME, e.damage, p.spell, x)
     }
@@ -1491,6 +1518,14 @@ class DuelScene(
                 SoundEngine.play(Sfx.BOOM, 0.35f, 1.3f + Random.nextFloat() * 0.4f)
             }
         }
+    }
+
+    /** The other spell of a shot that carries two elements (its partner or its combo's), if any. */
+    private fun secondOf(p: Projectile): Spell? {
+        p.partner?.let { if (it != p.spell) return it }
+        val c = p.combo ?: return null
+        if (c.isTriple) return null
+        return c.spells.firstOrNull { it != p.spell && it.element != p.spell.element }
     }
 
     /** Records every shot's path for its trail (the art draws from these). */
@@ -2312,6 +2347,9 @@ class DuelScene(
                 // The classic shots draw their own body: only their trail here.
                 val body = if (p.spell in ART_BODIES) 0f else 1f
                 spellArt.under(canvas, p.id, p.spell.element, p.partner?.element ?: p.spell.element2, tx, ty, tc, tk * vis, time, body)
+                // Two elements in one shot (a combo or a dual cast): they braid and react.
+                val second = secondOf(p)
+                if (second != null) spellArt.reaction(canvas, p.id, p.spell.element, second.element, tx, ty, tc, pal(p.from).color(second), tk * vis, time)
             } else attackFx.travelUnder(canvas, tx, ty, tc, tk * vis, time)
             SpellColors.using(palette) {
                 val save = if (look != null) {

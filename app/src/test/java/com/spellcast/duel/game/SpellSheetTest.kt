@@ -37,7 +37,7 @@ class SpellSheetTest {
 
     private class Shot(val name: String, val frames: List<Bitmap>)
 
-    private fun run(name: String, setup: (DuelEngine) -> Unit = {}, act: (DuelEngine) -> Unit): Shot {
+    private fun run(name: String, setup: (DuelEngine) -> Unit = {}, act: (DuelEngine, step: () -> Unit) -> Unit): Shot {
         val dm = context.resources.displayMetrics
         val w = dm.widthPixels
         val h = dm.heightPixels
@@ -57,6 +57,8 @@ class SpellSheetTest {
         val crops = ArrayList<Bitmap>()
         fun grab(cx: Float, cy: Float, size: Int) {
             canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
+            // Titles and numbers would cover the art: these pictures are about the spells.
+            scene.fx.clearTexts()
             scene.draw(canvas, w, h)
             val half = size / 2
             val x0 = (cx.toInt() - half).coerceIn(0, w - size)
@@ -69,7 +71,7 @@ class SpellSheetTest {
         val before = engine.projectiles.map { it.id }.toSet()
         val foeHp = engine.foe.hp
         engine.me.hp = 40f // so healing has something to heal
-        act(engine)
+        act(engine) { step() }
         repeat(6) { step() }
         grab(scene.meX, scene.meY - h * 0.08f, (w * 0.75f).toInt())
         // Flight: follow the newest shot to the middle of its way.
@@ -125,7 +127,7 @@ class SpellSheetTest {
         if (group != null && group != "spells") return
         SpellTex.warm()
         val spells = Spell.entries
-        val shots = spells.map { sp -> run("${sp.name.lowercase()}\n${sp.element.name.lowercase()}") { it.castLocal(sp, true) } }
+        val shots = spells.map { sp -> run("${sp.name.lowercase()}\n${sp.element.name.lowercase()}") { e, _ -> e.castLocal(sp, true) } }
         for (s in shots) assertTrue("${s.name} has ${s.frames.size} frames", s.frames.size == 3)
         shots.chunked(7).forEachIndexed { i, part -> sheet("spells_${i + 1}.png", "Spells ${i * 7 + 1}-${i * 7 + part.size}", part) }
     }
@@ -134,11 +136,20 @@ class SpellSheetTest {
     fun combos() {
         if (group != "combos" && !(group == null && toDocs)) return
         SpellTex.warm()
-        val list = Combo.pairs.filter { it.isClassic || it.isSignature }.take(42)
+        // Every classic pair, then one generated pair per kind of reaction not shown yet.
+        val classic = Combo.pairs.filter { it.isClassic }
+        val shown = classic.map { com.spellcast.duel.fx.SpellArt.reactionOf(it.a.element, it.b.element) }.toMutableSet()
+        val extra = ArrayList<Combo>()
+        for (c in Combo.pairs.filter { !it.isClassic && it.a.role == Role.ATTACK && it.b.role == Role.ATTACK }) {
+            val r = com.spellcast.duel.fx.SpellArt.reactionOf(c.a.element, c.b.element)
+            if (shown.add(r)) extra.add(c)
+        }
+        val list = classic + extra
         val shots = list.map { c ->
-            run("${c.key}\n${c.a.name.lowercase()}+${c.b.name.lowercase()}") { e ->
+            val r = com.spellcast.duel.fx.SpellArt.reactionOf(c.a.element, c.b.element).name.lowercase()
+            run("${c.key.lowercase()}\n${c.a.name.lowercase()}+${c.b.name.lowercase()}\n$r") { e, step ->
                 e.castLocal(c.a, true)
-                repeat(12) { e.update(1f / 60f) }
+                repeat(12) { step() }
                 e.me.mana = 100f; e.me.cooldowns.fill(0f)
                 e.castLocal(c.b, true)
             }

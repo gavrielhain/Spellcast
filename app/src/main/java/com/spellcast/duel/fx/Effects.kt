@@ -303,7 +303,9 @@ class ScreenFx {
         if (strength < bloom) return
         bloom = strength; bloomColor = color; bloomX = x; bloomY = y
     }
-    fun flash(color: Int, strength: Float = 1f) { flashColor = color; flash = maxOf(flash, strength) }
+    /** Scales every flash (big combo moments lower it so the art stays visible). */
+    var flashLimit = 1f
+    fun flash(color: Int, strength: Float = 1f) { flashColor = color; flash = maxOf(flash, strength * flashLimit) }
     fun slowMo(seconds: Float, scale: Float, zoomTo: Float, x: Float, y: Float) {
         slowTimer = seconds; timeScale = scale; zoomTarget = zoomTo; zoomX = x; zoomY = y
     }
@@ -348,7 +350,7 @@ class ScreenFx {
         val r = maxOf(w, h) * (0.45f + (1f - a) * 0.4f)
         bloomPass(canvas, w, h, r * 1.25f, ParticleSystem.withAlpha(bloomColor, a * 0.22f), ParticleSystem.withAlpha(bloomColor, a * 0.12f))
         bloomPass(canvas, w, h, r * 0.6f, ParticleSystem.withAlpha(bloomColor, a * 0.4f), ParticleSystem.withAlpha(bloomColor, a * 0.18f))
-        bloomPass(canvas, w, h, r * 0.22f, ParticleSystem.withAlpha(0xFFFFFFFF.toInt(), a * 0.5f), ParticleSystem.withAlpha(bloomColor, a * 0.25f))
+        bloomPass(canvas, w, h, r * 0.22f, ParticleSystem.withAlpha(ParticleSystem.lerpColor(bloomColor, 0xFFFFFFFF.toInt(), 0.45f), a * 0.32f), ParticleSystem.withAlpha(bloomColor, a * 0.2f))
         bloomPaint.shader = null
     }
 
