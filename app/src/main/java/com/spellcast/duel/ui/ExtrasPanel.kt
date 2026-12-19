@@ -30,6 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.spellcast.duel.diag.Bench
+import com.spellcast.duel.diag.ToolCfg
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -77,12 +80,32 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-private enum class Page { MAIN, BOSS, STATS, SAVES, LOG, BALANCE, EDITOR, NEWS }
+private enum class Page {
+    MAIN, BOSS, STATS, SAVES, LOG, BALANCE, EDITOR, NEWS,
+    BOSS_MAKER, SPELL_LAB, ARENA_MAKER, LOOK_MAKER, ACH_MAKER, SCHEDULER, THEMES, SWITCHES,
+    DASHBOARD, CODES, EXPORT,
+}
 
-/** The menu behind the crown: every tool, its own switch, and the pages for the bigger ones. */
+/** The groups of the first page. */
+private enum class Tab(val icon: String, val label: Int, val tag: String) {
+    PLAYER("🧙", Lx.TAB_PLAYER, "tab_player"),
+    CREATE("🛠", Lx.TAB_CREATE, "tab_create"),
+    PLAY("⚔", Lx.TAB_PLAY, "tab_play"),
+    LAB("🧪", Lx.TAB_LAB, "tab_lab"),
+    DATA("📊", Lx.TAB_DATA, "tab_data"),
+}
+
+/** The menu behind the crown: every tool, its own switch, and the pages for the bigger ones, in tabs. */
 @Composable
-fun DiagnosticsPanel(onBack: () -> Unit, onBoss: (Boss, Int) -> Unit = { _, _ -> }, onEffects: () -> Unit = {}, profile: com.spellcast.duel.data.Profile = com.spellcast.duel.data.Profile(created = true)) {
-    var page by remember { mutableStateOf(Page.MAIN) }
+fun DiagnosticsPanel(
+    onBack: () -> Unit,
+    onBoss: (Boss, Int) -> Unit = { _, _ -> },
+    onEffects: () -> Unit = {},
+    profile: com.spellcast.duel.data.Profile = com.spellcast.duel.data.Profile(created = true),
+    open: (Screen) -> Unit = {},
+) {
+    var page by rememberSaveable { mutableStateOf(Page.MAIN) }
+    var tab by rememberSaveable { mutableStateOf(Tab.PLAYER) }
     val back = { if (page == Page.MAIN) onBack() else page = Page.MAIN }
     androidx.activity.compose.BackHandler(enabled = page != Page.MAIN) { page = Page.MAIN }
     val title = when (page) {
@@ -94,13 +117,24 @@ fun DiagnosticsPanel(onBack: () -> Unit, onBoss: (Boss, Int) -> Unit = { _, _ ->
         Page.BALANCE -> Lx.t(Lx.P_BAL)
         Page.EDITOR -> Lx.t(Lx.P_EDITOR)
         Page.NEWS -> Lx.t(Lx.P_NEWS)
+        Page.BOSS_MAKER -> Lx.t(Lx.C_BOSSES)
+        Page.SPELL_LAB -> Lx.t(Lx.C_SPELLS)
+        Page.ARENA_MAKER -> Lx.t(Lx.C_ARENAS)
+        Page.LOOK_MAKER -> Lx.t(Lx.C_LOOKS)
+        Page.ACH_MAKER -> Lx.t(Lx.C_ACH)
+        Page.SCHEDULER -> Lx.t(Lx.C_SCHED)
+        Page.THEMES -> Lx.t(Lx.C_THEMES)
+        Page.SWITCHES -> Lx.t(Lx.C_FLAGS)
+        Page.DASHBOARD -> Lx.t(Lx.D_DASH)
+        Page.CODES -> Lx.t(Lx.D_CODES)
+        Page.EXPORT -> Lx.t(Lx.D_EXPORT)
     }
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("diagPanel")) {
             ScreenHeader("👑 $title", back, tint = Palette.gold)
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (page) {
-                    Page.MAIN -> MainPage(onBack, onEffects) { page = it }
+                    Page.MAIN -> MainPage(tab, { tab = it }, onBack, onEffects) { page = it }
                     Page.BOSS -> BossPage(onBoss)
                     Page.STATS -> StatsPage()
                     Page.SAVES -> SavesPage()
@@ -108,6 +142,17 @@ fun DiagnosticsPanel(onBack: () -> Unit, onBoss: (Boss, Int) -> Unit = { _, _ ->
                     Page.BALANCE -> BalancePage()
                     Page.EDITOR -> ConfigEditorPage(profile)
                     Page.NEWS -> NewsPage()
+                    Page.BOSS_MAKER -> BossCreatorPage { id -> open(Screen.SpecialBoss(id)) }
+                    Page.SPELL_LAB -> SpellLabPage { s -> Bench.tuning = true; open(Screen.Training(s)) }
+                    Page.ARENA_MAKER -> ArenaEditorPage(profile)
+                    Page.LOOK_MAKER -> LookDesignerPage(profile)
+                    Page.ACH_MAKER -> AchievementCreatorPage(profile)
+                    Page.SCHEDULER -> SchedulerPage(profile)
+                    Page.THEMES -> ThemesPage()
+                    Page.SWITCHES -> SwitchesPage()
+                    Page.DASHBOARD -> DashboardPage(profile)
+                    Page.CODES -> BatchCodesPage()
+                    Page.EXPORT -> ExportPage()
                 }
                 VerticalSpace(24.dp)
             }
@@ -116,12 +161,55 @@ fun DiagnosticsPanel(onBack: () -> Unit, onBoss: (Boss, Int) -> Unit = { _, _ ->
 }
 
 @Composable
-private fun MainPage(onBack: () -> Unit, onEffects: () -> Unit, open: (Page) -> Unit) {
+private fun MainPage(tab: Tab, onTab: (Tab) -> Unit, onBack: () -> Unit, onEffects: () -> Unit, open: (Page) -> Unit) {
     val cfg by Extras.cfg.collectAsState()
     if (cfg.anyOn) Text(Lx.t(Lx.ACTIVE_HINT, "✔"), color = Palette.gold, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     MagicButton(Lx.t(Lx.ALL_OFF), color = Palette.red, height = 52.dp, modifier = Modifier.testTag("diagAllOff")) {
         Extras.update { it.allOff() }
     }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (t in Tab.entries) XChip(t.icon + " " + Lx.t(t.label), if (t == tab) Palette.gold else Palette.panelBorder, t.tag) { onTab(t) }
+    }
+    when (tab) {
+        Tab.PLAYER -> PlayerTab(cfg, open)
+        Tab.CREATE -> {
+            Section(Lx.t(Lx.TAB_CREATE)) {
+                DraftBar { open(Page.EDITOR) }
+                PageButton("🐲 " + Lx.t(Lx.C_BOSSES), "pBossMaker") { open(Page.BOSS_MAKER) }
+                PageButton("🏰 " + Lx.t(Lx.C_ARENAS), "pArenaMaker") { open(Page.ARENA_MAKER) }
+                PageButton("🎨 " + Lx.t(Lx.C_LOOKS), "pLookMaker") { open(Page.LOOK_MAKER) }
+                PageButton("🏅 " + Lx.t(Lx.C_ACH), "pAchMaker") { open(Page.ACH_MAKER) }
+                PageButton("📅 " + Lx.t(Lx.C_SCHED), "pSched") { open(Page.SCHEDULER) }
+                PageButton("❄ " + Lx.t(Lx.C_THEMES), "pThemes") { open(Page.THEMES) }
+                PageButton("🔀 " + Lx.t(Lx.C_FLAGS), "pSwitches") { open(Page.SWITCHES) }
+                PageButton("🌐 " + Lx.t(Lx.P_EDITOR), "pEditor") { open(Page.EDITOR) }
+                PageButton("📰 " + Lx.t(Lx.P_NEWS), "pNews") { open(Page.NEWS) }
+            }
+        }
+        Tab.PLAY -> Section(Lx.t(Lx.TAB_PLAY)) {
+            PageButton("🐉 " + Lx.t(Lx.P_BOSS), "pBoss") { open(Page.BOSS) }
+        }
+        Tab.LAB -> Section(Lx.t(Lx.TAB_LAB)) {
+            PageButton("✨ " + Lx.t(Lx.C_SPELLS), "pSpellLab") { open(Page.SPELL_LAB) }
+            PageButton("⚖ " + Lx.t(Lx.P_BAL), "pBal") { open(Page.BALANCE) }
+            PageButton("🎆 " + Lx.t(Lx.P_FX), "pFx") { onEffects() }
+        }
+        Tab.DATA -> Section(Lx.t(Lx.TAB_DATA)) {
+            PageButton("📈 " + Lx.t(Lx.D_DASH), "pDash") { open(Page.DASHBOARD) }
+            PageButton("🎟 " + Lx.t(Lx.D_CODES), "pCodes") { open(Page.CODES) }
+            PageButton("📦 " + Lx.t(Lx.D_EXPORT), "pExport") { open(Page.EXPORT) }
+            PageButton("💾 " + Lx.t(Lx.P_SAVES), "pSaves") { open(Page.SAVES) }
+            PageButton("🐞 " + Lx.t(Lx.P_LOG), "pLog") { open(Page.LOG) }
+        }
+    }
+    MagicButton(Lx.t(Lx.CLOSE), color = Palette.violet, height = 60.dp, sub = Lx.t(Lx.CLOSE_SUB), modifier = Modifier.testTag("diagClose")) {
+        Extras.close()
+        onBack()
+    }
+}
+
+@Composable
+private fun PlayerTab(cfg: ToolCfg, open: (Page) -> Unit) {
     Section(Lx.t(Lx.SEC_PLAYER)) {
         ToolToggle("🔓 " + Lx.t(Lx.T_OPEN), Lx.t(Lx.T_OPEN_SUB), cfg.allOpen, "tOpen") { t -> Extras.update { it.copy(allOpen = t) } }
         ToolToggle("🛡 " + Lx.t(Lx.T_NOHP), null, cfg.noHpLoss, "tNoHp") { t -> Extras.update { it.copy(noHpLoss = t) } }
@@ -143,20 +231,7 @@ private fun MainPage(onBack: () -> Unit, onEffects: () -> Unit, open: (Page) -> 
         val shift = if (cfg.dayShift == 0) "" else " (" + (if (cfg.dayShift > 0) "+" else "") + cfg.dayShift + ")"
         Stepper("📅 " + Lx.t(Lx.T_DAY), null, cfg.dayShift, "$day$shift", "tDay", -400..400) { v -> Extras.update { it.copy(dayShift = v) } }
     }
-    Section(Lx.t(Lx.SEC_MORE)) {
-        PageButton("🐉 " + Lx.t(Lx.P_BOSS), "pBoss") { open(Page.BOSS) }
-        PageButton("✏ " + Lx.t(Lx.P_STATS), "pStats") { open(Page.STATS) }
-        PageButton("✨ " + Lx.t(Lx.P_FX), "pFx") { onEffects() }
-        PageButton("💾 " + Lx.t(Lx.P_SAVES), "pSaves") { open(Page.SAVES) }
-        PageButton("🐞 " + Lx.t(Lx.P_LOG), "pLog") { open(Page.LOG) }
-        PageButton("⚖ " + Lx.t(Lx.P_BAL), "pBal") { open(Page.BALANCE) }
-        PageButton("🌐 " + Lx.t(Lx.P_EDITOR), "pEditor") { open(Page.EDITOR) }
-        PageButton("📰 " + Lx.t(Lx.P_NEWS), "pNews") { open(Page.NEWS) }
-    }
-    MagicButton(Lx.t(Lx.CLOSE), color = Palette.violet, height = 60.dp, sub = Lx.t(Lx.CLOSE_SUB), modifier = Modifier.testTag("diagClose")) {
-        Extras.close()
-        onBack()
-    }
+    PageButton("✏ " + Lx.t(Lx.P_STATS), "pStats") { open(Page.STATS) }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -439,12 +514,12 @@ internal fun XChip(text: String, color: Color, tag: String, onClick: () -> Unit)
 }
 
 @Composable
-private fun PageButton(text: String, tag: String, onClick: () -> Unit) {
+internal fun PageButton(text: String, tag: String, onClick: () -> Unit) {
     MagicButton(text, color = Palette.gold, height = 48.dp, modifier = Modifier.testTag(tag), onClick = onClick)
 }
 
-private fun fmt1(v: Float) = String.format(java.util.Locale.ROOT, "%.1f", v)
-private fun fmt2(v: Float) = String.format(java.util.Locale.ROOT, "%.2f", v)
+internal fun fmt1(v: Float) = String.format(java.util.Locale.ROOT, "%.1f", v)
+internal fun fmt2(v: Float) = String.format(java.util.Locale.ROOT, "%.2f", v)
 
 internal fun toast(context: Context, text: String) {
     android.os.Handler(android.os.Looper.getMainLooper()).post { Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }

@@ -199,7 +199,7 @@ fun SpecialBossScreen(profile: Profile, id: String, onExit: () -> Unit) {
         var paid by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(phase) {
             if (phase == Phase.COUNTDOWN) paid = null
-            if (phase == Phase.OVER && winner == Side.ME && cb.window.contains(Remote.clock())) {
+            if (phase == Phase.OVER && winner == Side.ME && cb.window.contains(Remote.clock()) && !Remote.previewing) {
                 if (AppGraph.repo.claimWeekly(cb.doneKey, cb.coins, cb.points)) paid = weeklyRewardText(cb.coins, cb.points).ifBlank { null }
             }
         }

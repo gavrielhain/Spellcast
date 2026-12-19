@@ -175,6 +175,7 @@ class ExtrasPanelTest {
     fun theEditorPreviewsAMessage() {
         open()
         rule.setContent { SpellcastTheme { DiagnosticsPanel(onBack = {}) } }
+        rule.onNodeWithTag("tab_create").performScrollTo().performClick()
         rule.onNodeWithTag("pEditor").performScrollTo().performClick()
         rule.onNodeWithTag("eAddMsg").performScrollTo().performClick()
         rule.onNodeWithTag("ePreview").performScrollTo().performClick()
@@ -210,12 +211,14 @@ class ExtrasPanelTest {
         NewsText.save(rule.activity, "1.0.81", listOf(NewsText.Line(NewsText.Kind.BETTER, "מהיר יותר", "Faster")))
         var page by mutableStateOf(0)
         rule.setContent { SpellcastTheme { key(page) { DiagnosticsPanel(onBack = {}) } } }
+        rule.onNodeWithTag("tab_create").performScrollTo().performClick()
         rule.onNodeWithTag("pNews").performScrollTo().performClick()
         rule.onNodeWithTag("nText").assertExists()
         rule.onNodeWithTag("nToCfg").performScrollTo().performClick()
         assertEquals("news-1081", NewsText.handoff?.id)
         page = 1
         rule.waitForIdle()
+        rule.onNodeWithTag("tab_create").performScrollTo().performClick()
         rule.onNodeWithTag("pEditor").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(null, NewsText.handoff)

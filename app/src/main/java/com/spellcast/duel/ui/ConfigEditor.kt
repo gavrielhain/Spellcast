@@ -326,7 +326,7 @@ internal fun Field(label: String, value: String, lines: Int = 1, mono: Boolean =
 }
 
 @Composable
-private fun <T> Choice(label: String, options: List<T>, selected: T, name: (T) -> String, onPick: (T) -> Unit) {
+internal fun <T> Choice(label: String, options: List<T>, selected: T, name: (T) -> String, onPick: (T) -> Unit) {
     Text(label, color = Palette.dim, fontSize = 12.sp)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (o in options) XChip(name(o), if (o == selected) Palette.gold else Palette.violet, "eChoice") { onPick(o) }
@@ -334,7 +334,7 @@ private fun <T> Choice(label: String, options: List<T>, selected: T, name: (T) -
 }
 
 @Composable
-private fun <T> Picker(label: String, options: List<T>, selected: T?, name: (T) -> String, onPick: (T) -> Unit) {
+internal fun <T> Picker(label: String, options: List<T>, selected: T?, name: (T) -> String, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 4.dp)) {
         Text("$label: ", color = Palette.dim, fontSize = 13.sp)

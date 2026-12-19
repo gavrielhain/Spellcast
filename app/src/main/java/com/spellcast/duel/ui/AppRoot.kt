@@ -170,6 +170,8 @@ fun AppRoot() {
         onDispose { lifecycle.removeObserver(obs) }
     }
     val update by AppGraph.updater.state.collectAsState()
+    // Spell-lab numbers only count on the practice screen opened from the lab.
+    LaunchedEffect(nav.current) { if (nav.current !is Screen.Training) com.spellcast.duel.diag.Bench.tuning = false }
 
     CompositionLocalProvider(LocalLayoutDirection provides if (com.spellcast.duel.Lang.isHebrew) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         CompositionLocalProvider(LocalGuide provides { topic -> nav.push(Screen.Guide(topic)) }) {
@@ -224,6 +226,7 @@ fun AppRoot() {
                         onBoss = { b, ph -> nav.push(Screen.BossFight(b, startPhase = ph)) },
                         onEffects = { nav.push(Screen.EffectsLab()) },
                         profile = profile,
+                        open = { nav.push(it) },
                     )
                     is Screen.SpecialBoss -> SpecialBossScreen(profile, screen.id) { nav.back() }
                     is Screen.EffectsLab -> EffectsLabScreen(profile, screen.boss, onExit = { nav.back() }) { b -> nav.replace(Screen.EffectsLab(b)) }
