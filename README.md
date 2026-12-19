@@ -191,6 +191,14 @@
 - **קודי מתנה** 🎁: בהגדרות → **"קוד מתנה"** מקלידים קוד שפורסם ומקבלים מטבעות, נקודות קסם או סקין.
   כל קוד עובד פעם אחת בכל טלפון, ולחלק מהקודים יש תאריך תפוגה.
 
+## מה חדש: דמויות 🎭
+- **24 דמויות חדשות** במקום הקוסם הרגיל (או לצידו): הקוסם הצעיר, קוסמת האלפים, רונאי הגמדים, רוח השועל, בן הדרקון, הליץ' המלכותי, פיית הכוכבים, גולם הרונות, הקוסם הנינג'ה, מכשפת הירח, אביר האור, מלכת הקרח, שודד הים המכושף, החתול הקוסם, הקוסם הרובוטי, השד האדום, המלאך, שמאן הסערה, המומיה הקדומה, אדון הריק, שומר השעון, נסיכת הבדולח, טוואי החלומות ורוח הפנס.
+  כל דמות מצוירת בקוד עם הצללה, קווי מתאר וברק, נושמת, ממצמצת, הולכת או מרחפת, מטילה, נפגעת, חוגגת ונופלת – ויש לה אנימציה מיוחדת משלה, סיפור, שובל לחשים משלה ושלוש ערכות צבע.
+- **בחנות הקסמים → "דמויות"** (וגם בכפתור "דמויות" בחנות): תצוגה חיה, דרגה (רגיל / נדיר / אפי / אגדי / מיתי), קנייה במטבעות זהב או בנקודות קסם, ערכות צבע שנקנות או מושגות בנפרד, ו**"ניסיון בקרב"** מול בובת אימון.
+  חלק מהדמויות מושגות רק בהישגים, בניצחון על בוסי־על או באירועים. ב**אוסף** הדמויות שעוד לא הושגו מופיעות כצללית עם הסבר איך משיגים אותן.
+- הדמות שנבחרה מופיעה בכותרת, במפת המסע (הולכת אל הבוס הבא), במסכי הסיום, אצל השחקנים האחרים במשחק עם חברים ובקרב האימון. היא משנה רק את המראה – כל הלחשים פועלים אותו דבר. גם יריבי המחשב הם עכשיו דמויות.
+- כל הדמויות במקום אחד: [`docs/characters.png`](docs/characters.png)
+
 ## איך מורידים ומתקינים (מהטלפון)
 1. פתח בדפדפן בטלפון את דף ה־Releases של הפרויקט:
    `https://github.com/gavrielhain/Spellcast/releases/tag/latest`
@@ -296,6 +304,12 @@ The game is in Hebrew by default; choose **English** in Settings → Language.
 - **Skins shop**: a fifth rarity (**Mythic**); full skins (hat, robe, staff, aura, trail and victory animation in one tap), auras, spell trails, victory animations and spell color themes; four new sets (Sakura, Clockwork, Celestial, Abyss). The shop has a big animated try-on preview, price filters, a daily deal, discounted set bundles and a **skin of the week**. "My skins" mixes every slot, and other players see your look in multiplayer.
 - **Events and messages**: the main screen sometimes shows messages and limited-time events (double XP, double coins from bosses, a skins shop sale, a featured boss) with a countdown, and a **weekly challenge** with a reward. The game checks for news when it opens and every few hours; offline, everything works as usual.
 - **Gift codes**: Settings → **Gift code**: type a published code to get coins, magic points or a skin. Each code works once per phone, and some codes expire.
+
+### What's new: characters
+- **24 new characters** to play as instead of the classic wizard: Young Mage, Elf Sorceress, Dwarf Runesmith, Fox Spirit, Dragon Kin, Royal Lich, Star Fairy, Rune Golem, Ninja Mage, Moon Witch, Knight of Light, Ice Queen, Spell Pirate, Wizard Cat, Robo Mage, Red Imp, The Angel, Storm Shaman, Ancient Mummy, Void Lord, Clock Warden, Crystal Princess, Dream Weaver and Lantern Spirit. Each is drawn in code with cel shading, outlines and rim light, breathes, blinks, walks or floats, casts, gets hit, celebrates and falls, and has its own signature animation, story, spell trail and three color sets.
+- **Shop → Characters** (also its own screen from the shop hub): a live preview, rarity (common / rare / epic / legendary / mythic), prices in gold coins or magic points, color sets bought or earned separately, and **Try in battle** against a practice dummy. Some are earned only through achievements, mega bosses or events; the **collection** shows the ones still locked as silhouettes with how to get them.
+- The chosen character shows in the header, on the campaign map, on results screens, to other players in multiplayer and in the practice fight. Looks only. Computer opponents are characters too.
+- All of them on one sheet: [`docs/characters.png`](docs/characters.png)
 
 ### Local duel
 1. Install the game on both phones (same version).
