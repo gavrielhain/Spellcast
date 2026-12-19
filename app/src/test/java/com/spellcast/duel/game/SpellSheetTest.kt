@@ -37,7 +37,10 @@ class SpellSheetTest {
 
     private class Shot(val name: String, val frames: List<Bitmap>)
 
-    private fun run(name: String, setup: (DuelEngine) -> Unit = {}, act: (DuelEngine, step: () -> Unit) -> Unit): Shot {
+    private fun run(
+        name: String, setup: (DuelEngine) -> Unit = {}, castFrames: Int = 6, wide: Boolean = false,
+        act: (DuelEngine, step: () -> Unit) -> Unit,
+    ): Shot {
         val dm = context.resources.displayMetrics
         val w = dm.widthPixels
         val h = dm.heightPixels
@@ -72,8 +75,8 @@ class SpellSheetTest {
         val foeHp = engine.foe.hp
         engine.me.hp = 40f // so healing has something to heal
         act(engine) { step() }
-        repeat(6) { step() }
-        grab(scene.meX, scene.meY - h * 0.08f, (w * 0.75f).toInt())
+        repeat(castFrames) { step() }
+        if (wide) grab(w / 2f, h * 0.45f, w) else grab(scene.meX, scene.meY - h * 0.08f, (w * 0.75f).toInt())
         // Flight: follow the newest shot to the middle of its way.
         val shot = engine.projectiles.filter { it.id !in before && it.from == Side.ME }.maxByOrNull { it.id }
         val pos = FloatArray(2)
@@ -155,5 +158,25 @@ class SpellSheetTest {
             }
         }
         shots.chunked(7).forEachIndexed { i, part -> sheet("combos_${i + 1}.png", "Combos ${i * 7 + 1}-${i * 7 + part.size}", part) }
+    }
+
+    @Test
+    fun triplesAndUltimates() {
+        if (group != "triples" && !(group == null && toDocs)) return
+        SpellTex.warm()
+        val shots = ArrayList<Shot>()
+        for (c in Combo.triples) {
+            shots += run("${c.key.lowercase()}\n${c.spells.joinToString("+") { it.name.lowercase() }}", castFrames = 40, wide = true) { e, step ->
+                for ((i, sp) in c.spells.withIndex()) {
+                    e.me.mana = 100f; e.me.cooldowns.fill(0f)
+                    e.castLocal(sp, true)
+                    if (i < c.spells.size - 1) repeat(12) { step() }
+                }
+            }
+        }
+        for (sp in listOf(Spell.METEOR, Spell.NOVA)) {
+            shots += run("${sp.name.lowercase()}\nultimate", castFrames = 30, wide = true) { e, _ -> e.castLocal(sp, true) }
+        }
+        shots.chunked(7).forEachIndexed { i, part -> sheet("triples_${i + 1}.png", "Triples and ultimates ${i * 7 + 1}-${i * 7 + part.size}", part) }
     }
 }

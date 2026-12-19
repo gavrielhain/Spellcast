@@ -75,7 +75,8 @@ class SpellArt(private val density: Float) {
         t.age += dt
         if (t.n > 0) {
             val dx = x - t.x(0); val dy = y - t.y(0)
-            if (dx * dx + dy * dy < dp(2f) * dp(2f)) return
+            // Points at least 8dp apart: in slow motion a tighter trail would pile its glows into white.
+            if (dx * dx + dy * dy < dp(8f) * dp(8f)) return
             t.angle = atan2(dy, dx)
         }
         t.head = (t.head + 1) % LEN
@@ -642,6 +643,21 @@ class SpellArt(private val density: Float) {
 
     fun clearBlasts() { for (b in blasts) b.alive = false }
 
+    /** Adds this frame's heat haze and shockwave rings of the live blasts to [d]. */
+    fun feedDistortion(d: Distortion) {
+        for (b in blasts) {
+            if (!b.alive || b.heal) continue
+            val u = b.t / b.life
+            if (u < 0.45f) {
+                val out = 1f - (1f - u) * (1f - u) * (1f - u)
+                d.wave(b.x, b.y, b.size * (0.3f + 2.2f * out), dp(9f) * (1f - u / 0.45f))
+            }
+            if ((b.e == Element.FIRE || b.reaction == Reaction.MAGMA || b.reaction == Reaction.WILDFIRE || b.reaction == Reaction.STEAM) && u < 0.85f) {
+                d.spot(b.x, b.y - b.size * 0.4f, b.size * 1.3f, dp(2.6f) * (1f - u))
+            }
+        }
+    }
+
     fun drawBlasts(canvas: Canvas) {
         for (b in blasts) if (b.alive) { if (b.heal) drawHeal(canvas, b) else if (b.reaction != null) drawReaction(canvas, b) else drawBlast(canvas, b) }
     }
@@ -1155,6 +1171,38 @@ class SpellArt(private val density: Float) {
             }
         }
         glow(canvas, x, y, r * 0.55f, lighten(mix, 0.5f), 0.8f)
+    }
+
+    /**
+     * A legendary orb: the three elements of its spells circling a merged core, each drawn as its
+     * own small body, with a three-colored braid behind.
+     */
+    fun legendary(canvas: Canvas, id: Int, elements: List<Element>, colors: IntArray, aura: Int, x: Float, y: Float, k: Float, time: Float) {
+        val n = min(elements.size, colors.size)
+        if (n == 0) return
+        val tr = trailOf(id)
+        val r = dp(46f) * k
+        if (tr != null && tr.n > 2) {
+            for (i in tr.n - 1 downTo 1) {
+                val f = i / tr.n.toFloat()
+                for (j in 0 until n) {
+                    val an = i * 0.8f - time * 12f + j * 2.094f
+                    glow(canvas, tr.x(i) + cos(an) * r * 0.6f * f, tr.y(i) + sin(an) * r * 0.6f * f, dp(10f) * k * (1f - f * 0.5f), colors[j], 0.75f * (1f - f))
+                }
+            }
+        }
+        // Three element colors averaged turn grey: the orb wears the combo's own color.
+        val mix = aura
+        glow(canvas, x, y, r * 2.2f, mix, 0.35f)
+        if (SpellTex.ready) {
+            sprite(canvas, SpellTex.frame(SpellTex.swirl, time, 30f, id), x, y, r * 1.5f, mix, 0.8f)
+            for (j in 0 until n) {
+                val an = time * 5f + j * 2.094f
+                bodyOf(canvas, elements[j], x + cos(an) * r, y + sin(an) * r * 0.8f, an + 1.5708f, colors[j], k * 0.55f, time, id + j * 11)
+            }
+            sprite(canvas, SpellTex.frame(SpellTex.plasma, time, 30f, id), x, y, r * 0.7f, lighten(mix, 0.2f), 0.85f)
+        }
+        glow(canvas, x, y, r * 0.3f, lighten(mix, 0.5f), 0.7f)
     }
 
     /** The impact of a merged shot: what its two elements make together, on top of each element's own blast. */

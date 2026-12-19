@@ -432,6 +432,7 @@ class DuelScene(
         spellArt.quality = graphics
         spellArt.updateBlasts(sdt)
         spellArt.updateDefenses(sdt)
+        cinematic.update(dt)
         fx.particles.density = when (graphics) { GraphicsQuality.LOW -> 0.55f; GraphicsQuality.MEDIUM -> 0.8f; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 1f }
         attackFx.update(sdt)
         numbers.update(sdt)
@@ -655,12 +656,16 @@ class DuelScene(
             }
             Spell.HEAL -> Unit // handled by Healed
             Spell.METEOR -> {
+                if (graphics != GraphicsQuality.LOW && e.named == null) cinematic.start(com.spellcast.duel.fx.Cinematic.Style.METEOR, intArrayOf(c), online)
                 SoundEngine.play(Sfx.WHOOSH, 1f, 0.6f)
                 screen.shake(dp(6f))
                 screen.flash(0xFFFF6A20.toInt(), 0.35f)
                 fx.addText(w / 2f, h * 0.45f, tr(R.string.duelscene_meteor), 0xFFFF6A20.toInt(), dp(56f), 1.2f)
             }
-            else -> spellFx.cast(e.side, spell, x, y)
+            else -> {
+                if (spell == Spell.NOVA && graphics != GraphicsQuality.LOW && e.named == null) cinematic.start(com.spellcast.duel.fx.Cinematic.Style.NOVA, intArrayOf(c), online)
+                spellFx.cast(e.side, spell, x, y)
+            }
         }
     }
 
@@ -837,15 +842,18 @@ class DuelScene(
     }
 
     /** A legendary triple: full-screen effect, slow motion and a huge title. */
-    private fun legendaryBurst(side: Side, c: Combo, k: Float) {
+    private fun legendaryBurst(side: Side, c: Combo, k: Float) = calmer(0.5f) { legendaryBurstInner(side, c, k) }
+
+    private fun legendaryBurstInner(side: Side, c: Combo, k: Float) {
         val cx = w / 2f
         val cy = h * 0.47f
         val ps = fx.particles
         legendary = 2.2f
         legendaryCombo = c
+        if (graphics != GraphicsQuality.LOW) cinematic.start(com.spellcast.duel.fx.Cinematic.Style.LEGENDARY, IntArray(c.spells.size) { pal(side).color(c.spells[it]) }, online, c.color)
         fx.clearTexts()
         screen.slowMo(1.3f, 0.3f, if (graphics == GraphicsQuality.LOW) 1.05f else 1.12f, cx, cy)
-        if (graphics != GraphicsQuality.LOW) screen.bloom(c.glow, if (graphics >= GraphicsQuality.HIGH) 1.2f else 0.7f, cx, cy)
+        if (graphics != GraphicsQuality.LOW) screen.bloom(c.color, if (graphics >= GraphicsQuality.HIGH) 0.7f else 0.45f, cx, cy)
         screen.flash(c.color, 0.9f)
         screen.shake(dp(26f))
         screen.shockwave(cx, cy, 1.3f)
@@ -853,9 +861,9 @@ class DuelScene(
         SoundEngine.play(Sfx.GONG, 0.7f)
         fx.addText(cx, cy - dp(70f), tr(R.string.duelscene_legendary_combo), 0xFFFFD54A.toInt(), dp(30f), 2.4f, vy = -15f)
         comboTitle(cx, cy, c, k, dp(62f), life = 2.6f)
-        for (i in 0 until 4) fx.addRing(cx, cy, dp(10f + i * 20f), w * (0.6f + i * 0.25f), if (i % 2 == 0) c.color else c.glow, 0.9f + i * 0.2f, dp(12f - i * 2f))
-        ring(cx, cy, 200, dp(30f), dp(1400f), PK.SPARK, 0xFFFFFFFF.toInt(), c.color, dp(4f))
-        for (sp in c.spells) ps.burst(cx, cy, 70, dp(1300f), sp.color, dp(12f), 1.1f)
+        for (i in 0 until 4) fx.addRing(cx, cy, dp(10f + i * 20f), w * (0.6f + i * 0.25f), if (i % 2 == 0) c.color else ParticleSystem.lerpColor(c.color, c.glow, 0.4f), 0.9f + i * 0.2f, dp(12f - i * 2f))
+        ring(cx, cy, 120, dp(30f), dp(1400f), PK.SPARK, ParticleSystem.lerpColor(c.color, 0xFFFFFFFF.toInt(), 0.3f), c.color, dp(4f))
+        for (sp in c.spells) ps.burst(cx, cy, 36, dp(1300f), pal(side).color(sp), dp(9f), 0.8f)
         when (c) {
             Combo.ELEMENTAL_STORM -> repeat(8) {
                 val a = it / 8f * 6.283f
@@ -1249,7 +1257,10 @@ class DuelScene(
             ShotKind.BLACK_HOLE -> return true // the boom is its own effect
             ShotKind.LEGENDARY -> {
                 val c = p.combo ?: Combo.APOCALYPSE
-                for (sp in c.spells) hitBurst(sp, x, y, 1.2f)
+                for (sp in c.spells) {
+                    hitBurst(sp, x, y, 0.8f)
+                    spellArt.blast(sp.element, x, y, pal(p.from).color(sp), 1f)
+                }
                 fx.addRing(x, y, dp(20f), w * 0.8f, c.color, 1f, dp(16f))
                 screen.flash(c.color, 0.8f)
                 screen.shake(dp(40f))
@@ -1356,7 +1367,7 @@ class DuelScene(
                 screen.flash(0xFFFFB060.toInt(), 0.8f)
                 SoundEngine.play(Sfx.BIG_BOOM)
             }
-            else -> if (!spellFx.hitBurst(spell, x, y, k)) {
+            else -> if (!run { var drawn = false; calmer(0.6f) { drawn = spellFx.hitBurst(spell, x, y, k) }; drawn }) {
                 ps.burst(x, y, (80 * k).toInt(), dp(400f), spell.color, dp(12f), 0.7f)
                 SoundEngine.play(Sfx.HIT)
             }
@@ -1522,6 +1533,7 @@ class DuelScene(
 
     /** The other spell of a shot that carries two elements (its partner or its combo's), if any. */
     private fun secondOf(p: Projectile): Spell? {
+        if (p.kind == ShotKind.LEGENDARY) return null // three elements: the orb's own braid
         p.partner?.let { if (it != p.spell) return it }
         val c = p.combo ?: return null
         if (c.isTriple) return null
@@ -1598,8 +1610,9 @@ class DuelScene(
                 }
                 ShotKind.LEGENDARY -> {
                     val c = p.combo ?: Combo.APOCALYPSE
-                    for (sp in c.spells) emitTrail(sp, x, y, n, 1.3f)
-                    ps.spawn(PK.GLOW, x + rnd(dp(30f)), y + rnd(dp(30f)), rnd(dp(100f)), rnd(dp(100f)), 0.5f, dp(16f), dp(2f), c.color, c.glow, 1f, 0f)
+                    // The braid is drawn by SpellArt; the particles only add sparkle.
+                    for (sp in c.spells) emitTrail(sp, x, y, max(1, n / 2), 0.7f)
+                    ps.spawn(PK.GLOW, x + rnd(dp(30f)), y + rnd(dp(30f)), rnd(dp(100f)), rnd(dp(100f)), 0.5f, dp(12f), dp(2f), c.color, c.color, 1f, 0f)
                     continue
                 }
                 else -> Unit
@@ -1970,7 +1983,32 @@ class DuelScene(
     // Draw
     // ------------------------------------------------------------------
 
+    /** Full-screen moments of legendary triples and ultimates. */
+    internal val cinematic = com.spellcast.duel.fx.Cinematic(density)
+    private val distortion = com.spellcast.duel.fx.Distortion()
+
     override fun draw(canvas: Canvas, width: Int, height: Int) {
+        // Ultra: the frame is bent around fire and along shockwaves (Android 13+, hardware only).
+        if (graphics == GraphicsQuality.ULTRA && distortion.available(canvas)) {
+            distortion.reset()
+            spellArt.feedDistortion(distortion)
+            for (p in engine.projectiles) {
+                if (p.spell.element != Element.FIRE && p.spell.element2 != Element.FIRE) continue
+                projectilePos(p, pos)
+                distortion.spot(pos[0], pos[1], dp(80f), dp(2.4f))
+            }
+            if (screen.waveActive) distortion.wave(screen.waveX, screen.waveY, screen.waveRadius(maxOf(width, height) * 0.95f), dp(12f) * screen.waveAmp)
+            val rc = distortion.begin(canvas, width, height)
+            if (rc != null) {
+                drawScene(rc, width, height)
+                distortion.end(canvas, time)
+                return
+            }
+        }
+        drawScene(canvas, width, height)
+    }
+
+    private fun drawScene(canvas: Canvas, width: Int, height: Int) {
         w = width; h = height
         // The arena stays still so shaking never reveals bare edges (a shockwave still warps it).
         arenaBg.waveAmp = screen.waveAmp
@@ -2085,6 +2123,7 @@ class DuelScene(
         if (graphics != GraphicsQuality.LOW) screen.drawWave(canvas, w.toFloat(), h.toFloat(), density)
         atmosphere.drawFront(canvas, w, h, density, time, arena, graphics, arenaBg.camera, arenaBg.parallaxNow())
 
+        cinematic.draw(canvas, w, h)
         if (!com.spellcast.duel.diag.Extras.live.photo) drawHud(canvas)
         drawIntro(canvas)
         screen.drawFlash(canvas, flashPaint)
@@ -2350,7 +2389,7 @@ class DuelScene(
                 // Two elements in one shot (a combo or a dual cast): they braid and react.
                 val second = secondOf(p)
                 if (second != null) spellArt.reaction(canvas, p.id, p.spell.element, second.element, tx, ty, tc, pal(p.from).color(second), tk * vis, time)
-            } else attackFx.travelUnder(canvas, tx, ty, tc, tk * vis, time)
+            } else if (p.kind != ShotKind.LEGENDARY) attackFx.travelUnder(canvas, tx, ty, tc, tk * vis, time) // the orb draws its own light
             SpellColors.using(palette) {
                 val save = if (look != null) {
                     // A custom color recolors the whole shot (its hand-drawn colors too).
@@ -2428,12 +2467,8 @@ class DuelScene(
                 }
                 ShotKind.LEGENDARY -> {
                     val c = p.combo ?: Combo.APOCALYPSE
-                    WizardArt.glowSprite(canvas, x, y, dp(150f), c.color, 0.7f)
-                    WizardArt.glowSprite(canvas, x, y, dp(50f), 0xFFFFFFFF.toInt(), 1f)
-                    for ((i, sp) in c.spells.withIndex()) {
-                        val a = time * 8f + i * 2.094f
-                        WizardArt.glowSprite(canvas, x + cos(a) * dp(46f), y + sin(a) * dp(46f), dp(30f), sp.color, 0.95f)
-                    }
+                    val pl = pal(p.from)
+                    spellArt.legendary(canvas, p.id, c.spells.map { it.element }, IntArray(c.spells.size) { pl.color(c.spells[it]) }, c.color, x, y, 1f, time)
                     return
                 }
                 else -> Unit
@@ -2698,8 +2733,8 @@ class DuelScene(
             val a = min(1f, legendary / 0.6f) * (0.6f + 0.4f * sin(time * 10f))
             WizardArt.glowSprite(canvas, 0f, h / 2f, h * 0.5f, lc.color, 0.4f * a)
             WizardArt.glowSprite(canvas, w.toFloat(), h / 2f, h * 0.5f, lc.color, 0.4f * a)
-            WizardArt.glowSprite(canvas, w / 2f, 0f, w * 0.8f, lc.glow, 0.3f * a)
-            WizardArt.glowSprite(canvas, w / 2f, h.toFloat(), w * 0.8f, lc.glow, 0.3f * a)
+            WizardArt.glowSprite(canvas, w / 2f, 0f, w * 0.8f, lc.color, 0.2f * a)
+            WizardArt.glowSprite(canvas, w / 2f, h.toFloat(), w * 0.8f, lc.color, 0.2f * a)
         }
     }
 
