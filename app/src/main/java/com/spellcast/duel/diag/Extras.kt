@@ -101,6 +101,8 @@ object Extras {
     private const val K_FAILS = "u2"
     private const val K_LOCK = "u3"
     private const val K_CFG = "u4"
+    private const val K_DRAFT = "u5"
+    private const val K_BENCH = "u6"
     const val MAX_FAILS = 5
     const val LOCK_MS = 15 * 60_000L
 
@@ -126,7 +128,24 @@ object Extras {
         prefs = p
         _active.value = p.getBoolean(K_ON, false)
         _cfg.value = ToolCfg.fromJson(p.getString(K_CFG, null))
+        _draft.value = p.getString(K_DRAFT, null)
+        Bench.load(p.getString(K_BENCH, null))
     }
+
+    private val _draft = MutableStateFlow<String?>(null)
+    /**
+     * The shared config being prepared on this phone (every creator writes into it); null until
+     * the first change, then it starts from the published file.
+     */
+    val draft: StateFlow<String?> = _draft
+
+    fun setDraft(json: String?) {
+        _draft.value = json
+        prefs?.edit()?.apply { if (json == null) remove(K_DRAFT) else putString(K_DRAFT, json) }?.apply()
+    }
+
+    /** Keeps the bench settings ([Bench]). */
+    internal fun saveBench(json: String) { prefs?.edit()?.putString(K_BENCH, json)?.apply() }
 
     /** For tests: forget everything. */
     fun resetForTest(context: Context) {
@@ -245,6 +264,8 @@ object Extras {
     /** Back to a normal player: every tool off and the extras closed (the code opens them again). */
     fun close() {
         update { it.allOff() }
+        com.spellcast.duel.remote.Remote.preview(null)
+        Bench.reset()
         _active.value = false
         prefs?.edit()?.putBoolean(K_ON, false)?.apply()
     }

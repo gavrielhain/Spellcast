@@ -85,6 +85,8 @@ class ConfigDraft {
     var weekly by mutableStateOf<WeeklyDraft?>(null)
     var minVersion by mutableStateOf(0)
     var featuredSkin by mutableStateOf("")
+    /** Parts this form does not edit (bosses, arenas, themes…): written back unchanged. */
+    var rest: JSONObject = JSONObject()
 
     fun toJson(): String {
         fun two(he: String, en: String) = JSONObject().put("he", he).put("en", en)
@@ -92,7 +94,7 @@ class ConfigDraft {
             if (start.isNotBlank()) put("start", start.trim())
             if (end.isNotBlank()) put(endKey, end.trim())
         }
-        val o = JSONObject()
+        val o = JSONObject(rest.toString())
         o.put("messages", JSONArray(messages.map { m ->
             JSONObject().put("id", m.id.trim()).put("title", two(m.titleHe, m.titleEn)).put("text", two(m.textHe, m.textEn))
                 .put("style", m.style.name.lowercase()).dates(m.start, m.end)
@@ -127,6 +129,7 @@ class ConfigDraft {
         fun from(json: String): ConfigDraft {
             val d = ConfigDraft()
             val o = runCatching { JSONObject(json) }.getOrNull() ?: return d
+            d.rest = JSONObject(o.toString()).apply { for (k in KNOWN) remove(k) }
             fun two(x: JSONObject, k: String): Pair<String, String> = when (val v = x.opt(k)) {
                 is JSONObject -> v.optString("he", "") to v.optString("en", "")
                 is String -> v to v
@@ -166,6 +169,8 @@ class ConfigDraft {
             return d
         }
 
+        private val KNOWN = listOf("messages", "events", "gifts", "balance", "weekly", "minVersion", "featuredSkin")
+
         /** A new random salt (hex). */
         fun newSalt(): String = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
     }
@@ -176,7 +181,7 @@ class ConfigDraft {
 internal fun ConfigEditorPage(profile: Profile) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var draft by remember { mutableStateOf(ConfigDraft.from(Remote.rawText).also { d -> NewsText.handoff?.let { d.messages.add(it); NewsText.handoff = null } }) }
+    var draft by remember { mutableStateOf(ConfigDraft.from(com.spellcast.duel.diag.Draft.text()).also { d -> NewsText.handoff?.let { d.messages.add(it); NewsText.handoff = null } }) }
     var preview by remember { mutableStateOf<RemoteConfig?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     val d = draft
@@ -185,6 +190,7 @@ internal fun ConfigEditorPage(profile: Profile) {
     MagicButton(Lx.t(Lx.E_RELOAD), color = Palette.violet, height = 46.dp, modifier = Modifier.testTag("eReload")) {
         scope.launch {
             withContext(Dispatchers.IO) { Remote.fetch() }
+            com.spellcast.duel.diag.Draft.reset()
             draft = ConfigDraft.from(Remote.rawText)
         }
     }
@@ -278,6 +284,7 @@ internal fun ConfigEditorPage(profile: Profile) {
 
     fun check(): RemoteConfig? {
         val text = d.toJson()
+        com.spellcast.duel.diag.Extras.setDraft(text)
         val c = RemoteConfig.parse(text)
         note = if (c == null) Lx.t(Lx.E_INVALID) else Lx.t(Lx.E_OK, ltr("${c.messages.size}"), ltr("${c.events.size}"), ltr("${c.gifts.size}"))
         return c

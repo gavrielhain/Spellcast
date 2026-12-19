@@ -50,12 +50,14 @@ data class RemoteBalance(
     val manaCost: Map<Spell, Float> = emptyMap(),
     val bossHp: Map<Boss, Float> = emptyMap(),
     val bossDamage: Map<Boss, Float> = emptyMap(),
+    val cooldown: Map<Spell, Float> = emptyMap(),
 ) {
     fun damage(s: Spell) = spellDamage[s] ?: 1f
     fun mana(s: Spell) = manaCost[s] ?: 1f
     fun hp(b: Boss) = bossHp[b] ?: 1f
     fun hits(b: Boss) = bossDamage[b] ?: 1f
-    val isNeutral: Boolean get() = spellDamage.isEmpty() && manaCost.isEmpty() && bossHp.isEmpty() && bossDamage.isEmpty()
+    fun cool(s: Spell) = cooldown[s] ?: 1f
+    val isNeutral: Boolean get() = spellDamage.isEmpty() && manaCost.isEmpty() && bossHp.isEmpty() && bossDamage.isEmpty() && cooldown.isEmpty()
 
     companion object {
         val NONE = RemoteBalance()
@@ -80,6 +82,8 @@ data class RemoteConfig(
     val weekly: WeeklyChallenge? = null,
     val minVersion: Int = 0,
     val featuredSkin: String? = null,
+    /** Bosses, arenas, looks, achievements, a seasonal theme, feature switches and maintenance ([RemoteContent]). */
+    val content: RemoteContent = RemoteContent.EMPTY,
 ) {
     companion object {
         val EMPTY = RemoteConfig()
@@ -102,10 +106,11 @@ data class RemoteConfig(
                 weekly = o.optJSONObject("weekly")?.let { runCatching { weekly(it, zone) }.getOrNull() },
                 minVersion = o.optInt("minVersion", 0).coerceIn(0, 1_000_000),
                 featuredSkin = o.optString("featuredSkin", "").takeIf { it.isNotBlank() }?.take(40),
+                content = RemoteContent.parse(o, zone),
             )
         }
 
-        private fun <T> items(a: JSONArray?, max: Int, read: (JSONObject) -> T?): List<T> {
+        internal fun <T> items(a: JSONArray?, max: Int, read: (JSONObject) -> T?): List<T> {
             if (a == null) return emptyList()
             val out = ArrayList<T>()
             for (i in 0 until a.length()) {
@@ -116,7 +121,7 @@ data class RemoteConfig(
             return out
         }
 
-        private fun text(o: JSONObject?, key: String): TwoLang {
+        internal fun text(o: JSONObject?, key: String): TwoLang {
             val v = o?.opt(key) ?: return TwoLang.EMPTY
             return when (v) {
                 is JSONObject -> TwoLang(v.optString("he", "").take(MAX_TEXT), v.optString("en", "").take(MAX_TEXT))
@@ -136,13 +141,13 @@ data class RemoteConfig(
             }.getOrNull()
         }
 
-        private fun window(o: JSONObject, zone: ZoneId): Window? {
+        internal fun window(o: JSONObject, zone: ZoneId): Window? {
             val start = time(o.optString("start", ""), zone, end = false) ?: Long.MIN_VALUE
             val end = time(o.optString("end", ""), zone, end = true) ?: Long.MAX_VALUE
             return if (end > start) Window(start, end) else null
         }
 
-        private fun id(o: JSONObject): String? = o.optString("id", "").trim().take(40).takeIf { it.isNotEmpty() }
+        internal fun id(o: JSONObject): String? = o.optString("id", "").trim().take(40).takeIf { it.isNotEmpty() }
 
         private fun message(o: JSONObject, zone: ZoneId): RemoteMessage? {
             val title = text(o, "title"); val body = text(o, "text")
@@ -188,6 +193,7 @@ data class RemoteConfig(
             manaCost = multipliers(o.optJSONObject("manaCost"), Spell.entries) { it.name },
             bossHp = multipliers(o.optJSONObject("bossHp"), Boss.entries) { it.name },
             bossDamage = multipliers(o.optJSONObject("bossDamage"), Boss.entries) { it.name },
+            cooldown = multipliers(o.optJSONObject("cooldown"), Spell.entries) { it.name },
         )
 
         private fun weekly(o: JSONObject, zone: ZoneId): WeeklyChallenge? {

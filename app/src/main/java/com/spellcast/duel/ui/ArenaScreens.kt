@@ -108,6 +108,22 @@ fun ArenaSelectScreen(profile: Profile, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(tr(R.string.arenascreens_choose_an_arena), onBack, help = "settings", emblem = EmblemKind.PLAY, tint = SectionTint.ai)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                // Event arenas from the shared config (each on top of an arena that is already open).
+                for (look in com.spellcast.duel.remote.Remote.arenas().filter { it.base.unlocked(profile.level) }) {
+                    val inUse = profile.eventArena == look.id && current == look.base
+                    Panel(
+                        Modifier.fillMaxWidth().testTag("eventArena").clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                            SoundEngine.play(Sfx.CLICK, 0.6f)
+                            scope.launch { AppGraph.repo.setArena(look.base); AppGraph.repo.setEventArena(look.id) }
+                            onBack()
+                        },
+                        border = if (inUse) Palette.gold else Color(look.tint),
+                    ) {
+                        Text("✨ " + tr(R.string.ev_arena, look.name.text), style = glowStyle(Color(look.tint), 19).copy(textAlign = TextAlign.Start))
+                        Text(look.base.emoji + " " + look.base.hebrewName + " · " + tr(R.string.ev_arena_sub), color = Palette.text, fontSize = 13.sp)
+                        Text(if (inUse) tr(R.string.ev_in_use) else tr(R.string.ev_use), color = if (inUse) Palette.gold else Palette.cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
                 for (a in Arena.entries) {
                     val unlocked = a.unlocked(profile.level)
                     val selected = a == current
@@ -116,7 +132,7 @@ fun ArenaSelectScreen(profile: Profile, onBack: () -> Unit) {
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                 if (unlocked) {
                                     SoundEngine.play(Sfx.CLICK, 0.6f)
-                                    scope.launch { AppGraph.repo.setArena(a) }
+                                    scope.launch { AppGraph.repo.setArena(a); AppGraph.repo.setEventArena(null) }
                                     onBack()
                                 } else {
                                     SoundEngine.play(Sfx.FIZZLE, 0.4f)

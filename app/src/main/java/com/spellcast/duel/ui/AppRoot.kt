@@ -115,6 +115,8 @@ sealed class Screen {
     /** [resume]: a fight kept with "שמור ויצא", taken out of the save to go on with. */
     data class BossFight(val boss: Boss, val difficulty: BossDifficulty = BossDifficulty.NORMAL, val resume: String? = null, val startPhase: Int = 1) : Screen()
     data class EffectsLab(val boss: Boss? = null) : Screen()
+    /** A special boss from the shared config (by its id). */
+    data class SpecialBoss(val id: String) : Screen()
 }
 
 class Navigator(initial: Screen) {
@@ -223,9 +225,10 @@ fun AppRoot() {
                         onEffects = { nav.push(Screen.EffectsLab()) },
                         profile = profile,
                     )
+                    is Screen.SpecialBoss -> SpecialBossScreen(profile, screen.id) { nav.back() }
                     is Screen.EffectsLab -> EffectsLabScreen(profile, screen.boss, onExit = { nav.back() }) { b -> nav.replace(Screen.EffectsLab(b)) }
                     Screen.Settings -> SettingsScreen(profile, update, onLoadout = { nav.push(Screen.Loadout) }) { nav.back() }
-                    Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { short -> nav.push(Screen.BossRush(short)) }, onMegaRush = { nav.push(Screen.BossRush(mega = true)) }, onBestiary = { nav.push(Screen.Bestiary()) }, onContinue = {
+                    Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { short -> if (com.spellcast.duel.remote.Remote.feature(com.spellcast.duel.remote.Feature.BOSS_RUSH)) nav.push(Screen.BossRush(short)) }, onMegaRush = { if (com.spellcast.duel.remote.Remote.feature(com.spellcast.duel.remote.Feature.BOSS_RUSH)) nav.push(Screen.BossRush(mega = true)) }, onBestiary = { nav.push(Screen.Bestiary()) }, onContinue = {
                         rootScope.launch {
                             val json = AppGraph.repo.takeSavedFight()
                             val s = com.spellcast.duel.game.FightSave.summary(json)

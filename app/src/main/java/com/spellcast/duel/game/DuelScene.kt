@@ -82,6 +82,28 @@ class DuelScene(
             fx.setTint(android.graphics.LightingColorFilter(v.tintMul and 0xFFFFFF, v.tintAdd and 0xFFFFFF))
             onArenaChanged?.invoke(v)
         }
+    /** A special boss's hue shift in degrees (0 = its own colors). */
+    var bossHue = 0f
+    /** An event arena from the shared config drawn over [arena] (a color wash, fog and weather). */
+    var arenaLook: com.spellcast.duel.remote.ArenaLook? = null
+    private val hueFilter = Paint()
+    private var hueFor = Float.NaN
+    private var hueCached: android.graphics.ColorMatrixColorFilter? = null
+
+    /** A color filter that turns hues by [deg] degrees, keeping brightness. */
+    private fun hueMatrix(deg: Float): android.graphics.ColorMatrixColorFilter {
+        if (deg == hueFor) hueCached?.let { return it }
+        val a = Math.toRadians(deg.toDouble())
+        val c = cos(a).toFloat(); val sn = sin(a).toFloat()
+        val lr = 0.213f; val lg = 0.715f; val lb = 0.072f
+        val m = floatArrayOf(
+            lr + c * (1 - lr) + sn * (-lr), lg + c * (-lg) + sn * (-lg), lb + c * (-lb) + sn * (1 - lb), 0f, 0f,
+            lr + c * (-lr) + sn * 0.143f, lg + c * (1 - lg) + sn * 0.140f, lb + c * (-lb) + sn * (-0.283f), 0f, 0f,
+            lr + c * (-lr) + sn * (-(1 - lr)), lg + c * (-lg) + sn * lg, lb + c * (1 - lb) + sn * lb, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f,
+        )
+        return android.graphics.ColorMatrixColorFilter(m).also { hueCached = it; hueFor = deg }
+    }
     var graphics: GraphicsQuality
         get() = arenaBg.quality
         set(v) { arenaBg.quality = v }
@@ -2008,6 +2030,67 @@ class DuelScene(
         drawScene(canvas, width, height)
     }
 
+    private val lookPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var fogShader: android.graphics.Shader? = null
+    private var fogKey = 0L
+
+    /** An event arena: a wash of its color, fog rising from the floor and drifting weather. */
+    private fun drawArenaLook(canvas: Canvas, look: com.spellcast.duel.remote.ArenaLook) {
+        lookPaint.shader = null
+        lookPaint.style = Paint.Style.FILL
+        lookPaint.color = ParticleSystem.withAlpha(look.tint, look.tintAmount)
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), lookPaint)
+        if (look.fog != 0xFF000000.toInt()) {
+            val key = (look.fog.toLong() shl 32) or (h.toLong() and 0xFFFFFFFF)
+            if (fogShader == null || key != fogKey) {
+                fogKey = key
+                fogShader = android.graphics.LinearGradient(0f, h.toFloat(), 0f, h * 0.45f,
+                    ParticleSystem.withAlpha(look.fog, 0.55f), 0, android.graphics.Shader.TileMode.CLAMP)
+            }
+            lookPaint.shader = fogShader
+            canvas.drawRect(0f, h * 0.45f, w.toFloat(), h.toFloat(), lookPaint)
+            lookPaint.shader = null
+        }
+        val weather = look.weather
+        if (weather == com.spellcast.duel.remote.Weather.NONE) return
+        val n = when (graphics) { GraphicsQuality.LOW -> 18; GraphicsQuality.MEDIUM -> 30; else -> 46 }
+        for (i in 0 until n) {
+            // Each flake has its own lane and speed; positions come from the time alone (no state).
+            val seed = i * 7919
+            val lane = ((seed % 997) / 997f)
+            val speed = 0.06f + ((seed / 13) % 50) / 500f
+            val u = ((time * speed + (seed % 389) / 389f) % 1f)
+            when (weather) {
+                com.spellcast.duel.remote.Weather.SNOW -> {
+                    val x = (lane + 0.03f * sin(time * 1.3f + i)) * w; val y = u * h
+                    lookPaint.color = 0xCCFFFFFF.toInt(); canvas.drawCircle(x, y, dp(1.5f + (i % 3)), lookPaint)
+                }
+                com.spellcast.duel.remote.Weather.EMBERS -> {
+                    val x = (lane + 0.04f * sin(time * 2f + i)) * w; val y = h * (1f - u)
+                    lookPaint.color = ParticleSystem.withAlpha(0xFFFF8A30.toInt(), 0.8f * (1f - u)); canvas.drawCircle(x, y, dp(1.2f + (i % 2)), lookPaint)
+                }
+                com.spellcast.duel.remote.Weather.PETALS, com.spellcast.duel.remote.Weather.LEAVES -> {
+                    val x = (lane + 0.08f * sin(time * 0.9f + i)) * w; val y = u * h
+                    lookPaint.color = if (weather == com.spellcast.duel.remote.Weather.PETALS) 0xDDFFB0D0.toInt() else (if (i % 2 == 0) 0xDDE08A2A.toInt() else 0xDDB0501A.toInt())
+                    canvas.save(); canvas.rotate(time * 90f + i * 40f, x, y)
+                    rect.set(x - dp(4f), y - dp(2f), x + dp(4f), y + dp(2f)); canvas.drawOval(rect, lookPaint)
+                    canvas.restore()
+                }
+                com.spellcast.duel.remote.Weather.RAIN -> {
+                    val x = lane * w + u * dp(30f); val y = ((u * 3f) % 1f) * h
+                    lookPaint.color = 0x667FB8FF; lookPaint.strokeWidth = dp(1.2f)
+                    canvas.drawLine(x, y, x - dp(4f), y + dp(16f), lookPaint)
+                }
+                com.spellcast.duel.remote.Weather.STARS -> {
+                    val x = lane * w; val y = ((seed % 571) / 571f) * h * 0.6f
+                    lookPaint.color = ParticleSystem.withAlpha(0xFFFFF4C0.toInt(), 0.4f + 0.6f * kotlin.math.abs(sin(time * 2f + i)))
+                    canvas.drawCircle(x, y, dp(1.4f), lookPaint)
+                }
+                else -> Unit
+            }
+        }
+    }
+
     private fun drawScene(canvas: Canvas, width: Int, height: Int) {
         w = width; h = height
         // The arena stays still so shaking never reveals bare edges (a shockwave still warps it).
@@ -2016,6 +2099,7 @@ class DuelScene(
         arenaBg.waveY = screen.waveY
         arenaBg.waveR = screen.waveRadius(maxOf(w, h) * 0.95f)
         arenaBg.draw(canvas, w, h)
+        arenaLook?.let { drawArenaLook(canvas, it) }
         atmosphere.drawBack(
             canvas, w, h, density, time, arena, graphics, arenaBg.camera,
             foeX, foeY, if (survival == null) engine.foe.glow else null, meY, engine.me.glow,
@@ -2057,7 +2141,13 @@ class DuelScene(
         } else if (b != null) {
             val layer = bossLayer
             if (layer != null && layer.drawsBoss) { layer.drawBoss(canvas, s, pose); layer.drawOutOfReach(canvas) }
-            else BossArt.draw(canvas, b.boss, foeX, foeY, s, time, foe.hitFlash, foeCastPose(), pose, fx)
+            else {
+                // A special boss: the same art with its colors turned around the color wheel.
+                val hued = bossHue != 0f
+                if (hued) { hueFilter.colorFilter = hueMatrix(bossHue); canvas.saveLayer(null, hueFilter) }
+                BossArt.draw(canvas, b.boss, foeX, foeY, s, time, foe.hitFlash, foeCastPose(), pose, fx)
+                if (hued) canvas.restore()
+            }
             drawBossCharge(canvas, b)
         } else {
             if (foe.name != foeLookName) { foeLookName = foe.name; foeLook = com.spellcast.duel.fx.WizardLook.of(foe.name.hashCode()) }

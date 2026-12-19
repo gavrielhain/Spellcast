@@ -50,7 +50,7 @@ object Remote {
         val f = File(context.applicationContext.filesDir, "remote_config.json")
         cache = f
         if (f.exists()) runCatching { f.readText() }.getOrNull()?.let { text ->
-            RemoteConfig.parse(text)?.let { _config.value = it; rawText = text }
+            RemoteConfig.parse(text)?.let { real = it; if (!previewing) _config.value = it; rawText = text }
         }
     }
 
@@ -66,14 +66,27 @@ object Remote {
     fun fetch(): Boolean {
         val text = runCatching { http(URL) }.getOrNull() ?: return false
         val cfg = RemoteConfig.parse(text) ?: return false
-        _config.value = cfg
+        real = cfg
+        if (!previewing) _config.value = cfg
         rawText = text
         runCatching { cache?.writeText(text) }
         return true
     }
 
     /** For tests and the editor's preview. */
-    fun setForTest(c: RemoteConfig) { _config.value = c }
+    fun setForTest(c: RemoteConfig) { _config.value = c; real = c }
+
+    /** The published config (also while a draft is previewed). */
+    private var real = RemoteConfig.EMPTY
+    /** Whether this phone shows a draft instead of the published config (only for the profile extras). */
+    @Volatile var previewing = false
+        private set
+
+    /** Shows [c] on this phone only, until called with null (then the published config is back). */
+    fun preview(c: RemoteConfig?) {
+        previewing = c != null
+        _config.value = c ?: real
+    }
 
     private fun get(url: String): String {
         val c = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -111,6 +124,22 @@ object Remote {
 
     /** Whether this build is older than the one the config asks for. */
     fun updateRequired(versionCode: Int): Boolean = now.minVersion > versionCode
+
+    // ---------------------------------------------------------------- content
+
+    private val content: RemoteContent get() = now.content
+    fun feature(f: Feature): Boolean = content.featureOn(f)
+    /** The maintenance note on now, if any. */
+    fun maintenance(t: Long = clock()): Maintenance? = content.maintenance?.takeIf { it.window.contains(t) }
+    /** Whether games with other phones are closed right now (a switch or maintenance). */
+    fun onlineBlocked(t: Long = clock()): Boolean = !feature(Feature.ONLINE) || maintenance(t)?.blockOnline == true
+    fun season(t: Long = clock()): Season? = content.themes.firstOrNull { it.window.contains(t) }?.season
+    fun bosses(t: Long = clock(), c: RemoteConfig = now): List<CustomBoss> = c.content.bosses.filter { it.window.contains(t) }
+    fun boss(id: String): CustomBoss? = now.content.bosses.firstOrNull { it.id == id }
+    fun arenas(t: Long = clock()): List<ArenaLook> = content.arenas.filter { it.window.contains(t) }
+    fun arena(id: String?): ArenaLook? = id?.let { i -> arenas().firstOrNull { it.id == i } }
+    fun looks(t: Long = clock(), c: RemoteConfig = now): List<EventLook> = c.content.looks.filter { it.window.contains(t) }
+    fun achievements(t: Long = clock(), c: RemoteConfig = now): List<RemoteAchievement> = c.content.achievements.filter { it.window.contains(t) }
 
     // ---------------------------------------------------------------- gift codes
 

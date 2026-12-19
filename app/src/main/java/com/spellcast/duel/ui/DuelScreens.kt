@@ -276,6 +276,8 @@ internal fun duelScene(
         graphics = profile.graphics
         online = nearby != null
         this.arena = arena
+        // An event arena picked in the arena list (only while its event is on).
+        if (arena == profile.arena) arenaLook = com.spellcast.duel.remote.Remote.arena(profile.eventArena)?.takeIf { it.base == arena }
         // Every mode fights with exactly the equipped loadout: the hint bar shows these seven and
         // the recognizer only matches their shapes.
         activeSpells = profile.equipped

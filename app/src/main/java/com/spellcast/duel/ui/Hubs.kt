@@ -2,6 +2,7 @@
 
 package com.spellcast.duel.ui
 
+import com.spellcast.duel.remote.Feature
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -353,6 +354,7 @@ fun RowScope.BarButton(label: String, emblem: EmblemKind, tint: Color, modifier:
 @Composable
 fun MenuScreen(profile: Profile, nav: Navigator) {
     FullScreenBox {
+        SeasonLayer()
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -366,7 +368,8 @@ fun MenuScreen(profile: Profile, nav: Navigator) {
             Spacer(Modifier.height(18.dp))
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 RemoteBanners(profile) { w -> nav.push(Screen.BossFight(w.boss, w.difficulty)) }
-                DailyBanner(profile) { nav.push(Screen.Daily) }
+                EventContentCards(profile) { b -> nav.push(Screen.SpecialBoss(b.id)) }
+                if (on(Feature.DAILY)) DailyBanner(profile) { nav.push(Screen.Daily) }
                 SectionBanner(
                     tr(R.string.campaignscreens_wizard_s_journey),
                     tr(R.string.menuscreens_a_journey_of) + ltr("${Boss.campaign.size}") + tr(R.string.menuscreens_bosses_in) + ltr("${Chapter.entries.size}") + tr(R.string.menuscreens_chapters_from_the_apprentice_to_the),
@@ -437,13 +440,15 @@ fun HubScreen(hub: HubKind, profile: Profile, nav: Navigator) {
                                 profile.survivalBest?.let { tr(R.string.menuscreens_endless_waves_best) + Num.full(it.score) + tr(R.string.menuscreens_wave) + ltr("${it.wave}") + ")" }
                                     ?: tr(R.string.menuscreens_endless_waves_of_enemies),
                                 EmblemKind.SURVIVAL, SectionTint.survival,
-                            ) { nav.push(Screen.SurvivalLobby) }
+                            ) { if (on(Feature.SURVIVAL)) nav.push(Screen.SurvivalLobby) }
                             SectionBanner(tr(R.string.menuscreens_fight_vs_computer), tr(R.string.menuscreens_three_difficulty_levels), EmblemKind.AI, SectionTint.ai) { nav.push(Screen.AiSelect) }
-                            DailyBanner(profile) { nav.push(Screen.Daily) }
+                            if (on(Feature.DAILY)) DailyBanner(profile) { nav.push(Screen.Daily) }
                         }
                         HubKind.MULTI -> {
-                            SectionBanner(tr(R.string.lobbyscreen_local_duel), tr(R.string.menuscreens_two_phones_no_internet), EmblemKind.DUEL, SectionTint.duel) { nav.push(Screen.Lobby) }
-                            SectionBanner(tr(R.string.grouplobbyscreen_group_battle), tr(R.string.menuscreens_up_to_4_wizards_2_vs_2_or_free_for_a), EmblemKind.GROUP, SectionTint.group) { nav.push(Screen.GroupLobby) }
+                            val blocked = com.spellcast.duel.remote.Remote.onlineBlocked()
+                            if (blocked) Text(tr(R.string.ev_online_closed), color = Palette.gold, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.testTag("onlineClosed"))
+                            SectionBanner(tr(R.string.lobbyscreen_local_duel), if (blocked) tr(R.string.ev_closed) else tr(R.string.menuscreens_two_phones_no_internet), EmblemKind.DUEL, SectionTint.duel) { if (!blocked) nav.push(Screen.Lobby) }
+                            if (on(Feature.GROUPS)) SectionBanner(tr(R.string.grouplobbyscreen_group_battle), if (blocked) tr(R.string.ev_closed) else tr(R.string.menuscreens_up_to_4_wizards_2_vs_2_or_free_for_a), EmblemKind.GROUP, SectionTint.group) { if (!blocked) nav.push(Screen.GroupLobby) }
                         }
                         HubKind.SPELLBOOK -> {
                             SectionBanner(tr(R.string.loadoutscreens_my_spellbook), tr(R.string.menuscreens_pick_7_spells_for_battle_x, profile.loadoutName(profile.activeLoadout)), EmblemKind.SPELLBOOK, SectionTint.spellbook) { nav.push(Screen.Loadout) }
@@ -455,13 +460,13 @@ fun HubScreen(hub: HubKind, profile: Profile, nav: Navigator) {
                                 tr(R.string.menuscreens_magic_shop),
                                 tr(R.string.menuscreens_upgrade_your_spells) + Num.full(profile.magicPoints) + tr(R.string.menuscreens_magic_points),
                                 EmblemKind.SHOP, SectionTint.shop, modifier = Modifier.testTag("menuShop"),
-                            ) { nav.push(Screen.Shop) }
+                            ) { if (on(Feature.SHOP)) nav.push(Screen.Shop) }
                             val newGear = profile.newGear.size
                             SectionBanner(
                                 tr(R.string.menuscreens_wardrobe) + (if (newGear > 0) " 🎁" else ""),
                                 if (newGear > 0) tr(R.string.menuscreens_new_items) + ltr("$newGear") else tr(R.string.menuscreens_hats_robes_and_staffs),
                                 EmblemKind.WARDROBE, SectionTint.wardrobe,
-                            ) { nav.push(Screen.Wardrobe) }
+                            ) { if (on(Feature.WARDROBE)) nav.push(Screen.Wardrobe) }
                             SectionBanner(
                                 "🎭 " + tr(R.string.shop_tab_heroes),
                                 tr(R.string.hero_banner_sub, ltr("${com.spellcast.duel.game.Hero.characters.size}")),
@@ -476,3 +481,6 @@ fun HubScreen(hub: HubKind, profile: Profile, nav: Navigator) {
         }
     }
 }
+
+/** Whether the shared config leaves [f] on (everything is on by default). */
+private fun on(f: Feature): Boolean = com.spellcast.duel.remote.Remote.feature(f)

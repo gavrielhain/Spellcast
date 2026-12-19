@@ -93,6 +93,15 @@ class BossBrain(
     val boss: Boss,
     val difficulty: BossDifficulty = BossDifficulty.NORMAL,
 ) : FoeBrain, BossRules {
+    /** A special boss's own multipliers (shared config); 1 for every campaign fight. */
+    var hpK = 1f
+        private set
+    var hitK = 1f
+        private set
+    /** How fast its own timers run (a special boss can be slower or faster). */
+    var tempo = 1f
+        private set
+
     override var onLine: ((String) -> Unit)? = null
     override val debugLine: String
         get() = "boss ${boss.name} phase=$phase special=${special?.name ?: "-"} charge=${"%.2f".format(charge)} warn=${warning ?: "-"}"
@@ -247,11 +256,19 @@ class BossBrain(
     private val adapts: Boolean get() = (boss.isFinal || boss.isMega) && difficulty == BossDifficulty.NORMAL
     private val upgradeStrength: Float get() = if (adapts) engine.me.upgrades.strength() else 0f
 
+    /** Makes this fight a special boss: multipliers kept inside [RemoteContent]'s limits. */
+    fun special(hp: Float, damage: Float, speed: Float) {
+        hpK = hp.coerceIn(com.spellcast.duel.remote.RemoteContent.HP)
+        hitK = damage.coerceIn(com.spellcast.duel.remote.RemoteContent.DAMAGE)
+        tempo = speed.coerceIn(com.spellcast.duel.remote.RemoteContent.SPEED)
+        setupStats()
+    }
+
     /** This fight's damage multiplier: the difficulty's, plus the adaptation to upgrades. */
-    val damageK: Float get() = difficulty.damageK * (1f + ADAPT_DAMAGE * upgradeStrength) * com.spellcast.duel.remote.Remote.balance.hits(boss)
+    val damageK: Float get() = difficulty.damageK * (1f + ADAPT_DAMAGE * upgradeStrength) * com.spellcast.duel.remote.Remote.balance.hits(boss) * hitK
 
     private fun setupStats() {
-        val hp = boss.maxHp * difficulty.hpK * (1f + ADAPT_HP * upgradeStrength) * com.spellcast.duel.remote.Remote.balance.hp(boss)
+        val hp = boss.maxHp * difficulty.hpK * (1f + ADAPT_HP * upgradeStrength) * com.spellcast.duel.remote.Remote.balance.hp(boss) * hpK
         foe.maxHp = hp
         foe.hp = hp
         foe.ghostHp = hp
@@ -435,7 +452,8 @@ class BossBrain(
     // Update
     // ------------------------------------------------------------------
 
-    override fun update(dt: Float) {
+    override fun update(frameDt: Float) {
+        val dt = frameDt * tempo
         lineCooldown -= dt
         warningLife = max(0f, warningLife - dt)
         if (warningLife <= 0f) warning = null

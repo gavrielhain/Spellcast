@@ -14,12 +14,12 @@ class SpellPower(
     /** Every effect value: damage, healing, durations, statuses, summons, combo effects. */
     val fx: Float get() = 1f
     /** Mana cost of a spell. */
-    fun mana(s: Spell): Float = upgrades.manaK(s) * com.spellcast.duel.remote.Remote.balance.mana(s)
+    fun mana(s: Spell): Float = upgrades.manaK(s) * com.spellcast.duel.remote.Remote.balance.mana(s) * com.spellcast.duel.diag.Bench.tune(s).mana
     /** The extra mana a combo takes. */
     val comboMana: Float get() = 1f
-    fun cooldown(s: Spell): Float = upgrades.cooldownK(s) * cooldownMul
+    fun cooldown(s: Spell): Float = upgrades.cooldownK(s) * cooldownMul * com.spellcast.duel.remote.Remote.balance.cool(s) * com.spellcast.duel.diag.Bench.tune(s).cooldown
     /** Damage of the spell itself. */
-    fun damage(s: Spell): Float = upgrades.damageK(s) * damageMul * com.spellcast.duel.remote.Remote.balance.damage(s)
+    fun damage(s: Spell): Float = upgrades.damageK(s) * damageMul * com.spellcast.duel.remote.Remote.balance.damage(s) * com.spellcast.duel.diag.Bench.tune(s).damage
     /** The spell's main effect: duration, healing, status strength or power. */
     fun main(s: Spell): Float = upgrades.powerK(s)
     /** A named combo's strength. */

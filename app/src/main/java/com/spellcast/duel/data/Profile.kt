@@ -205,6 +205,10 @@ data class Profile(
     val fairPlay: Boolean = false,
     /** A view with everything open (never saved: see [everythingOpen]). */
     val openAll: Boolean = false,
+    /** An event look from the shared config being worn (its colors apply only while the event is on). */
+    val eventLook: String? = null,
+    /** An event arena from the shared config for AI and local duels (only while the event is on). */
+    val eventArena: String? = null,
 ) : GearProgress {
     val survivalBest: SurvivalScore? get() = survivalScores.firstOrNull()
 
@@ -272,8 +276,9 @@ data class Profile(
     /** The arena for AI and local duels: the saved choice, if it's still unlocked. */
     val arena: com.spellcast.duel.game.Arena get() = com.spellcast.duel.game.Arena.usable(arenaId, level)
     val graphics: com.spellcast.duel.game.GraphicsQuality get() = com.spellcast.duel.game.GraphicsQuality.byId(graphicsId)
-    val robeColor: Int get() = WizardColors.robeColor(if (robeUnlocked(robe)) robe else 0)
-    val glowColor: Int get() = WizardColors.glowColor(if (glowUnlocked(glow)) glow else 0)
+    private val worn: com.spellcast.duel.remote.EventLook? get() = eventLook?.let { id -> com.spellcast.duel.remote.Remote.looks().firstOrNull { it.id == id } }
+    val robeColor: Int get() = worn?.robe ?: WizardColors.robeColor(if (robeUnlocked(robe)) robe else 0)
+    val glowColor: Int get() = worn?.glow ?: WizardColors.glowColor(if (glowUnlocked(glow)) glow else 0)
     fun robeUnlocked(i: Int) = i < WizardColors.FREE || "robe$i" in cosmetics
     fun glowUnlocked(i: Int) = i < WizardColors.FREE || "glow$i" in cosmetics ||
         (WizardColors.megaBossOfGlow(i)?.let { bossDefeated(it) } == true)
@@ -603,6 +608,8 @@ class ProfileRepository(private val context: Context) {
         val UPGRADES = stringPreferencesKey("spell_upgrades")
         val UPGRADE_RESET = longPreferencesKey("upgrade_reset_day")
         val FAIR_PLAY = booleanPreferencesKey("fair_play")
+        val EVENT_LOOK = stringPreferencesKey("event_look")
+        val EVENT_ARENA = stringPreferencesKey("event_arena")
     }
 
     /** The profile exactly as saved (never the everything-open view). */
@@ -687,6 +694,8 @@ class ProfileRepository(private val context: Context) {
             upgradeLevels = com.spellcast.duel.game.UpgradeSet.decode(p[K.UPGRADES]),
             upgradeResetDay = p[K.UPGRADE_RESET] ?: -10L,
             fairPlay = p[K.FAIR_PLAY] ?: false,
+            eventLook = p[K.EVENT_LOOK]?.takeIf { it.isNotBlank() },
+            eventArena = p[K.EVENT_ARENA]?.takeIf { it.isNotBlank() },
         )
 
     suspend fun saveIdentity(name: String, robe: Int, glow: Int) = context.dataStore.edit {
@@ -826,7 +835,7 @@ class ProfileRepository(private val context: Context) {
             val done = it[K.WEEKLY_DONE]?.split(',')?.filter { s -> s.isNotBlank() }?.toSet() ?: emptySet()
             if (id.isBlank() || id in done) return@edit
             // Only the latest few ids are kept (old weeks never come back).
-            it[K.WEEKLY_DONE] = (done.toList().takeLast(30) + id.replace(",", "")).joinToString(",")
+            it[K.WEEKLY_DONE] = (done.toList().takeLast(80) + id.replace(",", "")).joinToString(",")
             if (coins > 0) it[K.GOLD_COINS] = (it[K.GOLD_COINS] ?: 0) + coins
             if (points > 0) it[K.MAGIC_POINTS] = (it[K.MAGIC_POINTS] ?: 0) + points
             paid = true
@@ -942,6 +951,10 @@ class ProfileRepository(private val context: Context) {
     }
 
     suspend fun setFairPlay(on: Boolean) = context.dataStore.edit { it[K.FAIR_PLAY] = on }
+    /** Wears an event look (null takes it off). */
+    suspend fun setEventLook(id: String?) = context.dataStore.edit { if (id == null) it.remove(K.EVENT_LOOK) else it[K.EVENT_LOOK] = id.take(40) }
+    /** Picks an event arena (null goes back to the chosen arena). */
+    suspend fun setEventArena(id: String?) = context.dataStore.edit { if (id == null) it.remove(K.EVENT_ARENA) else it[K.EVENT_ARENA] = id.take(40) }
 
     /** Tests only: starts from an empty save (DataStore outlives a single Robolectric test). */
     internal suspend fun clearForTest() = context.dataStore.edit { it.clear() }
