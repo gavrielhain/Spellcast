@@ -50,7 +50,7 @@ class Atmosphere {
         c: Canvas, w: Int, h: Int, dp: Float, time: Float, arena: Arena, quality: GraphicsQuality, camera: Boolean,
         foeX: Float, foeY: Float, foeColor: Int?, meY: Float, meColor: Int,
     ) {
-        val k = (if (camera) 0.5f else 1f) * when (quality) { GraphicsQuality.LOW -> 0.6f; GraphicsQuality.MEDIUM -> 0.85f; GraphicsQuality.HIGH -> 1f }
+        val k = (if (camera) 0.5f else 1f) * when (quality) { GraphicsQuality.LOW -> 0.6f; GraphicsQuality.MEDIUM -> 0.85f; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 1f }
         // Key light: the opponent glows on its part of the arena.
         if (foeColor != null) {
             val pulse = 0.85f + 0.15f * sin(time * 1.3f)
@@ -59,7 +59,7 @@ class Atmosphere {
         // Fill light from the player's side, low on the screen.
         glow(c, w / 2f, meY + 60f * dp, w * 0.75f, meColor, 0.1f * k)
         // Shafts of light from above, swaying slowly.
-        if (quality == GraphicsQuality.HIGH && !camera) {
+        if (quality >= GraphicsQuality.HIGH && !camera) {
             val col = ray(arena)
             for (i in 0 until 4) {
                 val x = w * (0.12f + i * 0.26f) + sin(time * 0.21f + i * 1.9f) * 30f * dp
@@ -82,7 +82,7 @@ class Atmosphere {
 
     /** In front of the fighters: out-of-focus motes and the vignette. [parallax] is the arena's, -1..1. */
     fun drawFront(c: Canvas, w: Int, h: Int, dp: Float, time: Float, arena: Arena, quality: GraphicsQuality, camera: Boolean, parallax: Float) {
-        val count = when (quality) { GraphicsQuality.LOW -> 0; GraphicsQuality.MEDIUM -> 4; GraphicsQuality.HIGH -> n }
+        val count = when (quality) { GraphicsQuality.LOW -> 0; GraphicsQuality.MEDIUM -> 4; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> n }
         val col = mote(arena)
         for (i in 0 until count) {
             // Each drifts up slowly and wraps; nearer ones (bigger) move more with the parallax.

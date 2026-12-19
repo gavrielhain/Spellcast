@@ -3,11 +3,13 @@ package com.spellcast.duel.game
 
 import com.spellcast.duel.R
 import com.spellcast.duel.tr
-/** How much background detail to draw (never affects the spells themselves). */
+/** How much detail to draw: arena backgrounds, particles and spell effects. A spell keeps its shape at every level. */
 enum class GraphicsQuality(val hebrew: String) {
     LOW(tr(R.string.arena_low)),
     MEDIUM(tr(R.string.arena_medium)),
-    HIGH(tr(R.string.arena_high));
+    HIGH(tr(R.string.arena_high)),
+    /** Everything on HIGH plus heat haze and shockwave distortion (Android 13+), more particles and longer remains. */
+    ULTRA(tr(R.string.arena_ultra));
 
     companion object {
         fun byId(id: Int) = entries.getOrElse(id) { HIGH }

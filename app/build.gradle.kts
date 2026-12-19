@@ -75,6 +75,8 @@ android {
                 System.getProperty("hero.only")?.let { v -> it.systemProperty("hero.only", v) }
                 System.getProperty("late.only")?.let { v -> it.systemProperty("late.only", v) }
                 System.getProperty("cost.probe")?.let { v -> it.systemProperty("cost.probe", v) }
+                System.getProperty("spell.group")?.let { v -> it.systemProperty("spell.group", v) }
+                System.getProperty("spell.sheets")?.let { v -> it.systemProperty("spell.sheets", v) }
                 System.getProperty("gfx.tag")?.let { v -> it.systemProperty("gfx.tag", v) }
                 System.getProperty("sound.dump")?.let { v -> it.systemProperty("sound.dump", v) }
             }

@@ -45,7 +45,7 @@
     <string name="arenascreens_simple_backgrounds_and_few_backgroun">"רקעים פשוטים ומעט חלקיקים ברקע – הכי חלק בטלפונים חלשים."</string>
     <string name="arenascreens_a_balance_between_beauty_and_speed">"איזון בין יופי למהירות."</string>
     <string name="arenascreens_every_detail_more_candles_clouds_and">"כל הפרטים: יותר נרות, עננים וספרים, קרני שמש ואוויר רועד מחום בהר הגעש."</string>
-    <string name="arenascreens_only_affects_the_arena_background_sp">"משפיע רק על רקע הזירה – הלחשים והפיצוצים תמיד מלאים."</string>
+    <string name="arenascreens_only_affects_the_arena_background_sp">"ברמות נמוכות יש פחות ניצוצות ואפקטים, וכל לחש שומר על המראה שלו. אם המשחק מאט באמצע קרב, הרמה יורדת לאותו קרב."</string>
     <string name="arenascreens_new_arena_unlocked_x_x">"🏟 זירה חדשה נפתחה: %1$s %2$s"</string>
     <string name="bestiaryscreen_bestiary">"📖 ספר המפלצות"</string>
     <string name="bestiaryscreen_you_ve_met">"פגשת "</string>
@@ -4685,4 +4685,6 @@
     <string name="hero_trial_title">"בובת אימון"</string>
     <string name="hero_trial_hint">"הקשה על לחש או ציור שלו – שום דבר כאן לא נשמר."</string>
     <string name="hero_banner_sub">"דמויות עם סיפור וצבעים משלהן: %1$s"</string>
+    <string name="arena_ultra">"אולטרה"</string>
+    <string name="arenascreens_ultra_desc">"כל מה שבגבוהה, ועוד אוויר רועד מחום וגלי הדף שמעוותים את התמונה (אנדרואיד 13 ומעלה), יותר ניצוצות וסימנים שנשארים על הרצפה זמן רב יותר."</string>
 </resources>

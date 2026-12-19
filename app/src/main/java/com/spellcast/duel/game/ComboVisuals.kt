@@ -172,7 +172,7 @@ class ComboVisuals(private val s: DuelScene) {
         get() = when (s.graphics) {
             GraphicsQuality.LOW -> 0.4f
             GraphicsQuality.MEDIUM -> 0.7f
-            GraphicsQuality.HIGH -> 1f
+            GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 1f
         }
 
     private fun n(v: Int) = max(2, (v * q).toInt())

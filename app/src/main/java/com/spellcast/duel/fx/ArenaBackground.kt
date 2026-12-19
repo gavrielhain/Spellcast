@@ -102,7 +102,7 @@ class ArenaBackground {
     private val rect = RectF()
     private val src = Rect()
 
-    private val detail get() = when (quality) { GraphicsQuality.LOW -> 0.35f; GraphicsQuality.MEDIUM -> 0.65f; GraphicsQuality.HIGH -> 1f }
+    private val detail get() = when (quality) { GraphicsQuality.LOW -> 0.35f; GraphicsQuality.MEDIUM -> 0.65f; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 1f }
     /** Spawn-rate factor: quality, thinned out while the spells are busy. */
     private val rate get() = detail * (1f - 0.75f * load.coerceIn(0f, 1f))
 
@@ -286,7 +286,7 @@ class ArenaBackground {
         }
         if (ssLife > 0f) {
             ssLife -= dt; ssX += ssVx * dt; ssY += ssVy * dt
-        } else if (quality != GraphicsQuality.LOW && load < 0.5f && chance(if (quality == GraphicsQuality.HIGH) 0.14f else 0.07f, dt)) {
+        } else if (quality != GraphicsQuality.LOW && load < 0.5f && chance(if (quality >= GraphicsQuality.HIGH) 0.14f else 0.07f, dt)) {
             ssX = w * (0.1f + Random.nextFloat() * 0.6f); ssY = h * (0.03f + Random.nextFloat() * 0.18f)
             ssVx = u * (260f + Random.nextFloat() * 160f) * (if (Random.nextBoolean()) 1f else -1f); ssVy = u * (90f + Random.nextFloat() * 60f)
             ssLife = 0.7f
@@ -402,7 +402,7 @@ class ArenaBackground {
     }
 
     private fun drawMid(canvas: Canvas, b: Bitmap, mo: Float) {
-        val distort = arena == Arena.VOLCANO && quality == GraphicsQuality.HIGH && load < 0.4f && !camera
+        val distort = arena == Arena.VOLCANO && quality >= GraphicsQuality.HIGH && load < 0.4f && !camera
         if (!distort) {
             rect.set(-midM + mo, 0f, w + midM + mo, h.toFloat())
             canvas.drawBitmap(b, null, rect, bmp)
@@ -465,7 +465,7 @@ class ArenaBackground {
             }
             Arena.SKY -> {
                 // Slowly turning sun rays.
-                val rays = when (quality) { GraphicsQuality.LOW -> 0; GraphicsQuality.MEDIUM -> 4; GraphicsQuality.HIGH -> 7 }
+                val rays = when (quality) { GraphicsQuality.LOW -> 0; GraphicsQuality.MEDIUM -> 4; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 7 }
                 val sx = spotX + fo; val sy = spotY
                 val len = h * 1.1f
                 add.shader = null
@@ -756,7 +756,7 @@ class ArenaBackground {
         u = w / 400f
         dirty = false
         // HIGH renders the painted layers at the screen's full resolution (sharp edges, no blur when scaled).
-        res = when (quality) { GraphicsQuality.LOW -> 0.5f; GraphicsQuality.MEDIUM -> 0.7f; GraphicsQuality.HIGH -> 1f }
+        res = when (quality) { GraphicsQuality.LOW -> 0.5f; GraphicsQuality.MEDIUM -> 0.7f; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 1f }
         farM = w * 0.05f
         midM = w * 0.1f
         far?.recycle(); mid?.recycle()
@@ -909,9 +909,9 @@ class ArenaBackground {
         mc.drawLine(-midM, floorY, w + midM, floorY, line)
 
         // Twinkling bright stars and floating candles.
-        val nStars = when (quality) { GraphicsQuality.LOW -> 14; GraphicsQuality.MEDIUM -> 28; GraphicsQuality.HIGH -> 45 }
+        val nStars = when (quality) { GraphicsQuality.LOW -> 14; GraphicsQuality.MEDIUM -> 28; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 45 }
         repeat(nStars) { stars.add(rnd.nextFloat(), rnd.nextFloat() * rnd.nextFloat() * 0.6f + 0.02f, 1.2f + rnd.nextFloat() * 2.5f, rnd.nextFloat() * 6.28f, 0.7f + rnd.nextFloat() * 1.2f, 0) }
-        val nCandles = when (quality) { GraphicsQuality.LOW -> 5; GraphicsQuality.MEDIUM -> 8; GraphicsQuality.HIGH -> 12 }
+        val nCandles = when (quality) { GraphicsQuality.LOW -> 5; GraphicsQuality.MEDIUM -> 8; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 12 }
         repeat(nCandles) { props.add(sideX(rnd, 0.32f, 0.12f), 0.1f + rnd.nextFloat() * 0.6f, 0.6f + rnd.nextFloat() * 0.7f, rnd.nextFloat() * 6.28f, rnd.nextFloat() * 0.6f, 0) }
     }
 
@@ -1015,7 +1015,7 @@ class ArenaBackground {
         }
         // Crystal clusters on the walls, floor and ceiling.
         val hues = intArrayOf(0xFF4AE8FF.toInt(), 0xFFB070FF.toInt(), 0xFF40FFC0.toInt(), 0xFFFF70D0.toInt())
-        val n = when (quality) { GraphicsQuality.LOW -> 7; GraphicsQuality.MEDIUM -> 10; GraphicsQuality.HIGH -> 14 }
+        val n = when (quality) { GraphicsQuality.LOW -> 7; GraphicsQuality.MEDIUM -> 10; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 14 }
         repeat(n) { i ->
             val spot = i % 3
             val cx: Float; val cy: Float; val dir: Float
@@ -1156,7 +1156,7 @@ class ArenaBackground {
         }
 
         // Light beams from the window.
-        val nBeams = when (quality) { GraphicsQuality.LOW -> 1; GraphicsQuality.MEDIUM -> 2; GraphicsQuality.HIGH -> 3 }
+        val nBeams = when (quality) { GraphicsQuality.LOW -> 1; GraphicsQuality.MEDIUM -> 2; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 3 }
         beamShader = LinearGradient(0f, h * 0.1f, 0f, h * 0.9f, 0x38FFE0A0, 0x00FFE0A0, Shader.TileMode.CLAMP)
         val tops = floatArrayOf(0.47f, 0.42f, 0.55f)
         val bottoms = floatArrayOf(0.3f, 0.12f, 0.62f)
@@ -1169,7 +1169,7 @@ class ArenaBackground {
             beams.add(p)
         }
         // Floating books.
-        val nBooks = when (quality) { GraphicsQuality.LOW -> 3; GraphicsQuality.MEDIUM -> 5; GraphicsQuality.HIGH -> 7 }
+        val nBooks = when (quality) { GraphicsQuality.LOW -> 3; GraphicsQuality.MEDIUM -> 5; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 7 }
         repeat(nBooks) { i ->
             props.add(sideX(rnd, 0.33f, 0.2f), 0.14f + rnd.nextFloat() * 0.56f, 0.7f + rnd.nextFloat() * 0.6f, rnd.nextFloat() * 6.28f, 1f,
                 bookColors[rnd.nextInt(bookColors.size - 1)], if (i % 2 == 0) 1 else 0)
@@ -1239,7 +1239,7 @@ class ArenaBackground {
             cracks.add(cp)
         }
         lavaShader = LinearGradient(0f, lavaTop - u * 4f, 0f, h.toFloat(), intArrayOf(0xFFFFE080.toInt(), 0xFFFF7A1A.toInt(), 0xFFB0200A.toInt()), floatArrayOf(0f, 0.25f, 1f), Shader.TileMode.CLAMP)
-        val nBubbles = when (quality) { GraphicsQuality.LOW -> 3; GraphicsQuality.MEDIUM -> 5; GraphicsQuality.HIGH -> 8 }
+        val nBubbles = when (quality) { GraphicsQuality.LOW -> 3; GraphicsQuality.MEDIUM -> 5; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 8 }
         repeat(nBubbles) { props.add(rnd.nextFloat(), 0f, 1f, 0f, 1.2f + rnd.nextFloat() * 1.6f, 0); props.pulse[props.n - 1] = rnd.nextFloat() }
     }
 
@@ -1326,7 +1326,7 @@ class ArenaBackground {
         // Cloud sprites in three layers.
         spriteU = u
         cloudSprites = Array(3) { cloudSprite(rnd) }
-        val nFar = when (quality) { GraphicsQuality.LOW -> 3; GraphicsQuality.MEDIUM -> 5; GraphicsQuality.HIGH -> 7 }
+        val nFar = when (quality) { GraphicsQuality.LOW -> 3; GraphicsQuality.MEDIUM -> 5; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 7 }
         repeat(nFar) { clouds.add(rnd.nextFloat(), 0.6f + rnd.nextFloat() * 0.18f, 0.7f + rnd.nextFloat() * 0.6f, 0f, 0.8f + rnd.nextFloat() * 0.6f, rnd.nextInt(3), 0) }
         repeat(nFar - 1) { clouds.add(rnd.nextFloat(), 0.08f + rnd.nextFloat() * 0.4f, 0.7f + rnd.nextFloat() * 0.6f, 0f, 0.6f + rnd.nextFloat() * 0.5f, rnd.nextInt(3), 1) }
         if (quality != GraphicsQuality.LOW) repeat(nFar / 2) { clouds.add(rnd.nextFloat(), 0.9f + rnd.nextFloat() * 0.1f, 0.8f + rnd.nextFloat() * 0.5f, 0f, 1.6f + rnd.nextFloat() * 0.6f, rnd.nextInt(3), 2) }

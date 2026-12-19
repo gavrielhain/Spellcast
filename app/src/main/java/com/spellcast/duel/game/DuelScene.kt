@@ -147,6 +147,8 @@ class DuelScene(
     private val spellFx = SpellVisuals(this)
     /** The three stages of every attack (charge-up, flight, impact), blocks and misses. */
     internal val attackFx = AttackFx(density, fx)
+    /** Flight art of every spell by element (trails, textured bodies, flares). */
+    internal val spellArt = com.spellcast.duel.fx.SpellArt(density)
     private val comboFx = ComboVisuals(this)
     /** The equipped loadout: the only spells the recognizer listens for. */
     var activeSpells: List<Spell> = Spell.classic
@@ -172,6 +174,7 @@ class DuelScene(
     private var lastWarning: String? = null
 
     init {
+        com.spellcast.duel.fx.SpellTex.warmAsync()
         arena = Arena.TOWER
         ai?.onLine = { line -> speech = line; speechLife = 3f; mutter() }
         boss?.onSpecial = { sp, released -> onBossSpecial(sp, released) }
@@ -420,12 +423,16 @@ class DuelScene(
         updateArena(sdt)
         handleEvents()
         emitProjectileTrails(sdt)
+        trackShots(sdt)
         SpellColors.current = null
         emitAmbient(sdt)
         input.update(gdt, fx)
         fx.update(sdt)
         attackFx.quality = graphics
-        fx.particles.density = when (graphics) { GraphicsQuality.LOW -> 0.55f; GraphicsQuality.MEDIUM -> 0.8f; GraphicsQuality.HIGH -> 1f }
+        spellArt.quality = graphics
+        spellArt.updateBlasts(sdt)
+        spellArt.updateDefenses(sdt)
+        fx.particles.density = when (graphics) { GraphicsQuality.LOW -> 0.55f; GraphicsQuality.MEDIUM -> 0.8f; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 1f }
         attackFx.update(sdt)
         numbers.update(sdt)
         spellFx.update(sdt)
@@ -799,7 +806,7 @@ class DuelScene(
                 screen.shockwave(x, y, 0.7f)
                 if (!online && !c.isClassic) screen.slowMo(0.35f, 0.55f, 1f, x, y)
             } else screen.bloom(c.glow, 0.25f, x, y)
-            GraphicsQuality.HIGH -> if (big) {
+            GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> if (big) {
                 screen.shake(dp(20f))
                 screen.bloom(c.glow, 0.85f, x, y)
                 screen.shockwave(x, y, 1f)
@@ -818,7 +825,7 @@ class DuelScene(
         legendaryCombo = c
         fx.clearTexts()
         screen.slowMo(1.3f, 0.3f, if (graphics == GraphicsQuality.LOW) 1.05f else 1.12f, cx, cy)
-        if (graphics != GraphicsQuality.LOW) screen.bloom(c.glow, if (graphics == GraphicsQuality.HIGH) 1.2f else 0.7f, cx, cy)
+        if (graphics != GraphicsQuality.LOW) screen.bloom(c.glow, if (graphics >= GraphicsQuality.HIGH) 1.2f else 0.7f, cx, cy)
         screen.flash(c.color, 0.9f)
         screen.shake(dp(26f))
         screen.shockwave(cx, cy, 1.3f)
@@ -1067,7 +1074,8 @@ class DuelScene(
             numbers.add(e.side, TickKind.BOSS, true, e.amount)
             return
         }
-        repeat(70) {
+        spellArt.heal(x, y, pal(e.side).color(Spell.HEAL), (e.amount / 30f).coerceIn(0.2f, 1f))
+        repeat(30) {
             val a = Random.nextFloat() * 6.283f
             val r = dp(30f + Random.nextFloat() * 60f)
             fx.particles.spawn(PK.GLOW, x + cos(a) * r, y + sin(a) * r * 0.5f, 0f, -dp(60f + Random.nextFloat() * 140f),
@@ -1128,6 +1136,7 @@ class DuelScene(
                 if (!onMe) ai?.say(AiLines.Moment.BLOCKED)
             }
             Outcome.BLOCK, Outcome.PIERCE -> {
+                spellArt.shieldHit(if (onMe) 0 else 1, x, y)
                 val sc = Spell.SHIELD.color
                 attackFx.shieldHit(x, y, pal(e.target).color(Spell.SHIELD), fromAbove = onMe, reflect = false)
                 fx.addRing(x, y, dp(40f), dp(170f), sc, 0.45f, dp(7f))
@@ -1234,8 +1243,11 @@ class DuelScene(
             else -> pal(p.from).color(p.spell)
         }
         val st = strength(e.damage)
-        attackFx.impact(x, y, p.spell.element, color, if (p.combo != null) max(st, 0.6f) else st)
-        p.partner?.let { if (it.element != p.spell.element) attackFx.impact(x, y, it.element, it.color, st * 0.6f) }
+        val bst = if (p.combo != null) max(st, 0.6f) else st
+        attackFx.impact(x, y, p.spell.element, color, bst)
+        spellArt.blast(p.spell.element, x, y, color, bst)
+        p.spell.element2?.let { if (it != p.spell.element) spellArt.blast(it, x, y, color, bst * 0.7f) }
+        p.partner?.let { if (it.element != p.spell.element) { attackFx.impact(x, y, it.element, it.color, st * 0.6f); spellArt.blast(it.element, x, y, it.color, st * 0.7f) } }
         damageText(x, y, e.damage, prefix)
         hitFeedback(e.target == Side.ME, e.damage, p.spell, x)
     }
@@ -1285,10 +1297,9 @@ class DuelScene(
         SpellColors.current?.looks?.get(spell)?.let { customBurst(spell, it, x, y, k); return }
         when (spell) {
             Spell.FIREBALL -> {
-                ps.burst(x, y, (160 * k).toInt(), dp(520f), 0xFFFFE070.toInt(), dp(16f), 0.9f, PK.FIRE, 0xFFFF2A10.toInt(), -dp(80f))
-                ps.sparks(x, y, (50 * k).toInt(), dp(1100f), 0xFFFFC040.toInt(), dp(3f), 0.7f)
-                ps.smoke(x, y, (14 * k).toInt(), dp(36f))
-                fx.addRing(x, y, dp(20f), dp(180f), 0xFFFF7A1A.toInt(), 0.5f, dp(8f))
+                ps.burst(x, y, (50 * k).toInt(), dp(520f), 0xFFFFC050.toInt(), dp(9f), 0.8f, PK.FIRE, 0xFFFF2A10.toInt(), -dp(80f))
+                ps.sparks(x, y, (36 * k).toInt(), dp(1100f), 0xFFFFC040.toInt(), dp(2.5f), 0.7f)
+                ps.smoke(x, y, (8 * k).toInt(), dp(36f))
                 SoundEngine.play(Sfx.BOOM)
             }
             Spell.LIGHTNING -> {
@@ -1297,26 +1308,23 @@ class DuelScene(
                     val r = dp(80f + Random.nextFloat() * 90f)
                     fx.addBolt(x, y, x + cos(a) * r, y + sin(a) * r, Spell.LIGHTNING.color, 0.25f, dp(2.5f))
                 }
-                ps.sparks(x, y, (90 * k).toInt(), dp(1300f), 0xFFE6F6FF.toInt(), dp(2.5f), 0.5f)
-                ps.burst(x, y, (60 * k).toInt(), dp(400f), Spell.LIGHTNING.color, dp(12f), 0.5f)
-                fx.addRing(x, y, dp(10f), dp(150f), 0xFFE6F6FF.toInt(), 0.35f, dp(5f))
-                screen.flash(0xFFE6F6FF.toInt(), 0.45f)
+                ps.sparks(x, y, (60 * k).toInt(), dp(1300f), 0xFFE6F6FF.toInt(), dp(2f), 0.5f)
+                ps.burst(x, y, (20 * k).toInt(), dp(400f), Spell.LIGHTNING.color, dp(8f), 0.5f)
+                screen.flash(0xFFE6F6FF.toInt(), 0.3f)
                 SoundEngine.play(Sfx.LIGHTNING)
             }
             Spell.ICE -> {
-                ps.sparks(x, y, (80 * k).toInt(), dp(900f), 0xFFDFFBFF.toInt(), dp(3.5f), 0.7f, dp(900f))
-                ps.burst(x, y, (90 * k).toInt(), dp(350f), Spell.ICE.color, dp(11f), 0.9f)
-                ps.burst(x, y, 30, dp(120f), 0xFFFFFFFF.toInt(), dp(20f), 0.5f)
-                fx.addRing(x, y, dp(20f), dp(140f), Spell.ICE.color, 0.5f, dp(6f))
+                ps.sparks(x, y, (50 * k).toInt(), dp(900f), 0xFFDFFBFF.toInt(), dp(3f), 0.7f, dp(900f))
+                ps.burst(x, y, (30 * k).toInt(), dp(350f), Spell.ICE.color, dp(8f), 0.9f)
                 SoundEngine.play(Sfx.ICE)
             }
             Spell.METEOR -> {
-                ps.burst(x, y, (420 * k).toInt(), dp(1100f), 0xFFFFE070.toInt(), dp(26f), 1.4f, PK.FIRE, 0xFFFF2010.toInt(), -dp(60f))
-                ps.sparks(x, y, (140 * k).toInt(), dp(1800f), 0xFFFFC040.toInt(), dp(4f), 1.0f)
-                ps.smoke(x, y, (40 * k).toInt(), dp(70f), 0xFF2A1A1A.toInt(), 2.2f)
-                fx.addRing(x, y, dp(30f), dp(320f), 0xFFFF7A1A.toInt(), 0.7f, dp(14f))
+                ps.burst(x, y, (150 * k).toInt(), dp(1100f), 0xFFFFC050.toInt(), dp(14f), 1.4f, PK.FIRE, 0xFFFF2010.toInt(), -dp(60f))
+                ps.sparks(x, y, (100 * k).toInt(), dp(1800f), 0xFFFFC040.toInt(), dp(3.5f), 1.0f)
+                ps.smoke(x, y, (24 * k).toInt(), dp(70f), 0xFF2A1A1A.toInt(), 2.2f)
                 fx.addRing(x, y, dp(10f), dp(500f), 0xFFFFD27A.toInt(), 1.0f, dp(8f))
-                fx.addRing(x, y, dp(5f), dp(220f), 0xFFFFFFFF.toInt(), 0.4f, dp(10f))
+                // The rock itself: a crater of flying stones and dust under the fire.
+                spellArt.blast(Element.EARTH, x, y + dp(20f), 0xFFB8875A.toInt(), 1f)
                 screen.shake(dp(45f))
                 screen.flash(0xFFFFB060.toInt(), 0.8f)
                 SoundEngine.play(Sfx.BIG_BOOM)
@@ -1483,6 +1491,15 @@ class DuelScene(
                 SoundEngine.play(Sfx.BOOM, 0.35f, 1.3f + Random.nextFloat() * 0.4f)
             }
         }
+    }
+
+    /** Records every shot's path for its trail (the art draws from these). */
+    private fun trackShots(dt: Float) {
+        for (p in engine.projectiles) {
+            projectilePos(p, pos)
+            spellArt.track(p.id, pos[0], pos[1], dt)
+        }
+        spellArt.sweep()
     }
 
     private fun emitProjectileTrails(dt: Float) {
@@ -2012,6 +2029,7 @@ class DuelScene(
         drawProjectiles(canvas)
         fx.drawOver(canvas)
         attackFx.drawOver(canvas)
+        spellArt.drawBlasts(canvas)
         drawComboStates(canvas)
         spellFx.drawOverlays(canvas)
         bossLayer?.drawDarkness(canvas)
@@ -2019,12 +2037,13 @@ class DuelScene(
         input.drawHandCursors(canvas, density, add)
         canvas.restore()
         // The glowing layer again, blurred twice and added on top: a real bloom (Android 12+).
-        bloom.strength = when (graphics) { GraphicsQuality.HIGH -> 1f; GraphicsQuality.MEDIUM -> 0.7f; GraphicsQuality.LOW -> 0f }
+        bloom.strength = when (graphics) { GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 1f; GraphicsQuality.MEDIUM -> 0.7f; GraphicsQuality.LOW -> 0f }
         bloom.begin(canvas, w, h)?.let { rc ->
             screen.apply(rc)
             drawProjectiles(rc)
             fx.drawEmissive(rc)
             attackFx.drawOver(rc)
+            spellArt.drawBlasts(rc)
             bloom.end(canvas, w, h)
         }
         screen.drawBloom(canvas, w.toFloat(), h.toFloat())
@@ -2109,7 +2128,7 @@ class DuelScene(
         if (sp.quiet || sp == BossBrain.Special.HEAL || sp == BossBrain.Special.MIRROR) return
         val ch = b.charge
         val c = if (sp == BossBrain.Special.BIG_STRIKE) Spell.LIGHTNING.color else ParticleSystem.lerpColor(b.boss.theme, 0xFFFF2A2A.toInt(), 0.45f)
-        val k = when (graphics) { GraphicsQuality.LOW -> 0.6f; GraphicsQuality.MEDIUM -> 0.8f; GraphicsQuality.HIGH -> 1f }
+        val k = when (graphics) { GraphicsQuality.LOW -> 0.6f; GraphicsQuality.MEDIUM -> 0.8f; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 1f }
         val pulse = 0.5f + 0.5f * sin(time * (6f + 22f * ch))
         val zx = meX; val zy = meY + dp(10f)
         val rx = w * 0.46f; val ry = dp(70f)
@@ -2179,46 +2198,17 @@ class DuelScene(
                 wz.shieldMod == ShieldMod.BUBBLE -> Combo.BUBBLE_SHIELD.color
                 else -> Spell.SHIELD.color
             }
-            if (side == Side.FOE) {
-                addStroke.strokeWidth = dp(10f)
-                addStroke.color = ParticleSystem.withAlpha(c, 0.25f * a)
-                canvas.drawCircle(foeX, foeY + dp(5f), dp(105f), addStroke)
-                addStroke.strokeWidth = dp(3f)
-                addStroke.color = ParticleSystem.withAlpha(WizardArt.lighten(c, 0.5f), 0.9f * a)
-                canvas.drawCircle(foeX, foeY + dp(5f), dp(105f), addStroke)
-                WizardArt.glowSprite(canvas, foeX, foeY, dp(120f), c, 0.15f * a)
-            } else {
-                // A dome across the bottom of the screen.
-                rect.set(w * 0.5f - w * 0.62f, meY - dp(150f), w * 0.5f + w * 0.62f, meY + dp(150f))
-                addStroke.strokeWidth = dp(16f)
-                addStroke.color = ParticleSystem.withAlpha(c, 0.22f * a)
-                canvas.drawArc(rect, 180f, 180f, false, addStroke)
-                addStroke.strokeWidth = dp(4f)
-                addStroke.color = ParticleSystem.withAlpha(WizardArt.lighten(c, 0.5f), 0.95f * a)
-                canvas.drawArc(rect, 180f, 180f, false, addStroke)
-                // Hex shimmer dots along the dome.
-                for (i in 0 until 14) {
-                    val ang = PI + PI * (i + 0.5) / 14
-                    val px = rect.centerX() + cos(ang).toFloat() * rect.width() / 2f
-                    val py = rect.centerY() + sin(ang).toFloat() * rect.height() / 2f
-                    WizardArt.glowSprite(canvas, px, py, dp(14f), c, 0.5f * a * (0.5f + 0.5f * sin(time * 6f + i)))
-                }
-            }
+            // A hexagonal energy dome that dissolves in noisy holes as it runs out.
+            val fade = 1f - min(1f, wz.shield / 0.5f)
+            if (side == Side.FOE) spellArt.hexDome(canvas, 1, foeX, foeY + dp(5f), dp(105f), dp(105f), true, c, 1f, time, fade)
+            else spellArt.hexDome(canvas, 0, w * 0.5f, meY, w * 0.62f, dp(150f), false, c, 1f, time, fade)
             shieldModFx(canvas, side, wz, a)
         }
         if (wz.vortex > 0f) {
             val a = min(1f, wz.vortex / 0.3f)
             val c = Spell.VORTEX.color
-            val r = if (side == Side.FOE) dp(95f) else dp(120f)
-            addStroke.strokeWidth = dp(3f)
-            for (k in 0 until 4) {
-                addStroke.color = ParticleSystem.withAlpha(if (k % 2 == 0) c else Spell.VORTEX.glow, 0.7f * a)
-                val start = (time * 400f + k * 90f) % 360f
-                rect.set(pos[0] - r * (0.5f + k * 0.15f), pos[1] - r * 0.5f * (0.5f + k * 0.15f),
-                    pos[0] + r * (0.5f + k * 0.15f), pos[1] + r * 0.5f * (0.5f + k * 0.15f))
-                canvas.drawArc(rect, start, 200f, false, addStroke)
-            }
-            WizardArt.glowSprite(canvas, pos[0], pos[1], r, c, 0.25f * a)
+            val r = if (side == Side.FOE) dp(110f) else dp(150f)
+            spellArt.vortex(canvas, pos[0], pos[1], r, c, Spell.VORTEX.glow, a, time)
         }
     }
 
@@ -2276,7 +2266,7 @@ class DuelScene(
      */
     private fun drawSpellLight(canvas: Canvas) {
         if (graphics == GraphicsQuality.LOW) return
-        val k = if (graphics == GraphicsQuality.HIGH) 1f else 0.7f
+        val k = if (graphics >= GraphicsQuality.HIGH) 1f else 0.7f
         for (p in engine.projectiles) {
             if (p.from == Side.FOE && p.concealed) continue
             val vis = bossLayer?.shotAlpha(p) ?: 1f
@@ -2317,7 +2307,12 @@ class DuelScene(
             val tx = pos[0]; val ty = pos[1]
             val tk = (if (p.dual) 1.45f else 1f) * (if (p.combo != null) 1.3f else 1f)
             val tc = if (p.kind != ShotKind.NORMAL && p.from == Side.FOE && boss != null) boss.boss.theme else palette.color(p.spell)
-            attackFx.travelUnder(canvas, tx, ty, tc, tk * vis, time)
+            val art = p.kind == ShotKind.NORMAL || p.kind == ShotKind.FUSION || p.kind == ShotKind.ECHO || p.kind == ShotKind.SHARD || p.kind == ShotKind.AMBUSH
+            if (art) {
+                // The classic shots draw their own body: only their trail here.
+                val body = if (p.spell in ART_BODIES) 0f else 1f
+                spellArt.under(canvas, p.id, p.spell.element, p.partner?.element ?: p.spell.element2, tx, ty, tc, tk * vis, time, body)
+            } else attackFx.travelUnder(canvas, tx, ty, tc, tk * vis, time)
             SpellColors.using(palette) {
                 val save = if (look != null) {
                     // A custom color recolors the whole shot (its hand-drawn colors too).
@@ -2331,7 +2326,7 @@ class DuelScene(
                 if (save >= 0) canvas.restoreToCount(save)
                 if (look != null) lookAura(canvas, p, look)
             }
-            if (p.kind == ShotKind.NORMAL && vis > 0.5f) attackFx.travelOver(canvas, tx, ty, tc, tk)
+            if (p.kind == ShotKind.NORMAL && vis > 0.5f) spellArt.over(canvas, p.spell.element, tx, ty, tc, tk, time)
         }
     }
 
@@ -2433,29 +2428,15 @@ class DuelScene(
 
     private fun drawShot(canvas: Canvas, p: Projectile, spell: Spell, x: Float, y: Float, hover: Float, k: Float) {
         when (spell) {
-            Spell.FIREBALL -> {
-                WizardArt.glowSprite(canvas, x, y, dp(70f) * hover * k, 0xFFFF6A10.toInt(), 0.55f)
-                WizardArt.glowSprite(canvas, x, y, dp(30f) * k, 0xFFFFD060.toInt(), 1f)
-                WizardArt.glowSprite(canvas, x, y, dp(12f) * k, 0xFFFFFFFF.toInt(), 1f)
-            }
+            Spell.FIREBALL -> spellArt.fireball(canvas, p.id, x, y, k * hover.coerceAtLeast(0.85f), time)
             Spell.LIGHTNING -> {
                 val sx = if (p.from == Side.ME) meX else foeX + dp(48f)
                 val sy = if (p.from == Side.ME) meY - dp(20f) else foeY - dp(40f)
                 fx.drawBolt(canvas, com.spellcast.duel.fx.LightningGen.bolt(sx, sy, x, y, dp(60f)), Spell.LIGHTNING.color, dp(2.5f) * k, 0.9f)
-                WizardArt.glowSprite(canvas, x, y, dp(50f) * k, Spell.LIGHTNING.color, 0.7f)
-                WizardArt.glowSprite(canvas, x, y, dp(14f) * k, 0xFFFFFFFF.toInt(), 1f)
+                spellArt.lightningHead(canvas, p.id, x, y, k, time, Spell.LIGHTNING.color)
             }
-            Spell.ICE -> drawIceSpike(canvas, p, x, y, k)
-            Spell.METEOR -> {
-                val grow = 0.6f + 0.6f * p.progress
-                WizardArt.glowSprite(canvas, x, y, dp(140f) * grow, 0xFFFF4A10.toInt(), 0.6f)
-                paint.color = 0xFF2A1408.toInt()
-                canvas.drawCircle(x, y, dp(30f) * grow, paint)
-                addStroke.strokeWidth = dp(5f) * grow
-                addStroke.color = 0xFFFF8A20.toInt()
-                canvas.drawCircle(x, y, dp(30f) * grow, addStroke)
-                WizardArt.glowSprite(canvas, x - dp(6f), y - dp(6f), dp(20f) * grow, 0xFFFFD27A.toInt(), 0.8f)
-            }
+            Spell.ICE -> spellArt.iceSpike(canvas, p.id, x, y, k, time, Spell.ICE.color)
+            Spell.METEOR -> spellArt.meteor(canvas, p.id, x, y, 0.6f + 0.6f * p.progress, time)
             else -> if (!spellFx.drawShot(canvas, p, spell, x, y, k)) WizardArt.glowSprite(canvas, x, y, dp(30f) * k, spell.color, 1f)
         }
     }
@@ -3097,6 +3078,8 @@ class DuelScene(
     }
 
     companion object {
+        /** Shots whose whole body is drawn by [com.spellcast.duel.fx.SpellArt]'s own functions. */
+        private val ART_BODIES = setOf(Spell.FIREBALL, Spell.LIGHTNING, Spell.ICE, Spell.METEOR)
         /** The boss intro runs through the countdown and settles just after FIGHT. */
         val INTRO_END = DuelEngine.COUNTDOWN_SECONDS + 0.6f
         const val KNOCK_STIFF = 260f

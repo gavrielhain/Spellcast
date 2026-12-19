@@ -45,7 +45,7 @@
     <string name="arenascreens_simple_backgrounds_and_few_backgroun">"Simple backgrounds and few background particles – smoothest on weak phones."</string>
     <string name="arenascreens_a_balance_between_beauty_and_speed">"A balance between beauty and speed."</string>
     <string name="arenascreens_every_detail_more_candles_clouds_and">"Every detail: more candles, clouds and books, sun rays and heat haze at the volcano."</string>
-    <string name="arenascreens_only_affects_the_arena_background_sp">"Only affects the arena background – spells and explosions are always full."</string>
+    <string name="arenascreens_only_affects_the_arena_background_sp">"Lower levels draw fewer sparks and effects; every spell keeps its look. If the game slows down during a fight, the level is lowered for that fight."</string>
     <string name="arenascreens_new_arena_unlocked_x_x">"🏟 New arena unlocked: %1$s %2$s"</string>
     <string name="bestiaryscreen_bestiary">"📖 Bestiary"</string>
     <string name="bestiaryscreen_you_ve_met">"You've met "</string>
@@ -4685,4 +4685,6 @@
     <string name="hero_trial_title">"Practice dummy"</string>
     <string name="hero_trial_hint">"Tap a spell or draw it: nothing here is saved."</string>
     <string name="hero_banner_sub">"Characters with their own story and colors: %1$s"</string>
+    <string name="arena_ultra">"Ultra"</string>
+    <string name="arenascreens_ultra_desc">"Everything on High, plus heat haze and warping shockwaves (Android 13 and newer), more sparks and longer-lasting marks on the floor."</string>
 </resources>

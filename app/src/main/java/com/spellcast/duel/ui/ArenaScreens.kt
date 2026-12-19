@@ -193,6 +193,7 @@ fun GraphicsQualityPanel(profile: Profile) {
                 GraphicsQuality.LOW -> tr(R.string.arenascreens_simple_backgrounds_and_few_backgroun)
                 GraphicsQuality.MEDIUM -> tr(R.string.arenascreens_a_balance_between_beauty_and_speed)
                 GraphicsQuality.HIGH -> tr(R.string.arenascreens_every_detail_more_candles_clouds_and)
+                GraphicsQuality.ULTRA -> tr(R.string.arenascreens_ultra_desc)
             },
             color = Palette.dim, fontSize = 13.sp,
         )

@@ -26,7 +26,7 @@ class AttackFx(private val density: Float, private val fx: EffectLayer) {
     var quality = GraphicsQuality.HIGH
 
     /** How much of everything to make at this quality. */
-    val amount: Float get() = when (quality) { GraphicsQuality.LOW -> 0.4f; GraphicsQuality.MEDIUM -> 0.7f; GraphicsQuality.HIGH -> 1f }
+    val amount: Float get() = when (quality) { GraphicsQuality.LOW -> 0.4f; GraphicsQuality.MEDIUM -> 0.7f; GraphicsQuality.HIGH, GraphicsQuality.ULTRA -> 1f }
 
     private fun dp(v: Float) = v * density
     private fun n(base: Float) = max(1, (base * amount).toInt())
@@ -190,14 +190,10 @@ class AttackFx(private val density: Float, private val fx: EffectLayer) {
     fun impact(x: Float, y: Float, element: Element, color: Int, strength: Float) {
         val st = strength.coerceIn(0f, 1f)
         val ps = fx.particles
-        // Flash: a white core and a colored bloom.
-        glow(x, y, dp(60f + 80f * st), 0xFFFFFFFF.toInt(), 0.12f + 0.06f * st)
-        glow(x, y, dp(120f + 140f * st), color, 0.28f + 0.12f * st)
-        // Shockwaves: a fast thin white one and a slower ring along the floor.
-        fx.addRing(x, y, dp(14f), dp(110f + 170f * st), 0xFFFFFFFF.toInt(), 0.28f, dp(2.5f + 2f * st))
-        ripple(x, y + dp(34f), dp(20f), dp(130f + 220f * st), color, 0.5f + 0.2f * st, dp(5f + 7f * st), flat = 0.28f)
+        // The flash and shockwaves are drawn by SpellArt.blast; here a soft colored bloom stays a moment.
+        glow(x, y, dp(110f + 120f * st), color, 0.2f + 0.1f * st)
         // Sparks and debris.
-        ps.sparks(x, y, n(16f + 40f * st), dp(500f + 700f * st), lighten(color), dp(2.5f), 0.45f + 0.2f * st, dp(700f))
+        ps.sparks(x, y, n(12f + 28f * st), dp(500f + 700f * st), lighten(color), dp(2.2f), 0.45f + 0.2f * st, dp(700f))
         if (st > 0.4f) ps.smoke(x, y + dp(10f), n(3f + 6f * st), dp(26f + 20f * st), darkSmoke(element), 1.1f)
         remains(x, y, element, color, st)
     }
