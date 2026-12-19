@@ -117,6 +117,8 @@ sealed class Screen {
     data class EffectsLab(val boss: Boss? = null) : Screen()
     /** A special boss from the shared config (by its id). */
     data class SpecialBoss(val id: String) : Screen()
+    /** A practice or watched fight; [replay] = an index into the recent recordings (-1 = live). */
+    data class Watch(val setup: com.spellcast.duel.game.WatchSetup, val replay: Int = -1) : Screen()
 }
 
 class Navigator(initial: Screen) {
@@ -171,7 +173,7 @@ fun AppRoot() {
     }
     val update by AppGraph.updater.state.collectAsState()
     // Spell-lab numbers only count on the practice screen opened from the lab.
-    LaunchedEffect(nav.current) { if (nav.current !is Screen.Training) com.spellcast.duel.diag.Bench.tuning = false }
+    LaunchedEffect(nav.current) { if (nav.current !is Screen.Training && nav.current !is Screen.Watch) com.spellcast.duel.diag.Bench.tuning = false }
 
     CompositionLocalProvider(LocalLayoutDirection provides if (com.spellcast.duel.Lang.isHebrew) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         CompositionLocalProvider(LocalGuide provides { topic -> nav.push(Screen.Guide(topic)) }) {
@@ -229,6 +231,7 @@ fun AppRoot() {
                         open = { nav.push(it) },
                     )
                     is Screen.SpecialBoss -> SpecialBossScreen(profile, screen.id) { nav.back() }
+                    is Screen.Watch -> WatchScreen(profile, screen.setup, screen.replay, onExit = { nav.back() }) { s, r -> nav.replace(Screen.Watch(s, r)) }
                     is Screen.EffectsLab -> EffectsLabScreen(profile, screen.boss, onExit = { nav.back() }) { b -> nav.replace(Screen.EffectsLab(b)) }
                     Screen.Settings -> SettingsScreen(profile, update, onLoadout = { nav.push(Screen.Loadout) }) { nav.back() }
                     Screen.Campaign -> CampaignMapScreen(profile, onBack = { nav.back() }, onRush = { short -> if (com.spellcast.duel.remote.Remote.feature(com.spellcast.duel.remote.Feature.BOSS_RUSH)) nav.push(Screen.BossRush(short)) }, onMegaRush = { if (com.spellcast.duel.remote.Remote.feature(com.spellcast.duel.remote.Feature.BOSS_RUSH)) nav.push(Screen.BossRush(mega = true)) }, onBestiary = { nav.push(Screen.Bestiary()) }, onContinue = {

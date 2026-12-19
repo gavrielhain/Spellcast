@@ -95,6 +95,8 @@ interface FoeBrain {
     val debugLine: String get() = ""
     fun update(dt: Float)
     fun say(m: AiLines.Moment, force: Boolean = false)
+    /** The boss this brain plays, if any (a wrapper hands over the one inside it). */
+    val asBoss: BossBrain? get() = this as? BossBrain
 }
 
 /**
@@ -102,7 +104,7 @@ interface FoeBrain {
  * reacts to incoming spells with a difficulty-scaled chance and delay, heals when hurt and
  * saves up for a meteor on hard.
  */
-class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : FoeBrain {
+class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty, private val side: Side = Side.FOE) : FoeBrain {
     private var think = 1.5f
     private var drawing: Spell? = null
     private var drawTime = 0f
@@ -117,8 +119,10 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
     /** Spells cast in the current combo chain. */
     private var chain = 0
 
-    private val foe get() = engine.foe
-    private val me get() = engine.me
+    // "foe" is the wizard this brain plays (the opponent's side unless set up to play the other).
+    private val foe get() = if (side == Side.FOE) engine.foe else engine.me
+    private val me get() = if (side == Side.FOE) engine.me else engine.foe
+    private fun castOwn(s: Spell): Boolean = if (side == Side.FOE) engine.castFoe(s) else engine.castLocal(s, true) == null
 
     override fun say(m: AiLines.Moment, force: Boolean) {
         if (!force && lineCooldown > 0f) return
@@ -136,7 +140,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
         // Notice new incoming projectiles and maybe plan a defense.
         // A steam cloud on the AI hides incoming spells: it reacts later and less often.
         val blinded = foe.steam > 0f
-        for (p in engine.incoming(Side.FOE)) {
+        for (p in engine.incoming(side)) {
             // Spells hidden by a Sandstorm are noticed only once they are close.
             if (p.concealed) continue
             if (seen.add(p.id)) {
@@ -151,7 +155,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
         pendingDefense.replaceAll { (it.first - dt) to it.second }
         for (r in ready) {
             pendingDefense.remove(r)
-            val stillComing = engine.incoming(Side.FOE).any { it.id == r.second }
+            val stillComing = engine.incoming(side).any { it.id == r.second }
             if (stillComing && foe.shield <= 0f && foe.vortex <= 0f && foe.wall <= 0f) startDefense()
         }
 
@@ -162,7 +166,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
                 val s = drawing!!
                 drawing = null
                 foe.drawing = null
-                if (!engine.castFoe(s)) { think = 0.4f; chain = 0 }
+                if (!castOwn(s)) { think = 0.4f; chain = 0 }
                 else {
                     chain++
                     val partner = if (chain >= 3) null else if (chain == 2) tripleFinisher() else comboPartner(s)
@@ -188,7 +192,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
     private fun startDefense() {
         val canVortex = Spell.VORTEX in difficulty.spells && foe.mana >= Spell.VORTEX.manaCost &&
             foe.cooldowns[Spell.VORTEX.id] <= 0f && GameRandom.nextFloat() < 0.4f
-        val canWall = !canVortex && usable(Spell.STONE_WALL) && engine.incoming(Side.FOE).size >= 2 && GameRandom.nextFloat() < 0.6f
+        val canWall = !canVortex && usable(Spell.STONE_WALL) && engine.incoming(side).size >= 2 && GameRandom.nextFloat() < 0.6f
         val spell = when {
             canVortex -> Spell.VORTEX
             canWall -> Spell.STONE_WALL
@@ -234,7 +238,7 @@ class AiWizard(private val engine: DuelEngine, val difficulty: Difficulty) : Foe
      */
     private fun comboPartner(first: Spell): Spell? {
         if (GameRandom.nextFloat() >= difficulty.namedComboChance) return null
-        val threatened = engine.incoming(Side.FOE).isNotEmpty()
+        val threatened = engine.incoming(side).isNotEmpty()
         val options = ArrayList<Pair<Spell, Float>>()
         for (s in difficulty.spells) {
             if (s == first || !usable(s)) continue

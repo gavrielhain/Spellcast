@@ -306,6 +306,7 @@ class ScreenFx {
     /** Scales every flash (big combo moments lower it so the art stays visible). */
     var flashLimit = 1f
     fun flash(color: Int, strength: Float = 1f) { flashColor = color; flash = maxOf(flash, strength * flashLimit) }
+    val slowing get() = slowTimer > 0f
     fun slowMo(seconds: Float, scale: Float, zoomTo: Float, x: Float, y: Float) {
         slowTimer = seconds; timeScale = scale; zoomTarget = zoomTo; zoomX = x; zoomY = y
     }

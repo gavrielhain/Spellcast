@@ -159,7 +159,7 @@ class DuelScene(
     private val steamPuffs = Array(22) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), 0.7f + Random.nextFloat() * 0.6f, Random.nextFloat() * 6.28f) }
 
     /** Non-null in a campaign boss fight. */
-    private val boss: BossBrain? = ai as? BossBrain
+    private val boss: BossBrain? = ai?.asBoss
     /** Visuals of later bosses' mechanics (copies, darkness, bats...). */
     private val bossLayer: BossLayer? = boss?.let { BossLayer(this, it) }
 
@@ -384,11 +384,16 @@ class DuelScene(
     private var dissolve = 0f
     private var foeLook = com.spellcast.duel.fx.WizardLook.PLAYER
 
+    /** Watch screens: this scene's own speed (single player only), the HUD hidden, slow motion on big hits. */
+    var watchTimeK = 1f
+    var hideHud = false
+    var autoSlow = false
+
     override fun update(frameDt: Float, width: Int, height: Int) {
         // The profile extras: slow motion / speed-up and a frozen photo, single player only.
         val tools = com.spellcast.duel.diag.Extras.live
         val solo = engine.net == null
-        val dt = if (!solo) frameDt else if (tools.photo && tools.freeze) 0f else frameDt * tools.timeK
+        val dt = if (!solo) frameDt else if (tools.photo && tools.freeze) 0f else frameDt * tools.timeK * watchTimeK.coerceIn(0.1f, 4f)
         val ph = engine.phase.value
         endT = if (ph == Phase.KO || ph == Phase.OVER) endT + dt else 0f
         if (ph == Phase.COUNTDOWN && lastIntroPhase != Phase.COUNTDOWN) introT = 0f
@@ -1159,6 +1164,7 @@ class DuelScene(
         val x = pos[0]; val y = pos[1]
         val spell = e.p.spell
         val onMe = e.target == Side.ME
+        if (autoSlow && engine.net == null && e.damage >= 18f && !screen.slowing) screen.slowMo(0.9f, 0.3f, 1.12f, x, y)
         arenaBg.onImpact(x, y, spell.color, if (e.outcome == Outcome.MISS) 0.5f else if (e.p.combo != null) 1.6f else 1f)
         if (arena == Arena.CAVE && e.outcome != Outcome.MISS) SoundEngine.play(Sfx.CRYSTAL, 0.35f, 0.8f + Random.nextFloat() * 0.5f)
         when (e.outcome) {
@@ -2214,7 +2220,7 @@ class DuelScene(
         atmosphere.drawFront(canvas, w, h, density, time, arena, graphics, arenaBg.camera, arenaBg.parallaxNow())
 
         cinematic.draw(canvas, w, h)
-        if (!com.spellcast.duel.diag.Extras.live.photo) drawHud(canvas)
+        if (!com.spellcast.duel.diag.Extras.live.photo && !hideHud) drawHud(canvas)
         drawIntro(canvas)
         screen.drawFlash(canvas, flashPaint)
     }

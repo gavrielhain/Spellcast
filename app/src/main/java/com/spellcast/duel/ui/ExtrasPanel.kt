@@ -83,7 +83,7 @@ import kotlin.math.roundToInt
 private enum class Page {
     MAIN, BOSS, STATS, SAVES, LOG, BALANCE, EDITOR, NEWS,
     BOSS_MAKER, SPELL_LAB, ARENA_MAKER, LOOK_MAKER, ACH_MAKER, SCHEDULER, THEMES, SWITCHES,
-    DASHBOARD, CODES, EXPORT,
+    DASHBOARD, CODES, EXPORT, SANDBOX, AIVAI, BVB, REPLAYS,
 }
 
 /** The groups of the first page. */
@@ -128,6 +128,10 @@ fun DiagnosticsPanel(
         Page.DASHBOARD -> Lx.t(Lx.D_DASH)
         Page.CODES -> Lx.t(Lx.D_CODES)
         Page.EXPORT -> Lx.t(Lx.D_EXPORT)
+        Page.SANDBOX -> Lx.t(Lx.P_SANDBOX)
+        Page.AIVAI -> Lx.t(Lx.P_AIVAI)
+        Page.BVB -> Lx.t(Lx.P_BVB)
+        Page.REPLAYS -> Lx.t(Lx.P_REPLAY)
     }
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("diagPanel")) {
@@ -153,6 +157,10 @@ fun DiagnosticsPanel(
                     Page.DASHBOARD -> DashboardPage(profile)
                     Page.CODES -> BatchCodesPage()
                     Page.EXPORT -> ExportPage()
+                    Page.SANDBOX -> SandboxPage(open)
+                    Page.AIVAI -> AiVsAiPage(open)
+                    Page.BVB -> BossVsBossPage(open)
+                    Page.REPLAYS -> ReplaysPage(open)
                 }
                 VerticalSpace(24.dp)
             }
@@ -187,7 +195,12 @@ private fun MainPage(tab: Tab, onTab: (Tab) -> Unit, onBack: () -> Unit, onEffec
             }
         }
         Tab.PLAY -> Section(Lx.t(Lx.TAB_PLAY)) {
-            PageButton("🐉 " + Lx.t(Lx.P_BOSS), "pBoss") { open(Page.BOSS) }
+            PageButton("🧪 " + Lx.t(Lx.P_SANDBOX), "pSandbox") { open(Page.SANDBOX) }
+            PageButton("🤖 " + Lx.t(Lx.P_AIVAI), "pAiVsAi") { open(Page.AIVAI) }
+            PageButton("🐉 " + Lx.t(Lx.P_BVB), "pBossVsBoss") { open(Page.BVB) }
+            PageButton("⏵ " + Lx.t(Lx.P_REPLAY), "pReplays") { open(Page.REPLAYS) }
+            PageButton("🗺 " + Lx.t(Lx.P_BOSS), "pBoss") { open(Page.BOSS) }
+            Text("⚖ " + Lx.t(Lx.P_TUNER) + " · 🎬 " + Lx.t(Lx.P_DIRECTOR) + " · ⏱ · ▤", color = Palette.dim, fontSize = 12.sp)
         }
         Tab.LAB -> Section(Lx.t(Lx.TAB_LAB)) {
             PageButton("✨ " + Lx.t(Lx.C_SPELLS), "pSpellLab") { open(Page.SPELL_LAB) }

@@ -84,6 +84,10 @@ class ExtrasToolsTest {
             Triple("tab_data", "pDash", "dashRing"),
             Triple("tab_data", "pCodes", "bcMake"),
             Triple("tab_data", "pExport", "exCopy"),
+            Triple("tab_play", "pSandbox", "sbStart"),
+            Triple("tab_play", "pAiVsAi", "avWatch"),
+            Triple("tab_play", "pBossVsBoss", "bvSim"),
+            Triple("tab_play", "pReplays", "rpRecord"),
         )
         for ((tab, page, probe) in pages) {
             round++
@@ -153,5 +157,38 @@ class ExtrasToolsTest {
         assertFalse(ToolsExport.import("not json"))
         assertFalse(ToolsExport.import("{\"tools\":{}}"))
         assertTrue(Extras.cfg.value.dummy)
+    }
+
+    @Test
+    fun theSandboxOpensAWatchScreenWithItsControls() {
+        open()
+        var opened: Screen? = null
+        rule.setContent { SpellcastTheme { DiagnosticsPanel(onBack = {}, open = { opened = it }) } }
+        click("tab_play")
+        click("pSandbox")
+        click("sbStill")
+        click("sbStart")
+        val w = opened as Screen.Watch
+        assertEquals(com.spellcast.duel.game.WatchKind.SANDBOX, w.setup.kind)
+        assertTrue(w.setup.still)
+    }
+
+    @Test
+    fun aWatchScreenRunsWithTheTunerAndDirector() {
+        open()
+        var screen by mutableStateOf<Screen>(Screen.Watch(com.spellcast.duel.game.WatchSetup(com.spellcast.duel.game.WatchKind.AI_VS_AI, seed = 3)))
+        rule.setContent {
+            SpellcastTheme {
+                val s = screen as Screen.Watch
+                key(s) { WatchScreen(com.spellcast.duel.data.Profile(created = true), s.setup, s.replay, onExit = {}) { a, r -> screen = Screen.Watch(a, r) } }
+            }
+        }
+        rule.waitForIdle()
+        assertTrue(Bench.tuning)
+        click("wTuner")
+        rule.onNodeWithTag("wTunerPanel").assertExists()
+        click("wSpeed")
+        click("wAuto")
+        click("wHud")
     }
 }
