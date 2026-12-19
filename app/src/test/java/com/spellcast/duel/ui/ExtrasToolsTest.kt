@@ -71,7 +71,7 @@ class ExtrasToolsTest {
         open()
         var round by mutableStateOf(0)
         rule.setContent { SpellcastTheme { key(round) { DiagnosticsPanel(onBack = {}) } } }
-        val pages = listOf(
+        val pages = listOf<Triple<String, String?, String?>>(
             Triple("tab_player", "pStats", "sSave"),
             Triple("tab_create", "pBossMaker", "new_bosses"),
             Triple("tab_create", "pArenaMaker", "new_arenas"),
@@ -88,6 +88,7 @@ class ExtrasToolsTest {
             Triple("tab_play", "pAiVsAi", "avWatch"),
             Triple("tab_play", "pBossVsBoss", "bvSim"),
             Triple("tab_play", "pReplays", "rpRecord"),
+            Triple("tab_live", null, "liveNote"),
             Triple("tab_lab", "pSound", "slPitch"),
             Triple("tab_lab", "pParticle", "plCanvas"),
             Triple("tab_lab", "pNet", "nlDelay"),
@@ -97,7 +98,7 @@ class ExtrasToolsTest {
             round++
             rule.waitForIdle()
             click(tab)
-            click(page)
+            page?.let { click(it) }
             rule.onNodeWithTag("diagPanel").assertExists()
             probe?.let { t -> rule.waitUntil(5_000) { runCatching { rule.onNodeWithTag(t, useUnmergedTree = true).assertExists() }.isSuccess } }
         }

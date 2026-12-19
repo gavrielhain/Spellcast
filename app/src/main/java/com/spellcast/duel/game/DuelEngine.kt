@@ -442,6 +442,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     fun wizard(side: Side) = if (side == Side.ME) me else foe
 
     fun restart() {
+        for (w in doubled.toList()) undouble(w)
         me.reset(); foe.reset()
         projectiles.clear()
         events.clear()
@@ -1817,6 +1818,27 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             if (t.freeMana && w.mana < w.maxMana) w.mana = w.maxMana
         }
     }
+
+    /** A match event from the test tools ([LiveOps]): to both wizards (a duel) or only this phone's (a group battle). */
+    fun liveEvent(kind: Int, both: Boolean) {
+        if (_phase.value != Phase.FIGHT) return
+        for (s in if (both) listOf(Side.ME, Side.FOE) else listOf(Side.ME)) {
+            val w = wizard(s)
+            when (kind) {
+                LiveOps.METEORS -> applyDamage(s, LiveOps.METEOR_DAMAGE)
+                LiveOps.MANA -> w.mana = w.maxMana
+                LiveOps.HEAL -> w.hp = min(w.maxHp, w.hp + LiveOps.HEAL_AMOUNT)
+                LiveOps.DOUBLE -> if (doubled.add(w)) {
+                    w.tweak = w.tweak.copy(damageK = w.tweak.damageK * 2f)
+                    schedule(LiveOps.DOUBLE_SECONDS) { undouble(w) }
+                }
+            }
+        }
+        hpChanged()
+    }
+
+    private val doubled = HashSet<Wizard>()
+    private fun undouble(w: Wizard) { if (doubled.remove(w)) w.tweak = w.tweak.copy(damageK = w.tweak.damageK / 2f) }
 
     private fun applyDamage(target: Side, damage: Float, flash: Boolean = true) {
         if (damage <= 0f) return

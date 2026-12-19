@@ -386,6 +386,14 @@ class DuelScene(
 
     /** Watch screens: this scene's own speed (single player only), the HUD hidden, slow motion on big hits. */
     var watchTimeK = 1f
+
+    /** A test-tool match event lands: a shake, a flash and a burst in the event's color. */
+    fun liveMoment(color: Int) {
+        if (w <= 1) return
+        screen.shake(dp(12f))
+        screen.flash(color, 0.45f)
+        fx.particles.burst(w / 2f, h * 0.4f, 90, dp(520f), color, dp(10f), 0.9f)
+    }
     var hideHud = false
     var autoSlow = false
 
@@ -393,7 +401,10 @@ class DuelScene(
         // The profile extras: slow motion / speed-up and a frozen photo, single player only.
         val tools = com.spellcast.duel.diag.Extras.live
         val solo = engine.net == null
-        val dt = if (!solo) frameDt else if (tools.photo && tools.freeze) 0f else frameDt * tools.timeK * watchTimeK.coerceIn(0.1f, 4f)
+        // Slow for everyone (a test-tool moment sent to every phone of a duel or group battle).
+        com.spellcast.duel.game.LiveOps.tick(frameDt)
+        val live = com.spellcast.duel.game.LiveOps.slowK
+        val dt = live * (if (!solo) frameDt else if (tools.photo && tools.freeze) 0f else frameDt * tools.timeK * watchTimeK.coerceIn(0.1f, 4f))
         val ph = engine.phase.value
         endT = if (ph == Phase.KO || ph == Phase.OVER) endT + dt else 0f
         if (ph == Phase.COUNTDOWN && lastIntroPhase != Phase.COUNTDOWN) introT = 0f
@@ -1164,7 +1175,7 @@ class DuelScene(
         val x = pos[0]; val y = pos[1]
         val spell = e.p.spell
         val onMe = e.target == Side.ME
-        if (autoSlow && engine.net == null && e.damage >= 18f && !screen.slowing) screen.slowMo(0.9f, 0.3f, 1.12f, x, y)
+        if (autoSlow && e.damage >= 18f && !screen.slowing) screen.slowMo(0.9f, 0.3f, 1.12f, x, y)
         arenaBg.onImpact(x, y, spell.color, if (e.outcome == Outcome.MISS) 0.5f else if (e.p.combo != null) 1.6f else 1f)
         if (arena == Arena.CAVE && e.outcome != Outcome.MISS) SoundEngine.play(Sfx.CRYSTAL, 0.35f, 0.8f + Random.nextFloat() * 0.5f)
         when (e.outcome) {

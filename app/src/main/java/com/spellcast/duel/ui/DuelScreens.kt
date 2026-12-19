@@ -500,9 +500,11 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     val firstResume = remember { resumes }
     val versionOk = peer.let { it == null || it.version == NearbyDuel.PROTOCOL_VERSION }
     // The duel only runs while both phones are here and connected; anything else freezes it on this phone.
-    LaunchedEffect(link, peerPaused, inForeground, versionOk) {
-        engine.paused = link !is LinkState.Connected || peerPaused || !inForeground || !versionOk
+    val livePaused by com.spellcast.duel.game.LiveOps.paused.collectAsState()
+    LaunchedEffect(link, peerPaused, inForeground, versionOk, livePaused) {
+        engine.paused = link !is LinkState.Connected || peerPaused || !inForeground || !versionOk || livePaused
     }
+    val liveScope = rememberCoroutineScope()
     // Back after a drop: the guest asks the host for the true state, both say whether they are here.
     LaunchedEffect(resumes) {
         if (resumes != firstResume) {
@@ -543,6 +545,13 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
                 is NetMsg.Pause -> peerPaused = msg.paused
                 is NetMsg.Snapshot -> engine.remoteSnapshot(msg.phase == NetMsg.SNAP_OVER, msg.hostWon, msg.hostHp, msg.guestHp, msg.hostMana)
                 is NetMsg.SnapshotReq -> engine.sendSnapshot()
+                // A test-tool moment from the other phone: to both wizards here too, so both phones agree.
+                is NetMsg.Live -> {
+                    com.spellcast.duel.game.LiveOps.receive(msg.kind, msg.value, engine, both = true)
+                    if (msg.kind == com.spellcast.duel.game.LiveOps.GIFT) liveScope.launch {
+                        if (claimLiveGift(msg.value)) toast(context, "🎁 +${msg.value}")
+                    }
+                }
                 else -> Unit
             }
         }
@@ -551,6 +560,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
             nearby.inDuel = false
             nearby.listener = null
             nearby.stop()
+            com.spellcast.duel.game.LiveOps.reset()
         }
     }
     // Home button, screen off, a phone call: freeze the duel on both phones until this player is back.
@@ -564,6 +574,13 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     }
 
     DuelFrame(engine, scene, casting) {
+        Box(Modifier.fillMaxSize()) {
+            LiveBanner(scene)
+            LiveTools(inFight = true, friends = if (link is LinkState.Connected) listOf(1 to engine.foe.name) else emptyList(), onSend = { k, v, _ ->
+                nearby.send(NetMsg.Live(k, v))
+                com.spellcast.duel.game.LiveOps.receive(k, v, engine, both = true)
+            })
+        }
         ReportMatch(engine) { won, sec -> MatchReport.of(MatchMode.NET, won, engine.me.hp / engine.me.maxHp, sec, scene.stats) }
         DuelResults(
             engine, profile, XP_NET_WIN, XP_NET_LOSS,

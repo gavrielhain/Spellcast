@@ -52,6 +52,8 @@ sealed class NetMsg {
     ) : NetMsg()
     /** Guest -> host: send a [Snapshot] now (after a reconnect). */
     object SnapshotReq : NetMsg()
+    /** Either way: a test-tool moment ([com.spellcast.duel.game.LiveOps]). Older versions ignore it. */
+    data class Live(val kind: Int, val value: Int) : NetMsg()
 
     fun encode(): ByteArray {
         val bos = ByteArrayOutputStream(32)
@@ -81,6 +83,7 @@ sealed class NetMsg {
                 o.writeFloat(hostHp); o.writeFloat(guestHp); o.writeFloat(hostMana); o.writeFloat(guestMana)
             }
             is SnapshotReq -> o.writeByte(T_SNAPSHOT_REQ)
+            is Live -> { o.writeByte(T_LIVE); o.writeByte(kind); o.writeShort(value) }
         }
         o.flush()
         return bos.toByteArray()
@@ -112,6 +115,7 @@ sealed class NetMsg {
         private const val T_ARENA = 12
         private const val T_SNAPSHOT = 13
         private const val T_SNAPSHOT_REQ = 14
+        private const val T_LIVE = 15
         const val SNAP_COUNTDOWN = 0
         const val SNAP_FIGHT = 1
         const val SNAP_OVER = 2
@@ -145,6 +149,7 @@ sealed class NetMsg {
                     i.readFloat(), i.readFloat(), i.readFloat(), i.readFloat(),
                 )
                 T_SNAPSHOT_REQ -> SnapshotReq
+                T_LIVE -> Live(i.readUnsignedByte(), i.readUnsignedShort())
                 else -> null
             }
         } catch (_: Throwable) {

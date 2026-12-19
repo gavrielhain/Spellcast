@@ -288,6 +288,7 @@ class GroupHost(
         }
         bots.clear()
         for (f in fighters) if (f.role == MemberRole.BOT) bots[f.id] = Bot(f.id)
+        paused = false; slowK = 1f; slowLeft = 0f
         fightStart = time + GroupRules.COUNTDOWN
         out(ALL, roster())
         out(ALL, GroupMsg.Start(arena, round))
@@ -309,9 +310,22 @@ class GroupHost(
                 if (hp[from] <= 0f) eliminate(from, left = false)
             }
             is GroupMsg.Leave -> disconnected(from)
+            // A test-tool moment: checked, then to everyone (or the one member); pause and slow hold the bots too.
+            is GroupMsg.Live -> if (LiveOps.valid(msg.kind, msg.value) && member(from) != null) {
+                when (msg.kind) {
+                    LiveOps.PAUSE -> paused = msg.value == 1
+                    LiveOps.SLOW -> { slowK = msg.value / 100f; slowLeft = if (msg.value >= 100) 0f else LiveOps.SLOW_SECONDS }
+                }
+                val m = msg.copy(from = from)
+                if (msg.to >= 0 && member(msg.to) != null) out(msg.to, m) else if (msg.to < 0) out(ALL, m)
+            }
             else -> Unit
         }
     }
+
+    private var paused = false
+    private var slowK = 1f
+    private var slowLeft = 0f
 
     private fun onCast(from: Int, c: GroupMsg.Cast) {
         if (c.from != from || !fighting || !alive.getOrElse(from) { false }) return
@@ -427,7 +441,10 @@ class GroupHost(
         changed()
     }
 
-    fun tick(dt: Float) {
+    fun tick(realDt: Float) {
+        if (paused) return
+        if (slowLeft > 0f) { slowLeft -= realDt; if (slowLeft <= 0f) slowK = 1f }
+        val dt = realDt * slowK
         time += dt
         if (!fighting) return
         if (rules.timeLimit > 0 && fightTime >= rules.timeLimit) { timeUp(); return }

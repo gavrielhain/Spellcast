@@ -1,5 +1,8 @@
 package com.spellcast.duel.ui
 
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.launch
+import com.spellcast.duel.net.MemberRole
 import com.spellcast.duel.R
 import com.spellcast.duel.tr
 import android.graphics.Paint
@@ -89,6 +92,8 @@ fun GroupBattleScreen(profile: Profile, onRoom: () -> Unit, onExit: () -> Unit) 
     }
     rememberGroupRev(session)
     val c = session.client
+    // Pause or slow for everyone ends with the battle screen.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.spellcast.duel.game.LiveOps.reset() } }
     // Back in the room (the host chose to): leave the battle screen.
     LaunchedEffect(c.phase) { if (c.phase == GroupClient.Phase.LOBBY) onRoom() }
     var watching by remember { mutableStateOf(false) }
@@ -113,6 +118,7 @@ fun GroupBattleScreen(profile: Profile, onRoom: () -> Unit, onExit: () -> Unit) 
     Box(Modifier.fillMaxSize().background(Palette.night)) {
         if (c.spectating || watching) {
             SpectatorView(session, Modifier.fillMaxSize())
+            GroupLiveTools(session, inFight = c.phase == GroupClient.Phase.FIGHT, spectator = true)
         } else {
             PlayerView(profile, session, onWatch = { watching = true }, onExit = onExit)
         }
@@ -184,7 +190,13 @@ private fun PlayerView(profile: Profile, session: GroupSession, onWatch: () -> U
     scene.debug = profile.debug
     androidx.compose.runtime.DisposableEffect(session) { onDispose { if (c.bridge === bridge) c.bridge = null } }
 
+    val livePaused by com.spellcast.duel.game.LiveOps.paused.collectAsState()
+    LaunchedEffect(livePaused) { engine.paused = livePaused }
     DuelFrame(engine, scene, casting) {
+        Box(Modifier.fillMaxSize()) {
+            LiveBanner(scene)
+            GroupLiveTools(session, inFight = c.phase == GroupClient.Phase.FIGHT)
+        }
         AvatarBar(c, bridge, Modifier.fillMaxWidth().padding(top = 64.dp))
         FeedOverlay(c, Modifier.fillMaxSize())
         if (c.phase == GroupClient.Phase.FIGHT && !c.alive(c.myId)) {
@@ -341,6 +353,10 @@ fun SpectatorView(session: GroupSession, modifier: Modifier) {
                 val pos = seatPositions(c)
                 drawIntoCanvas { cc ->
                     val nc = cc.nativeCanvas
+                    // The director (test tools): the camera follows the latest big hit.
+                    val zoomed = SpectatorDirector.camera(c, pos, w, h)
+                    nc.save()
+                    if (zoomed != null) nc.scale(zoomed.third, zoomed.third, zoomed.first, zoomed.second)
                     // A floor ring.
                     WizardArt.glowSprite(nc, w / 2f, h * 0.53f, min(w, h) * 0.55f, 0xFF3A1E6E.toInt(), 0.5f)
                     for (m in c.fighters) {
@@ -359,6 +375,7 @@ fun SpectatorView(session: GroupSession, modifier: Modifier) {
                         )
                         else { label.textSize = 54f * s; nc.drawText("☠", x, y + 10f * s, label) }
                         // Name and HP.
+                        if (SpectatorDirector.hideBars) continue
                         label.textSize = 26f * s
                         label.color = if (!alive) 0xFF8A7FA0.toInt() else if (com.spellcast.duel.diag.Extras.peer(m.extras).badge) 0xFFFFD050.toInt() else 0xFFF2EAFF.toInt()
                         nc.drawText(crowned(m.name, m.extras), x, y + 118f * s, label)
@@ -403,6 +420,7 @@ fun SpectatorView(session: GroupSession, modifier: Modifier) {
                             label.color = 0xFFF2EAFF.toInt()
                         }
                     }
+                    nc.restore()
                 }
             }
             if (c.phase == GroupClient.Phase.FIGHT && c.fightTime < 0f) {
@@ -587,4 +605,39 @@ fun GroupResults(c: GroupClient, over: GroupMsg.Over, session: GroupSession?, on
             MagicButton(tr(R.string.duelscreens_exit_to_menu), color = Palette.violet, height = 50.dp, onClick = onExit)
         }
     }
+}
+
+/** The spectator director of the test tools: auto camera and hidden bars (this phone only). */
+internal object SpectatorDirector {
+    var auto by androidx.compose.runtime.mutableStateOf(false)
+    var hideBars by androidx.compose.runtime.mutableStateOf(false)
+    private var zoom = 1f
+    private var cx = 0f
+    private var cy = 0f
+
+    /** (x, y, scale) to zoom toward the newest hit, easing in and out; null = no zoom. */
+    fun camera(c: GroupClient, pos: Map<Int, Pair<Float, Float>>, w: Float, h: Float): Triple<Float, Float, Float>? {
+        val hit = if (auto) c.bursts.filter { it.damage >= 8f && c.time - it.at < 1.2f }.maxByOrNull { it.at } else null
+        val target = hit?.let { pos[it.target] }
+        val want = if (target != null) 1.35f else 1f
+        zoom += (want - zoom) * 0.08f
+        if (target != null) { cx += (target.first * w - cx) * 0.12f; cy += (target.second * h - cy) * 0.12f }
+        if (cx == 0f) { cx = w / 2f; cy = h / 2f }
+        return if (zoom > 1.01f) Triple(cx, cy, zoom) else null
+    }
+}
+
+/** The live test tools in a group room or battle (to the host, which passes them on), and gifts arriving. */
+@Composable
+internal fun androidx.compose.foundation.layout.BoxScope.GroupLiveTools(session: GroupSession, inFight: Boolean, spectator: Boolean = false) {
+    val c = session.client
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val context = LocalContext.current
+    androidx.compose.runtime.DisposableEffect(c) {
+        val handler: (Int) -> Unit = { coins -> scope.launch { if (claimLiveGift(coins)) toast(context, "🎁 +$coins") } }
+        c.onGift = handler
+        onDispose { if (c.onGift === handler) c.onGift = null }
+    }
+    val friends = c.members.filter { it.id != c.myId && it.role != MemberRole.BOT && it.connected }.map { it.id to it.name }
+    LiveTools(inFight, friends, onSend = { k, v, to -> c.send(com.spellcast.duel.net.GroupMsg.Live(c.myId, to, k, v)) }, spectator = spectator)
 }

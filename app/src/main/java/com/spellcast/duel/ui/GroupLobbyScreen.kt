@@ -100,7 +100,10 @@ fun GroupLobbyScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit, 
     Box(Modifier.fillMaxSize().background(Palette.night)) {
         GameSurface(scene, Modifier.fillMaxSize())
         when {
-            session != null -> GroupRoom(profile, session, onLeave = leave, onArena = onArena, onBattle = onBattle)
+            session != null -> {
+                GroupRoom(profile, session, onLeave = leave, onArena = onArena, onBattle = onBattle)
+                GroupLiveTools(session, inFight = false)
+            }
             nearbyAction != null -> NearbyPermissionGate(onBack = { nearbyAction = null }) {
                 GroupSearch(profile, nearbyAction!!, onCancel = leave)
             }

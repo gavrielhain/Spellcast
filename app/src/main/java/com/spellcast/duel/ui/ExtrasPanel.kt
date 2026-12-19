@@ -92,6 +92,7 @@ private enum class Tab(val icon: String, val label: Int, val tag: String) {
     CREATE("🛠", Lx.TAB_CREATE, "tab_create"),
     PLAY("⚔", Lx.TAB_PLAY, "tab_play"),
     LAB("🧪", Lx.TAB_LAB, "tab_lab"),
+    LIVE("👥", Lx.TAB_LIVE, "tab_live"),
     DATA("📊", Lx.TAB_DATA, "tab_data"),
 }
 
@@ -219,6 +220,7 @@ private fun MainPage(tab: Tab, onTab: (Tab) -> Unit, onBack: () -> Unit, onEffec
             PageButton("📡 " + Lx.t(Lx.X_NET), "pNet") { open(Page.NET) }
             PageButton("⏱ " + Lx.t(Lx.X_PERF), "pPerf") { open(Page.PERF) }
         }
+        Tab.LIVE -> Section(Lx.t(Lx.TAB_LIVE)) { FriendsToolsNote() }
         Tab.DATA -> Section(Lx.t(Lx.TAB_DATA)) {
             PageButton("📈 " + Lx.t(Lx.D_DASH), "pDash") { open(Page.DASHBOARD) }
             PageButton("🎟 " + Lx.t(Lx.D_CODES), "pCodes") { open(Page.CODES) }

@@ -75,6 +75,8 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
 
     /** The player's engine glue (null for spectators). */
     var bridge: GroupBridge? = null
+    /** A gift from a friend arrived (coins, already checked). */
+    var onGift: ((Int) -> Unit)? = null
 
     private val _rev = MutableStateFlow(0)
     /** Bumps on every change (the UI recomposes on it). */
@@ -136,6 +138,11 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
             // The host only sends a Leave to the phone it removes.
             is GroupMsg.Leave -> if (msg.id == myId && myId > 0) { kicked = true; hostLost = true }
             is GroupMsg.MyHp, is GroupMsg.Join -> Unit
+            // A test-tool moment passed on by the host: events and time for this phone's own wizard.
+            is GroupMsg.Live -> if (msg.to < 0 || msg.to == myId) {
+                LiveOps.receive(msg.kind, msg.value, bridge?.engine, both = false)
+                if (msg.kind == LiveOps.GIFT) onGift?.invoke(msg.value)
+            }
         }
         _rev.value++
     }

@@ -112,6 +112,8 @@ sealed class GroupMsg {
     data class Over(val rows: List<ResultRow>, val winnerTeam: Int, val mvp: Int, val blow: FinalBlow?) : GroupMsg()
     /** Anyone: I'm leaving. */
     data class Leave(val id: Int) : GroupMsg()
+    /** A test-tool moment ([com.spellcast.duel.game.LiveOps]): to the host, which passes it to [to] (-1 = everyone). */
+    data class Live(val from: Int, val to: Int, val kind: Int, val value: Int) : GroupMsg()
 
     fun encode(): ByteArray {
         val bos = ByteArrayOutputStream(64)
@@ -156,6 +158,7 @@ sealed class GroupMsg {
                 }
             }
             is Leave -> { o.writeByte(T_LEAVE); o.writeByte(id) }
+            is Live -> { o.writeByte(T_LIVE); o.writeByte(from); o.writeByte(to + 1); o.writeByte(kind); o.writeShort(value) }
         }
         o.flush()
         return bos.toByteArray()
@@ -173,6 +176,7 @@ sealed class GroupMsg {
         private const val T_OUT = 9
         private const val T_OVER = 10
         private const val T_LEAVE = 11
+        private const val T_LIVE = 12
 
         fun decode(bytes: ByteArray): GroupMsg? = try {
             val i = DataInputStream(ByteArrayInputStream(bytes))
@@ -223,6 +227,7 @@ sealed class GroupMsg {
                     Over(rows, team, mvp, blow)
                 }
                 T_LEAVE -> Leave(b())
+                T_LIVE -> Live(b(), b() - 1, b(), i.readUnsignedShort())
                 else -> null
             }
         } catch (_: Throwable) {
