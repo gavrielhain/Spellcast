@@ -11,7 +11,7 @@ import com.spellcast.duel.tr
 enum class GearSlot(val hebrewName: String, val emoji: String) {
     HAT(tr(R.string.gear_hats), "🎩"),
     ROBE(tr(R.string.gear_robes), "🧥"),
-    STAFF(tr(R.string.gear_staffs), "🪄"),
+    STAFF(tr(R.string.gear_staffs), "🔮"),
     AURA(tr(R.string.gear_auras), "✨"),
     TRAIL(tr(R.string.gear_trails), "☄"),
     VICTORY(tr(R.string.gear_victories), "🏆"),

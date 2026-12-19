@@ -263,6 +263,7 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
   rig and cel-shading framework (`fx/HeroArt.kt`), `Gear.hero`/`heroVariant` (network letters p/q),
   first six bodies (young mage, elf, dwarf, fox, dragon kin, lich), review sheets (`HeroSheetTest`)
 - [x] B. The other 19 bodies, each reviewed from PNG sheets at shop, battle and icon size and fixed
-- [ ] C. Profile selection and ownership, shop tab, collection screen
+- [x] C. Profile selection and ownership (`Profile.hero`, `setHero`, `buyHero`: gold coins, magic points, or free during an event; locked ones fall back to the classic wizard), the shop's third tab "דמויות" and its own screen from the shop hub (`ui/HeroShop.kt`: live preview going through its moves, story, rarity, which wardrobe items it wears, color sets with prices, choose/buy/claim, the collection with silhouettes and how to get each, an "X/Y" count), and "ניסיון בקרב" (`ui/HeroTrial.kt`: a practice dummy, nothing lost or saved, the character shown casting beside the fight). Tests: `HeroShopTest`
+  - The staff emoji 🪄 and the rock 🪨 are not on Android 8: replaced with 🔮 and ⛰
 - [ ] D. Shown everywhere (header, battles, map, results, multiplayer), AI opponents
 - [ ] E. docs/characters.png, README

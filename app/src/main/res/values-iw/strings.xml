@@ -4667,4 +4667,22 @@
     <string name="hero_v_snow">"שלג"</string>
     <string name="hero_v_brass">"פליז"</string>
     <string name="hero_v_dusk">"דמדומים"</string>
+    <string name="shop_tab_heroes">"דמויות"</string>
+    <string name="hero_choose">"בחירה בדמות"</string>
+    <string name="hero_claim_gift">"קבלת המתנה"</string>
+    <string name="hero_collected_x">"נאספו: %1$s"</string>
+    <string name="hero_collection">"האוסף"</string>
+    <string name="hero_colors">"ערכות צבע"</string>
+    <string name="hero_colors_got_x">"צבעים חדשים: %1$s"</string>
+    <string name="hero_cosmetic">"הדמויות משנות רק את המראה – כל הלחשים פועלים אותו דבר."</string>
+    <string name="hero_get_for_x">"השגה תמורת %1$s"</string>
+    <string name="hero_got_x">"דמות חדשה: %1$s"</string>
+    <string name="hero_not_yet">"עוד לא זמין"</string>
+    <string name="hero_outfit_fits_x">"פריטי מלתחה שמתאימים לה: %1$s"</string>
+    <string name="hero_outfit_hidden">"פריטי המלתחה מוסתרים בדמות הזו"</string>
+    <string name="hero_playing">"הדמות הנוכחית"</string>
+    <string name="hero_try_battle">"ניסיון בקרב"</string>
+    <string name="hero_trial_title">"בובת אימון"</string>
+    <string name="hero_trial_hint">"הקשה על לחש או ציור שלו – שום דבר כאן לא נשמר."</string>
+    <string name="hero_banner_sub">"דמויות עם סיפור וצבעים משלהן: %1$s"</string>
 </resources>

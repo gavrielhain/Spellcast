@@ -53,36 +53,40 @@ private fun points(n: Int) = ltr(String.format(java.util.Locale.US, "%,d", n))
  * everything back once a day.
  */
 @Composable
-fun ShopScreen(profile: Profile, onBack: () -> Unit) {
+fun ShopScreen(profile: Profile, onTrial: (com.spellcast.duel.game.Hero, Int) -> Unit = { _, _ -> }, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf<Spell?>(null) }
     var message by remember { mutableStateOf<Pair<String, Color>?>(null) }
     LaunchedEffect(message) { if (message != null) { delay(2500); message = null } }
     val spells = profile.unlockedSpells.sortedBy { it.unlockLevel }
     val locked = Spell.entries.size - spells.size
-    var wardrobe by remember { mutableStateOf(false) }
+    var tab by remember { mutableStateOf(0) }
     FullScreenBox {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(tr(R.string.menuscreens_magic_shop), onBack, help = "shop", emblem = EmblemKind.SHOP, tint = SectionTint.shop)
-            // Two tabs: spell upgrades and the wardrobe.
+            // Three tabs: spell upgrades, the wardrobe and the characters.
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((i, label) in listOf("💎 " + tr(R.string.shop_tab_upgrades), "🎩 " + tr(R.string.shop_tab_wardrobe)).withIndex()) {
-                    val sel = wardrobe == (i == 1)
+                for ((i, label) in listOf("💎 " + tr(R.string.shop_tab_upgrades), "🎩 " + tr(R.string.shop_tab_wardrobe), "🎭 " + tr(R.string.shop_tab_heroes)).withIndex()) {
+                    val sel = tab == i
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                             .tabFrame(sel, Palette.violet, 14.dp)
-                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); wardrobe = i == 1 }
+                            .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); tab = i }
                             .padding(vertical = 10.dp)
-                            .testTag(if (i == 1) "shopTab_wardrobe" else "shopTab_upgrades"),
+                            .testTag(when (i) { 1 -> "shopTab_wardrobe"; 2 -> "shopTab_heroes"; else -> "shopTab_upgrades" }),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(label, color = if (sel) Palette.text else Palette.dim, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(label, color = if (sel) Palette.text else Palette.dim, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }
             VerticalSpace(6.dp)
-            if (wardrobe) {
+            if (tab == 1) {
                 WardrobeShop(profile)
+                return@Column
+            }
+            if (tab == 2) {
+                HeroShop(profile, onTrial)
                 return@Column
             }
             LazyColumn(

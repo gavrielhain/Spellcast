@@ -4667,4 +4667,22 @@
     <string name="hero_v_snow">"Snow"</string>
     <string name="hero_v_brass">"Brass"</string>
     <string name="hero_v_dusk">"Dusk"</string>
+    <string name="shop_tab_heroes">"Characters"</string>
+    <string name="hero_choose">"Play as this character"</string>
+    <string name="hero_claim_gift">"Claim the gift"</string>
+    <string name="hero_collected_x">"Collected: %1$s"</string>
+    <string name="hero_collection">"Collection"</string>
+    <string name="hero_colors">"Color sets"</string>
+    <string name="hero_colors_got_x">"New colors: %1$s"</string>
+    <string name="hero_cosmetic">"Characters only change the look: every spell works the same."</string>
+    <string name="hero_get_for_x">"Get for %1$s"</string>
+    <string name="hero_got_x">"New character: %1$s"</string>
+    <string name="hero_not_yet">"Not available yet"</string>
+    <string name="hero_outfit_fits_x">"Wardrobe items it wears: %1$s"</string>
+    <string name="hero_outfit_hidden">"Wardrobe items stay hidden on this character"</string>
+    <string name="hero_playing">"Playing now"</string>
+    <string name="hero_try_battle">"Try in battle"</string>
+    <string name="hero_trial_title">"Practice dummy"</string>
+    <string name="hero_trial_hint">"Tap a spell or draw it: nothing here is saved."</string>
+    <string name="hero_banner_sub">"Characters with their own story and colors: %1$s"</string>
 </resources>

@@ -127,7 +127,7 @@ class Upgrade private constructor(val ordinal: Int, val perk: Perk, val spell: S
         const val DECAY = 0.85f
         const val SHARD_DECAY = 0.97f
 
-        private val ELEMENT_ICONS = listOf("🔥", "❄", "⚡", "🪨", "💧", "🌪", "🌿", "🌑", "☀", "🔮", "⏳")
+        private val ELEMENT_ICONS = listOf("🔥", "❄", "⚡", "⛰", "💧", "🌪", "🌿", "🌑", "☀", "🔮", "⏳")
 
         /** Spells with their own damage upgrade (Fireball, Ice and Lightning have the first three). */
         private val spellPerks: List<Spell> = Spell.entries.filter {

@@ -470,6 +470,11 @@ fun HubScreen(hub: HubKind, profile: Profile, nav: Navigator) {
                                 if (newGear > 0) tr(R.string.menuscreens_new_items) + ltr("$newGear") else tr(R.string.menuscreens_hats_robes_and_staffs),
                                 EmblemKind.WARDROBE, SectionTint.wardrobe,
                             ) { nav.push(Screen.Wardrobe) }
+                            SectionBanner(
+                                "🎭 " + tr(R.string.shop_tab_heroes),
+                                tr(R.string.hero_banner_sub, ltr("${com.spellcast.duel.game.Hero.characters.size}")),
+                                EmblemKind.WARDROBE, SectionTint.wardrobe, modifier = Modifier.testTag("menuHeroes"),
+                            ) { nav.push(Screen.Heroes) }
                             SectionBanner(tr(R.string.spellcolorsscreen_spell_colors), tr(R.string.hub_colors_sub), EmblemKind.PALETTE, SectionTint.colors) { nav.push(Screen.SpellColors) }
                         }
                     }

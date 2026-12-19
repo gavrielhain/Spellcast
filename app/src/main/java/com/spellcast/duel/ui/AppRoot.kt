@@ -88,6 +88,8 @@ sealed class Screen {
     object Loadout : Screen()
     object Shop : Screen()
     object Wardrobe : Screen()
+    object Heroes : Screen()
+    data class HeroTrial(val heroId: Int, val variant: Int) : Screen()
     object SpellColors : Screen()
     object AiSelect : Screen()
     data class AiDuel(val difficulty: Difficulty) : Screen()
@@ -201,7 +203,9 @@ fun AppRoot() {
                     is Screen.Hub -> HubScreen(screen.hub, profile, nav)
                     is Screen.Training -> TrainingScreen(profile, screen.spell) { nav.back() }
                     Screen.Loadout -> LoadoutScreen(profile) { nav.back() }
-                    Screen.Shop -> ShopScreen(profile) { nav.back() }
+                    Screen.Shop -> ShopScreen(profile, onTrial = { h, v -> nav.push(Screen.HeroTrial(h.id, v)) }) { nav.back() }
+                    Screen.Heroes -> HeroesScreen(profile, onTrial = { h, v -> nav.push(Screen.HeroTrial(h.id, v)) }) { nav.back() }
+                    is Screen.HeroTrial -> HeroTrialScreen(profile, com.spellcast.duel.game.Hero.byId(screen.heroId), screen.variant) { nav.back() }
                     Screen.Wardrobe -> WardrobeScreen(profile, onColors = { nav.push(Screen.SpellColors) }) { nav.back() }
                     Screen.SpellColors -> SpellColorsScreen(profile) { nav.back() }
                     Screen.AiSelect -> AiSelectScreen(profile, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) }) { nav.push(Screen.AiDuel(it)) }
