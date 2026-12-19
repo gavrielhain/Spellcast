@@ -93,7 +93,7 @@ class MegaSpec(
     }
 
     companion object {
-        fun of(b: Boss): MegaSpec = MegaSpecs.all.getValue(b)
+        fun of(b: Boss): MegaSpec = MegaSpecs.all[b] ?: MegaSpecs.all[Boss.MEGA_TITAN] ?: MegaSpecs.all.values.first()
     }
 }
 

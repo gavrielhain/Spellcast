@@ -288,7 +288,7 @@ fun CampaignMapScreen(
                     } else {
                         SoundEngine.play(Sfx.FIZZLE, 0.6f)
                         hint = if (hard && b.index >= Boss.CLASSIC_COUNT && !profile.bossDefeated(b)) tr(R.string.campaignscreens_first_beat_x_in_the_normal_journey, b.hebrewName)
-                        else tr(R.string.campaignscreens_beat_x_to_unlock_this_boss, Boss.campaign[b.index - 1].hebrewName)
+                        else tr(R.string.campaignscreens_beat_x_to_unlock_this_boss, (Boss.campaign.getOrNull(b.index - 1) ?: b).hebrewName)
                     }
                 }
                 if (!hard && bosses.size == Boss.BOSSES_PER_CHAPTER) {
@@ -538,9 +538,10 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
                 }
                 if (boss.isMega && !profile.bossDefeated(boss)) {
                     VerticalSpace(4.dp)
-                    val gi = com.spellcast.duel.data.WizardColors.megaGlowIndex(boss)
-                    Text(tr(R.string.campaignscreens_winning_unlocks_a_special_glow) + com.spellcast.duel.data.WizardColors.allGlowNames[gi],
-                        color = Color(com.spellcast.duel.data.WizardColors.allGlows[gi]), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    boss.megaGlow?.let { g ->
+                        Text(tr(R.string.campaignscreens_winning_unlocks_a_special_glow) + g.name,
+                            color = Color(g.color), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("bossMegaGlow"))
+                    }
                 }
                 if (boss.isMega) {
                     VerticalSpace(10.dp)
@@ -856,9 +857,10 @@ internal fun BossResults(
                 boss.megaTitle?.let {
                     Text(tr(R.string.campaignscreens_new_title_x, it), style = glowStyle(Palette.gold, 18, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
                 }
-                val gi = com.spellcast.duel.data.WizardColors.megaGlowIndex(boss)
-                Text(tr(R.string.campaignscreens_new_glow_below) + com.spellcast.duel.data.WizardColors.allGlowNames[gi],
-                    style = glowStyle(Color(com.spellcast.duel.data.WizardColors.allGlows[gi]), 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                boss.megaGlow?.let { g ->
+                    Text(tr(R.string.campaignscreens_new_glow_below) + g.name,
+                        style = glowStyle(Color(g.color), 17, FontWeight.Bold), modifier = Modifier.fillMaxWidth())
+                }
                 if (Boss.megas.all { it == boss || profile.bossDefeated(it) }) {
                     VerticalSpace(6.dp)
                     Text(tr(R.string.campaignscreens_achievement) + Boss.MEGA_SLAYER_TITLE + "!", style = glowStyle(Palette.gold, 24, FontWeight.Bold), modifier = Modifier.fillMaxWidth())

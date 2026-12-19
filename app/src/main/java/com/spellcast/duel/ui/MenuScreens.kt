@@ -296,7 +296,7 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onWardrobe: (() -> Unit)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(if (firstTime) tr(R.string.menuscreens_welcome_wizard) else tr(R.string.menuscreens_wizard_profile), onBack = save)
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                WizardPortrait(WizardColors.allRobes[robe], WizardColors.allGlows[glow], Modifier.size(170.dp), profile.gear)
+                WizardPortrait(WizardColors.robeColor(robe), WizardColors.glowColor(glow), Modifier.size(170.dp), profile.gear)
                 if (!firstTime && onWardrobe != null) {
                     MagicButton(tr(R.string.menuscreens_wardrobe_2), color = Palette.gold, height = 48.dp, sub = profile.gear.hat.hebrewName + " · " + profile.gear.staff.hebrewName) {
                         scope.launch { AppGraph.repo.saveIdentity(name.ifBlank { profile.name }, robe, glow); onWardrobe() }
@@ -317,10 +317,10 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onWardrobe: (() -> Unit)
                 )
                 ProfileExtraField(name)
                 VerticalSpace(16.dp)
-                Text(tr(R.string.menuscreens_robe_color_x, WizardColors.allRobeNames[robe]), color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.menuscreens_robe_color_x, WizardColors.allRobeNames.getOrElse(robe) { WizardColors.robeNames[0] }), color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
                 ColorRow(WizardColors.allRobes, robe, profile::robeUnlocked) { robe = it }
                 VerticalSpace(12.dp)
-                Text(tr(R.string.menuscreens_staff_glow_x, WizardColors.allGlowNames[glow]), color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
+                Text(tr(R.string.menuscreens_staff_glow_x, WizardColors.glowName(glow)), color = Palette.text, fontSize = 16.sp, modifier = Modifier.fillMaxWidth())
                 ColorRow(WizardColors.allGlows, glow, profile::glowUnlocked) { glow = it }
                 Text(tr(R.string.menuscreens_special_colors_unlock_in_the_daily_c), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth())
                 VerticalSpace(20.dp)

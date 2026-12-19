@@ -70,7 +70,7 @@ fun BossRushScreen(profile: Profile, short: Boolean, onExit: () -> Unit, mega: B
     var totalTime by remember { mutableFloatStateOf(0f) }
     var paused by remember { mutableStateOf(false) }
 
-    val boss = bosses[index]
+    val boss = bosses.getOrElse(index) { bosses.last() }
     val engine = remember(run, index) {
         DuelEngine(
             Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear, profile.spellPalette),
@@ -172,7 +172,7 @@ private fun RushResults(
                 val healK = if (mega) Boss.MEGA_RUSH_HEAL else Boss.RUSH_HEAL
                 val heal = engine.me.maxHp * healK
                 val hpNext = min(engine.me.maxHp, engine.me.hp + heal)
-                val next = bosses[index + 1]
+                val next = bosses.getOrElse(index + 1) { boss }
                 Text(tr(R.string.bossrushscreen_x_defeated, boss.hebrewName), style = glowStyle(Palette.gold, 32), modifier = Modifier.fillMaxWidth())
                 Text(
                     tr(R.string.bossrushscreen_boss) + ltr("${index + 1}/$total") + tr(R.string.bossrushscreen_time) + rushTime(time.toInt()),

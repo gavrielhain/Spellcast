@@ -59,31 +59,34 @@ object WizardColors {
     val specialRobeNames = listOf(tr(R.string.profile_sun_robe), tr(R.string.profile_star_robe), tr(R.string.profile_dragon_robe), tr(R.string.profile_snow_robe))
     val specialGlows = listOf(0xFFFF2AD4.toInt(), 0xFF00FFB2.toInt(), 0xFFFFE600.toInt(), 0xFFFF2A2A.toInt())
     val specialGlowNames = listOf(tr(R.string.profile_eternal_flame), tr(R.string.profile_northern_lights), tr(R.string.profile_golden_lightning), tr(R.string.profile_blood_fire))
-    /** One glow color per mega boss (in [Boss.megas] order), earned by defeating it. */
-    val megaGlows = listOf(
-        0xFFFF5A1A.toInt(), 0xFF9A4AFF.toInt(), 0xFFA8F4FF.toInt(), 0xFFFFD84A.toInt(), 0xFFFF1A5A.toInt(),
-        0xFF8AFF4A.toInt(), 0xFF2AFFC8.toInt(), 0xFFFFA860.toInt(), 0xFFFF8AE0.toInt(),
-        // Worlds 10-14 (their mega bosses had no glow: the intro and rewards read past the list).
-        0xFFE0A848.toInt(), 0xFFC8B4FF.toInt(), 0xFFFF4AA8.toInt(), 0xFFA8B8FF.toInt(), 0xFFFFF0A8.toInt(),
-    )
-    val megaGlowNames = listOf(
-        tr(R.string.profile_titan_fire), tr(R.string.profile_night_purple), tr(R.string.profile_winter_ice), tr(R.string.profile_sphinx_gold), tr(R.string.profile_heart_s_blood), tr(R.string.profile_tree_green), tr(R.string.profile_serpent_venom), tr(R.string.profile_burning_stone), tr(R.string.profile_twilight_pink),
-        tr(R.string.profile_brass_spark), tr(R.string.profile_prism_light), tr(R.string.profile_carnival_flame), tr(R.string.profile_dream_mist), tr(R.string.profile_gate_starlight),
-    )
+    /**
+     * One glow color per mega boss, earned by defeating it, in saved-slot order. Each comes from its
+     * boss's own [Boss.megaGlow], so a new mega boss can never read past the list.
+     */
+    private val megaGlowList: List<com.spellcast.duel.game.MegaGlow> get() = Boss.megas.mapNotNull { it.megaGlow }.sortedBy { it.slot }
+    val megaGlows: List<Int> get() = megaGlowList.map { it.color }
+    val megaGlowNames: List<String> get() = megaGlowList.map { it.name }
     val allRobes get() = robes + specialRobes
     val allRobeNames get() = robeNames + specialRobeNames
     val allGlows get() = glows + specialGlows + megaGlows
     val allGlowNames get() = glowNames + specialGlowNames + megaGlowNames
     /** The index in [allGlows] of the first mega boss glow. */
     val MEGA_GLOW_START get() = FREE + specialGlows.size
-    fun megaGlowIndex(b: Boss): Int = MEGA_GLOW_START + Boss.megas.indexOf(b)
+    /** [b]'s reward glow's index in [allGlows] (null for a boss without one). */
+    fun megaGlowIndex(b: Boss): Int? = b.megaGlow?.let { MEGA_GLOW_START + it.slot }
+    /** The mega boss whose reward is glow [i], if any. */
+    fun megaBossOfGlow(i: Int): Boss? = Boss.megas.firstOrNull { megaGlowIndex(it) == i }
+    /** Glow [i]'s color and name, the first glow's for an unknown index. */
+    fun glowColor(i: Int): Int = allGlows.getOrElse(i) { glows[0] }
+    fun glowName(i: Int): String = allGlowNames.getOrElse(i) { glowNames[0] }
+    fun robeColor(i: Int): Int = allRobes.getOrElse(i) { robes[0] }
 
     /** The order in which rewards unlock the special colors ("robe8", "glow8", ...). */
     val unlockOrder = (0 until 4).flatMap { listOf("robe${FREE + it}", "glow${FREE + it}") }
 
     fun cosmeticName(id: String): String {
-        val i = id.filter { it.isDigit() }.toInt() - FREE
-        return if (id.startsWith("robe")) specialRobeNames[i] else tr(R.string.profile_glow) + specialGlowNames[i]
+        val i = (id.filter { it.isDigit() }.toIntOrNull() ?: FREE) - FREE
+        return if (id.startsWith("robe")) specialRobeNames.getOrElse(i) { robeNames[0] } else tr(R.string.profile_glow) + specialGlowNames.getOrElse(i) { glowNames[0] }
     }
 }
 
@@ -269,11 +272,11 @@ data class Profile(
     /** The arena for AI and local duels: the saved choice, if it's still unlocked. */
     val arena: com.spellcast.duel.game.Arena get() = com.spellcast.duel.game.Arena.usable(arenaId, level)
     val graphics: com.spellcast.duel.game.GraphicsQuality get() = com.spellcast.duel.game.GraphicsQuality.byId(graphicsId)
-    val robeColor: Int get() = WizardColors.allRobes[(if (robeUnlocked(robe)) robe else 0).coerceIn(0, WizardColors.allRobes.lastIndex)]
-    val glowColor: Int get() = WizardColors.allGlows[(if (glowUnlocked(glow)) glow else 0).coerceIn(0, WizardColors.allGlows.lastIndex)]
+    val robeColor: Int get() = WizardColors.robeColor(if (robeUnlocked(robe)) robe else 0)
+    val glowColor: Int get() = WizardColors.glowColor(if (glowUnlocked(glow)) glow else 0)
     fun robeUnlocked(i: Int) = i < WizardColors.FREE || "robe$i" in cosmetics
     fun glowUnlocked(i: Int) = i < WizardColors.FREE || "glow$i" in cosmetics ||
-        (i >= WizardColors.MEGA_GLOW_START && Boss.megas.getOrNull(i - WizardColors.MEGA_GLOW_START)?.let { bossDefeated(it) } == true)
+        (WizardColors.megaBossOfGlow(i)?.let { bossDefeated(it) } == true)
 
     /** Today's challenge (null until it is generated for [today]). */
     fun daily(today: Long): DailyChallenge? {

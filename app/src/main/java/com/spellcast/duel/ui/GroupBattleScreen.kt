@@ -170,7 +170,7 @@ private fun PlayerView(profile: Profile, session: GroupSession, onWatch: () -> U
         GroupBridge(c).also { b ->
             val engine = DuelEngine(
                 Wizard(profile.name, profile.robeColor, profile.glowColor, profile.level, profile.gear, profile.spellPalette),
-                Wizard("?", WizardColors.allRobes[2], WizardColors.allGlows[4], 1),
+                Wizard("?", WizardColors.robeColor(2), WizardColors.glowColor(4), 1),
                 b,
             )
             b.attach(engine)

@@ -36,10 +36,30 @@ enum class Chapter(
 
     val number: Int get() = ordinal + 1
     val bosses: List<Boss> get() = Boss.campaign.filter { it.chapter == this }
-    /** The chapter's optional mega boss. */
-    val mega: Boss get() = Boss.megaOf(this)
+    /** The chapter's optional mega boss (looked up by name, never by position in a list). */
+    val mega: Boss get() = when (this) {
+        ELEMENTS -> Boss.MEGA_TITAN
+        SHADOWS -> Boss.MEGA_NIGHT
+        FROZEN -> Boss.MEGA_WINTER
+        TIME -> Boss.MEGA_SPHINX
+        CHAOS -> Boss.MEGA_HEART
+        FOREST -> Boss.MEGA_WORLD_TREE
+        DEPTHS -> Boss.MEGA_SERPENT
+        SKY_CITY -> Boss.MEGA_COLOSSUS
+        STARS -> Boss.MEGA_TWILIGHT
+        CLOCKWORK -> Boss.MEGA_CLOCKWORK
+        CRYSTAL -> Boss.MEGA_CRYSTAL
+        CIRCUS -> Boss.MEGA_CIRCUS
+        DREAMS -> Boss.MEGA_DREAM
+        GATE -> Boss.MEGA_STAR
+    }
     /** The chapter's last boss, or null while the chapter isn't written yet. */
     val finalBoss: Boss? get() = bosses.lastOrNull()?.takeIf { it.isFinal }
+}
+
+/** A mega boss's reward glow: its saved [slot] among the mega glows, its color and its name. */
+data class MegaGlow(val slot: Int, val color: Int, private val nameRes: Int) {
+    val name: String get() = tr(nameRes)
 }
 
 /** Boss fight difficulty. Easy mode is offered after three losses in a row. */
@@ -722,7 +742,30 @@ enum class Boss(
         MEGA_STAR -> tr(R.string.w14_mega_title)
         else -> null
     }
-    val chapter: Chapter get() = if (isMega) Chapter.entries[megas.indexOf(this)] else Chapter.entries[index / BOSSES_PER_CHAPTER]
+    /** The world this boss belongs to (from [chapterOf]; never read out of a list by position). */
+    val chapter: Chapter get() = chapterOf[this] ?: Chapter.entries.last()
+
+    /**
+     * The glow color a mega boss's first defeat gives (null for the campaign bosses). [MegaGlow.slot]
+     * is its saved place among the mega glows ("glow<n>" in the save), so slots never change.
+     */
+    val megaGlow: MegaGlow? get() = when (this) {
+        MEGA_TITAN -> MegaGlow(0, 0xFFFF5A1A.toInt(), R.string.profile_titan_fire)
+        MEGA_NIGHT -> MegaGlow(1, 0xFF9A4AFF.toInt(), R.string.profile_night_purple)
+        MEGA_WINTER -> MegaGlow(2, 0xFFA8F4FF.toInt(), R.string.profile_winter_ice)
+        MEGA_SPHINX -> MegaGlow(3, 0xFFFFD84A.toInt(), R.string.profile_sphinx_gold)
+        MEGA_HEART -> MegaGlow(4, 0xFFFF1A5A.toInt(), R.string.profile_heart_s_blood)
+        MEGA_WORLD_TREE -> MegaGlow(5, 0xFF8AFF4A.toInt(), R.string.profile_tree_green)
+        MEGA_SERPENT -> MegaGlow(6, 0xFF2AFFC8.toInt(), R.string.profile_serpent_venom)
+        MEGA_COLOSSUS -> MegaGlow(7, 0xFFFFA860.toInt(), R.string.profile_burning_stone)
+        MEGA_TWILIGHT -> MegaGlow(8, 0xFFFF8AE0.toInt(), R.string.profile_twilight_pink)
+        MEGA_CLOCKWORK -> MegaGlow(9, 0xFFE0A848.toInt(), R.string.profile_brass_spark)
+        MEGA_CRYSTAL -> MegaGlow(10, 0xFFC8B4FF.toInt(), R.string.profile_prism_light)
+        MEGA_CIRCUS -> MegaGlow(11, 0xFFFF4AA8.toInt(), R.string.profile_carnival_flame)
+        MEGA_DREAM -> MegaGlow(12, 0xFFA8B8FF.toInt(), R.string.profile_dream_mist)
+        MEGA_STAR -> MegaGlow(13, 0xFFFFF0A8.toInt(), R.string.profile_gate_starlight)
+        else -> null
+    }
     /** 1..6 inside its chapter (a mega boss is the seventh). */
     val numberInChapter: Int get() = if (isMega) BOSSES_PER_CHAPTER + 1 else index % BOSSES_PER_CHAPTER + 1
 
@@ -944,7 +987,19 @@ enum class Boss(
         /** The optional mega bosses, one per chapter, in chapter order. */
         val megas: List<Boss> by lazy { entries.filter { it.isMega } }
         /** The mega boss of [c]. */
-        fun megaOf(c: Chapter): Boss = megas[c.ordinal]
+        fun megaOf(c: Chapter): Boss = c.mega
+        /**
+         * Every boss's world: a mega boss by its chapter's [Chapter.mega], a campaign boss by its
+         * place in the campaign (the save's order), clamped so an unexpected boss never crashes.
+         */
+        private val chapterOf: Map<Boss, Chapter> by lazy {
+            val out = HashMap<Boss, Chapter>()
+            for (b in campaign) out[b] = Chapter.entries.getOrNull(b.index / BOSSES_PER_CHAPTER) ?: Chapter.entries.last()
+            for (c in Chapter.entries) out[c.mega] = c
+            out
+        }
+        /** A boss by its saved name, or null (old or unknown saves). */
+        fun byName(name: String?): Boss? = entries.firstOrNull { it.name == name }
         /** Title for beating every mega boss. */
         val MEGA_SLAYER_TITLE = tr(R.string.boss_giant_slayer)
         val DRAGON_SLAYER_TITLE = tr(R.string.boss_dragon_slayer)

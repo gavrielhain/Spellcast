@@ -251,6 +251,13 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
   - `CrashReportTest`, `MixerTest.badPitchOrGainNeverBreaksTheMix`
   - `LateWorldsCostProbe` (`-Dcost.probe=1`): frame cost per world (the later worlds cost the same as the first)
 
+## P0b – Boss data looked up by boss, never by list position
+- [x] The reported crash (`BossIntroScreen`, index 21 of 21) was in version 1.0.99: the intro's mega-glow line read `allGlowNames[8 + 4 + place among mega bosses]` from a list with 9 mega glows. Version 1.0.100 had already added the missing glows; this removes the cause
+- [x] One source of truth on each boss: `Boss.megaGlow` (color, name, and its saved slot, so old saves keep "glow12".."glow20"), `Chapter.mega` (by name), `Boss.chapter` (from a map built once, clamped), `Boss.byName`; `WizardColors` builds the mega glows from the bosses and has safe `glowColor`/`glowName`/`robeColor`/`megaGlowIndex` (null when none)/`megaBossOfGlow`
+- [x] Fallbacks instead of crashes: the intro and results screens, Boss Rush (current and next boss), the "beat X to unlock" hint, `MegaSpec.of`, the profile screen's colors, color reward names
+- [x] Already safe and checked: arenas and stories (`when` over every boss), music (unknown worlds use the menu theme), stars and saves (stored by boss name), bestiary, Boss Rush lists (filtered from the boss list)
+- [x] Tests: `AllBossIntroTest` (every boss and mega boss intro, normal and hard, every world map and bestiary page, in a new save, a save with the campaign beaten and one with everything beaten); `WorldDataTest.everyBossHasAllItsData` and `unknownIndexesFallBackInsteadOfCrashing`
+
 ## New characters
 - [x] A. Data model (`game/Hero.kt`: 25 heroes, 3 colour sets each, rarity, unlocks, own cast style and trail),
   rig and cel-shading framework (`fx/HeroArt.kt`), `Gear.hero`/`heroVariant` (network letters p/q),
