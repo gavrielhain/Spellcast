@@ -86,6 +86,7 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
         if (running) return
         running = true
         lastFrameNs = 0L
+        com.spellcast.duel.diag.FrameLog.begin()
         postNext()
     }
 
@@ -100,6 +101,8 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
     }
 
     private var slowAcc = 0f
+    /** How long the last draw took (for the frame log). */
+    private var lastDrawNs = 0L
 
     override fun doFrame(frameTimeNanos: Long) {
         if (!running) return
@@ -119,14 +122,18 @@ class GameView(context: Context) : View(context), Choreographer.FrameCallback {
         }
         val clamped = dt.coerceIn(0.001f, 0.05f)
         if (dt > 0f) fps += ((1f / dt.coerceAtLeast(0.001f)) - fps) * 0.05f
+        val t0 = System.nanoTime()
         if (width > 0 && height > 0) guard("update") { scene?.update(clamped, width, height) }
+        com.spellcast.duel.diag.FrameLog.add(dt * 1000f, (System.nanoTime() - t0 + lastDrawNs) / 1e6f)
         invalidate()
         postNext()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        val t0 = System.nanoTime()
         guard("draw") { scene?.draw(canvas, width, height) }
+        lastDrawNs = System.nanoTime() - t0
     }
 
     @SuppressLint("ClickableViewAccessibility")

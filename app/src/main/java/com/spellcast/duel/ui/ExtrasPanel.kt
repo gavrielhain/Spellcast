@@ -83,7 +83,7 @@ import kotlin.math.roundToInt
 private enum class Page {
     MAIN, BOSS, STATS, SAVES, LOG, BALANCE, EDITOR, NEWS,
     BOSS_MAKER, SPELL_LAB, ARENA_MAKER, LOOK_MAKER, ACH_MAKER, SCHEDULER, THEMES, SWITCHES,
-    DASHBOARD, CODES, EXPORT, SANDBOX, AIVAI, BVB, REPLAYS,
+    DASHBOARD, CODES, EXPORT, SANDBOX, AIVAI, BVB, REPLAYS, SOUND, PARTICLE, NET, PERF,
 }
 
 /** The groups of the first page. */
@@ -132,6 +132,10 @@ fun DiagnosticsPanel(
         Page.AIVAI -> Lx.t(Lx.P_AIVAI)
         Page.BVB -> Lx.t(Lx.P_BVB)
         Page.REPLAYS -> Lx.t(Lx.P_REPLAY)
+        Page.SOUND -> Lx.t(Lx.X_SOUND)
+        Page.PARTICLE -> Lx.t(Lx.X_PARTICLE)
+        Page.NET -> Lx.t(Lx.X_NET)
+        Page.PERF -> Lx.t(Lx.X_PERF)
     }
     FullScreenBox {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("diagPanel")) {
@@ -161,6 +165,10 @@ fun DiagnosticsPanel(
                     Page.AIVAI -> AiVsAiPage(open)
                     Page.BVB -> BossVsBossPage(open)
                     Page.REPLAYS -> ReplaysPage(open)
+                    Page.SOUND -> SoundLabPage()
+                    Page.PARTICLE -> ParticleLabPage()
+                    Page.NET -> NetLabPage()
+                    Page.PERF -> PerfPage()
                 }
                 VerticalSpace(24.dp)
             }
@@ -206,6 +214,10 @@ private fun MainPage(tab: Tab, onTab: (Tab) -> Unit, onBack: () -> Unit, onEffec
             PageButton("✨ " + Lx.t(Lx.C_SPELLS), "pSpellLab") { open(Page.SPELL_LAB) }
             PageButton("⚖ " + Lx.t(Lx.P_BAL), "pBal") { open(Page.BALANCE) }
             PageButton("🎆 " + Lx.t(Lx.P_FX), "pFx") { onEffects() }
+            PageButton("🔔 " + Lx.t(Lx.X_SOUND), "pSound") { open(Page.SOUND) }
+            PageButton("💥 " + Lx.t(Lx.X_PARTICLE), "pParticle") { open(Page.PARTICLE) }
+            PageButton("📡 " + Lx.t(Lx.X_NET), "pNet") { open(Page.NET) }
+            PageButton("⏱ " + Lx.t(Lx.X_PERF), "pPerf") { open(Page.PERF) }
         }
         Tab.DATA -> Section(Lx.t(Lx.TAB_DATA)) {
             PageButton("📈 " + Lx.t(Lx.D_DASH), "pDash") { open(Page.DASHBOARD) }

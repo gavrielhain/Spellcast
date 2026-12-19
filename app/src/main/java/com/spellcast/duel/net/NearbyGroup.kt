@@ -116,9 +116,11 @@ class NearbyGroup(context: Context) : GroupTransport {
 
     private fun send(to: List<String>, bytes: ByteArray) {
         if (to.isEmpty()) return
-        try {
-            client.sendPayload(to, Payload.fromBytes(bytes))
-        } catch (_: Throwable) {
+        com.spellcast.duel.diag.NetShaper.send {
+            try {
+                client.sendPayload(to, Payload.fromBytes(bytes))
+            } catch (_: Throwable) {
+            }
         }
     }
 

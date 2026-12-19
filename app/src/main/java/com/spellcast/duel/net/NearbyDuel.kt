@@ -295,10 +295,12 @@ class NearbyDuel(context: Context) {
 
     private fun sendRaw(bytes: ByteArray) {
         val id = endpointId ?: return
-        try {
-            client.sendPayload(id, Payload.fromBytes(bytes))
-        } catch (t: Throwable) {
-            NetLog.log("error", "send: ${t.javaClass.simpleName}")
+        com.spellcast.duel.diag.NetShaper.send {
+            try {
+                client.sendPayload(id, Payload.fromBytes(bytes))
+            } catch (t: Throwable) {
+                NetLog.log("error", "send: ${t.javaClass.simpleName}")
+            }
         }
     }
 

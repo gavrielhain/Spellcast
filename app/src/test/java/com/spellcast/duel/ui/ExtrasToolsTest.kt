@@ -88,6 +88,10 @@ class ExtrasToolsTest {
             Triple("tab_play", "pAiVsAi", "avWatch"),
             Triple("tab_play", "pBossVsBoss", "bvSim"),
             Triple("tab_play", "pReplays", "rpRecord"),
+            Triple("tab_lab", "pSound", "slPitch"),
+            Triple("tab_lab", "pParticle", "plCanvas"),
+            Triple("tab_lab", "pNet", "nlDelay"),
+            Triple("tab_lab", "pPerf", "pfRun"),
         )
         for ((tab, page, probe) in pages) {
             round++
@@ -190,5 +194,56 @@ class ExtrasToolsTest {
         click("wSpeed")
         click("wAuto")
         click("wHud")
+    }
+
+    @Test
+    fun theNetworkLabDelaysAndDropsOnlyWhileOpen() {
+        open()
+        var sent = 0
+        com.spellcast.duel.diag.NetShaper.send { sent++ }
+        assertEquals("at zero nothing changes", 1, sent)
+        Bench.setNet(com.spellcast.duel.diag.NetSim(delayMs = 300))
+        com.spellcast.duel.diag.NetShaper.send { sent++ }
+        assertEquals(1, sent)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(320, java.util.concurrent.TimeUnit.MILLISECONDS)
+        assertEquals(2, sent)
+        Bench.setNet(com.spellcast.duel.diag.NetSim(lossPct = 50))
+        sent = 0
+        repeat(400) { com.spellcast.duel.diag.NetShaper.send { sent++ } }
+        assertTrue("about half arrive: $sent", sent in 120..280)
+        // Limits hold, and a closed panel sends everything as usual.
+        Bench.setNet(com.spellcast.duel.diag.NetSim(99_999, 99_999, 99))
+        assertEquals(com.spellcast.duel.diag.NetSim(2000, 1000, 50), Bench.net.value)
+        Extras.close()
+        sent = 0
+        com.spellcast.duel.diag.NetShaper.send { sent++ }
+        assertEquals(1, sent)
+    }
+
+    @Test
+    fun framesAreLoggedOnlyWhileOpenAndTheDrawingTestRuns() {
+        com.spellcast.duel.diag.FrameLog.begin()
+        com.spellcast.duel.diag.FrameLog.add(16f, 5f)
+        assertNull(com.spellcast.duel.diag.FrameLog.summary())
+        open()
+        for (i in 0 until 9) com.spellcast.duel.diag.FrameLog.add(16f, 4f)
+        com.spellcast.duel.diag.FrameLog.add(40f, 30f)
+        val s = com.spellcast.duel.diag.FrameLog.summary()!!
+        assertEquals(10, s.frames)
+        assertEquals(40f, s.slowest)
+        assertEquals(10, s.overPct)
+        val r = PerfTest.run(frames = 12, w = 200, h = 300)
+        assertTrue(r.particles > 0 && r.avgMs >= 0f)
+    }
+
+    @Test
+    fun everyParticleKindBursts() {
+        for (k in listOf(com.spellcast.duel.fx.PK.GLOW, com.spellcast.duel.fx.PK.SPARK, com.spellcast.duel.fx.PK.SMOKE, com.spellcast.duel.fx.PK.FIRE)) {
+            val ps = com.spellcast.duel.fx.ParticleSystem(1000)
+            labBurst(ps, k, 10f, 10f, 40, 300f, 12f, 500f, -1, -16776961)
+            assertTrue("kind $k", ps.count > 0)
+            ps.update(5f)
+            assertEquals(0, ps.count)
+        }
     }
 }
