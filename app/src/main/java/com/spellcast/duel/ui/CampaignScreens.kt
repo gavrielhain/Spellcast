@@ -359,6 +359,20 @@ private fun ChapterPath(profile: Profile, bosses: List<Boss>, pulse: Float, flow
                 )
             }
         }
+        // The player's character on the way to the next fight.
+        val here = bosses.indexOfFirst { unlockedB(it) && !defeated(it) }
+        if (here >= 0) {
+            val to = center(here)
+            val from = if (here > 0) center(here - 1) else Offset(to.x, to.y - gapPx * 0.6f)
+            val at = Offset(from.x + (to.x - from.x) * 0.55f, from.y + (to.y - from.y) * 0.55f)
+            val markW = 84.dp
+            HeroFigure(
+                profile.gear, profile.robeColor, profile.glowColor,
+                Modifier.absoluteOffset(x = with(density) { at.x.toDp() } - markW / 2 + 54.dp, y = with(density) { at.y.toDp() } - markW / 2)
+                    .size(markW).testTag("mapHero"),
+                walking = true,
+            )
+        }
         for ((i, b) in bosses.withIndex()) {
             val c = center(i)
             val defeated = defeated(b)
@@ -790,6 +804,7 @@ internal fun BossResults(
     val theme = Color(boss.theme)
     Box(Modifier.fillMaxSize().background(Color(if (chapterDone != null) 0x5005020C else 0xB005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(24.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (won) Palette.gold else Palette.red) {
+            ResultHero(engine.me, won)
             weeklyPaid?.let { Text(tr(R.string.weekly_won, it), style = glowStyle(Palette.gold, 18), modifier = Modifier.fillMaxWidth().testTag("weeklyWon")) }
             if (won && hard && r?.hardDone == true) {
                 ResultHeader(tr(R.string.campaignscreens_legendary_victory), ResultMood.LEGEND)

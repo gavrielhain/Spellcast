@@ -85,6 +85,10 @@ internal fun HeroFigure(
     gear: Gear, robe: Int, glow: Int, modifier: Modifier, showcase: Boolean = false, locked: Boolean = false,
     /** When the figure last cast (System.nanoTime), for a cast pose right after; 0 = never. */
     castAt: Long = 0L,
+    /** A pose held all the time (victory or defeat on the results), or null. */
+    hold: WizardPose? = null,
+    /** Walks (or drifts, for those who float) in place: the campaign map's marker. */
+    walking: Boolean = false,
 ) {
     val t by rememberInfiniteTransition(label = "hero").animateFloat(
         0f, 600f, infiniteRepeatable(tween(600_000, easing = LinearEasing)), label = "time",
@@ -101,6 +105,8 @@ internal fun HeroFigure(
             var walk = 0f
             var cast = 0f
             var hit = 0f
+            if (walking) walk = 1f
+            if (hold != null) { pose = hold; poseT = 1f }
             if (castAt != 0L) {
                 val since = (System.nanoTime() - castAt) / 1e9f
                 if (since in 0f..0.9f) cast = sin(since / 0.9f * PI.toFloat())
@@ -121,6 +127,14 @@ internal fun HeroFigure(
             }
             if (layer >= 0) nc.restoreToCount(layer)
         }
+    }
+}
+
+/** The player's character on a results card: jumping for joy after a win, slumped after a loss. */
+@Composable
+internal fun ResultHero(me: com.spellcast.duel.game.Wizard, won: Boolean) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        HeroFigure(me.gear, me.robe, me.glow, Modifier.size(120.dp).testTag("resultHero"), hold = if (won) WizardPose.VICTORY else WizardPose.DEFEAT)
     }
 }
 

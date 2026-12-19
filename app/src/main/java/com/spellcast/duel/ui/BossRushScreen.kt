@@ -167,6 +167,7 @@ private fun RushResults(
             Modifier.padding(24.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
             border = if (won) Palette.gold else Palette.red,
         ) {
+            ResultHero(engine.me, won)
             if (!runOver) {
                 // Interlude: heal and meet the next boss.
                 val healK = if (mega) Boss.MEGA_RUSH_HEAL else Boss.RUSH_HEAL

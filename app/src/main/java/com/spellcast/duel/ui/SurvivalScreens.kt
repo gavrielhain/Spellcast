@@ -392,6 +392,7 @@ private fun SurvivalGameOver(engine: DuelEngine, d: SurvivalDirector, profile: P
     )
     Box(Modifier.fillMaxSize().background(Color(0xC005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(20.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = if (record) Palette.gold else Palette.red) {
+            ResultHero(engine.me, record)
             if (record) {
                 Box(Modifier.fillMaxWidth().scale(pulse)) { ResultHeader(tr(R.string.survivalscreens_new_record), ResultMood.WIN, 40) }
             } else {

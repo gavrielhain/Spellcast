@@ -4,11 +4,14 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -140,5 +143,52 @@ class HeroShopTest {
         assertEquals("no errors", 0, com.spellcast.duel.diag.ErrorLog.written)
         // Nothing was bought or chosen by trying.
         assertEquals(Hero.CLASSIC, profile().gear.hero)
+    }
+
+    @Test
+    fun characterShowsOnTheMapAndResults() {
+        AppGraph.init(rule.activity)
+        val repo = AppGraph.repo
+        runBlocking {
+            repo.clearForTest()
+            repo.writeRaw("campaign_progress", 3)
+            repo.markStoriesSeen(listOf(StoryKeys.PROLOGUE) + com.spellcast.duel.game.Chapter.entries.map { StoryKeys.of(it) })
+            repo.writeRaw("gold_coins", 5000)
+            repo.buyHero(Hero.FOX_SPIRIT)
+            repo.setHero(Hero.FOX_SPIRIT, 0)
+        }
+        assertEquals(Hero.FOX_SPIRIT, profile().gear.hero)
+        var results by androidx.compose.runtime.mutableStateOf(false)
+        rule.setContent {
+            val p by repo.profile.collectAsState(initial = Profile(created = true))
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                SpellcastTheme {
+                    if (!results) CampaignMapScreen(p, onBack = {}) { _, _ -> }
+                    else {
+                        val b = com.spellcast.duel.game.Boss.campaign[3]
+                        val engine = androidx.compose.runtime.remember {
+                            com.spellcast.duel.game.DuelEngine(com.spellcast.duel.game.Wizard(p.name, p.robeColor, p.glowColor, p.level, p.gear), com.spellcast.duel.game.Wizard(b.hebrewName, b.robe, b.glow, 10))
+                        }
+                        val brain = androidx.compose.runtime.remember { com.spellcast.duel.game.BossBrain(engine, b, com.spellcast.duel.game.BossDifficulty.NORMAL) }
+                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                            repeat(400) { if (engine.phase.value != com.spellcast.duel.game.Phase.FIGHT) engine.update(1f / 30f) }
+                            engine.forceKnockout(com.spellcast.duel.game.Side.FOE)
+                            repeat(300) { if (engine.phase.value != com.spellcast.duel.game.Phase.OVER) engine.update(1f / 30f) }
+                        }
+                        BossResults(engine, brain, p, onRetry = {}, onRetryEasy = {}, onExit = {})
+                    }
+                }
+            }
+        }
+        repeat(10) { ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS); rule.mainClock.advanceTimeBy(100) }
+        rule.onNodeWithTag("mapHero").performScrollTo()
+        shot("hero_map")
+        results = true
+        var n = 0
+        while (n++ < 100 && rule.onAllNodesWithTag("resultHero").fetchSemanticsNodes().isEmpty()) {
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS); rule.mainClock.advanceTimeBy(100); rule.waitForIdle()
+        }
+        rule.onNodeWithTag("resultHero").assertExists()
+        shot("hero_results")
     }
 }

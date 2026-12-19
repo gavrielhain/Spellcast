@@ -387,6 +387,7 @@ private fun DuelResults(
     val won = winner == Side.ME
     Box(Modifier.fillMaxSize().background(Color(0xB005020C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.padding(24.dp).fillMaxWidth(), border = if (won) Palette.gold else Palette.red) {
+            ResultHero(engine.me, won)
             ResultHeader(if (won) tr(R.string.campaignscreens_victory) else tr(R.string.campaignscreens_defeat), if (won) ResultMood.WIN else ResultMood.LOSS, 44)
             Text(
                 if (won) tr(R.string.bossrushscreen_x_defeated, engine.foe.name) else tr(R.string.campaignscreens_x_won_this_time, engine.foe.name),
