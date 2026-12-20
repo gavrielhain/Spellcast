@@ -191,6 +191,8 @@ data class Profile(
     val goldCoins: Int = 0,
     /** The boss fight kept with "שמור ויצא" (at most one), or null. */
     val savedFight: com.spellcast.duel.game.FightSave.Summary? = null,
+    /** Boss Rush runs kept with "שמור ויצא", one per mode (apart from the single fight above). */
+    val rushSaves: Map<com.spellcast.duel.game.RushMode, com.spellcast.duel.game.RushSave.Summary> = emptyMap(),
     /** Survival creatures met so far (names of [com.spellcast.duel.game.EnemyKind]). */
     val seenCreatures: Set<String> = emptySet(),
     /** Story cards already read ("prologue" and chapter names). */
@@ -602,6 +604,7 @@ class ProfileRepository(private val context: Context) {
         val MAGIC_POINTS = intPreferencesKey("magic_points")
         val GOLD_COINS = intPreferencesKey("gold_coins")
         val SAVED_FIGHT = stringPreferencesKey("saved_fight")
+        fun rushSave(m: com.spellcast.duel.game.RushMode) = stringPreferencesKey("rush_save_" + m.key)
         val SEEN_CREATURES = stringPreferencesKey("seen_creatures")
         val SEEN_STORIES = stringPreferencesKey("seen_stories")
         val WEEKLY_DONE = stringPreferencesKey("weekly_done")
@@ -688,6 +691,9 @@ class ProfileRepository(private val context: Context) {
             magicPoints = p[K.MAGIC_POINTS] ?: 0,
             goldCoins = p[K.GOLD_COINS] ?: 0,
             savedFight = com.spellcast.duel.game.FightSave.summary(p[K.SAVED_FIGHT]),
+            rushSaves = com.spellcast.duel.game.RushMode.entries.mapNotNull { m ->
+                com.spellcast.duel.game.RushSave.summary(p[K.rushSave(m)])?.takeIf { it.mode == m }?.let { m to it }
+            }.toMap(),
             seenCreatures = p[K.SEEN_CREATURES]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             seenStories = p[K.SEEN_STORIES]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             weeklyDone = p[K.WEEKLY_DONE]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
@@ -853,6 +859,18 @@ class ProfileRepository(private val context: Context) {
     }
 
     suspend fun clearSavedFight() = context.dataStore.edit { it.remove(K.SAVED_FIGHT) }
+
+    /** Keeps a Boss Rush run of [mode] (its own slot; the single fight's save is untouched). */
+    suspend fun saveRush(mode: com.spellcast.duel.game.RushMode, json: String) = context.dataStore.edit { it[K.rushSave(mode)] = json }
+
+    /** Takes the kept run of [mode] out to play it: it is gone from the save from now on. */
+    suspend fun takeRushSave(mode: com.spellcast.duel.game.RushMode): String? {
+        var json: String? = null
+        context.dataStore.edit { json = it[K.rushSave(mode)]; it.remove(K.rushSave(mode)) }
+        return json
+    }
+
+    suspend fun clearRushSave(mode: com.spellcast.duel.game.RushMode) = context.dataStore.edit { it.remove(K.rushSave(mode)) }
 
     /** Remembers story cards the player has read (they open by themselves only once). */
     suspend fun markStoriesSeen(keys: Collection<String>) = context.dataStore.edit {

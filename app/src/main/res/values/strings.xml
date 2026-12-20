@@ -63,7 +63,6 @@
     <string name="bestiaryscreen_how_to_win">"How to win"</string>
     <string name="bestiaryscreen_helpful_spells">"✨ Helpful spells: "</string>
     <string name="bossrushscreen_boss_rush_paused">"Boss rush paused"</string>
-    <string name="bossrushscreen_quit_the_run_will_be_lost">"Quit (the run will be lost)"</string>
     <string name="bossrushscreen_clash_of_giants">"💀 Clash of Giants · "</string>
     <string name="bossrushscreen_short_boss_rush">"⚡ Short boss rush · "</string>
     <string name="bossrushscreen_boss_rush">"⚔ Boss rush · "</string>
@@ -4718,4 +4717,17 @@
     <string name="stat_daily_streak">"Best daily streak"</string>
     <string name="stat_stars">"Boss stars"</string>
     <string name="stat_survival_wave">"Best survival wave"</string>
+    <string name="rush_continue">"⚔ Continue run"</string>
+    <string name="rush_continue_sub">"Saved run: %1$s · boss %2$s of %3$s · time %4$s"</string>
+    <string name="rush_between">"Between two fights"</string>
+    <string name="rush_mid_fight">"In the middle of a fight against %1$s"</string>
+    <string name="rush_discard">"Delete saved run"</string>
+    <string name="rush_discard_confirm">"Delete this saved run (%1$s)? This can\'t be undone."</string>
+    <string name="rush_overwrite_title">"Start a new run?"</string>
+    <string name="rush_overwrite_body">"There is a saved run here (boss %1$s of %2$s, time %3$s). Only one run of this kind can be kept, so a new run deletes it."</string>
+    <string name="rush_overwrite_yes">"Delete it and start"</string>
+    <string name="rush_resume_note">"Goes on after a short countdown. The run\'s clock was stopped while it was saved."</string>
+    <string name="rush_save_note">"Save &amp; exit keeps the run just as it is: the bosses beaten, the fight in progress (HP, mana, cooldowns, effects, the boss\'s phase) and the clock, which stops until the run goes on. Continue it from the campaign map. Retreat ends the run, and the bosses beaten so far still give their rewards."</string>
+    <string name="rush_giveup_sub">"Ends the run: %1$s bosses beaten still count"</string>
+    <string name="rush_saved_toast">"The run was saved"</string>
 </resources>

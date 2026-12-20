@@ -19,7 +19,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +40,9 @@ import com.spellcast.duel.data.Profile
 import com.spellcast.duel.data.RUSH_FULL_TITLE
 import com.spellcast.duel.data.RUSH_TITLE
 import com.spellcast.duel.game.Boss
+import com.spellcast.duel.game.FightSave
+import com.spellcast.duel.game.RushMode
+import com.spellcast.duel.game.RushSave
 import com.spellcast.duel.game.BossBrain
 import com.spellcast.duel.game.BossDifficulty
 import com.spellcast.duel.game.CastingSetup
@@ -56,19 +62,25 @@ import kotlin.math.min
  * ([Boss.RUSH_HEAL]) between them.
  */
 @Composable
-fun BossRushScreen(profile: Profile, short: Boolean, onExit: () -> Unit, mega: Boolean = false) {
+fun BossRushScreen(profile: Profile, short: Boolean, onExit: () -> Unit, mega: Boolean = false, resume: String? = null) {
     val context = LocalContext.current
+    val mode = RushMode.of(short, mega)
+    val scope = rememberCoroutineScope()
     val casting = remember { CastingSetup(HandTracker(context), profile.inputMode) }
     casting.mode = profile.inputMode
+    // A run kept with "שמור ויצא" goes on from where it stopped (its own boss list, HP and clock).
+    val saved = remember { RushSave.parse(resume)?.takeIf { it.mode == mode } }
     // Fixed for the whole visit, so a profile update mid-run can't change the list.
     val bosses = remember {
-        (if (mega) profile.rushMegaBosses else if (short) profile.rushShortBosses else profile.rushBosses).ifEmpty { listOf(Boss.campaign.first()) }
+        saved?.bosses ?: (if (mega) profile.rushMegaBosses else if (short) profile.rushShortBosses else profile.rushBosses).ifEmpty { listOf(Boss.campaign.first()) }
     }
     var run by remember { mutableIntStateOf(0) }
-    var index by remember { mutableIntStateOf(0) }
-    var carriedHp by remember { mutableFloatStateOf(DuelEngine.MAX_HP) }
-    var totalTime by remember { mutableFloatStateOf(0f) }
+    var index by remember { mutableIntStateOf(saved?.index ?: 0) }
+    var carriedHp by remember { mutableFloatStateOf(saved?.hp ?: DuelEngine.MAX_HP) }
+    var totalTime by remember { mutableFloatStateOf(saved?.time ?: 0f) }
     var paused by remember { mutableStateOf(false) }
+    // The saved fight, put into the first fight's engine once.
+    val pendingFight = remember { arrayOf(saved?.fight) }
 
     val boss = bosses.getOrElse(index) { bosses.last() }
     val engine = remember(run, index) {
@@ -77,13 +89,40 @@ fun BossRushScreen(profile: Profile, short: Boolean, onExit: () -> Unit, mega: B
             Wizard(boss.hebrewName, boss.robe, boss.glow, 10),
         ).also { it.me.hp = carriedHp; it.me.ghostHp = carriedHp; it.me.upgrades = profile.upgrades }
     }
-    val brain = remember(run, index) { BossBrain(engine, boss, BossDifficulty.RUSH) }
+    val brain = remember(run, index) {
+        BossBrain(engine, boss, BossDifficulty.RUSH).also { b ->
+            pendingFight[0]?.let { FightSave.restore(it, engine, b) }
+            pendingFight[0] = null
+        }
+    }
     val scene = remember(run, index) {
         duelScene(context, engine, brain, casting, profile, null, spellLevel = max(profile.level, bosses.maxOf { it.spellLevel }), arena = com.spellcast.duel.game.Arena.forBoss(boss))
     }
     scene.debug = profile.debug
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (engine.phase.value != Phase.OVER) { paused = true; engine.paused = true }
+    }
+    androidx.compose.runtime.DisposableEffect(brain) {
+        // Crash reports name the run, the boss, its phase, both sides' health and the run's clock.
+        com.spellcast.duel.diag.ErrorLog.fight = {
+            "rush=${mode.key} at=${index + 1}/${bosses.size} boss=${boss.name} phase=${brain.phase} bossHp=${engine.foe.hp.toInt()}/${engine.foe.maxHp.toInt()} " +
+                "playerHp=${engine.me.hp.toInt()} mana=${engine.me.mana.toInt()} time=${(totalTime + brain.fightTime).toInt()}"
+        }
+        onDispose { com.spellcast.duel.diag.ErrorLog.fight = null }
+    }
+    var saving by remember { mutableStateOf(false) }
+    /** Keeps the run in this mode's slot and leaves: mid-fight, or between fights ([next] = the next fight's start). */
+    fun saveAndExit(next: Pair<Float, Float>? = null) {
+        if (saving) return
+        saving = true
+        val state = if (next != null) RushSave.State(mode, bosses, index + 1, next.first, next.second, null)
+        else RushSave.State(mode, bosses, index, carriedHp, totalTime, FightSave.capture(engine, brain))
+        scope.launch {
+            AppGraph.repo.saveRush(mode, RushSave.capture(state))
+            SoundEngine.play(Sfx.CLICK, 0.7f)
+            toast(context, tr(R.string.rush_saved_toast))
+            onExit()
+        }
     }
     if (boss.isMega) MegaMusic(engine, brain)
     DuelFrame(engine, scene, casting) {
@@ -103,14 +142,51 @@ fun BossRushScreen(profile: Profile, short: Boolean, onExit: () -> Unit, mega: B
                 run += 1
             },
             onExit = onExit,
+            onSave = { hp, t -> saveAndExit(hp to t) },
         )
         val phase by engine.phase.collectAsState()
         if (!paused && phase != Phase.OVER) PauseButton { paused = true; engine.paused = true }
+        // Back opens the pause (save / retreat) rather than dropping the run.
+        BackHandler(enabled = phase != Phase.OVER) {
+            if (paused) { paused = false; engine.paused = false } else { paused = true; engine.paused = true }
+        }
         if (paused) {
-            PauseOverlay(
+            RushPause(
+                canSave = phase == Phase.FIGHT || phase == Phase.COUNTDOWN,
+                defeated = index,
                 onResume = { paused = false; engine.paused = false },
-                onExit = onExit, title = tr(R.string.bossrushscreen_boss_rush_paused), exitLabel = tr(R.string.bossrushscreen_quit_the_run_will_be_lost),
+                onSave = { saveAndExit() },
+                onGiveUp = {
+                    // Giving up ends the run; the bosses beaten so far still give their rewards.
+                    quitRun(index, bosses.size, (totalTime + brain.fightTime).toInt(), short, mega)
+                    onExit()
+                },
             )
+        }
+    }
+}
+
+/** The run's pause: go on, "שמור ויצא" (keep the run exactly as it is) or "פרוש" (end it with the rewards so far). */
+@Composable
+private fun RushPause(canSave: Boolean, defeated: Int, onResume: () -> Unit, onSave: () -> Unit, onGiveUp: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color(0xC005020C)).testTag("rushPause"), contentAlignment = Alignment.Center) {
+        Panel(Modifier.padding(24.dp).fillMaxWidth().verticalScroll(rememberScrollState()), border = Palette.cyan) {
+            Text(tr(R.string.bossrushscreen_boss_rush_paused), style = glowStyle(Palette.cyan, 30), modifier = Modifier.fillMaxWidth())
+            VerticalSpace(18.dp)
+            MagicButton(tr(R.string.duelscreens_resume), color = Palette.cyan, onClick = onResume)
+            VerticalSpace(10.dp)
+            MagicButton(
+                tr(R.string.fight_save_exit), color = Palette.gold, height = 54.dp, enabled = canSave,
+                sub = if (canSave) null else tr(R.string.fight_cant_save_now),
+                modifier = Modifier.testTag("rushSaveExit"), onClick = onSave,
+            )
+            VerticalSpace(10.dp)
+            MagicButton(
+                tr(R.string.fight_retreat), color = Palette.violet, height = 54.dp, sub = tr(R.string.rush_giveup_sub, ltr("$defeated")),
+                modifier = Modifier.testTag("rushGiveUp"), onClick = onGiveUp,
+            )
+            VerticalSpace(8.dp)
+            Text(tr(R.string.rush_save_note), color = Palette.dim, fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -133,6 +209,7 @@ private fun RushTopBar(index: Int, total: Int, short: Boolean, mega: Boolean) {
 private fun RushResults(
     engine: DuelEngine, brain: BossBrain, profile: Profile, bosses: List<Boss>, short: Boolean, mega: Boolean, index: Int, timeBefore: Float,
     onNext: (hp: Float, time: Float) -> Unit, onRestart: () -> Unit, onExit: () -> Unit,
+    onSave: (hp: Float, time: Float) -> Unit = { _, _ -> },
 ) {
     val phase by engine.phase.collectAsState()
     val winner by engine.winner.collectAsState()
@@ -193,7 +270,10 @@ private fun RushResults(
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Text(next.title, color = Palette.dim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 VerticalSpace(16.dp)
-                MagicButton(tr(R.string.bossrushscreen_to_the_next_fight), color = Color(next.theme)) { SoundEngine.play(Sfx.CLICK); onNext(hpNext, time) }
+                MagicButton(tr(R.string.bossrushscreen_to_the_next_fight), color = Color(next.theme), modifier = Modifier.testTag("rushNext")) { SoundEngine.play(Sfx.CLICK); onNext(hpNext, time) }
+                VerticalSpace(10.dp)
+                // Keep the run here, between two fights: it goes on with the next boss.
+                MagicButton(tr(R.string.fight_save_exit), color = Palette.gold, height = 50.dp, modifier = Modifier.testTag("rushSaveBetween")) { onSave(hpNext, time) }
                 VerticalSpace(10.dp)
                 MagicButton(tr(R.string.bossrushscreen_quit), color = Palette.violet, height = 48.dp, onClick = {
                     // Leaving between fights still counts the bosses beaten so far.

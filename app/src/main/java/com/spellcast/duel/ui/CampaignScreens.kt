@@ -75,6 +75,8 @@ import com.spellcast.duel.data.HARD_TITLE
 import com.spellcast.duel.data.Profile
 import com.spellcast.duel.fx.BossArt
 import com.spellcast.duel.game.Boss
+import com.spellcast.duel.game.RushMode
+import com.spellcast.duel.game.RushSave
 import com.spellcast.duel.game.BossBrain
 import com.spellcast.duel.game.BossDifficulty
 import com.spellcast.duel.game.Chapter
@@ -109,9 +111,16 @@ private var hardMapMode by mutableStateOf(false)
 @Composable
 fun CampaignMapScreen(
     profile: Profile, onBack: () -> Unit, onRush: (short: Boolean) -> Unit = {}, onMegaRush: () -> Unit = {},
-    onBestiary: () -> Unit = {}, onContinue: () -> Unit = {}, onPick: (Boss, Boolean) -> Unit,
+    onBestiary: () -> Unit = {}, onContinue: () -> Unit = {}, onContinueRush: (RushMode) -> Unit = {},
+    onPick: (Boss, Boolean) -> Unit,
 ) {
     var hint by remember { mutableStateOf<String?>(null) }
+    // A new run would replace the run kept in that mode's slot: ask first.
+    var overwrite by remember { mutableStateOf<RushMode?>(null) }
+    fun startRush(m: RushMode) {
+        if (profile.rushSaves[m] != null) { overwrite = m; return }
+        if (m.mega) onMegaRush() else onRush(m.short)
+    }
     val hard = hardMapMode && profile.campaignComplete
     var chapter by remember { mutableStateOf(currentChapter(profile)) }
     // Story cards open by themselves once: the prologue, then each new world as it opens.
@@ -160,13 +169,17 @@ fun CampaignMapScreen(
                 SavedFightCard(saved, onContinue)
                 VerticalSpace(8.dp)
             }
+            for (m in RushMode.entries) profile.rushSaves[m]?.let { run ->
+                SavedRunCard(run) { onContinueRush(m) }
+                VerticalSpace(8.dp)
+            }
             if (profile.megaRushOpen && !hard) {
                 MagicButton(
                     tr(R.string.campaignscreens_clash_of_giants), color = Palette.red, height = 60.dp,
                     sub = tr(R.string.campaignscreens_giants_defeated_in_a_row_best) + ltr("${profile.rushMegaBest}/${profile.rushMegaBosses.size}") +
                         (if (profile.rushMegaSeconds > 0) " · " + rushTime(profile.rushMegaSeconds) else ""),
                     modifier = Modifier.padding(horizontal = 16.dp).testTag("megaRush"),
-                    onClick = onMegaRush,
+                    onClick = { startRush(RushMode.MEGA) },
                 )
                 VerticalSpace(8.dp)
             }
@@ -196,15 +209,15 @@ fun CampaignMapScreen(
                         tr(R.string.campaignscreens_full_boss_rush), color = Palette.gold, height = 64.dp,
                         sub = tr(R.string.campaignscreens_bosses_2) + ltr("${profile.rushBosses.size}") + tr(R.string.campaignscreens_best) + ltr("${profile.rushBest}") +
                             (if (profile.rushBestSeconds > 0) " · " + rushTime(profile.rushBestSeconds) else ""),
-                        modifier = Modifier.weight(1f),
-                        onClick = { onRush(false) },
+                        modifier = Modifier.weight(1f).testTag("fullRush"),
+                        onClick = { startRush(RushMode.FULL) },
                     )
                     MagicButton(
                         tr(R.string.campaignscreens_short_boss_rush), color = Palette.ember, height = 64.dp,
                         sub = tr(R.string.campaignscreens_final_bosses_only_best) + ltr("${profile.rushShortBest}/${profile.rushShortBosses.size}") +
                             (if (profile.rushShortSeconds > 0) " · " + rushTime(profile.rushShortSeconds) else ""),
-                        modifier = Modifier.weight(1f),
-                        onClick = { onRush(true) },
+                        modifier = Modifier.weight(1f).testTag("shortRush"),
+                        onClick = { startRush(RushMode.SHORT) },
                     )
                 }
                 if (hard) {
@@ -319,6 +332,21 @@ fun CampaignMapScreen(
                 readNow = readNow + story
             }
         } else rereading?.let { c -> WorldStoryCard(c) { rereading = null } }
+        overwrite?.let { m ->
+            val run = profile.rushSaves[m]
+            if (run == null) overwrite = null
+            else RushOverwriteDialog(
+                run,
+                onYes = {
+                    overwrite = null
+                    storyScope.launch {
+                        AppGraph.repo.clearRushSave(m)
+                        if (m.mega) onMegaRush() else onRush(m.short)
+                    }
+                },
+                onNo = { overwrite = null },
+            )
+        }
     }
 }
 
@@ -578,6 +606,84 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
             }
         }
         if (cinematic) MegaIntroCinematic(boss) { cinematic = false }
+    }
+}
+
+/** The run modes' names, as on their buttons. */
+@Composable
+internal fun rushModeName(m: RushMode): String = tr(
+    when (m) {
+        RushMode.FULL -> R.string.campaignscreens_full_boss_rush
+        RushMode.SHORT -> R.string.campaignscreens_short_boss_rush
+        RushMode.MEGA -> R.string.campaignscreens_clash_of_giants
+    }
+)
+
+/** "המשך ריצה": a Boss Rush kept with "שמור ויצא" — which boss of how many, the clock, and a way to drop it. */
+@Composable
+private fun SavedRunCard(run: RushSave.Summary, onContinue: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var discard by remember { mutableStateOf(false) }
+    val name = rushModeName(run.mode)
+    Panel(Modifier.padding(horizontal = 16.dp).fillMaxWidth().testTag("savedRun_" + run.mode.key), border = Palette.gold) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BossPortrait(run.boss, Modifier.size(64.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    tr(R.string.rush_continue_sub, name, ltr("${run.bossNumber}"), ltr("${run.total}"), rushTime(run.seconds)),
+                    color = Color(run.boss.theme), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    if (run.midFight) tr(R.string.rush_mid_fight, run.boss.hebrewName) else tr(R.string.rush_between),
+                    color = Palette.dim, fontSize = 12.sp,
+                )
+                HpLine(tr(R.string.fight_my_hp), run.myHp, Palette.green)
+            }
+        }
+        VerticalSpace(6.dp)
+        if (discard) {
+            Text(tr(R.string.rush_discard_confirm, name), color = Palette.text, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            VerticalSpace(6.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MagicButton(tr(R.string.fight_discard_yes), color = Palette.red, height = 46.dp, modifier = Modifier.weight(1f).testTag("discardRunYes")) {
+                    discard = false
+                    scope.launch { AppGraph.repo.clearRushSave(run.mode) }
+                }
+                MagicButton(tr(R.string.fight_cancel), color = Palette.violet, height = 46.dp, modifier = Modifier.weight(1f)) { discard = false }
+            }
+        } else {
+            MagicButton(
+                tr(R.string.rush_continue), color = Palette.gold, height = 58.dp, sub = tr(R.string.rush_resume_note),
+                modifier = Modifier.testTag("continueRun_" + run.mode.key), onClick = onContinue,
+            )
+            Text(
+                tr(R.string.rush_discard), color = Palette.dim, fontSize = 12.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clickable { discard = true }.padding(6.dp).testTag("discardRun_" + run.mode.key),
+            )
+        }
+    }
+}
+
+/** Before a new run that would delete the run kept in the same slot. */
+@Composable
+private fun RushOverwriteDialog(run: RushSave.Summary, onYes: () -> Unit, onNo: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().background(Color(0xC005020C)).clickable(enabled = true) {}.testTag("rushOverwrite"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.gold) {
+            Text(tr(R.string.rush_overwrite_title), style = glowStyle(Palette.gold, 24), modifier = Modifier.fillMaxWidth())
+            VerticalSpace(10.dp)
+            Text(
+                tr(R.string.rush_overwrite_body, ltr("${run.bossNumber}"), ltr("${run.total}"), rushTime(run.seconds)),
+                color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            )
+            VerticalSpace(14.dp)
+            MagicButton(tr(R.string.rush_overwrite_yes), color = Palette.red, height = 54.dp, modifier = Modifier.testTag("rushOverwriteYes"), onClick = onYes)
+            VerticalSpace(8.dp)
+            MagicButton(tr(R.string.fight_cancel), color = Palette.violet, height = 48.dp, modifier = Modifier.testTag("rushOverwriteNo"), onClick = onNo)
+        }
     }
 }
 

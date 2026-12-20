@@ -63,7 +63,6 @@
     <string name="bestiaryscreen_how_to_win">"איך מנצחים"</string>
     <string name="bestiaryscreen_helpful_spells">"✨ לחשים שעוזרים: "</string>
     <string name="bossrushscreen_boss_rush_paused">"קרב הבוסים מושהה"</string>
-    <string name="bossrushscreen_quit_the_run_will_be_lost">"פרישה (הריצה תאבד)"</string>
     <string name="bossrushscreen_clash_of_giants">"💀 קרב ענקים · "</string>
     <string name="bossrushscreen_short_boss_rush">"⚡ קרב בוסים קצר · "</string>
     <string name="bossrushscreen_boss_rush">"⚔ קרב בוסים · "</string>
@@ -4718,4 +4717,17 @@
     <string name="stat_daily_streak">"רצף יומי הכי ארוך"</string>
     <string name="stat_stars">"כוכבי בוסים"</string>
     <string name="stat_survival_wave">"גל הישרדות הכי רחוק"</string>
+    <string name="rush_continue">"⚔ המשך ריצה"</string>
+    <string name="rush_continue_sub">"ריצה שמורה: %1$s · בוס %2$s מתוך %3$s · זמן %4$s"</string>
+    <string name="rush_between">"בין שני קרבות"</string>
+    <string name="rush_mid_fight">"באמצע קרב נגד %1$s"</string>
+    <string name="rush_discard">"מחיקת הריצה השמורה"</string>
+    <string name="rush_discard_confirm">"למחוק את הריצה השמורה (%1$s)? אי אפשר לבטל את זה."</string>
+    <string name="rush_overwrite_title">"להתחיל ריצה חדשה?"</string>
+    <string name="rush_overwrite_body">"יש כאן ריצה שמורה (בוס %1$s מתוך %2$s, זמן %3$s). אפשר לשמור רק ריצה אחת מהסוג הזה, ולכן ריצה חדשה תמחק אותה."</string>
+    <string name="rush_overwrite_yes">"מחיקה והתחלה"</string>
+    <string name="rush_resume_note">"ממשיכים אחרי ספירה קצרה. שעון הריצה עמד בזמן שהיא הייתה שמורה."</string>
+    <string name="rush_save_note">"שמירה ויציאה שומרת את הריצה בדיוק כמו שהיא: הבוסים שהובסו, הקרב שבאמצע (חיים, מאנה, זמני טעינה, אפקטים והשלב של הבוס) והשעון, שעומד עד שממשיכים. ממשיכים אותה ממפת המסע. פרישה מסיימת את הריצה, והבוסים שכבר הובסו עדיין נותנים את הפרסים שלהם."</string>
+    <string name="rush_giveup_sub">"סיום הריצה: %1$s בוסים שהובסו נחשבים"</string>
+    <string name="rush_saved_toast">"הריצה נשמרה"</string>
 </resources>

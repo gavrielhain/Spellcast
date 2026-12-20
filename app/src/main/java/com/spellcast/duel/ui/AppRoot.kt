@@ -104,7 +104,7 @@ sealed class Screen {
     object Campaign : Screen()
     data class Bestiary(val start: Boss? = null) : Screen()
     data class BossIntro(val boss: Boss, val hard: Boolean = false) : Screen()
-    data class BossRush(val short: Boolean = false, val mega: Boolean = false) : Screen()
+    data class BossRush(val short: Boolean = false, val mega: Boolean = false, val resume: String? = null) : Screen()
     object SurvivalLobby : Screen()
     object Survival : Screen()
     object Daily : Screen()
@@ -240,6 +240,12 @@ fun AppRoot() {
                             val s = com.spellcast.duel.game.FightSave.summary(json)
                             if (json != null && s != null) nav.push(Screen.BossFight(s.boss, s.difficulty, json))
                         }
+                    }, onContinueRush = { m ->
+                        rootScope.launch {
+                            // The run leaves its slot as it goes on; "שמור ויצא" puts it back.
+                            val json = AppGraph.repo.takeRushSave(m)
+                            if (json != null && com.spellcast.duel.game.RushSave.parse(json) != null) nav.push(Screen.BossRush(m.short, m.mega, json))
+                        }
                     }) { b, hard ->
                         nav.push(Screen.BossIntro(b, hard))
                     }
@@ -247,7 +253,7 @@ fun AppRoot() {
                     is Screen.Guide -> GuideScreen(profile, screen.topic, open = { nav.push(it) }) { nav.back() }
                     is Screen.GuideSpell -> GuideSpellScreen(profile, screen.spell, open = { nav.push(it) }) { nav.back() }
                     is Screen.Bestiary -> BestiaryScreen(profile, screen.start) { nav.back() }
-                    is Screen.BossRush -> BossRushScreen(profile, screen.short, onExit = { nav.back() }, mega = screen.mega)
+                    is Screen.BossRush -> BossRushScreen(profile, screen.short, onExit = { nav.back() }, mega = screen.mega, resume = screen.resume)
                     Screen.SurvivalLobby -> SurvivalLobbyScreen(profile, onBack = { nav.back() }, onLoadout = { nav.push(Screen.Loadout) }, onStart = { nav.push(Screen.Survival) })
                     Screen.Survival -> SurvivalScreen(profile, onExit = { nav.back() })
                     Screen.Daily -> DailyScreen(profile, onBack = { nav.back() }, onLoadout = { nav.push(Screen.Loadout) }) { goal ->
