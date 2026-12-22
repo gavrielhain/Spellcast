@@ -341,5 +341,4 @@ Modules:
 - [x] 5a. GitHub Pages workflow (`web.yml`: build, browser check, publish), PWA that opens offline after one visit, version in settings
 - [x] 5b. Screenshots in `docs/web`, README, summary
 
-Publishing needs one step by the owner: Settings → Pages → Source: "GitHub Actions". Until then the
-workflow builds and checks the site and skips the publishing.
+Settings → Pages → Source is "GitHub Actions". A green "Website" run means the site was published.
