@@ -329,14 +329,17 @@ Modules:
 ## Web 3 – Browser features
 - [x] 3a. Sound engine through Web Audio: commands → mixer worker (the same `SoundEngine`) → AudioWorklet
 - [x] 3b. Saving (localStorage), "save file" panel in the settings of both versions; cross tests: `CrossSaveTest` (app) and `web/test/check.js` (browser) share two real files in `web/test`
-- [ ] 3c. Responsive layout, fullscreen, graphics quality with automatic lowering, speed of the published build
-- [ ] 3d. Shared settings (remote/config.json)
+- [x] 3c. Responsive layout (centered column on wide screens, scaled down in low windows), fullscreen, graphics quality with automatic lowering; a fight takes about 5 ms of page time a frame. Long frames are split in two (`GameView`), and the opponent's recoil is stable at any frame rate (`SlowFramesTest`)
+- [x] 3d. Shared settings (remote/config.json)
 
 ## Web 4 – Online multiplayer (web and Android)
 - [x] 4a. MQTT over secure WebSockets (`net/online`): room codes, end-to-end encryption, four public brokers at once, `OnlineTest`
 - [x] 4b. Online duel and group battles on both platforms (`OnlineDuel`, `OnlineGroup` behind `DuelLink`/`GroupLink`); Nearby stays as it was
-- [ ] 4c. Web player against app player checked over a real broker; group battle in the browser
+- [x] 4c. `web/test/meet.js` + `AppMeetsWebTest`: the app's own code duels the website in a real browser, both ways round; group battle checked between two browsers
 
 ## Web 5 – Publishing
-- [ ] 5a. GitHub Pages workflow (`web.yml`), PWA, version in settings
-- [ ] 5b. Screenshots in `docs/web`, README, summary
+- [x] 5a. GitHub Pages workflow (`web.yml`: build, browser check, publish), PWA that opens offline after one visit, version in settings
+- [x] 5b. Screenshots in `docs/web`, README, summary
+
+Publishing needs one step by the owner: Settings → Pages → Source: "GitHub Actions". Until then the
+workflow builds and checks the site and skips the publishing.

@@ -377,6 +377,8 @@ class DuelScene(
     /** The opponent's knockback spring (px, negative = pushed back) and its speed. */
     private var knockY = 0f
     private var knockV = 0f
+    /** For tests: how far the opponent stands from its place. */
+    internal val foeRecoil: Float get() = knockY
     /** The opponent's casting look: the rune's progress, then easing back after release. */
     private var foeCastLook = 0f
     private var foeWasDrawing = false
@@ -1458,9 +1460,13 @@ class DuelScene(
     private fun updateFoeMotion(dt: Float) {
         if (dt <= 0f) return
         // A stiff, slightly underdamped spring: pushed back, it overshoots a little and settles.
-        val acc = -KNOCK_STIFF * knockY - KNOCK_DAMP * knockV
-        knockV += acc * dt
-        knockY += knockV * dt
+        // In short steps: with a long frame in one step it would swing further and further, off the screen.
+        val steps = kotlin.math.ceil(dt / KNOCK_STEP).toInt().coerceIn(1, 40)
+        val h = min(dt / steps, KNOCK_STEP)
+        repeat(steps) {
+            knockV += (-KNOCK_STIFF * knockY - KNOCK_DAMP * knockV) * h
+            knockY += knockV * h
+        }
         val foe = engine.foe
         val drawing = foe.drawing != null
         foeCastLook = when {
@@ -3264,6 +3270,7 @@ class DuelScene(
         val INTRO_END = DuelEngine.COUNTDOWN_SECONDS + 0.6f
         const val KNOCK_STIFF = 260f
         const val KNOCK_DAMP = 17f
+        const val KNOCK_STEP = 1f / 60f
         /** Seconds the staff takes to settle after a spell leaves it. */
         const val CAST_RELEASE = 0.35f
         /** How close (dp) to a skull a stroke's center must be to aim at it. */

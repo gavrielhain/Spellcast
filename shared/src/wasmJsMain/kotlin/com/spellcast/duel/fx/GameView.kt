@@ -44,8 +44,11 @@ class GameView {
         last = now
         if (dt > 0f) fps += ((1f / dt.coerceAtLeast(0.001f)) - fps) * 0.05f
         val t0 = System.nanoTime()
-        // A browser under load can fall below 20 frames a second: longer steps keep the fight in real time.
-        if (width > 0 && height > 0) guard("update") { scene?.update(dt.coerceIn(0.001f, 0.1f), width, height) }
+        // A browser under load can fall below 20 frames a second: two steps keep the fight in real
+        // time, neither longer than the longest one on a phone.
+        val whole = dt.coerceIn(0.001f, 2 * LONGEST)
+        val steps = if (whole > LONGEST) 2 else 1
+        if (width > 0 && height > 0) repeat(steps) { guard("update") { scene?.update(whole / steps, width, height) } }
         com.spellcast.duel.diag.FrameLog.add(dt * 1000f, (System.nanoTime() - t0 + lastDrawNs) / 1e6f)
     }
 
@@ -64,5 +67,6 @@ class GameView {
     private companion object {
         const val FAILURE_COST = 10
         const val BROKEN_AT = 300
+        const val LONGEST = 0.05f
     }
 }
