@@ -9,7 +9,7 @@ Writes to web/src/wasmJsMain/resources/fonts: rubik and suez_one as in the app, 
 stars and marks used in the game's texts) and emoji.ttf (every emoji in the game, plus common ones
 for names and messages). Run it again when a text uses a new symbol; WebFontsTest says when.
 """
-import json, os, re, subprocess, sys
+import os, re, sys
 from fontTools import subset, merge
 from fontTools.ttLib import TTFont
 
@@ -66,6 +66,10 @@ for name, codes in parts:
     f.save(p); tmp.append(p)
 merge.Merger().merge(tmp).save(os.path.join(out, 'symbols.ttf'))
 cut(os.path.join(src, 'colr.ttf'), emoji, os.path.join(out, 'emoji.ttf'))
-for f in ('rubik.ttf', 'suez_one.ttf'):
-    subprocess.check_call(['cp', os.path.join(fonts, f), out])
+for name in ('rubik.ttf', 'suez_one.ttf'):
+    f = TTFont(os.path.join(fonts, name))
+    # The hyphen that never ends a line (Wi\u2011Fi) looks like any other.
+    for t in f['cmap'].tables:
+        if t.isUnicode() and 0x2D in t.cmap: t.cmap.setdefault(0x2011, t.cmap[0x2D])
+    f.save(os.path.join(out, name))
 print('symbols', {n: ''.join(map(chr, sorted(c))) for n, c in parts}, 'not covered', [hex(c) for c in left if c not in emoji])

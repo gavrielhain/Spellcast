@@ -206,7 +206,7 @@ internal fun ConfigEditorPage(profile: Profile) {
             Field(Lx.t(Lx.E_START), m.start) { m.start = it }
             Field(Lx.t(Lx.E_END), m.end) { m.end = it }
         }
-        XChip("＋ " + Lx.t(Lx.E_ADD), Palette.gold, "eAddMsg") { d.messages.add(MsgDraft(id = "m" + (System.currentTimeMillis() / 1000 % 100000))) }
+        XChip("+ " + Lx.t(Lx.E_ADD), Palette.gold, "eAddMsg") { d.messages.add(MsgDraft(id = "m" + (System.currentTimeMillis() / 1000 % 100000))) }
     }
 
     Section("🎪 " + Lx.t(Lx.E_EVENTS)) {
@@ -227,7 +227,7 @@ internal fun ConfigEditorPage(profile: Profile) {
             Field(Lx.t(Lx.E_START), e.start) { e.start = it }
             Field(Lx.t(Lx.E_END), e.end) { e.end = it }
         }
-        XChip("＋ " + Lx.t(Lx.E_ADD), Palette.gold, "eAddEvent") { d.events.add(EventDraft(id = "e" + (System.currentTimeMillis() / 1000 % 100000))) }
+        XChip("+ " + Lx.t(Lx.E_ADD), Palette.gold, "eAddEvent") { d.events.add(EventDraft(id = "e" + (System.currentTimeMillis() / 1000 % 100000))) }
     }
 
     Section("🎁 " + Lx.t(Lx.E_GIFTS)) {
@@ -251,12 +251,12 @@ internal fun ConfigEditorPage(profile: Profile) {
             Picker(Lx.t(Lx.E_SKIN), listOf<Skin?>(null) + Skin.entries, Skin.entries.firstOrNull { it.name == g.skin || "${it.id}" == g.skin }, { it?.hebrewName ?: Lx.t(Lx.E_NONE) }) { g.skin = it?.name ?: "" }
             Field(Lx.t(Lx.E_EXPIRES), g.expires) { g.expires = it }
         }
-        XChip("＋ " + Lx.t(Lx.E_ADD), Palette.gold, "eAddGift") { d.gifts.add(GiftDraft(coins = 100)) }
+        XChip("+ " + Lx.t(Lx.E_ADD), Palette.gold, "eAddGift") { d.gifts.add(GiftDraft(coins = 100)) }
     }
 
     Section("🗓 " + Lx.t(Lx.E_WEEKLY)) {
         val w = d.weekly
-        if (w == null) XChip("＋ " + Lx.t(Lx.E_ADD), Palette.gold, "eAddWeekly") { d.weekly = WeeklyDraft(id = "w" + (System.currentTimeMillis() / 1000 % 100000)) }
+        if (w == null) XChip("+ " + Lx.t(Lx.E_ADD), Palette.gold, "eAddWeekly") { d.weekly = WeeklyDraft(id = "w" + (System.currentTimeMillis() / 1000 % 100000)) }
         else Item({ d.weekly = null }) {
             Field(Lx.t(Lx.E_ID), w.id) { w.id = it }
             Picker(Lx.t(Lx.E_BOSS), Boss.campaign + Boss.megas, w.boss, { it.hebrewName }) { b -> b?.let { w.boss = it } }

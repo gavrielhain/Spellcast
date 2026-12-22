@@ -1,8 +1,8 @@
 # Spellcast ✨ – דו־קרב קוסמים
 
-**Spellcast** הוא משחק אנדרואיד של דו־קרב קוסמים: מטילים לחשים על ידי **ציור סמלים קסומים באוויר** – מול המצלמה הקדמית, עם האצבע. אפשר גם לצייר על המסך באצבע.
+**Spellcast** הוא משחק של דו־קרב קוסמים לאנדרואיד **ולדפדפן** ([לשחק עכשיו באתר](https://gavrielhain.github.io/Spellcast/)): מטילים לחשים על ידי **ציור סמלים קסומים באוויר** – מול המצלמה הקדמית, עם האצבע. אפשר גם לצייר על המסך באצבע.
 שני טלפונים יכולים להילחם זה בזה **בזמן אמת, בלי אינטרנט**, באמצעות Google Nearby Connections (בלוטות' + Wi‑Fi ישיר) –
-ועד **4 קוסמים** יכולים להילחם יחד בקרב קבוצתי, עם צופים.
+ועד **4 קוסמים** יכולים להילחם יחד בקרב קבוצתי, עם צופים. אפשר גם לשחק **דרך האינטרנט עם קוד חדר**, אפליקציה מול אתר.
 
 ## מה יש במשחק
 - **הטלה באוויר**: המצלמה הקדמית מזהה את כף היד (MediaPipe). קצה האצבע המורה מצייר שובל זוהר.
@@ -199,6 +199,26 @@
 - הדמות שנבחרה מופיעה בכותרת, במפת המסע (הולכת אל הבוס הבא), במסכי הסיום, אצל השחקנים האחרים במשחק עם חברים ובקרב האימון. היא משנה רק את המראה – כל הלחשים פועלים אותו דבר. גם יריבי המחשב הם עכשיו דמויות.
 - כל הדמויות במקום אחד: [`docs/characters.png`](docs/characters.png)
 
+## משחק בדפדפן 🌐
+**https://gavrielhain.github.io/Spellcast/** – אותו משחק, בלי התקנה: במחשב עם העכבר ובטלפון עם האצבע. מציירים את הצורה על המסך ומשחררים כדי להטיל.
+
+| קרב | תפריט | חנות |
+|---|---|---|
+| ![קרב](docs/web/battle.png) | ![תפריט](docs/web/menu.png) | ![חנות](docs/web/shop.png) |
+
+- **יש הכול**: אימון, קרב נגד מחשב, המסע המלא עם כל הבוסים ובוסי העל, קרב בוסים, הישרדות, אתגר יומי, חנות, סקינים ודמויות, ספר לחשים, מדריך והגדרות. בלי מצלמה – באתר מטילים רק בציור.
+- **דפדפן חדש**: Chrome או Edge מגרסה 119, Firefox מגרסה 120, Safari מגרסה 18.2. הצליל מתחיל אחרי הנגיעה הראשונה במסך (כך הדפדפנים דורשים).
+- **התקנה**: בתפריט הדפדפן בוחרים "התקנה" או "הוספה למסך הבית". אחרי הפתיחה הראשונה המשחק נפתח גם בלי אינטרנט.
+- **ההתקדמות נשמרת בדפדפן הזה**. להעברה בין האפליקציה לאתר: הגדרות ← **קובץ שמירה** ← "שמירה לקובץ" בצד אחד, "טעינה מקובץ" בצד השני. מחיקת נתוני הגלישה מוחקת גם את ההתקדמות, אז כדאי לשמור קובץ.
+
+## משחק עם חברים דרך האינטרנט
+עובד בין שני טלפונים, בין שני דפדפנים, וגם אפליקציה מול אתר – מכל מקום.
+1. רב־משתתפים ← **דו־קרב עם חבר** (או **קרב קבוצתי**). באפליקציה בוחרים למעלה **"דרך האינטרנט"**.
+2. צד אחד פותח זירה או חדר ומקבל **קוד בן 7 אותיות וספרות**. שולחים אותו לחבר.
+3. הצד השני בוחר הצטרפות ומקליד את הקוד. הקרב מתחיל!
+
+ההודעות עוברות דרך שרתי MQTT ציבוריים וחינמיים, מוצפנות מקצה לקצה במפתח שנוצר מחדש לכל חדר: השרת לא רואה שמות, קוד או מהלכים. אם שרת אחד נופל, המשחק ממשיך דרך אחר. אם החיבור נקטע – הקרב קופא ומתחדש לבד (עד 45 שניות).
+
 ## איך מורידים ומתקינים (מהטלפון)
 1. פתח בדפדפן בטלפון את דף ה־Releases של הפרויקט:
    `https://github.com/gavrielhain/Spellcast/releases/tag/latest`
@@ -258,7 +278,8 @@
 - זיהוי הצורות (`recognition/`): ניקוי הקו (`StrokeCleaner`), ואז השוואה נקודה־לנקודה מול תבניות (`ShapeMatcher`), שלא תלויה בכיוון הציור, בנקודת ההתחלה של צורות סגורות, בסיבוב של עד ~30° ובמתיחה. ההשוואה כוללת גם את כיוון הקו בכל נקודה.
   `RecognitionBenchmarkTest` מייצר אלפי ציורים מרושלים (סיבוב עד 25°, מתיחה לא אחידה, רעד, גלים, חריגה מהקצה, קצוות חסרים ו"ווים") ובודק אותם בערכות אקראיות של 7 לחשים:
   כ־97% זיהוי נכון ברמה קלה, כ־96% ברמה רגילה, ופחות מ־0.2% לחשים לא נכונים.
-- Kotlin + Jetpack Compose, מודול יחיד `app`, Gradle Kotlin DSL עם version catalog.
+- Kotlin Multiplatform + Compose Multiplatform: המשחק כולו ב־`shared` (אנדרואיד ודפדפן), `app` הוא מעטפת האנדרואיד, `web` הוא האתר, `webshim` ו־`webaudio` משלימים לדפדפן את מה שאנדרואיד נותן. Gradle Kotlin DSL עם version catalog.
+- האתר: `gradle :web:wasmJsBrowserDistribution`, ואז `node web/test/check.js` פותח אותו בדפדפן ובודק. `.github/workflows/web.yml` עושה את זה בכל push ומפרסם ב־GitHub Pages (פעם אחת צריך: Settings ← Pages ← Source: **GitHub Actions**).
 - הבנייה מתבצעת ב־GitHub Actions (`.github/workflows/build.yml`): מוריד את מודל היד של MediaPipe, בונה `assembleRelease`, וחותם במפתח הקבוע שב־`app/signing/app.jks`.
 
 ### מעדכן עצמי (טכני)
@@ -272,7 +293,7 @@
 
 ## English
 
-**Spellcast** is an Android wizard-duel game: you cast spells by **drawing magic symbols in the air** in front of the front camera (or on the screen with a finger).
+**Spellcast** is a wizard-duel game for Android **and the browser** ([play it now](https://gavrielhain.github.io/Spellcast/)): you cast spells by **drawing magic symbols in the air** in front of the front camera (or on the screen with a finger).
 Two phones can duel in real time **without internet** (Google Nearby Connections: Bluetooth + Wi-Fi Direct), and up to **4 wizards** can fight a group battle, with spectators.
 The game is in Hebrew by default; choose **English** in Settings → Language.
 
@@ -311,6 +332,15 @@ The game is in Hebrew by default; choose **English** in Settings → Language.
 - The chosen character shows in the header, on the campaign map, on results screens, to other players in multiplayer and in the practice fight. Looks only. Computer opponents are characters too.
 - All of them on one sheet: [`docs/characters.png`](docs/characters.png)
 
+### In the browser
+**https://gavrielhain.github.io/Spellcast/** is the same game with nothing to install: draw with the mouse or a finger. Every mode is there except casting in front of the camera.
+- Needs a recent browser: Chrome or Edge 119+, Firefox 120+, Safari 18.2+. Sound starts after the first tap. It can be installed from the browser's menu and then opens without internet too.
+- Progress is kept in that browser. To move it between the app and the website: Settings → **Save file** → export on one side, import on the other.
+
+### Play with friends over the internet
+App or website on either side: Multiplayer → **Duel with a friend** or **Group battle** (in the app, pick **Over the internet** at the top). One side opens a room and sends its 7-character code; the other joins with it.
+Messages pass through free public MQTT brokers (several at once, so one failing doesn't stop the fight), end-to-end encrypted with a fresh key per room. A dropped connection freezes the fight and resumes it by itself within 45 seconds.
+
 ### Local duel
 1. Install the game on both phones (same version).
 2. On both: **Local duel**, allow the permissions. One phone taps **Open an arena**, the other **Join an arena** and picks it.
@@ -325,7 +355,9 @@ Download **Spellcast.apk** from the "latest" release on GitHub and install it. T
 a new version installs over the old one and keeps your progress (all builds are signed with the same key).
 
 ### Build (technical)
-- Kotlin + Jetpack Compose, single `app` module, Gradle Kotlin DSL with a version catalog; all graphics and sounds are generated in code.
+- Kotlin Multiplatform + Compose Multiplatform, all graphics and sounds generated in code: `:shared` is the whole game (Android and wasmJs), `:app` the Android shell, `:web` the website, `:webshim` and `:webaudio` the browser's stand-ins for what Android provides.
+- Website: `gradle :web:wasmJsBrowserDistribution`, then `node web/test/check.js`; `.github/workflows/web.yml` does both on every push and publishes to GitHub Pages.
+- Online play: `net/online/` (MQTT, encryption, rooms) under the same protocol and host-authoritative logic as the local modes.
 - GitHub Actions (`.github/workflows/build.yml`) downloads the MediaPipe hand model, runs `assembleRelease` and publishes the "latest" release.
 - Text lives in `res/values/strings.xml` (English) and `res/values-iw/strings.xml` (Hebrew); `tools/l10n.py` moves string literals into resources.
 - Local duel networking: `net/NearbyDuel.kt` (link, heartbeats, auto-reconnect), `net/ReliableLink.kt` (sequence numbers, acks, resends, in-order delivery),

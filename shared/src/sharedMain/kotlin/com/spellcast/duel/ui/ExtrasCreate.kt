@@ -96,7 +96,7 @@ private fun DraftList(
         for (it in items) XChip(it.optString("id"), if (editing?.s("id") == it.optString("id")) Palette.gold else Palette.violet, "item_$key") {
             editing = Form(it); note = null
         }
-        XChip("＋ " + Lx.t(Lx.F_NEW), Palette.cyan, "new_$key") { editing = Form(blank().put("id", newId(prefix))); note = null }
+        XChip("+ " + Lx.t(Lx.F_NEW), Palette.cyan, "new_$key") { editing = Form(blank().put("id", newId(prefix))); note = null }
     }
     val f = editing ?: return
     Column(

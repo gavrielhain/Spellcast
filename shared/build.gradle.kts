@@ -191,6 +191,8 @@ android {
                 System.getProperty("spell.sheets")?.let { v -> it.systemProperty("spell.sheets", v) }
                 System.getProperty("gfx.tag")?.let { v -> it.systemProperty("gfx.tag", v) }
                 System.getProperty("sound.dump")?.let { v -> it.systemProperty("sound.dump", v) }
+                System.getProperty("meet.port")?.let { v -> it.systemProperty("meet.port", v) }
+                System.getProperty("meet.dir")?.let { v -> it.systemProperty("meet.dir", v) }
             }
         }
     }
@@ -199,3 +201,6 @@ android {
 dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
+
+// No names of screens and source files in the published game.
+composeCompiler { includeTraceMarkers.set(false) }

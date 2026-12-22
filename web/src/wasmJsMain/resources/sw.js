@@ -25,3 +25,12 @@ self.addEventListener('fetch', (e) => {
     }
   })());
 });
+// files.json is written by the build: everything the game may ask for.
+self.addEventListener('message', (e) => {
+  if (e.data === 'keep') e.waitUntil((async () => {
+    const c = await caches.open(STORE);
+    for (const f of await (await fetch('files.json')).json()) {
+      try { if (!await c.match(f)) await c.add(f); } catch (err) { /* asked for again next time */ }
+    }
+  })());
+});

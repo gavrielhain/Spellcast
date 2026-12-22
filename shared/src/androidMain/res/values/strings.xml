@@ -4778,4 +4778,5 @@
     <string name="online_guide_body">"A duel or a group battle with friends who are far away: one opens an arena or a room and gets a code of 7 letters and digits, the others type it. The website and the Android app play together.\n\nThe room code is the key: only someone who has it can come in. Everything the players send is encrypted, there are no accounts and there is no chat.\n\nIf the connection drops during a duel, it freezes and comes back by itself for up to 45 seconds.\n\nBoth sides need the same version of the game."</string>
     <string name="online_on_this_device">"On this device only"</string>
     <string name="web_draw_shape">"Draw the shape on the screen, with the mouse or a finger"</string>
+    <string name="web_precision_easy">"Forgiving: a roughly right drawing is enough."</string>
 </resources>

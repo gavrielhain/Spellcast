@@ -51,6 +51,17 @@ const values = (text) => { const d = JSON.parse(text).d; return JSON.stringify(O
     await page.waitForTimeout(3000);
     check(errors.length === 0, 'no errors in the page' + errors.map((e) => '\n' + e.slice(0, 600)).join(''));
     check(missing.length === 0, 'no missing files ' + missing.join(' '));
+
+    // A new visitor, once; then the internet is gone.
+    const context = await browser.newContext({ viewport: { width: 412, height: 800 } }), visit = await context.newPage();
+    await visit.goto(url + '?offline');
+    const wanted = JSON.parse(fs.readFileSync(dir + '/files.json', 'utf8')).length;
+    const kept = () => visit.evaluate(async () => { let n = 0; for (const k of await caches.keys()) n += (await (await caches.open(k)).keys()).length; return n; });
+    for (let i = 0; i < 120 && await kept() < wanted; i++) await visit.waitForTimeout(500);
+    await context.setOffline(true);
+    await visit.reload();
+    await visit.waitForFunction(() => !document.getElementById('loading') && window.scTest, null, { timeout: 60000 });
+    check(true, `after one visit it opens without internet (${wanted} files kept)`);
   } catch (e) {
     check(false, String(e.stack || e));
   }

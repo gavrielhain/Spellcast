@@ -5,17 +5,22 @@ package com.spellcast.duel.web
 import android.content.DisplayMetrics
 import android.graphics.TextDraw
 import androidx.activity.compose.WebBack
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.window.ComposeViewport
 import com.spellcast.duel.Lang
 import com.spellcast.duel.audio.Haptics
@@ -63,6 +68,9 @@ private fun jsLocal(): Boolean = js("location.hostname === 'localhost'")
 private fun jsSaveTools(save: ((String) -> Unit) -> Unit, load: (String, (Boolean) -> Unit) -> Unit): Unit =
     js("{ window.scTest = { exportSave: function () { return new Promise(save); }, importSave: function (t) { return new Promise(function (r) { load(t, r); }); } }; }")
 
+/** Windows lower than this (in dp) show the game smaller. */
+private const val LOW_WINDOW = 620f
+
 private class PageError(m: String) : Throwable(m)
 
 /** Loads the fonts, reads the save and opens the game in the page. */
@@ -107,7 +115,6 @@ private suspend fun open() {
         { text, done -> MainScope().launch { done(AppGraph.repo.importSave(text)) } },
     )
     ComposeViewport(document.getElementById("game")!!) {
-        DisplayMetrics.density = LocalDensity.current.density
         val fonts = LocalFontFamilyResolver.current
         var ready by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
@@ -119,6 +126,13 @@ private suspend fun open() {
             jsHideLoading()
             ready = true
         }
-        if (ready) AppRoot()
+        if (ready) BoxWithConstraints(Modifier.fillMaxSize()) {
+            // The game is made for a tall screen: in a low window (a phone on its side) it is drawn smaller, whole.
+            val own = LocalDensity.current
+            val fit = (maxHeight.value / LOW_WINDOW).coerceIn(0.5f, 1f)
+            val density = remember(own, fit) { Density(own.density * fit, own.fontScale) }
+            DisplayMetrics.density = density.density
+            CompositionLocalProvider(LocalDensity provides density) { AppRoot() }
+        }
     }
 }

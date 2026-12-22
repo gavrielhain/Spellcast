@@ -522,7 +522,7 @@ internal fun PrecisionPanel(profile: Profile) {
         VerticalSpace(8.dp)
         Text(
             when (profile.precision) {
-                Precision.EASY -> tr(R.string.menuscreens_forgiving_a_roughly_right_drawing_is)
+                Precision.EASY -> if (Platform.WEB) tr(R.string.web_precision_easy) else tr(R.string.menuscreens_forgiving_a_roughly_right_drawing_is)
                 Precision.NORMAL -> tr(R.string.menuscreens_you_need_to_draw_the_shape_fairly_cl)
                 Precision.PRECISE -> tr(R.string.menuscreens_only_precise_drawings_work_almost_no)
             },

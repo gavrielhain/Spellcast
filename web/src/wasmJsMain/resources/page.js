@@ -74,8 +74,12 @@
   document.addEventListener('visibilitychange', function () { window.scAudio.hide(document.visibilityState !== 'visible'); });
 
   // Offline play and quick starts: the files are kept by a service worker.
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+  // On a developer's machine only when asked (?offline), so a new build is never hidden by an old one.
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search === '?offline')) {
+    navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (r) {
+      // Once the game is up, the rest of the files are kept too: the next visit works without internet.
+      setTimeout(function () { r.active.postMessage('keep'); }, 5000);
+    }).catch(function () {});
     window.scUpdate = function () {
       navigator.serviceWorker.getRegistration().then(function (r) { return r && r.update(); }).catch(function () {}).then(function () {
         return caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); });

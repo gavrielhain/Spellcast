@@ -38,3 +38,16 @@ tasks.named<ProcessResources>("wasmJsProcessResources") {
     inputs.property("build", buildNumber)
     filesMatching(listOf("version.json", "sw.js")) { filter { it.replace("@BUILD@", "$buildNumber") } }
 }
+
+// The list of files the service worker keeps for playing without the internet.
+for ((task, folder) in listOf("wasmJsBrowserDistribution" to "productionExecutable", "wasmJsBrowserDevelopmentExecutableDistribution" to "developmentExecutable")) {
+    val site = layout.buildDirectory.dir("dist/wasmJs/$folder")
+    tasks.matching { it.name == task }.configureEach {
+        doLast {
+            val dir = site.get().asFile
+            val files = dir.walkTopDown().filter { it.isFile && it.extension != "map" && it.extension != "txt" && it.name !in listOf("sw.js", "version.json", "files.json") }
+                .map { it.relativeTo(dir).invariantSeparatorsPath }.sorted().toList()
+            File(dir, "files.json").writeText((listOf("./") + files).joinToString("\",\"", "[\"", "\"]\n"))
+        }
+    }
+}
