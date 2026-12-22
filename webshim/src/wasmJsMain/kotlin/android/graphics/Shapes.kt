@@ -104,6 +104,7 @@ class Path() {
     fun addRect(r: RectF, dir: Direction) { sk.addRect(r.sk(), dir.sk) }
     fun addArc(r: RectF, start: Float, sweep: Float) { sk.addArc(r.sk(), start, sweep) }
     fun addRoundRect(r: RectF, rx: Float, ry: Float, dir: Direction) { sk.addRRect(org.jetbrains.skia.RRect.makeLTRB(r.left, r.top, r.right, r.bottom, rx, ry), dir.sk) }
+    fun addRoundRect(l: Float, t: Float, r: Float, b: Float, rx: Float, ry: Float, dir: Direction) { sk.addRRect(org.jetbrains.skia.RRect.makeLTRB(l, t, r, b, rx, ry), dir.sk) }
     fun addPath(o: Path) { sk.addPath(o.sk) }
     fun offset(dx: Float, dy: Float) { sk.offset(dx, dy) }
     fun transform(m: Matrix) { sk.transform(m.sk()) }

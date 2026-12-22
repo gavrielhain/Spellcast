@@ -455,7 +455,7 @@ class UiFlowTest {
         shot("hub_multi")
 
         // Local duel: permission explanation first, then the lobby.
-        click("דו־קרב מקומי")
+        click("דו־קרב עם חבר")
         waitText("אשר הרשאות")
         shot("permissions")
         val app = ApplicationProvider.getApplicationContext<Application>()

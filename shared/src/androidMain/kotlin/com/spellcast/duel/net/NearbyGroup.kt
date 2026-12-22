@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** A room found nearby: its 4-digit code and the host's name. */
-data class GroupRoom(val endpointId: String, val code: String, val hostName: String)
 
 /**
  * Group battles over Google Nearby Connections, Strategy.P2P_STAR: the host is the hub and
@@ -29,25 +28,8 @@ data class GroupRoom(val endpointId: String, val code: String, val hostName: Str
  * Both sides accept connections without the digits screen: the room code shown on the host
  * and picked on the guest is the confirmation. Callbacks arrive on the main thread.
  */
-class NearbyGroup(context: Context) : GroupTransport {
+class NearbyGroup(context: Context) : GroupLink() {
     private val client: ConnectionsClient = Nearby.getConnectionsClient(context.applicationContext)
-
-    sealed class State {
-        object Idle : State()
-        object Hosting : State()
-        object Searching : State()
-        data class Connecting(val room: GroupRoom) : State()
-        data class Joined(val room: GroupRoom) : State()
-        data class Lost(val message: String) : State()
-    }
-
-    private val _state = MutableStateFlow<State>(State.Idle)
-    val state: StateFlow<State> = _state
-    private val _rooms = MutableStateFlow<List<GroupRoom>>(emptyList())
-    val rooms: StateFlow<List<GroupRoom>> = _rooms
-    /** The running session (host or guest). */
-    private val _session = MutableStateFlow<GroupSession?>(null)
-    val session: StateFlow<GroupSession?> = _session
 
     private var isHost = false
     private var join: GroupMsg.Join? = null
@@ -64,7 +46,7 @@ class NearbyGroup(context: Context) : GroupTransport {
     // ------------------------------------------------------------------
 
     /** Opens a room on this phone: the session runs here, guests connect to it. */
-    fun host(me: GroupMember): GroupSession {
+    override fun host(me: GroupMember): GroupSession {
         stop()
         isHost = true
         val s = GroupSession.host(me, transport = this)
@@ -82,7 +64,7 @@ class NearbyGroup(context: Context) : GroupTransport {
     // ------------------------------------------------------------------
 
     /** Looks for rooms; [j] is sent once connected (as a player or a spectator). */
-    fun search(j: GroupMsg.Join) {
+    override fun search(j: GroupMsg.Join) {
         stop()
         isHost = false
         join = j
@@ -93,7 +75,7 @@ class NearbyGroup(context: Context) : GroupTransport {
             .addOnFailureListener { e -> _state.value = State.Lost(describe(e)) }
     }
 
-    fun connect(room: GroupRoom) {
+    override fun connect(room: GroupRoom) {
         _state.value = State.Connecting(room)
         client.requestConnection(join?.name ?: "?", room.endpointId, lifecycle)
             .addOnFailureListener { e -> if (_state.value is State.Connecting) _state.value = State.Lost(describe(e)) }
@@ -133,7 +115,7 @@ class NearbyGroup(context: Context) : GroupTransport {
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ client.disconnectFromEndpoint(ep) }, 800)
     }
 
-    fun stop() {
+    override fun stop() {
         try {
             client.stopAdvertising()
             client.stopDiscovery()

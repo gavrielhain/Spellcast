@@ -19,7 +19,78 @@ plugins {
 }
 
 // Build number from GitHub Actions (fallback 1 for local builds).
-val runNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+val runNumber: Int = (System.getenv("SPELLCAST_BUILD") ?: System.getenv("GITHUB_RUN_NUMBER"))?.toIntOrNull() ?: 1
+
+/**
+ * The browser has no Android resources: this writes the R and BuildConfig objects the shared code
+ * uses, and both languages' texts from the same strings.xml files.
+ */
+abstract class WebResources : DefaultTask() {
+    @get:InputFile abstract val english: RegularFileProperty
+    @get:InputFile abstract val hebrew: RegularFileProperty
+    @get:Input abstract val build: Property<Int>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    private fun read(f: File): Map<String, String> {
+        val nodes = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(f).getElementsByTagName("string")
+        val out = LinkedHashMap<String, String>()
+        for (i in 0 until nodes.length) nodes.item(i).let { out[it.attributes.getNamedItem("name").nodeValue] = unescape(it.textContent) }
+        return out
+    }
+
+    private fun unescape(raw: String): String {
+        val s = if (raw.length >= 2 && raw.startsWith("\"") && raw.endsWith("\"")) raw.substring(1, raw.length - 1) else raw
+        val sb = StringBuilder()
+        var i = 0
+        while (i < s.length) {
+            val c = s[i++]
+            if (c != '\\' || i >= s.length) { sb.append(c); continue }
+            when (val n = s[i++]) {
+                'n' -> sb.append('\n')
+                't' -> sb.append('\t')
+                'u' -> { sb.append(s.substring(i, i + 4).toInt(16).toChar()); i += 4 }
+                else -> sb.append(n)
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun literal(s: String) = buildString {
+        append('"')
+        for (c in s) when (c) {
+            '"', '\\', '$' -> append('\\').append(c)
+            '\n' -> append("\\n")
+            else -> if (c < ' ') append("\\u").append(c.code.toString(16).padStart(4, '0')) else append(c)
+        }
+        append('"')
+    }
+
+    @TaskAction fun write() {
+        val en = read(english.get().asFile)
+        val he = read(hebrew.get().asFile)
+        val dir = outputDir.get().asFile.also { it.deleteRecursively(); it.mkdirs() }
+        val sep = "\u0001"
+        File(dir, "R.kt").writeText(buildString {
+            append("package com.spellcast.duel\n\nobject R {\n    object string {\n")
+            en.keys.forEachIndexed { i, k -> append("        const val ").append(k).append(" = ").append(i).append('\n') }
+            append("    }\n}\n")
+        })
+        File(dir, "Texts.kt").writeText(
+            "package com.spellcast.duel\n\ninternal const val TEXTS_EN = " + literal(en.values.joinToString(sep)) +
+                "\ninternal const val TEXTS_HE = " + literal(en.keys.joinToString(sep) { he[it] ?: en.getValue(it) }) + "\n"
+        )
+        File(dir, "BuildConfig.kt").writeText(
+            "package com.spellcast.duel\n\nobject BuildConfig {\n    const val VERSION_CODE = ${build.get()}\n    const val VERSION_NAME = \"1.0.${build.get()}\"\n}\n"
+        )
+    }
+}
+
+val webResources = tasks.register<WebResources>("webResources") {
+    english.set(file("src/androidMain/res/values/strings.xml"))
+    hebrew.set(file("src/androidMain/res/values-iw/strings.xml"))
+    build.set(runNumber)
+    outputDir.set(layout.buildDirectory.dir("generated/web"))
+}
 
 kotlin {
     androidTarget {
@@ -59,6 +130,15 @@ kotlin {
                 implementation(libs.androidx.appcompat)
             }
         }
+        val wasmJsMain by getting {
+            kotlin.srcDir("src/sharedMain/kotlin")
+            kotlin.srcDir(webResources.map { it.outputDir })
+            dependencies {
+                api(project(":webshim"))
+                implementation(libs.jb.lifecycle.runtime.compose)
+                implementation(libs.jb.material.icons.core)
+            }
+        }
         getByName("androidUnitTest").dependencies {
             implementation(libs.junit)
             implementation(libs.robolectric)
@@ -94,6 +174,8 @@ android {
             all {
                 it.maxHeapSize = "3g"
                 System.getProperty("test.forks")?.let { v -> it.maxParallelForks = v.toInt() }
+                // -Dtest.events prints every finished test, to follow a long run.
+                if (System.getProperty("test.events") != null) it.testLogging { events("passed", "failed", "skipped") }
                 // Lets a balance run focus on some bosses: -DbossBalance.only=VAMPIRE,BAT_KING
                 System.getProperty("bossBalance.only")?.let { v -> it.systemProperty("bossBalance.only", v) }
                 System.getProperty("bossBalance.trace")?.let { v -> it.systemProperty("bossBalance.trace", v) }

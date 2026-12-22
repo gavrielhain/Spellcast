@@ -23,3 +23,7 @@ fun BackHandler(enabled: Boolean = true, onBack: () -> Unit) {
         onDispose { WebBack.remove(h) }
     }
 }
+
+class BackDispatcher { fun onBackPressed() { WebBack.press() } }
+class BackOwner { val onBackPressedDispatcher = BackDispatcher() }
+val LocalOnBackPressedDispatcherOwner = androidx.compose.runtime.staticCompositionLocalOf<BackOwner?> { BackOwner() }

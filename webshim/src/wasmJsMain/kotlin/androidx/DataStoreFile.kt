@@ -55,7 +55,7 @@ private class StoredPreferences(name: String) : DataStore<Preferences> {
         val m = LinkedHashMap<Preferences.Key<*>, Any>()
         for (n in o.keys()) {
             val s = o.getString(n); val v = s.substring(1)
-            m[Preferences.Key<Any>(n)] = when (s[0]) { 'i' -> v.toInt(); 'l' -> v.toLong(); 'f' -> v.toFloat(); 'b' -> v == "1"; else -> v }
+            m[Preferences.Key<Any>(n) { true }] = when (s[0]) { 'i' -> v.toInt(); 'l' -> v.toLong(); 'f' -> v.toFloat(); 'b' -> v == "1"; else -> v }
         }
         Preferences(m)
     }.getOrNull()

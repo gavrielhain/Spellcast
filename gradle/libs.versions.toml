@@ -19,6 +19,8 @@ robolectric = "4.14.1"
 androidxTestCore = "1.6.1"
 
 [libraries]
+jb-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version = "2.9.0" }
+jb-material-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version = "1.7.3" }
 kotlinx-browser = { group = "org.jetbrains.kotlinx", name = "kotlinx-browser", version.ref = "kotlinxBrowser" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

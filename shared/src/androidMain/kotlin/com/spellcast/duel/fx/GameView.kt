@@ -7,14 +7,6 @@ import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.View
 
-/** Something that is simulated and drawn every frame inside a [GameView]. */
-interface Scene {
-    /** [dt] in seconds (real time, clamped). */
-    fun update(dt: Float, width: Int, height: Int)
-    fun draw(canvas: Canvas, width: Int, height: Int)
-    fun onTouch(event: MotionEvent): Boolean = false
-}
-
 /**
  * A hardware-accelerated View driven by Choreographer at the display refresh rate.
  * All game simulation runs on the main thread, synchronized with drawing.

@@ -124,7 +124,7 @@ class Canvas private constructor(val sk: SkCanvas, private val target: Bitmap?) 
 
 /** android.graphics.Bitmap: pixels in memory; shown through an image that is remade after drawing into it. */
 class Bitmap internal constructor(internal val sk: SkBitmap, val config: Config) {
-    enum class Config(internal val type: ColorType) { ARGB_8888(ColorType.N32), ALPHA_8(ColorType.N32), RGB_565(ColorType.N32) }
+    enum class Config(internal val type: ColorType) { ARGB_8888(ColorType.N32), ALPHA_8(ColorType.ALPHA_8), RGB_565(ColorType.N32) }
 
     val width: Int = sk.width
     val height: Int = sk.height
@@ -169,11 +169,14 @@ class Bitmap internal constructor(internal val sk: SkBitmap, val config: Config)
 
     fun copy(config: Config, mutable: Boolean): Bitmap = createBitmap(width, height, config).also { Canvas(it).drawBitmap(this, 0f, 0f, null) }
 
+    /** Only how solid each pixel is; drawn in the paint's color, as on Android. */
+    fun extractAlpha(): Bitmap = copy(Config.ALPHA_8, true)
+
     companion object {
         fun createBitmap(w: Int, h: Int, config: Config): Bitmap {
             require(w > 0 && h > 0) { "width and height must be > 0" }
             val b = SkBitmap()
-            b.allocPixels(ImageInfo(w, h, ColorType.N32, ColorAlphaType.PREMUL))
+            b.allocPixels(ImageInfo(w, h, config.type, ColorAlphaType.PREMUL))
             b.erase(0)
             return Bitmap(b, config)
         }

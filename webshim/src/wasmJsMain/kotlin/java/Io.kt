@@ -110,4 +110,3 @@ class StringWriter {
     override fun toString() = sb.toString()
 }
 class PrintWriter(private val w: StringWriter) { fun println(s: String) { w.append(s).append('\n') } }
-fun Throwable.printStackTrace(w: PrintWriter) = w.println(stackTraceToString())

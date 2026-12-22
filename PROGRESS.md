@@ -315,26 +315,28 @@ Modules:
 - `:app` – a thin Android shell (id, signing, version, hand model).
 - `:webshim` – the few Android/Java classes the game uses, written for the browser.
 - `:web` – a thin web shell (page, fonts, icons).
+- `:webaudio` – the small sound program of the page's workers.
 
 ## Web 1 – Modules
 - [x] 1a. Split `:app` into `:shared` + a thin shell; same app id, permissions, signing and save
 - [x] 1b. `:webshim`: canvas/paint/path on Skia, org.json, java.time, crypto, DataStore on localStorage
 
 ## Web 2 – The game runs in the browser
-- [ ] 2a. Move the platform-free code to `sharedMain` and compile it for wasmJs
-- [ ] 2b. Strings (EN/HE), fonts with Hebrew, emoji, RTL
-- [ ] 2c. Page shell; every mode opens; mouse and touch casting
+- [x] 2a. Platform-free code in `sharedMain`, compiled for wasmJs
+- [x] 2b. Strings (EN/HE), fonts with Hebrew (`tools/webfonts.py`), emoji, RTL
+- [x] 2c. Page shell; every mode opens; mouse and touch casting
 
 ## Web 3 – Browser features
-- [ ] 3a. Sound engine through Web Audio
-- [ ] 3b. Saving, export/import of the save (same format on Android), cross tests
-- [ ] 3c. Responsive layout, fullscreen, graphics quality with automatic lowering
+- [x] 3a. Sound engine through Web Audio: commands → mixer worker (the same `SoundEngine`) → AudioWorklet
+- [x] 3b. Saving (localStorage), "save file" panel in the settings of both versions; cross tests: `CrossSaveTest` (app) and `web/test/check.js` (browser) share two real files in `web/test`
+- [ ] 3c. Responsive layout, fullscreen, graphics quality with automatic lowering, speed of the published build
 - [ ] 3d. Shared settings (remote/config.json)
 
 ## Web 4 – Online multiplayer (web and Android)
-- [ ] 4a. MQTT over secure WebSockets, room codes, end-to-end encryption, tests
-- [ ] 4b. Online duel and group battles on both platforms
+- [x] 4a. MQTT over secure WebSockets (`net/online`): room codes, end-to-end encryption, four public brokers at once, `OnlineTest`
+- [x] 4b. Online duel and group battles on both platforms (`OnlineDuel`, `OnlineGroup` behind `DuelLink`/`GroupLink`); Nearby stays as it was
+- [ ] 4c. Web player against app player checked over a real broker; group battle in the browser
 
 ## Web 5 – Publishing
-- [ ] 5a. GitHub Pages workflow, PWA, version in settings
+- [ ] 5a. GitHub Pages workflow (`web.yml`), PWA, version in settings
 - [ ] 5b. Screenshots in `docs/web`, README, summary

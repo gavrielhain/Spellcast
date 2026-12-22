@@ -1,0 +1,96 @@
+name: Website
+
+# Builds the browser version and puts it on GitHub Pages:
+# https://gavrielhain.github.io/Spellcast/
+# Needs, once: repository Settings > Pages > Source: "GitHub Actions".
+on:
+  push:
+    branches: [ main ]
+    # The shared settings file is read by the game at run time: changing it needs no new build.
+    paths-ignore:
+      - 'remote/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.pages.outputs.on }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Use the app's build number
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The website and the app made from the same commit carry the same version.
+          for i in 1 2 3 4 5 6; do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA" --jq '.workflow_runs[0].run_number // empty' || true)
+            [ -n "$n" ] && break
+            sleep 5
+          done
+          echo "SPELLCAST_BUILD=${n:-1}" >> "$GITHUB_ENV"
+          echo "build ${n:-not found}"
+
+      - name: Build the website
+        run: gradle :web:wasmJsBrowserDistribution --no-daemon --stacktrace
+
+      - name: Check it in a browser
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/check" playwright-core
+          NODE_PATH="$RUNNER_TEMP/check/node_modules" node web/test/check.js
+
+      - name: Is GitHub Pages on?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type | grep -q workflow; then
+            echo "on=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::The website was built but not published. Open Settings > Pages, choose Source: GitHub Actions, then run this workflow again."
+          fi
+
+      - name: Upload the website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/build/dist/wasmJs/productionExecutable
+
+  publish:
+    needs: build
+    if: needs.build.outputs.pages == 'yes'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

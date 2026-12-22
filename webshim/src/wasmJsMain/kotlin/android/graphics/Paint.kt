@@ -98,7 +98,7 @@ open class Paint(flags: Int = 0) {
         const val FILTER_BITMAP_FLAG = 2
         const val DITHER_FLAG = 4
 
-        internal fun sigma(radius: Float) = if (radius > 0f) 0.57735f * radius + 0.5f else 0f
+        fun sigma(radius: Float) = if (radius > 0f) 0.57735f * radius + 0.5f else 0f
     }
 }
 

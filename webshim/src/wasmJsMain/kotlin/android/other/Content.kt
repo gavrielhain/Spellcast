@@ -5,6 +5,8 @@ import webshim.WebStore
 private fun jsOpen(u: String): Unit = js("{ window.open(u, '_blank', 'noopener'); }")
 private fun jsCopy(t: String): Unit = js("{ if (navigator.clipboard) navigator.clipboard.writeText(t).catch(function () {}); }")
 
+private fun jsPrompt(): String? = js("window.prompt('Ctrl+V')")
+
 /** The page. */
 open class Context {
     val applicationContext: Context get() = this
@@ -26,13 +28,16 @@ class Intent(val action: String, val data: android.net.Uri? = null) {
     companion object { const val ACTION_VIEW = "view"; const val FLAG_ACTIVITY_NEW_TASK = 1 }
 }
 
-class ClipData(internal val text: String) { companion object { fun newPlainText(label: String, text: String) = ClipData(text) } }
+class ClipData(internal val text: String) {
+    class Item(private val text: String) { fun coerceToText(c: Context): CharSequence = text }
+    val itemCount = 1
+    fun getItemAt(i: Int) = Item(text)
+    companion object { fun newPlainText(label: String, text: String) = ClipData(text) } }
 
 object ClipboardManager {
-    /** What the page itself copied last; the browser lets a page read other text only through its own paste. */
-    var last: String? = null
-        private set
-    fun setPrimaryClip(c: ClipData) { last = c.text; jsCopy(c.text) }
+    /** A browser lets a page read what was copied elsewhere only when the person pastes it: this asks for it. */
+    val primaryClip: ClipData? get() = jsPrompt()?.let(::ClipData)
+    fun setPrimaryClip(c: ClipData) = jsCopy(c.text)
 }
 
 /** Small settings, one storage entry per value: "prefs:file:key" = type letter + value. */

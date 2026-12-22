@@ -79,7 +79,7 @@ class UpdaterTest {
     private var clock = 1_000_000_000L
     private val launched = mutableListOf<File>()
 
-    private fun updater(http: UpdateHttp, installed: Int = 21, pkg: String = "com.spellcast.duel", canInstall: Boolean = true) =
+    private fun updater(http: UpdateHttp, installed: Int = 21, pkg: String = context.packageName, canInstall: Boolean = true) =
         Updater(context, http, now = { clock }, installedCode = installed, autoCheck = true).apply {
             io = Dispatchers.Unconfined
             dir.listFiles()?.forEach { it.delete() }

@@ -38,3 +38,40 @@ inline fun <R> synchronized(lock: Any, block: () -> R): R = block()
 annotation class Synchronized
 
 val kotlinx.coroutines.Dispatchers.IO: kotlinx.coroutines.CoroutineDispatcher get() = Default
+
+annotation class Volatile
+
+private fun jsLater(f: () -> Unit): Unit = js("{ setTimeout(f, 0); }")
+
+/** The page has one thread: a "thread" is work done a moment later, after the current frame. */
+class Thread(private val work: () -> Unit, val name: String = "main") {
+    var priority = NORM_PRIORITY
+    var isDaemon = false
+    fun start() = jsLater(work)
+
+    companion object {
+        const val MIN_PRIORITY = 1
+        const val NORM_PRIORITY = 5
+        const val MAX_PRIORITY = 10
+        private var handler: ((Thread, Throwable) -> Unit)? = null
+        fun getDefaultUncaughtExceptionHandler(): UncaughtHandler? = null
+        fun setDefaultUncaughtExceptionHandler(h: (Thread, Throwable) -> Unit) { handler = h }
+        /** The page reports an error nobody caught. */
+        fun uncaught(e: Throwable) { handler?.invoke(Thread({}), e) }
+    }
+}
+fun interface UncaughtHandler { fun uncaughtException(t: Thread, e: Throwable) }
+
+/** What the logs ask of a class. */
+class JavaClass(val name: String) { val simpleName: String get() = name.substringAfterLast('.') }
+val Any.javaClass: JavaClass get() = JavaClass(this::class.simpleName ?: "?")
+val Throwable.stackTrace: List<String> get() = stackTraceToString().lines().drop(1)
+fun Throwable.printStackTrace(w: java.io.PrintWriter) = w.println(stackTraceToString())
+
+annotation class JvmStatic
+
+class ThreadLocal<T> {
+    private var v: T? = null
+    fun get(): T? = v
+    fun set(x: T?) { v = x }
+}

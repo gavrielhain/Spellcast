@@ -103,6 +103,8 @@ fun NearbyPermissionGate(onBack: () -> Unit, content: @Composable () -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(if (denied) tr(R.string.permissions_permissions_needed) else tr(R.string.permissions_before_we_start), onBack)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Playing over the internet needs none of these.
+                WhereTabs()
                 Text(
                     if (denied) tr(R.string.permissions_without_these_permissions_the_phones)
                     else tr(R.string.permissions_to_fight_a_friend_without_internet_t),
@@ -197,20 +199,5 @@ fun CastingCamera(casting: CastingSetup) {
             secondary = tr(R.string.permissions_continue_with_touch),
             onSecondary = { showDenied = false; CameraChoice.declinedThisSession = true },
         )
-    }
-}
-
-@Composable
-fun PermissionDialog(title: String, body: String, primary: String, onPrimary: () -> Unit, secondary: String, onSecondary: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color(0xCC05020C)), contentAlignment = Alignment.Center) {
-        Panel(Modifier.padding(24.dp).fillMaxWidth(), border = Palette.cyan) {
-            Text(title, style = glowStyle(Palette.cyan, 24), modifier = Modifier.fillMaxWidth())
-            VerticalSpace(12.dp)
-            Text(body, color = Palette.text, fontSize = 16.sp)
-            VerticalSpace(20.dp)
-            MagicButton(primary, color = Palette.cyan, height = 56.dp, onClick = onPrimary)
-            VerticalSpace(10.dp)
-            MagicButton(secondary, color = Palette.violet, height = 50.dp, onClick = onSecondary)
-        }
     }
 }

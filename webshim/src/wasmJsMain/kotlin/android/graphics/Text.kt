@@ -40,17 +40,19 @@ class Typeface internal constructor(internal val bold: Boolean) {
  */
 object TextDraw {
     private const val TEXT = "Game"
+    private const val SYMBOLS = "GameSymbols"
     private const val EMOJI = "GameEmoji"
     private const val KEEP = 400
 
     private val provider = TypefaceFontProvider()
     private val fonts = FontCollection().also { it.setAssetFontManager(provider) }
-    private var families = arrayOf(TEXT, EMOJI)
+    private var families = arrayOf(TEXT, SYMBOLS, EMOJI)
 
-    /** [text]: a variable font with a weight axis; [emoji]: color emoji. */
-    fun setFonts(text: ByteArray, emoji: ByteArray) {
+    /** [text]: a variable font with a weight axis; [symbols]: arrows, stars and marks; [emoji]: color emoji. */
+    fun setFonts(text: ByteArray, symbols: ByteArray, emoji: ByteArray) {
         val base = FontMgr.default.makeFromData(Data.makeFromBytes(text))!!
         for (w in intArrayOf(400, 700)) provider.registerTypeface(base.makeClone(FontVariation("wght", w.toFloat())), TEXT)
+        FontMgr.default.makeFromData(Data.makeFromBytes(symbols))?.let { provider.registerTypeface(it, SYMBOLS) }
         FontMgr.default.makeFromData(Data.makeFromBytes(emoji))?.let { provider.registerTypeface(it, EMOJI) }
         cache.clear()
     }

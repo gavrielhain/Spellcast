@@ -17,3 +17,5 @@ rootProject.name = "Spellcast"
 include(":app")
 include(":shared")
 include(":webshim")
+include(":web")
+include(":webaudio")
