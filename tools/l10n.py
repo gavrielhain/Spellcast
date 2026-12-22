@@ -7,7 +7,7 @@ Run from the repo root. TRANS.json maps hebrew_format -> english_format (same %N
 """
 import json, os, re, sys, html
 
-RES = 'app/src/main/res'
+RES = 'shared/src/androidMain/res'
 EN_XML = RES + '/values/strings.xml'
 HE_XML = RES + '/values-iw/strings.xml'
 HEB = re.compile('[\u0590-\u05FF]')

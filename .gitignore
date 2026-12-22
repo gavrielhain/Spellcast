@@ -9,3 +9,4 @@ captures/
 .kotlin/
 # MediaPipe model is downloaded by CI, never committed
 app/src/main/assets/hand_landmarker.task
+kotlin-js-store/

@@ -330,4 +330,4 @@ a new version installs over the old one and keeps your progress (all builds are 
 - Text lives in `res/values/strings.xml` (English) and `res/values-iw/strings.xml` (Hebrew); `tools/l10n.py` moves string literals into resources.
 - Local duel networking: `net/NearbyDuel.kt` (link, heartbeats, auto-reconnect), `net/ReliableLink.kt` (sequence numbers, acks, resends, in-order delivery),
   `net/Protocol.kt` (messages, host snapshots), `net/NetLog.kt` (the log behind "Report a problem").
-- Tests: `gradle testDebugUnitTest` (Robolectric; snapshots go to `app/build/snapshots`), including lossy-network tests, boss balance simulations and English/Hebrew UI snapshots.
+- Tests: `gradle :shared:testDebugUnitTest` (Robolectric; snapshots go to `shared/build/snapshots`), including lossy-network tests, boss balance simulations and English/Hebrew UI snapshots.

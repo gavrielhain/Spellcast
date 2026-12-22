@@ -33,8 +33,8 @@ class LangTest {
             val s = File(p).readText()
             return Regex("<string name=\"([^\"]+)\"[^>]*>(.*?)</string>", RegexOption.DOT_MATCHES_ALL).findAll(s).associate { it.groupValues[1] to it.groupValues[2] }
         }
-        val en = read("src/main/res/values/strings.xml")
-        val he = read("src/main/res/values-iw/strings.xml")
+        val en = read("src/androidMain/res/values/strings.xml")
+        val he = read("src/androidMain/res/values-iw/strings.xml")
         assertEquals(en.keys, he.keys)
         val ph = Regex("%\\d+\\\$s")
         for ((k, v) in en) {

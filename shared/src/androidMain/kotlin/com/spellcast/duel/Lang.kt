@@ -77,7 +77,7 @@ object Lang {
     private object Fallback {
         private val byId: Map<Int, String> by lazy {
             val names = HashMap<String, String>()
-            val file = listOf("src/main/res/values-iw/strings.xml", "app/src/main/res/values-iw/strings.xml").map(::File).firstOrNull { it.exists() }
+            val file = listOf("src/androidMain/res/values-iw/strings.xml", "shared/src/androidMain/res/values-iw/strings.xml").map(::File).firstOrNull { it.exists() }
             if (file != null) {
                 val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
                 val nodes = doc.getElementsByTagName("string")

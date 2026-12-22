@@ -3,14 +3,14 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.kotlin.compose)
 }
 
 // Build number from GitHub Actions (fallback 1 for local builds).
 val runNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 android {
-    namespace = "com.spellcast.duel"
+    // The code and resources live in :shared (namespace com.spellcast.duel); this is only the shell.
+    namespace = "com.spellcast.duel.app"
     compileSdk = 35
 
     defaultConfig {
@@ -19,7 +19,6 @@ android {
         targetSdk = 35
         versionCode = runNumber
         versionName = "1.0.$runNumber"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // Real phones only: keeps the APK small (MediaPipe ships big native libs).
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -53,36 +52,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    buildFeatures {
-        compose = true
-        buildConfig = true
-    }
-
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
-            all {
-                it.maxHeapSize = "3g"
-                System.getProperty("test.forks")?.let { v -> it.maxParallelForks = v.toInt() }
-                // Lets a balance run focus on some bosses: -DbossBalance.only=VAMPIRE,BAT_KING
-                System.getProperty("bossBalance.only")?.let { v -> it.systemProperty("bossBalance.only", v) }
-                System.getProperty("bossBalance.trace")?.let { v -> it.systemProperty("bossBalance.trace", v) }
-                System.getProperty("bossBalance.noSig")?.let { v -> it.systemProperty("bossBalance.noSig", v) }
-                System.getProperty("bossBalance.adapt")?.let { v -> it.systemProperty("bossBalance.adapt", v) }
-                System.getProperty("snap.bosses")?.let { v -> it.systemProperty("snap.bosses", v) }
-                System.getProperty("attack.only")?.let { v -> it.systemProperty("attack.only", v) }
-                System.getProperty("rush.only")?.let { v -> it.systemProperty("rush.only", v) }
-                System.getProperty("hero.only")?.let { v -> it.systemProperty("hero.only", v) }
-                System.getProperty("late.only")?.let { v -> it.systemProperty("late.only", v) }
-                System.getProperty("cost.probe")?.let { v -> it.systemProperty("cost.probe", v) }
-                System.getProperty("spell.group")?.let { v -> it.systemProperty("spell.group", v) }
-                System.getProperty("spell.sheets")?.let { v -> it.systemProperty("spell.sheets", v) }
-                System.getProperty("gfx.tag")?.let { v -> it.systemProperty("gfx.tag", v) }
-                System.getProperty("sound.dump")?.let { v -> it.systemProperty("sound.dump", v) }
-            }
-        }
-    }
-
     androidResources {
         // The MediaPipe model must stay uncompressed so it can be memory-mapped.
         noCompress += "task"
@@ -105,28 +74,5 @@ kotlin {
 }
 
 dependencies {
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.foundation)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.camera.core)
-    implementation(libs.androidx.camera.camera2)
-    implementation(libs.androidx.camera.lifecycle)
-    implementation(libs.androidx.camera.view)
-    implementation(libs.mediapipe.tasks.vision)
-    implementation(libs.play.services.nearby)
-    implementation(libs.androidx.datastore.preferences)
-    implementation(libs.androidx.appcompat)
-    testImplementation(libs.junit)
-    testImplementation(libs.robolectric)
-    testImplementation(libs.androidx.test.core)
-    testImplementation(platform(libs.androidx.compose.bom))
-    testImplementation(libs.androidx.compose.ui.test.junit4)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    implementation(project(":shared"))
 }

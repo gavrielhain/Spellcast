@@ -300,3 +300,41 @@ break saved progress, new text in Hebrew and English (string resources), RTL cor
 - [x] The pause in a run: go on, "שמור ויצא" or "פרוש" (ends the run; the bosses beaten so far give their record, XP and coins). Back opens the pause instead of leaving. Between two fights the results screen also has "שמור ויצא" (the run goes on with the next boss)
 - [x] The campaign map shows "המשך ריצה" for each saved run (mode, boss X of Y, time, mid-fight or between fights, HP), with a way to delete it, and asks before a new run of the same mode would delete the saved one
 - [x] Tests: `game/RushSaveTest` (saved mid-fight it comes back exactly and fights on; saved between two fights it goes on with the next boss and the carried HP; bad saves refused), `ui/RushResumeTest` (the real screen resumes both kinds and saves again, the clock stands still while saved, retreat counts the bosses beaten, separate slots, the overwrite warning)
+
+# Web version – progress
+
+The game in a browser, from the same code as the Android app (Kotlin Multiplatform + Compose
+Multiplatform). Address: https://gavrielhain.github.io/Spellcast/
+
+Modules:
+- `:shared` – the whole game. `src/commonMain` = plain Kotlin; `src/sharedMain/kotlin` = game code
+  compiled for BOTH targets against the same class names (on Android the system's own
+  `android.graphics.Canvas`, `org.json`…; in the browser the small versions in `:webshim`);
+  `src/androidMain` = Android only (camera, Nearby, updater, AudioTrack); `src/wasmJsMain` = browser only.
+  All tests are in `src/androidUnitTest` (`gradle :shared:testDebugUnitTest`).
+- `:app` – a thin Android shell (id, signing, version, hand model).
+- `:webshim` – the few Android/Java classes the game uses, written for the browser.
+- `:web` – a thin web shell (page, fonts, icons).
+
+## Web 1 – Modules
+- [x] 1a. Split `:app` into `:shared` + a thin shell; same app id, permissions, signing and save
+- [x] 1b. `:webshim`: canvas/paint/path on Skia, org.json, java.time, crypto, DataStore on localStorage
+
+## Web 2 – The game runs in the browser
+- [ ] 2a. Move the platform-free code to `sharedMain` and compile it for wasmJs
+- [ ] 2b. Strings (EN/HE), fonts with Hebrew, emoji, RTL
+- [ ] 2c. Page shell; every mode opens; mouse and touch casting
+
+## Web 3 – Browser features
+- [ ] 3a. Sound engine through Web Audio
+- [ ] 3b. Saving, export/import of the save (same format on Android), cross tests
+- [ ] 3c. Responsive layout, fullscreen, graphics quality with automatic lowering
+- [ ] 3d. Shared settings (remote/config.json)
+
+## Web 4 – Online multiplayer (web and Android)
+- [ ] 4a. MQTT over secure WebSockets, room codes, end-to-end encryption, tests
+- [ ] 4b. Online duel and group battles on both platforms
+
+## Web 5 – Publishing
+- [ ] 5a. GitHub Pages workflow, PWA, version in settings
+- [ ] 5b. Screenshots in `docs/web`, README, summary
