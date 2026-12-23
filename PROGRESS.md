@@ -342,3 +342,12 @@ Modules:
 - [x] 5b. Screenshots in `docs/web`, README, summary
 
 Settings → Pages → Source is "GitHub Actions". A green "Website" run means the site was published.
+
+# Trailer
+
+A 44 s film (vertical 1080x1920 and horizontal 1920x1080, 60 fps) rendered from the game's own drawing code.
+Everything is made by `trailer/make.sh`; the storyboard is `Film` in `TrailerShots.kt` (test sources of `:shared`).
+- [x] 1. Rendering tool (`TrailerKit/Shots/Render.kt`): scripted shots, camera, slow motion, titles, particles; preview, video and sound modes
+- [ ] 2. Narrator, music, mix (`trailer/*.py`)
+- [ ] 3. Full render, grade, encode, checks of pictures and sound
+- [ ] 4. Finished videos in `trailer/` and in the release "trailer"

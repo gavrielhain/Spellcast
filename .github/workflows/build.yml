@@ -6,6 +6,7 @@ on:
     # The shared settings file is read by the app at run time: changing it needs no new build.
     paths-ignore:
       - 'remote/**'
+      - 'trailer/**'
   workflow_dispatch:
 
 permissions:

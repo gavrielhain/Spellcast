@@ -193,6 +193,8 @@ android {
                 System.getProperty("sound.dump")?.let { v -> it.systemProperty("sound.dump", v) }
                 System.getProperty("meet.port")?.let { v -> it.systemProperty("meet.port", v) }
                 System.getProperty("meet.dir")?.let { v -> it.systemProperty("meet.dir", v) }
+                // The trailer's rendering tool (trailer/make.sh).
+                for (k in listOf("mode", "format", "only", "every", "out", "run")) System.getProperty("trailer.$k")?.let { v -> it.systemProperty("trailer.$k", v) }
             }
         }
     }
