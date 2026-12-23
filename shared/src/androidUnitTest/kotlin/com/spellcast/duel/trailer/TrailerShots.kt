@@ -48,7 +48,7 @@ import kotlin.random.Random
  * the music (trailer/music.py) and the narration (trailer/voice.py) follow the same times.
  */
 object Film {
-    const val LENGTH = 44f
+    const val LENGTH = 45f
     const val SITE = "gavrielhain.github.io/Spellcast"
 
     private fun hero(h: Hero, v: Int = 0) = Wizard(h.hebrewName, h.palette(v).main, h.palette(v).glow, 60, Gear(hero = h, heroVariant = v))
@@ -57,26 +57,26 @@ object Film {
     val combos get() = Combo.entries.size / 100 * 100
 
     fun shots(): List<Shot> = listOf(
-        Opening(0f, 6f),
-        Card("card_draw", 6f, 7f, listOf("DRAW", "YOUR", "MAGIC"), listOf("DRAW YOUR", "MAGIC"), VIOLET),
-        SpellShot("fireball", 7f, 8f, Spell.FIREBALL, Arena.TOWER) { hero(Hero.NINJA_MAGE) },
-        SpellShot("lightning", 8f, 9f, Spell.LIGHTNING, Arena.SKY) { hero(Hero.RED_IMP) },
-        SpellShot("ice", 9f, 10f, Spell.ICE, Arena.CAVE) { hero(Hero.DRAGON_KIN, 1) },
-        SpellShot("vortex", 10f, 11f, Spell.VORTEX, Arena.LIBRARY) { hero(Hero.ROYAL_LICH) },
-        SpellShot("meteor", 11f, 13f, Spell.METEOR, Arena.VOLCANO) { hero(Hero.RUNE_GOLEM) },
-        Card("card_combos", 13f, 14f, listOf("MASTER", "$combos+", "COMBOS"), listOf("MASTER", "$combos+ COMBOS"), 0xFFFF7A2A.toInt()),
-        ComboShot("combo1", 14f, 15.5f, listOf(Spell.FIREBALL, Spell.VORTEX), Arena.TOWER) { hero(Hero.VOID_LORD) },
-        ComboShot("combo2", 15.5f, 17f, listOf(Spell.LIGHTNING, Spell.ICE), Arena.CAVE) { hero(Hero.WIZARD_CAT) },
-        TripleShot("triple", 17f, 21f, listOf(Spell.METEOR, Spell.VORTEX, Spell.LIGHTNING), Arena.VOLCANO) { hero(Hero.LIGHT_KNIGHT, 1) },
-        Card("card_bosses", 21f, 22f, listOf("DEFEAT", "LEGENDARY", "BOSSES"), listOf("DEFEAT LEGENDARY", "BOSSES"), 0xFFFF2A3A.toInt()),
-        BossShot("boss1", 22f, 22.75f, Boss.DRAGON, Arena.VOLCANO),
-        BossShot("boss2", 22.75f, 23.5f, Boss.LEVIATHAN, Arena.CAVE),
-        BossShot("boss3", 23.5f, 24.25f, Boss.DEATH_KNIGHT, Arena.TOWER),
-        BossShot("boss4", 24.25f, 25f, Boss.CHAOS_GOD, Arena.LIBRARY),
-        BossShot("mega", 25f, 28f, Boss.MEGA_NIGHT, Arena.TOWER),
-        Heroes("heroes", 28f, 32f),
-        Phones("phones", 32f, 35.5f),
-        Finale("finale", 35.5f, LENGTH),
+        Opening(0f, 7f),
+        Card("card_draw", 7f, 8f, listOf("DRAW", "YOUR", "MAGIC"), listOf("DRAW YOUR", "MAGIC"), VIOLET),
+        SpellShot("fireball", 8f, 9f, Spell.FIREBALL, Arena.TOWER) { hero(Hero.NINJA_MAGE) },
+        SpellShot("lightning", 9f, 10f, Spell.LIGHTNING, Arena.SKY) { hero(Hero.RED_IMP) },
+        SpellShot("ice", 10f, 11f, Spell.ICE, Arena.CAVE) { hero(Hero.DRAGON_KIN, 1) },
+        SpellShot("vortex", 11f, 12f, Spell.VORTEX, Arena.LIBRARY) { hero(Hero.ROYAL_LICH) },
+        SpellShot("meteor", 12f, 14f, Spell.METEOR, Arena.VOLCANO) { hero(Hero.RUNE_GOLEM) },
+        Card("card_combos", 14f, 15f, listOf("MASTER", "$combos+", "COMBOS"), listOf("MASTER", "$combos+ COMBOS"), 0xFFFF7A2A.toInt()),
+        ComboShot("combo1", 15f, 16.5f, listOf(Spell.FIREBALL, Spell.VORTEX), Arena.TOWER) { hero(Hero.VOID_LORD) },
+        ComboShot("combo2", 16.5f, 18f, listOf(Spell.LIGHTNING, Spell.ICE), Arena.CAVE) { hero(Hero.WIZARD_CAT) },
+        TripleShot("triple", 18f, 22f, listOf(Spell.METEOR, Spell.VORTEX, Spell.LIGHTNING), Arena.VOLCANO) { hero(Hero.LIGHT_KNIGHT, 1) },
+        Card("card_bosses", 22f, 23f, listOf("DEFEAT", "LEGENDARY", "BOSSES"), listOf("DEFEAT LEGENDARY", "BOSSES"), 0xFFFF2A3A.toInt()),
+        BossShot("boss1", 23f, 23.75f, Boss.DRAGON, Arena.VOLCANO),
+        BossShot("boss2", 23.75f, 24.5f, Boss.LEVIATHAN, Arena.CAVE),
+        BossShot("boss3", 24.5f, 25.25f, Boss.DEATH_KNIGHT, Arena.TOWER),
+        BossShot("boss4", 25.25f, 26f, Boss.CHAOS_GOD, Arena.LIBRARY),
+        BossShot("mega", 26f, 29f, Boss.MEGA_NIGHT, Arena.TOWER),
+        Heroes("heroes", 29f, 33f),
+        Phones("phones", 33f, 36.5f),
+        Finale("finale", 36.5f, LENGTH),
     )
 }
 
@@ -133,7 +133,7 @@ class Logo(private val kit: Kit, val cx: Float, val cy: Float, maxW: Float, maxS
     }
 }
 
-/** 0-6 s: a finger of light draws a rune in the dark, it explodes, and the sparks become the title. */
+/** 0-7 s: a finger of light draws a rune in the dark, it explodes, and the sparks become the title. */
 class Opening(from: Float, to: Float) : Shot("opening", from, to) {
     private lateinit var fx: EffectLayer
     private lateinit var big: SpellArt
@@ -141,7 +141,7 @@ class Opening(from: Float, to: Float) : Shot("opening", from, to) {
     private lateinit var logo: Logo
     private val cam = Cam()
     private val spell = Spell.METEOR
-    private val drawFrom = 0.35f; private val drawTo = 2.15f; private val boom = 2.5f; private val slam = 4f
+    private val drawFrom = 0.5f; private val drawTo = 3.05f; private val boom = 3.5f; private val slam = 5f
     private val hue = 0xFFB07CFF.toInt()
     private val size get() = 640f * u
     private val cy get() = h * 0.47f
@@ -154,7 +154,7 @@ class Opening(from: Float, to: Float) : Shot("opening", from, to) {
     }
 
     /** The pen slows down in the corners and hurries along the lines. */
-    private fun pen(t: Float) = track(t, drawFrom to 0f, 0.9f to 0.22f, 1.35f to 0.5f, 1.8f to 0.82f, drawTo to 1f)
+    private fun pen(t: Float) = track(t, drawFrom to 0f, 1.2f to 0.21f, 1.85f to 0.5f, 2.5f to 0.81f, drawTo to 1f)
     private fun tip(t: Float) = RuneArt.tip(spell, w / 2, cy, size, pen(t))
     private fun once(t: Float, dt: Float, at: Float) = t >= at && t - dt < at
 
@@ -189,16 +189,16 @@ class Opening(from: Float, to: Float) : Shot("opening", from, to) {
             }
         }
         fx.update(dt); big.updateBlasts(dt)
-        if (t > 3f) back.step(dt)
+        if (t > boom + 0.5f) back.step(dt)
         spin += dt
     }
 
     override fun draw(c: Canvas, t: Float) {
-        blur = max(0.16f * (1f - abs(t - boom - 0.06f) / 0.2f), max(0.07f * (1f - (t - slam) / 0.16f) * (if (t >= slam) 1f else 0f), 0.12f * ((t - 5.9f) / 0.1f).coerceIn(0f, 1f)))
+        blur = max(0.16f * (1f - abs(t - boom - 0.06f) / 0.2f), max(0.07f * (1f - (t - slam) / 0.16f) * (if (t >= slam) 1f else 0f), 0.12f * ((t - 6.9f) / 0.1f).coerceIn(0f, 1f)))
         split = max(0f, 0.012f * (1f - abs(t - boom - 0.12f) / 0.3f)) + (if (t >= slam) 0.007f * max(0f, 1f - (t - slam) / 0.3f) else 0f)
-        cam.zoom = if (t < boom) track(t, 0f to 1f, 2.2f to 1.14f, boom to 1.35f) else track(t, boom to 1.0f, slam - 0.05f to 1.05f, slam to 1.0f, 6f to 1.07f)
+        cam.zoom = if (t < boom) track(t, 0f to 1f, 3.1f to 1.14f, boom to 1.35f) else track(t, boom to 1.0f, slam - 0.05f to 1.05f, slam to 1.0f, 7f to 1.07f)
         c.drawColor(0xFF000000.toInt())
-        val title = ((t - 2.9f) / 0.6f).coerceIn(0f, 1f)
+        val title = ((t - boom - 0.4f) / 0.6f).coerceIn(0f, 1f)
         cam.through(c, w, h) {
             if (title > 0f) back.draw(c, t, title * (if (t < slam) 0.45f else 1f))
             if (t < boom) {
@@ -228,7 +228,7 @@ class Opening(from: Float, to: Float) : Shot("opening", from, to) {
                 if (k > 0f) { c.saveLayerAlpha(null, (255 * min(1f, k)).toInt()); big.drawBlasts(c); c.restore() }
             }
             fx.drawUnder(c); fx.drawOver(c)
-            if (t in 3.0f..slam) logo.gather(c, (t - 3.0f) / (slam - 3.0f))
+            if (t in boom + 0.5f..slam) logo.gather(c, (t - boom - 0.5f) / (slam - boom - 0.5f))
             if (t >= slam) logo.solid(c, t - slam)
         }
         if (t >= boom) veil(c, 0xFFFFF4E0.toInt(), 1f - (t - boom) / 0.34f)
@@ -290,7 +290,7 @@ class Card(id: String, from: Float, to: Float, private val tall: List<String>, p
         var hit = 0f
         cam.through(c, w, h) {
             back.draw(c, t)
-            hit = Titles.slam(c, kit.titleFont, lines, beats, t, len - 0.13f, w / 2, h / 2, w * f.pick(0.9f, 0.86f), f.pick(290f, 270f) * u, color)
+            hit = Titles.slam(c, kit.titleFont, lines, beats, t, len - 0.13f, w / 2, h / 2, w * f.pick(0.84f, 0.8f), f.pick(280f, 260f) * u, color)
         }
         split = 0.008f * hit
         veil(c, ParticleSystem.lerpColor(color, WHITE, 0.6f), 0.22f * hit)
@@ -767,7 +767,7 @@ class Phones(id: String, from: Float, to: Float) : Shot(id, from, to) {
     }
 }
 
-/** 35.5-44 s: everything at once on a mega boss, a white flash, the logo and where to play. */
+/** 36.5-45 s: everything at once on a mega boss, a white flash, the logo and where to play. */
 class Finale(id: String, from: Float, to: Float) : Shot(id, from, to) {
     private lateinit var s: Stage
     private lateinit var back: Backdrop

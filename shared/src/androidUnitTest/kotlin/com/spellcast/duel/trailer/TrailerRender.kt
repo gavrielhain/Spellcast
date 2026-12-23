@@ -98,10 +98,14 @@ abstract class TrailerRender {
         val f = kit.f
         // The same grade on every shot: a soft bloom, deeper blacks, a little more color, a vignette.
         val grade = "format=gbrp,split[a][b];[b]scale=${f.w / 4}:${f.h / 4},colorlevels=rimin=0.42:gimin=0.42:bimin=0.42,gblur=sigma=11,scale=${f.w}:${f.h}:flags=bicubic[g];" +
-            "[a][g]blend=all_mode=screen:all_opacity=0.5,eq=contrast=1.07:saturation=1.12:brightness=-0.012,vignette=angle=PI/5.2,format=yuv420p"
+            "[a][g]blend=all_mode=screen:all_opacity=0.5,eq=contrast=1.05:saturation=1.10:brightness=-0.008,vignette=angle=PI/8,format=yuv420p"
+        // The order of the color bytes depends on the machine: ask with one red pixel.
+        val one = ByteBuffer.allocate(4)
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFFF0000.toInt()); copyPixelsToBuffer(one) }
+        val order = if (one.get(0).toInt() != 0) "rgba" else "bgra"
         val log = File(out, "${shot.id}.log")
         val p = ProcessBuilder(
-            "ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "${f.w}x${f.h}", "-r", "60", "-i", "-",
+            "ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", order, "-s", "${f.w}x${f.h}", "-r", "60", "-i", "-",
             "-filter_complex", grade, "-threads", "2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", File(out, "${shot.id}.mp4").path,
         ).redirectErrorStream(true).redirectOutput(log).start()
         val buf = ByteBuffer.allocate(f.w * f.h * 4)
