@@ -1,8 +1,7 @@
 # The Spellcast trailer
 
 45 seconds, 60 fps, in two shapes: `spellcast_trailer_vertical.mp4` (1080x1920) and
-`spellcast_trailer_horizontal.mp4` (1920x1080). Both are also in the release
-[trailer](https://github.com/gavrielhain/Spellcast/releases/tag/trailer).
+`spellcast_trailer_horizontal.mp4` (1920x1080).
 
 Nothing is screen-recorded: every frame is drawn by the game's own code, one 1/60 s at a time.
 The fights are real fights (engine, shape recognition, effects) with scripted input, camera and speed.

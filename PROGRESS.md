@@ -350,4 +350,5 @@ Everything is made by `trailer/make.sh`; the storyboard is `Film` in `TrailerSho
 - [x] 1. Rendering tool (`TrailerKit/Shots/Render.kt`): scripted shots, camera, slow motion, titles, particles; preview, video and sound modes
 - [x] 2. Narrator (`voice.py`), music (`music.py`), mix (`mix.py`), one script for all of it (`make.sh`, see `trailer/README.md`)
 - [x] 3. Full render, grade, encode (two passes, ~41 MB each); checked: key pictures of both files, hits against picture (same frame), -13 LUFS with a true peak of -0.8 dB, every narrated line understood by a speech recognizer
-- [x] 4. Finished videos in `trailer/` and in the release "trailer"
+- [x] 4a. Finished videos in `trailer/`
+- [ ] 4b. GitHub Release with the tag "trailer" holding both videos (a cloud session may not create releases: HTTP 403)
