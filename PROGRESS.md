@@ -349,5 +349,5 @@ A 45 s film (vertical 1080x1920 and horizontal 1920x1080, 60 fps) rendered from 
 Everything is made by `trailer/make.sh`; the storyboard is `Film` in `TrailerShots.kt` (test sources of `:shared`).
 - [x] 1. Rendering tool (`TrailerKit/Shots/Render.kt`): scripted shots, camera, slow motion, titles, particles; preview, video and sound modes
 - [x] 2. Narrator (`voice.py`), music (`music.py`), mix (`mix.py`), one script for all of it (`make.sh`, see `trailer/README.md`)
-- [ ] 3. Full render, grade, encode, checks of pictures and sound
-- [ ] 4. Finished videos in `trailer/` and in the release "trailer"
+- [x] 3. Full render, grade, encode (two passes, ~41 MB each); checked: key pictures of both files, hits against picture (same frame), -13 LUFS with a true peak of -0.8 dB, every narrated line understood by a speech recognizer
+- [x] 4. Finished videos in `trailer/` and in the release "trailer"
