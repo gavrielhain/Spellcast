@@ -128,6 +128,7 @@ class RemoteTest {
         Remote.setForTest(RemoteConfig.parse(json, zone)!!)
         val now = at("2027-01-05T12:00")
         Remote.clock = { now }
+        Remote.http = { throw java.io.IOException("offline") }
         val repo = com.spellcast.duel.data.ProfileRepository(ctx)
         kotlinx.coroutines.runBlocking {
             repo.clearForTest()

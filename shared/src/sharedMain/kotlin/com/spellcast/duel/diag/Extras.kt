@@ -103,6 +103,7 @@ object Extras {
     private const val K_CFG = "u4"
     private const val K_DRAFT = "u5"
     private const val K_BENCH = "u6"
+    private const val K_BOOK = "u7"
     const val MAX_FAILS = 5
     const val LOCK_MS = 15 * 60_000L
 
@@ -130,6 +131,7 @@ object Extras {
         _cfg.value = ToolCfg.fromJson(p.getString(K_CFG, null))
         _draft.value = p.getString(K_DRAFT, null)
         Bench.load(p.getString(K_BENCH, null))
+        GiftBook.load(p.getString(K_BOOK, null))
     }
 
     private val _draft = MutableStateFlow<String?>(null)
@@ -146,6 +148,9 @@ object Extras {
 
     /** Keeps the bench settings ([Bench]). */
     internal fun saveBench(json: String) { prefs?.edit()?.putString(K_BENCH, json)?.apply() }
+
+    /** Keeps the codes made here ([GiftBook]). */
+    internal fun saveBook(json: String) { prefs?.edit()?.putString(K_BOOK, json)?.apply() }
 
     /** For tests: forget everything. */
     fun resetForTest(context: Context) {
@@ -176,6 +181,12 @@ object Extras {
             _active.value = true
             return Result.OPENED
         }
+        return failed()
+    }
+
+    /** Counts a wrong code; enough of them lock the fields for a while. */
+    internal fun failed(): Result {
+        val p = prefs ?: return Result.WRONG
         val fails = p.getInt(K_FAILS, 0) + 1
         if (fails >= MAX_FAILS) {
             p.edit().putInt(K_FAILS, 0).putLong(K_LOCK, now() + LOCK_MS).apply()
@@ -266,6 +277,7 @@ object Extras {
         update { it.allOff() }
         com.spellcast.duel.remote.Remote.preview(null)
         Bench.reset()
+        SignKey.forget()
         _active.value = false
         prefs?.edit()?.putBoolean(K_ON, false)?.apply()
     }

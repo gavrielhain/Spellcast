@@ -1,9 +1,13 @@
 package com.spellcast.duel.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -14,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -31,6 +37,24 @@ import kotlinx.coroutines.withContext
 
 /** A QR code as squares: [on] row by row, without the white margin. */
 internal class QrGrid(val size: Int, val on: BooleanArray)
+
+/** The code on a white card, with the margin cameras need. */
+@Composable
+internal fun QrImage(grid: QrGrid, modifier: Modifier) {
+    Canvas(modifier.aspectRatio(1f).background(Color.White, RoundedCornerShape(12.dp))) {
+        val dot = size.minDimension / (grid.size + 8)
+        for (y in 0 until grid.size) {
+            var x = 0
+            while (x < grid.size) {
+                if (!grid.on[y * grid.size + x]) { x++; continue }
+                // Whole runs in one piece: no hairlines between the squares.
+                val from = x
+                while (x < grid.size && grid.on[y * grid.size + x]) x++
+                drawRect(Color.Black, Offset((from + 4) * dot, (y + 4) * dot), Size((x - from) * dot, dot + 0.5f))
+            }
+        }
+    }
+}
 
 /** What the player is told about a code. */
 internal fun giftNote(o: Gifts.Outcome): Pair<String, Color> = when (o) {

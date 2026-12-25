@@ -83,7 +83,7 @@ import kotlin.math.roundToInt
 private enum class Page {
     MAIN, BOSS, STATS, SAVES, LOG, BALANCE, EDITOR, NEWS,
     BOSS_MAKER, SPELL_LAB, ARENA_MAKER, LOOK_MAKER, ACH_MAKER, SCHEDULER, THEMES, SWITCHES,
-    DASHBOARD, CODES, EXPORT, SANDBOX, AIVAI, BVB, REPLAYS, SOUND, PARTICLE, NET, PERF,
+    DASHBOARD, CODES, MAKER, EXPORT, SANDBOX, AIVAI, BVB, REPLAYS, SOUND, PARTICLE, NET, PERF,
 }
 
 /** The groups of the first page. */
@@ -109,7 +109,9 @@ fun DiagnosticsPanel(
     var tab by rememberSaveable { mutableStateOf(Tab.PLAYER) }
     val back = { if (page == Page.MAIN) onBack() else page = Page.MAIN }
     androidx.activity.compose.BackHandler(enabled = page != Page.MAIN) { page = Page.MAIN }
+    if (page == Page.MAKER) { GiftMakerScreen(profile) { page = Page.MAIN }; return }
     val title = when (page) {
+        Page.MAKER -> Lx.t(Lx.M_TITLE)
         Page.MAIN -> Lx.t(Lx.PANEL_TITLE)
         Page.BOSS -> Lx.t(Lx.P_BOSS)
         Page.STATS -> Lx.t(Lx.P_STATS)
@@ -161,6 +163,7 @@ fun DiagnosticsPanel(
                     Page.SWITCHES -> SwitchesPage()
                     Page.DASHBOARD -> DashboardPage(profile)
                     Page.CODES -> BatchCodesPage()
+                    Page.MAKER -> Unit
                     Page.EXPORT -> ExportPage()
                     Page.SANDBOX -> SandboxPage(open)
                     Page.AIVAI -> AiVsAiPage(open)
@@ -191,6 +194,7 @@ private fun MainPage(tab: Tab, onTab: (Tab) -> Unit, onBack: () -> Unit, onEffec
         Tab.PLAYER -> PlayerTab(cfg, open)
         Tab.CREATE -> {
             Section(Lx.t(Lx.TAB_CREATE)) {
+                PageButton("🎁 " + Lx.t(Lx.M_TITLE), "pMaker") { open(Page.MAKER) }
                 DraftBar { open(Page.EDITOR) }
                 PageButton("🐲 " + Lx.t(Lx.C_BOSSES), "pBossMaker") { open(Page.BOSS_MAKER) }
                 PageButton("🏰 " + Lx.t(Lx.C_ARENAS), "pArenaMaker") { open(Page.ARENA_MAKER) }

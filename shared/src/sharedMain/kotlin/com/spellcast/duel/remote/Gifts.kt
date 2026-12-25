@@ -47,7 +47,7 @@ object Gifts {
 
     /** Understands [text] for [profile] without redeeming anything (slow: off the main thread). */
     @Synchronized
-    fun check(profile: Profile, text: String, now: Long = Remote.clock(), wall: Long = System.currentTimeMillis()): Pair<Outcome, Found?> {
+    fun check(profile: Profile, text: String, now: Long = Remote.clock(), wall: Long = System.currentTimeMillis(), count: Boolean = true): Pair<Outcome, Found?> {
         val cut = text.take(MAX_TEXT)
         val signed = Codes.open(cut)
         if (signed != null) return verdict(profile, signed.key, signed.expires, signed, signed.pack, now)
@@ -57,7 +57,7 @@ object Gifts {
         val g = words(cut).firstNotNullOfOrNull { Remote.findGift(it) }
         if (g == null) {
             if (!Remote.everLoaded) return Outcome.OFFLINE to null
-            tries.add(wall)
+            if (count) tries.add(wall)
             return Outcome.BAD to null
         }
         val skin = skinOf(g)
@@ -77,7 +77,7 @@ object Gifts {
         val whole = text.trim()
         val lines = whole.lines().map { it.trim() }
         val inside = (lines + whole.split(Regex("\\s+"))).filter { w -> w.all { it.code < 128 } }
-        return (listOf(whole) + inside).filter(::fits).distinctBy { Remote.normalize(it) }.take(8)
+        return (listOf(whole) + inside).filter(::fits).distinctBy { Remote.normalize(it) }.take(3)
     }
 
     private fun verdict(profile: Profile, key: String, expires: Long, body: Codes.Body?, pack: Pack, now: Long): Pair<Outcome, Found?> = when {
@@ -91,7 +91,14 @@ object Gifts {
 
     /** Checks [text] and, when it opens a gift, gives everything in it at once (slow: off the main thread). */
     suspend fun redeem(repo: ProfileRepository, text: String): Result {
-        val (outcome, found) = check(repo.savedProfile.first(), text)
+        val profile = repo.savedProfile.first()
+        var (outcome, found) = check(profile, text, count = false)
+        if ((outcome == Outcome.BAD || outcome == Outcome.OFFLINE) && !Codes.looksSigned(text.take(MAX_TEXT))) {
+            // A word nobody here knows may be brand new: look at the shared file once more.
+            Remote.refresh()
+            val again = check(profile, text)
+            outcome = again.first; found = again.second
+        }
         if (outcome != Outcome.OK || found == null) return Result(outcome)
         // Two taps at the same moment: only one of them finds the code unused.
         val given = repo.redeem(found.key, found.pack) ?: return Result(Outcome.USED)

@@ -61,6 +61,9 @@ object Remote {
     /** One fetch: a file that reads replaces the config and the cache; anything else changes nothing. */
     fun fetch(): Boolean = accept(runCatching { http(URL) }.getOrNull())
 
+    /** The same from a coroutine, on every platform. */
+    suspend fun refresh(): Boolean = RemoteHttp.refresh()
+
     internal fun accept(text: String?): Boolean {
         text ?: return false
         val cfg = RemoteConfig.parse(text) ?: return false

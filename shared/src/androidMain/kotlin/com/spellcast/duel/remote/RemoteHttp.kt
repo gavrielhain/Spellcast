@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 
 /** How the shared config is fetched on a phone. */
 internal object RemoteHttp {
+    suspend fun refresh(): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Remote.fetch() }
     /** Fetches in the background and hands the text to [Remote]. */
     fun load(scope: CoroutineScope) { scope.launch { Remote.fetch() } }
 

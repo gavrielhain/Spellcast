@@ -38,6 +38,9 @@ data class Pack(
     /** Nothing in it (a message alone is not a gift). */
     val isEmpty: Boolean get() = copy(message = "") == Pack()
 
+    /** Both gifts' things together, with this one's amounts and message. */
+    operator fun plus(o: Pack): Pack = copy(items = items + o.items, colors = colors + o.colors, opened = opened + o.opened)
+
     /** The rewards one by one, in the order they are shown. */
     fun rewards(): List<Reward> = buildList {
         if (coins > 0) add(Reward.Coins(coins))
@@ -61,7 +64,54 @@ data class Pack(
         for (t in Titles.all) if (Opened.title(t) in opened) add(Reward.Title(t))
     }
 
+    /** Whether [r] is in it (for amounts and upgrades: any number of them). */
+    fun has(r: Reward): Boolean = when (r) {
+        is Reward.Coins -> coins > 0
+        is Reward.Points -> points > 0
+        is Reward.Xp -> xp > 0
+        is Reward.AddLevels -> addLevels > 0
+        is Reward.ToLevel -> toLevel > 1
+        is Reward.Upgrade -> r.spell in upgrades
+        is Reward.Color -> r.id in colors
+        else -> keyOf(r) in items || keyOf(r) in opened
+    }
+
+    /** The same gift with [r] added or taken out. A character's color set brings the character with it. */
+    fun with(r: Reward, on: Boolean): Pack {
+        fun Set<String>.set(vararg k: String) = if (on) this + k else this - k.first()
+        return when (r) {
+            is Reward.Coins -> copy(coins = if (on) r.amount else 0)
+            is Reward.Points -> copy(points = if (on) r.amount else 0)
+            is Reward.Xp -> copy(xp = if (on) r.amount else 0)
+            is Reward.AddLevels -> copy(addLevels = if (on) r.levels else 0)
+            is Reward.ToLevel -> copy(toLevel = if (on) r.level else 0)
+            is Reward.Upgrade -> copy(upgrades = if (on) upgrades + (r.spell to r.levels) else upgrades - r.spell)
+            is Reward.Color -> copy(colors = colors.set(r.id))
+            is Reward.Character -> copy(items = if (r.variant > 0 && r.hero.key in allHeroKeys) items.set(r.hero.variantKey(r.variant), r.hero.key) else items.set(keyOf(r)))
+            is Reward.Item, is Reward.Effect -> copy(items = items.set(keyOf(r)))
+            else -> copy(opened = opened.set(keyOf(r)))
+        }
+    }
+
     companion object {
+        private fun keyOf(r: Reward): String = when (r) {
+            is Reward.Item -> r.item.key
+            is Reward.Character -> if (r.variant == 0) r.hero.key else r.hero.variantKey(r.variant)
+            is Reward.Effect -> r.effect.ownedKey ?: ""
+            is Reward.SpellOpen -> Opened.spell(r.spell)
+            is Reward.World -> Opened.chapter(r.chapter)
+            is Reward.BossOpen -> Opened.boss(r.boss)
+            is Reward.Mode -> r.id
+            is Reward.Title -> Opened.title(r.title)
+            else -> ""
+        }
+
+        /** Every skin and character with all its colors. */
+        val skins: Pack get() = Pack(items = (allGear.filter { it.slot == GearSlot.SKIN }.map { it.key } + allHeroKeys).toSet())
+        val spells: Pack get() = Pack(opened = Spell.entries.map { Opened.spell(it) }.toSet())
+        /** Everything there is to own or open (no amounts). */
+        val everything: Pack get() = Pack(items = (allGear.map { it.key } + allHeroKeys + allEffects.mapNotNull { it.ownedKey }).toSet(), colors = allColors.toSet(), opened = Opened.everything)
+
         const val MAX_MESSAGE = 200
         private val megaGlows: List<String> get() = Boss.megas.mapNotNull { WizardColors.megaGlowIndex(it) }.map { "glow$it" }
 

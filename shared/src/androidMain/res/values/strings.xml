@@ -4787,8 +4787,6 @@
     <string name="gift_r_xp">"Experience (XP)"</string>
     <string name="gift_r_levels">"Levels up"</string>
     <string name="gift_r_to_level">"Straight to level"</string>
-    <string name="gift_r_robe_color">"Special robe color"</string>
-    <string name="gift_r_glow_color">"Special glow color"</string>
     <string name="gift_r_hard">"Hard mode"</string>
     <string name="gift_r_rush">"Boss rush"</string>
     <string name="gift_r_mega_rush">"Clash of Giants"</string>
@@ -4827,4 +4825,5 @@
     <string name="gift_k_victory">"Victory animation"</string>
     <string name="gift_k_theme">"Spell colors"</string>
     <string name="gift_k_skin">"Full skin"</string>
+    <string name="gift_share_text">"🎁 A Spellcast gift for you!\n\n%1$s\n\nIn the game: Settings → Gift code → Paste (copy this whole message first).\nThe game: https://gavrielhain.github.io/Spellcast/"</string>
 </resources>

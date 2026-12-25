@@ -51,6 +51,7 @@ class CodesTest {
 
     @Before fun setUp() = runBlocking<Unit> {
         Codes.key = Signer.publicKey(seed)
+        Remote.http = { throw java.io.IOException("offline") }
         Gifts.resetForTest(context)
         repo.clearForTest(); repo.migrate()
     }

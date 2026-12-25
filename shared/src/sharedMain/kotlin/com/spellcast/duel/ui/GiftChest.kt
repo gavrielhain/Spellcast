@@ -101,7 +101,7 @@ internal fun rewardName(r: Reward): String = when (r) {
     is Reward.Item -> r.item.hebrewName
     is Reward.Character -> r.hero.hebrewName + if (r.variant > 0) " · " + r.hero.palettes[r.variant].name else ""
     is Reward.Effect -> r.effect.hebrewName
-    is Reward.Color -> tr(if (r.id.startsWith("robe")) R.string.gift_r_robe_color else R.string.gift_r_glow_color)
+    is Reward.Color -> com.spellcast.duel.data.WizardColors.cosmeticName(r.id)
     is Reward.SpellOpen -> r.spell.hebrewName
     is Reward.Upgrade -> r.spell.hebrewName
     is Reward.World -> r.chapter.hebrewName
