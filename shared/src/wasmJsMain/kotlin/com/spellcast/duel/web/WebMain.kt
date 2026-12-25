@@ -22,6 +22,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.window.ComposeViewport
+import com.spellcast.duel.diag.Gate
+import com.spellcast.duel.remote.Codes
 import com.spellcast.duel.Lang
 import com.spellcast.duel.audio.Haptics
 import com.spellcast.duel.audio.SoundEngine
@@ -65,8 +67,8 @@ private suspend fun file(url: String): ByteArray = suspendCancellableCoroutine {
 }
 
 private fun jsLocal(): Boolean = js("location.hostname === 'localhost'")
-private fun jsSaveTools(save: ((String) -> Unit) -> Unit, load: (String, (Boolean) -> Unit) -> Unit): Unit =
-    js("{ window.scTest = { exportSave: function () { return new Promise(save); }, importSave: function (t) { return new Promise(function (r) { load(t, r); }); } }; }")
+private fun jsSaveTools(save: ((String) -> Unit) -> Unit, load: (String, (Boolean) -> Unit) -> Unit, open: (String, String) -> String): Unit =
+    js("{ window.scTest = { openCode: function (k, c) { return open(k, c); }, exportSave: function () { return new Promise(save); }, importSave: function (t) { return new Promise(function (r) { load(t, r); }); } }; }")
 
 /** Windows lower than this (in dp) show the game smaller. */
 private const val LOW_WINDOW = 620f
@@ -113,6 +115,7 @@ private suspend fun open() {
     if (jsLocal()) jsSaveTools(
         { done -> MainScope().launch { done(AppGraph.repo.exportSave()) } },
         { text, done -> MainScope().launch { done(AppGraph.repo.importSave(text)) } },
+        { key, code -> Codes.open(code, Gate.hex(key))?.let { Gate.toHex(it.id) + " " + it.pack.coins + " " + it.pack.message } ?: "" },
     )
     ComposeViewport(document.getElementById("game")!!) {
         val fonts = LocalFontFamilyResolver.current

@@ -279,7 +279,7 @@ private fun SpellColorEditor(profile: Profile, s: Spell, saved: SpellLook, onDon
 
 /** A shot flying across: its glow, a trail and the effect's sparkle. */
 @Composable
-private fun ShotPreview(s: Spell, palette: SpellPalette, modifier: Modifier) {
+internal fun ShotPreview(s: Spell, palette: SpellPalette, modifier: Modifier) {
     val t = rememberTime()
     Canvas(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF0A0614))) {
         drawIntoCanvas {

@@ -4,6 +4,7 @@ import com.spellcast.duel.game.Boss
 import com.spellcast.duel.game.BossDifficulty
 import com.spellcast.duel.game.Spell
 import com.spellcast.duel.game.SpellPower
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,6 +24,7 @@ class RemoteTest {
     fun tearDown() {
         Remote.setForTest(RemoteConfig.EMPTY)
         Remote.http = { throw java.io.IOException("offline") }
+        Remote.clock = { System.currentTimeMillis() }
     }
 
     private val sample = """
@@ -125,14 +127,24 @@ class RemoteTest {
         ]}"""
         Remote.setForTest(RemoteConfig.parse(json, zone)!!)
         val now = at("2027-01-05T12:00")
-        val ok = Gifts.check(ctx, "newyear", now)
-        assertEquals(Gifts.Outcome.OK, ok.outcome)
-        assertEquals(300, ok.gift!!.coins)
-        assertEquals(com.spellcast.duel.game.Skin.byId(1), ok.skin)
-        assertEquals(Gifts.Outcome.USED, Gifts.check(ctx, "NEWYEAR", now).outcome)
-        assertEquals(Gifts.Outcome.EXPIRED, Gifts.check(ctx, "OLD1", now).outcome)
-        repeat(5) { assertEquals(Gifts.Outcome.BAD, Gifts.check(ctx, "guess$it", now).outcome) }
-        assertEquals(Gifts.Outcome.WAIT, Gifts.check(ctx, "guess9", now).outcome)
+        Remote.clock = { now }
+        val repo = com.spellcast.duel.data.ProfileRepository(ctx)
+        kotlinx.coroutines.runBlocking {
+            repo.clearForTest()
+            suspend fun outcome(code: String) = Gifts.redeem(repo, code).outcome
+            val ok = Gifts.redeem(repo, "newyear")
+            assertEquals(Gifts.Outcome.OK, ok.outcome)
+            assertEquals(300L, ok.pack!!.coins)
+            assertEquals(setOf(com.spellcast.duel.game.Skin.byId(1)!!.key), ok.pack!!.items)
+            val p = repo.savedProfile.first()
+            assertEquals(300L, p.goldCoins)
+            assertTrue(p.gearUnlocked(com.spellcast.duel.game.Skin.byId(1)!!))
+            assertEquals(Gifts.Outcome.USED, outcome("NEWYEAR"))
+            assertEquals(Gifts.Outcome.EXPIRED, outcome("OLD1"))
+            repeat(5) { assertEquals(Gifts.Outcome.BAD, outcome("guess$it")) }
+            assertEquals(Gifts.Outcome.WAIT, outcome("guess9"))
+            repo.clearForTest()
+        }
         Gifts.resetForTest(ctx)
     }
 }

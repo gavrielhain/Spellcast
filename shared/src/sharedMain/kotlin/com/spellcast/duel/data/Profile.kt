@@ -201,12 +201,16 @@ data class Profile(
     val weeklyDone: Set<String> = emptySet(),
     /** Upgrade level (0..5) of each spell. */
     val upgradeLevels: Map<Spell, Int> = emptyMap(),
+    /** The part of [upgradeLevels] that was received as a gift, with what those levels would have cost. */
+    val giftedLevels: Map<Spell, GiftedLevels> = emptyMap(),
     /** Epoch day of the last free "reset upgrades" (once a day). */
     val upgradeResetDay: Long = -10,
     /** "קרב הוגן": PvP without upgrades (when this phone hosts). On by default. */
     val fairPlay: Boolean = false,
     /** What was opened ahead of time (keys of [Opened]): bosses, chapters, modes, spells and titles. */
     val opened: Set<String> = emptySet(),
+    /** Gift codes already redeemed (each opens once). */
+    val usedCodes: Set<String> = emptySet(),
     /** The title chosen to be shown ([Titles] id), or null for the highest one earned. */
     val titleId: String? = null,
     /** A view with everything open (never saved: see [everythingOpen]). */
@@ -312,7 +316,9 @@ data class Profile(
         get() = com.spellcast.duel.game.UpgradeSet(upgradeLevels.filterKeys { isUnlocked(it) })
     fun upgradeLevel(s: Spell): Int = upgradeLevels[s] ?: 0
     /** The free "reset upgrades" is available today. */
-    fun canResetUpgrades(today: Long = java.time.LocalDate.now().toEpochDay()): Boolean = upgradeResetDay != today && upgradeLevels.isNotEmpty()
+    fun canResetUpgrades(today: Long = java.time.LocalDate.now().toEpochDay()): Boolean = upgradeResetDay != today && boughtUpgrades
+    /** Some upgrade levels were bought (gifted ones stay in a reset). */
+    val boughtUpgrades: Boolean get() = upgradeLevels.any { (s, lv) -> lv > (giftedLevels[s]?.levels ?: 0) }
 
     /** Loadout [i]: its saved spells that are unlocked, topped up to seven with the classic spells. */
     fun loadout(i: Int): List<Spell> = Loadouts.sanitize(loadouts.getOrNull(i).orEmpty(), ::isUnlocked)
@@ -409,6 +415,19 @@ object Amounts {
         // Both have the same sign and the sum has the other one: it went past the end.
         if (((a xor r) and (b xor r)) < 0) return if (a < 0) 0L else Long.MAX_VALUE
         return r.coerceAtLeast(0L)
+    }
+}
+
+/** Upgrade levels of one spell that were a gift, and what buying them would have cost (never paid back). */
+data class GiftedLevels(val levels: Int, val worth: Long) {
+    companion object {
+        fun encode(m: Map<Spell, GiftedLevels>): String = m.entries.joinToString(",") { "${it.key.id}:${it.value.levels}:${it.value.worth}" }
+        fun decode(s: String?): Map<Spell, GiftedLevels> = s.orEmpty().split(",").mapNotNull { part ->
+            val f = part.split(":")
+            val spell = f[0].toIntOrNull()?.let { Spell.byId(it) }
+            val levels = f.getOrNull(1)?.toIntOrNull(); val worth = f.getOrNull(2)?.toLongOrNull()
+            if (spell == null || levels == null || worth == null || levels <= 0 || worth < 0) null else spell to GiftedLevels(levels, worth)
+        }.toMap()
     }
 }
 
@@ -576,7 +595,7 @@ object Progression {
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "spellcast_profile")
 
 /** Persists the profile, stats and settings with Jetpack DataStore. */
-class ProfileRepository(private val context: Context) {
+class ProfileRepository(private val context: Context, private val store: DataStore<Preferences> = context.dataStore) {
     companion object {
         /** The current save format; see [migrate]. */
         const val SAVE_VERSION = 6
@@ -671,6 +690,8 @@ class ProfileRepository(private val context: Context) {
         val UPGRADE_RESET = longPreferencesKey("upgrade_reset_day")
         val FAIR_PLAY = booleanPreferencesKey("fair_play")
         val OPENED = stringPreferencesKey("opened")
+        val USED_CODES = stringPreferencesKey("codes_used")
+        val UPGRADE_GIFTS = stringPreferencesKey("upgrade_gifts")
         val TITLE = stringPreferencesKey("title_id")
         val EVENT_LOOK = stringPreferencesKey("event_look")
         val EVENT_ARENA = stringPreferencesKey("event_arena")
@@ -692,10 +713,10 @@ class ProfileRepository(private val context: Context) {
     }
 
     /** The profile exactly as saved (never the everything-open view). */
-    val savedProfile: Flow<Profile> = context.dataStore.data.map { read(it) }
+    val savedProfile: Flow<Profile> = store.data.map { read(it) }
 
     /** The saved profile (the profile extras may show it with everything open; the save never changes for that). */
-    val profile: Flow<Profile> = combine(context.dataStore.data, com.spellcast.duel.diag.Extras.active, com.spellcast.duel.diag.Extras.cfg) { prefs, _, _ ->
+    val profile: Flow<Profile> = combine(store.data, com.spellcast.duel.diag.Extras.active, com.spellcast.duel.diag.Extras.cfg) { prefs, _, _ ->
         val p = read(prefs)
         if (com.spellcast.duel.diag.Extras.live.allOpen.on) p.everythingOpen() else p
     }
@@ -777,12 +798,14 @@ class ProfileRepository(private val context: Context) {
             upgradeResetDay = p[K.UPGRADE_RESET] ?: -10L,
             fairPlay = p[K.FAIR_PLAY] ?: false,
             opened = p[K.OPENED]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            usedCodes = p[K.USED_CODES]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            giftedLevels = GiftedLevels.decode(p[K.UPGRADE_GIFTS]),
             titleId = p[K.TITLE]?.takeIf { it.isNotBlank() },
             eventLook = p[K.EVENT_LOOK]?.takeIf { it.isNotBlank() },
             eventArena = p[K.EVENT_ARENA]?.takeIf { it.isNotBlank() },
         )
 
-    suspend fun saveIdentity(name: String, robe: Int, glow: Int) = context.dataStore.edit {
+    suspend fun saveIdentity(name: String, robe: Int, glow: Int) = store.edit {
         it[K.NAME] = name.trim().ifEmpty { tr(R.string.groupbattlescreen_wizard) }.take(16)
         it[K.ROBE] = robe
         it[K.GLOW] = glow
@@ -797,9 +820,10 @@ class ProfileRepository(private val context: Context) {
      *  - 3: the Magic Shop: an existing player gets a starting balance of magic points from their total XP.
      *  - 4: unlimited upgrades: levels are kept, and what the old prices cost above the new ones comes back.
      *  - 5: gold coins: an existing player gets the coins their beaten bosses would have paid.
-     *  - 6: XP, magic points and gold coins are Longs (the same values under the same names).
+     *  - 6: XP, magic points and gold coins are Longs (the same values under the same names), and
+     *    redeemed gift codes are part of the save.
      */
-    suspend fun migrate() = context.dataStore.edit { prefs ->
+    suspend fun migrate() = store.edit { prefs ->
         val version = prefs[K.SAVE_VERSION] ?: 1
         if (version < 2) {
             val profile = read(prefs)
@@ -826,13 +850,16 @@ class ProfileRepository(private val context: Context) {
         if (version < 5 && prefs[K.GOLD_COINS] == null) {
             prefs[K.GOLD_COINS] = com.spellcast.duel.game.Coins.backfill(decodeBossMap(prefs[K.BOSS_STARS]), (prefs[K.CAMPAIGN] ?: 0).coerceIn(0, Boss.campaign.size)).toLong()
         }
+        // Also after loading a file: codes used on this phone stay used.
+        val before = com.spellcast.duel.remote.Gifts.usedBefore(context)
+        if (before.isNotEmpty()) prefs[K.USED_CODES] = (read(prefs).usedCodes + before).joinToString(",")
         prefs[K.SAVE_VERSION] = SAVE_VERSION
     }
 
     /** Adds (or, when negative, takes) gold coins; returns the new balance. */
     suspend fun addCoins(amount: Long): Long {
         var total = 0L
-        context.dataStore.edit { total = it.add(K.GOLD_COINS, amount) }
+        store.edit { total = it.add(K.GOLD_COINS, amount) }
         return total
     }
     suspend fun addCoins(amount: Int): Long = addCoins(amount.toLong())
@@ -848,7 +875,7 @@ class ProfileRepository(private val context: Context) {
      */
     suspend fun buyGear(item: GearItem, price: Int): BuyResult {
         var result = BuyResult.LOCKED
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             val profile = read(prefs)
             if (item.unlock !is GearUnlock.Shop || profile.gearUnlocked(item)) { result = BuyResult.LOCKED; return@edit }
             if (profile.magicPoints < price) { result = BuyResult.NOT_ENOUGH; return@edit }
@@ -863,20 +890,21 @@ class ProfileRepository(private val context: Context) {
     /** Keeps a boss fight for later ("שמור ויצא"), replacing any fight kept before. */
     /** Sets level points, magic points, gold coins and spell upgrade levels directly (the profile extras). */
     suspend fun setStats(xp: Long? = null, magicPoints: Long? = null, goldCoins: Long? = null, upgrades: Map<Spell, Int>? = null) {
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             xp?.let { prefs[K.XP] = it.coerceAtLeast(0L) }
             magicPoints?.let { prefs[K.MAGIC_POINTS] = it.coerceAtLeast(0L) }
             goldCoins?.let { prefs[K.GOLD_COINS] = it.coerceAtLeast(0L) }
             if (upgrades != null) {
                 val set = com.spellcast.duel.game.UpgradeSet(upgrades)
                 if (set.levels.isEmpty()) prefs.remove(K.UPGRADES) else prefs[K.UPGRADES] = set.encode()
+                prefs.remove(K.UPGRADE_GIFTS)
             }
         }
     }
 
     /** The whole save as JSON (every stored value with its type), for a backup. */
     suspend fun exportSave(): String {
-        val prefs = context.dataStore.data.first()
+        val prefs = store.data.first()
         return SaveDump.write(prefs.asMap().mapKeys { it.key.name })
     }
 
@@ -884,8 +912,11 @@ class ProfileRepository(private val context: Context) {
     suspend fun importSave(json: String): Boolean {
         val values = SaveDump.read(json) ?: return false
         return try {
-            context.dataStore.edit { prefs ->
+            store.edit { prefs ->
+                val used = read(prefs).usedCodes
                 fill(prefs, values)
+                // Loading a file never makes a gift code new again.
+                if (used.isNotEmpty()) prefs[K.USED_CODES] = (used + read(prefs).usedCodes).joinToString(",")
                 // Read it once: a value of the wrong kind throws here, and nothing is stored.
                 read(prefs)
             }
@@ -931,27 +962,64 @@ class ProfileRepository(private val context: Context) {
         }
     }
 
-    /** Erases the whole save (a new player, as on a fresh install). */
+    /** Erases the whole save (a new player, as on a fresh install). Only the used gift codes stay used. */
     suspend fun resetSave() {
-        context.dataStore.edit { it.clear() }
+        store.edit {
+            val used = it[K.USED_CODES]
+            it.clear()
+            if (used != null) it[K.USED_CODES] = used
+        }
     }
 
-    /** A gift code's reward: coins, magic points and a skin (or any sold item) by its key. */
-    suspend fun redeemGift(coins: Int, points: Int, gearKey: String?) {
-        context.dataStore.edit {
-            if (coins > 0) it.add(K.GOLD_COINS, coins.toLong())
-            if (points > 0) it.add(K.MAGIC_POINTS, points.toLong())
-            if (gearKey != null) {
-                val profile = read(it)
-                it[K.GEAR_OWNED] = (profile.ownedGear + gearKey).joinToString(",")
+    /**
+     * Opens a gift: everything in [pack] and the fact that code [key] was used are written in one
+     * step, so the save holds all of it or (if the app closes first) none of it. Returns each reward
+     * and whether the player already had it, or null when the code was used before.
+     */
+    suspend fun redeem(key: String, pack: com.spellcast.duel.remote.Pack): List<com.spellcast.duel.remote.Gifts.Given>? {
+        var given: List<com.spellcast.duel.remote.Gifts.Given>? = null
+        store.edit { prefs ->
+            val p = read(prefs)
+            if (key in p.usedCodes || key in com.spellcast.duel.remote.Gifts.usedBefore(context)) { given = null; return@edit }
+            val all = pack.rewards().map { com.spellcast.duel.remote.Gifts.Given(it, it.owned(p)) }
+            prefs.add(K.GOLD_COINS, pack.coins.coerceAtLeast(0L))
+            prefs.add(K.MAGIC_POINTS, pack.points.coerceAtLeast(0L))
+            // The levels come on top of the XP; the bar inside the level stays as full as it was.
+            var xp = Amounts.add(p.xp, pack.xp.coerceAtLeast(0L))
+            val level = Progression.levelForXp(xp)
+            val up = (level + pack.addLevels.coerceIn(0, Progression.MAX_LEVEL)).coerceAtMost(Progression.MAX_LEVEL)
+            if (up > level) xp += Progression.totalXpForLevel(up) - Progression.totalXpForLevel(level)
+            xp = maxOf(xp, Progression.totalXpForLevel(pack.toLevel.coerceIn(1, Progression.MAX_LEVEL)))
+            prefs[K.XP] = xp
+            if (pack.items.isNotEmpty()) prefs[K.GEAR_OWNED] = (p.ownedGear + pack.items).joinToString(",")
+            if (pack.colors.isNotEmpty()) prefs[K.COSMETICS] = (p.cosmetics + pack.colors).joinToString(",")
+            if (pack.opened.isNotEmpty()) prefs[K.OPENED] = (p.opened + pack.opened).joinToString(",")
+            val levels = p.upgradeLevels.toMutableMap()
+            val gifts = p.giftedLevels.toMutableMap()
+            for ((s, n) in pack.upgrades) {
+                val from = levels[s] ?: 0
+                val to = (from.toLong() + n.coerceAtLeast(0)).coerceAtMost(com.spellcast.duel.game.UpgradeSet.MAX_LEVEL.toLong()).toInt()
+                if (to <= from) continue
+                levels[s] = to
+                val worth = com.spellcast.duel.game.SpellUpgrades.spent(to) - com.spellcast.duel.game.SpellUpgrades.spent(from)
+                gifts[s] = (gifts[s] ?: GiftedLevels(0, 0L)).let { GiftedLevels(it.levels + to - from, it.worth + worth) }
             }
+            if (levels != p.upgradeLevels) {
+                prefs[K.UPGRADES] = com.spellcast.duel.game.UpgradeSet(levels).encode()
+                prefs[K.UPGRADE_GIFTS] = GiftedLevels.encode(gifts)
+            }
+            // A title nobody saw yet is worn right away.
+            all.firstOrNull { !it.had && it.reward is com.spellcast.duel.remote.Reward.Title }?.let { prefs[K.TITLE] = (it.reward as com.spellcast.duel.remote.Reward.Title).title.id }
+            prefs[K.USED_CODES] = (p.usedCodes + key).joinToString(",")
+            given = all
         }
+        return given
     }
 
     /** Pays a weekly challenge's reward once; false when it was already claimed. */
     suspend fun claimWeekly(id: String, coins: Int, points: Int): Boolean {
         var paid = false
-        context.dataStore.edit {
+        store.edit {
             val done = it[K.WEEKLY_DONE]?.split(',')?.filter { s -> s.isNotBlank() }?.toSet() ?: emptySet()
             if (id.isBlank() || id in done) return@edit
             // Only the latest few ids are kept (old weeks never come back).
@@ -963,37 +1031,37 @@ class ProfileRepository(private val context: Context) {
         return paid
     }
 
-    suspend fun saveFight(json: String) = context.dataStore.edit { it[K.SAVED_FIGHT] = json }
+    suspend fun saveFight(json: String) = store.edit { it[K.SAVED_FIGHT] = json }
 
     /** Takes the kept fight out to play it: it is gone from the save from now on. */
     suspend fun takeSavedFight(): String? {
         var json: String? = null
-        context.dataStore.edit { json = it[K.SAVED_FIGHT]; it.remove(K.SAVED_FIGHT) }
+        store.edit { json = it[K.SAVED_FIGHT]; it.remove(K.SAVED_FIGHT) }
         return json
     }
 
-    suspend fun clearSavedFight() = context.dataStore.edit { it.remove(K.SAVED_FIGHT) }
+    suspend fun clearSavedFight() = store.edit { it.remove(K.SAVED_FIGHT) }
 
     /** Keeps a Boss Rush run of [mode] (its own slot; the single fight's save is untouched). */
-    suspend fun saveRush(mode: com.spellcast.duel.game.RushMode, json: String) = context.dataStore.edit { it[K.rushSave(mode)] = json }
+    suspend fun saveRush(mode: com.spellcast.duel.game.RushMode, json: String) = store.edit { it[K.rushSave(mode)] = json }
 
     /** Takes the kept run of [mode] out to play it: it is gone from the save from now on. */
     suspend fun takeRushSave(mode: com.spellcast.duel.game.RushMode): String? {
         var json: String? = null
-        context.dataStore.edit { json = it[K.rushSave(mode)]; it.remove(K.rushSave(mode)) }
+        store.edit { json = it[K.rushSave(mode)]; it.remove(K.rushSave(mode)) }
         return json
     }
 
-    suspend fun clearRushSave(mode: com.spellcast.duel.game.RushMode) = context.dataStore.edit { it.remove(K.rushSave(mode)) }
+    suspend fun clearRushSave(mode: com.spellcast.duel.game.RushMode) = store.edit { it.remove(K.rushSave(mode)) }
 
     /** Remembers story cards the player has read (they open by themselves only once). */
-    suspend fun markStoriesSeen(keys: Collection<String>) = context.dataStore.edit {
+    suspend fun markStoriesSeen(keys: Collection<String>) = store.edit {
         val seen = it[K.SEEN_STORIES]?.split(',')?.filter { x -> x.isNotBlank() }?.toSet() ?: emptySet()
         it[K.SEEN_STORIES] = (seen + keys).joinToString(",")
     }
 
     /** Remembers survival creatures the player has met (their "new enemy" card won't show again). */
-    suspend fun markCreaturesSeen(kinds: Collection<com.spellcast.duel.game.EnemyKind>) = context.dataStore.edit {
+    suspend fun markCreaturesSeen(kinds: Collection<com.spellcast.duel.game.EnemyKind>) = store.edit {
         val seen = it[K.SEEN_CREATURES]?.split(',')?.filter { x -> x.isNotBlank() }?.toSet() ?: emptySet()
         it[K.SEEN_CREATURES] = (seen + kinds.map { k -> k.name }).joinToString(",")
     }
@@ -1016,7 +1084,7 @@ class ProfileRepository(private val context: Context) {
      */
     suspend fun buyBundle(items: List<GearItem>, price: Int, coins: Boolean): BuyResult {
         var result = BuyResult.LOCKED
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             val profile = read(prefs)
             val missing = items.filter { !profile.gearUnlocked(it) }
             val sold = items.all { if (coins) it.unlock is GearUnlock.Coins else it.unlock is GearUnlock.Shop }
@@ -1033,7 +1101,7 @@ class ProfileRepository(private val context: Context) {
 
     private suspend fun buyKeyWithCoins(key: String, price: Int): BuyResult {
         var result = BuyResult.LOCKED
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             val profile = read(prefs)
             if (key in profile.ownedGear) { result = BuyResult.LOCKED; return@edit }
             if (profile.goldCoins < price) { result = BuyResult.NOT_ENOUGH; return@edit }
@@ -1048,7 +1116,7 @@ class ProfileRepository(private val context: Context) {
     /** Buys the next upgrade level of [spell] with magic points. */
     suspend fun buyUpgrade(spell: Spell): BuyResult {
         var result = BuyResult.LOCKED
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             val profile = read(prefs)
             if (!profile.isUnlocked(spell)) { result = BuyResult.LOCKED; return@edit }
             val levels = profile.upgradeLevels.toMutableMap()
@@ -1070,12 +1138,18 @@ class ProfileRepository(private val context: Context) {
     /** The free daily reset: every point spent comes back. False if it was already used today. */
     suspend fun resetUpgrades(today: Long = java.time.LocalDate.now().toEpochDay()): Boolean {
         var ok = false
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             val profile = read(prefs)
-            if (profile.upgradeResetDay == today || profile.upgradeLevels.isEmpty()) return@edit
-            val refund = profile.upgradeLevels.values.sumOf { com.spellcast.duel.game.SpellUpgrades.spent(it) }
-            prefs.add(K.MAGIC_POINTS, refund)
-            prefs.remove(K.UPGRADES)
+            if (!profile.canResetUpgrades(today)) return@edit
+            // Levels that were a gift stay, and were never paid for.
+            val gifts = profile.giftedLevels.filterKeys { it in profile.upgradeLevels }
+            val refund = profile.upgradeLevels.values.sumOf { com.spellcast.duel.game.SpellUpgrades.spent(it) } - gifts.values.sumOf { it.worth }
+            prefs.add(K.MAGIC_POINTS, refund.coerceAtLeast(0L))
+            if (gifts.isEmpty()) { prefs.remove(K.UPGRADES); prefs.remove(K.UPGRADE_GIFTS) }
+            else {
+                prefs[K.UPGRADES] = com.spellcast.duel.game.UpgradeSet(gifts.mapValues { it.value.levels }).encode()
+                prefs[K.UPGRADE_GIFTS] = GiftedLevels.encode(gifts.mapValues { (_, g) -> GiftedLevels(g.levels, com.spellcast.duel.game.SpellUpgrades.spent(g.levels)) })
+            }
             prefs[K.UPGRADE_RESET] = today
             ok = true
         }
@@ -1083,19 +1157,19 @@ class ProfileRepository(private val context: Context) {
     }
 
     /** The title shown under the name (null = the highest one). */
-    suspend fun setTitle(id: String?) = context.dataStore.edit { if (id == null) it.remove(K.TITLE) else it[K.TITLE] = id }
+    suspend fun setTitle(id: String?) = store.edit { if (id == null) it.remove(K.TITLE) else it[K.TITLE] = id }
 
-    suspend fun setFairPlay(on: Boolean) = context.dataStore.edit { it[K.FAIR_PLAY] = on }
+    suspend fun setFairPlay(on: Boolean) = store.edit { it[K.FAIR_PLAY] = on }
     /** Wears an event look (null takes it off). */
-    suspend fun setEventLook(id: String?) = context.dataStore.edit { if (id == null) it.remove(K.EVENT_LOOK) else it[K.EVENT_LOOK] = id.take(40) }
+    suspend fun setEventLook(id: String?) = store.edit { if (id == null) it.remove(K.EVENT_LOOK) else it[K.EVENT_LOOK] = id.take(40) }
     /** Picks an event arena (null goes back to the chosen arena). */
-    suspend fun setEventArena(id: String?) = context.dataStore.edit { if (id == null) it.remove(K.EVENT_ARENA) else it[K.EVENT_ARENA] = id.take(40) }
+    suspend fun setEventArena(id: String?) = store.edit { if (id == null) it.remove(K.EVENT_ARENA) else it[K.EVENT_ARENA] = id.take(40) }
 
     /** Tests only: starts from an empty save (DataStore outlives a single Robolectric test). */
-    internal suspend fun clearForTest() = context.dataStore.edit { it.clear() }
+    internal suspend fun clearForTest() = store.edit { it.clear() }
 
     /** Tests only: writes a raw value the way an older version of the app would have saved it. */
-    internal suspend fun writeRaw(key: String, value: Any) = context.dataStore.edit {
+    internal suspend fun writeRaw(key: String, value: Any) = store.edit {
         when (value) {
             is Int -> it[intPreferencesKey(key)] = value
             is Long -> it[longPreferencesKey(key)] = value
@@ -1105,7 +1179,7 @@ class ProfileRepository(private val context: Context) {
     }
 
     /** Saves loadout [i] (spell ids in order) and its name. */
-    suspend fun saveLoadout(i: Int, spells: List<Spell>, name: String) = context.dataStore.edit {
+    suspend fun saveLoadout(i: Int, spells: List<Spell>, name: String) = store.edit {
         val all = Loadouts.decode(it[K.LOADOUTS]).toMutableList()
         while (all.size < Loadouts.COUNT) all.add(emptyList())
         all[i] = spells.map { s -> s.id }
@@ -1116,39 +1190,39 @@ class ProfileRepository(private val context: Context) {
         it[K.LOADOUT_NAMES] = names.joinToString("\t")
     }
 
-    suspend fun setActiveLoadout(i: Int) = context.dataStore.edit { it[K.LOADOUT_ACTIVE] = i.coerceIn(0, Loadouts.COUNT - 1) }
+    suspend fun setActiveLoadout(i: Int) = store.edit { it[K.LOADOUT_ACTIVE] = i.coerceIn(0, Loadouts.COUNT - 1) }
 
-    suspend fun setPrecision(p: Precision) = context.dataStore.edit { it[K.PRECISION] = p.ordinal }
+    suspend fun setPrecision(p: Precision) = store.edit { it[K.PRECISION] = p.ordinal }
 
     /** Adds one of the player's own drawings of [spell] (keeping the newest [PersonalShapes.MAX_PER_SPELL]). */
-    suspend fun addCustomShape(spell: Spell, stroke: List<Pt>) = context.dataStore.edit {
+    suspend fun addCustomShape(spell: Spell, stroke: List<Pt>) = store.edit {
         val all = PersonalShapes.decode(it[K.MY_SHAPES]).toMutableMap()
         all[spell] = (all[spell].orEmpty() + listOf(PersonalShapes.normalize(stroke))).takeLast(PersonalShapes.MAX_PER_SPELL)
         it[K.MY_SHAPES] = PersonalShapes.encode(all)
     }
 
     /** Forgets the player's own drawings of [spell] (back to the built-in shapes only). */
-    suspend fun clearCustomShapes(spell: Spell) = context.dataStore.edit {
+    suspend fun clearCustomShapes(spell: Spell) = store.edit {
         val all = PersonalShapes.decode(it[K.MY_SHAPES]).toMutableMap()
         all.remove(spell)
         it[K.MY_SHAPES] = PersonalShapes.encode(all)
     }
 
     /** The "new spell" screen was shown for [spells]. */
-    suspend fun markSpellsSeen(spells: Collection<Spell>) = context.dataStore.edit {
+    suspend fun markSpellsSeen(spells: Collection<Spell>) = store.edit {
         val seen = it[K.SEEN_SPELLS]?.split(',')?.mapNotNull { x -> x.toIntOrNull() }?.toSet() ?: emptySet()
         it[K.SEEN_SPELLS] = (seen + spells.map { s -> s.id }).joinToString(",")
     }
 
-    suspend fun setInputMode(mode: InputMode) = context.dataStore.edit { it[K.INPUT] = mode.name }
-    suspend fun setMusicVolume(v: Float) = context.dataStore.edit { it[K.MUSIC_VOL] = v.coerceIn(0f, 1f) }
-    suspend fun setSfxVolume(v: Float) = context.dataStore.edit { it[K.SFX_VOL] = v.coerceIn(0f, 1f) }
-    suspend fun setVoiceVolume(v: Float) = context.dataStore.edit { it[K.VOICE_VOL] = v.coerceIn(0f, 1f) }
-    suspend fun setUiVolume(v: Float) = context.dataStore.edit { it[K.UI_VOL] = v.coerceIn(0f, 1f) }
-    suspend fun setHaptics(on: Boolean) = context.dataStore.edit { it[K.HAPTICS] = on }
-    suspend fun setDebug(on: Boolean) = context.dataStore.edit { it[K.DEBUG] = on }
+    suspend fun setInputMode(mode: InputMode) = store.edit { it[K.INPUT] = mode.name }
+    suspend fun setMusicVolume(v: Float) = store.edit { it[K.MUSIC_VOL] = v.coerceIn(0f, 1f) }
+    suspend fun setSfxVolume(v: Float) = store.edit { it[K.SFX_VOL] = v.coerceIn(0f, 1f) }
+    suspend fun setVoiceVolume(v: Float) = store.edit { it[K.VOICE_VOL] = v.coerceIn(0f, 1f) }
+    suspend fun setUiVolume(v: Float) = store.edit { it[K.UI_VOL] = v.coerceIn(0f, 1f) }
+    suspend fun setHaptics(on: Boolean) = store.edit { it[K.HAPTICS] = on }
+    suspend fun setDebug(on: Boolean) = store.edit { it[K.DEBUG] = on }
     /** Wears item [id] in [slot]. */
-    suspend fun setGear(slot: GearSlot, id: Int) = context.dataStore.edit {
+    suspend fun setGear(slot: GearSlot, id: Int) = store.edit {
         when (slot) {
             GearSlot.HAT -> it[K.GEAR_HAT] = id
             GearSlot.ROBE -> it[K.GEAR_ROBE] = id
@@ -1166,7 +1240,7 @@ class ProfileRepository(private val context: Context) {
     }
 
     /** Plays as [h] in color set [v] (only if both are unlocked). */
-    suspend fun setHero(h: com.spellcast.duel.game.Hero, v: Int = 0) = context.dataStore.edit {
+    suspend fun setHero(h: com.spellcast.duel.game.Hero, v: Int = 0) = store.edit {
         val profile = read(it)
         if (!profile.heroUnlocked(h) || !profile.heroVariantUnlocked(h, v)) return@edit
         it[K.HERO_ID] = h.id
@@ -1181,7 +1255,7 @@ class ProfileRepository(private val context: Context) {
         val unlock = if (variant == null) h.unlock else h.palettes.getOrNull(variant)?.unlock ?: return BuyResult.LOCKED
         val key = if (variant == null) h.key else h.variantKey(variant)
         var result = BuyResult.LOCKED
-        context.dataStore.edit { prefs ->
+        store.edit { prefs ->
             val profile = read(prefs)
             val owned = if (variant == null) profile.heroUnlocked(h) else profile.heroVariantUnlocked(h, variant)
             if (owned || (variant != null && !profile.heroUnlocked(h))) { result = BuyResult.LOCKED; return@edit }
@@ -1207,21 +1281,21 @@ class ProfileRepository(private val context: Context) {
     }
 
     /** Sets the look of [spell] ([SpellLook] with no color and no effect = the spell's own). */
-    suspend fun setSpellLook(spell: Spell, look: SpellLook) = context.dataStore.edit {
+    suspend fun setSpellLook(spell: Spell, look: SpellLook) = store.edit {
         it[K.SPELL_COLORS] = SpellPalette.decode(it[K.SPELL_COLORS]).with(spell, look).encode()
     }
 
     /** Every spell back to its own colors. */
-    suspend fun resetSpellColors() = context.dataStore.edit { it.remove(K.SPELL_COLORS) }
+    suspend fun resetSpellColors() = store.edit { it.remove(K.SPELL_COLORS) }
 
     /** The wardrobe was opened: its new items are no longer new. */
-    suspend fun markGearSeen(keys: Collection<String>) = context.dataStore.edit {
+    suspend fun markGearSeen(keys: Collection<String>) = store.edit {
         val seen = it[K.GEAR_SEEN]?.split(',')?.filter { x -> x.isNotBlank() }?.toSet() ?: emptySet()
         it[K.GEAR_SEEN] = (seen + keys).joinToString(",")
     }
 
-    suspend fun setArena(a: com.spellcast.duel.game.Arena) = context.dataStore.edit { it[K.ARENA] = a.ordinal }
-    suspend fun setGraphics(q: com.spellcast.duel.game.GraphicsQuality) = context.dataStore.edit { it[K.GRAPHICS] = q.ordinal }
+    suspend fun setArena(a: com.spellcast.duel.game.Arena) = store.edit { it[K.ARENA] = a.ordinal }
+    suspend fun setGraphics(q: com.spellcast.duel.game.GraphicsQuality) = store.edit { it[K.GRAPHICS] = q.ordinal }
 
     /**
      * Records a finished Survival run in the top-10 table. Returns its place (1..10), or 0 when
@@ -1229,7 +1303,7 @@ class ProfileRepository(private val context: Context) {
      */
     suspend fun recordSurvival(name: String, score: Int, wave: Int): Int {
         var rank = 0
-        context.dataStore.edit {
+        store.edit {
             val e = SurvivalScore(name, score, wave, java.time.LocalDate.now().toEpochDay())
             val (table, r) = SurvivalScore.insert(SurvivalScore.decode(it[K.SURVIVAL]), e)
             rank = r
@@ -1239,7 +1313,7 @@ class ProfileRepository(private val context: Context) {
     }
 
     /** Makes today's challenge if it isn't there yet (the date seeds it). */
-    suspend fun ensureDaily(today: Long) = context.dataStore.edit { ensureDaily(it, today) }
+    suspend fun ensureDaily(today: Long) = store.edit { ensureDaily(it, today) }
 
     private fun ensureDaily(p: androidx.datastore.preferences.core.MutablePreferences, today: Long): DailyChallenge {
         val stored = p[K.D_KIND]?.let { n -> ChallengeKind.entries.firstOrNull { it.name == n } }
@@ -1267,7 +1341,7 @@ class ProfileRepository(private val context: Context) {
      */
     suspend fun reportMatch(r: MatchReport, today: Long = java.time.LocalDate.now().toEpochDay()): DailyOutcome? {
         var out: DailyOutcome? = null
-        context.dataStore.edit {
+        store.edit {
             val c = ensureDaily(it, today)
             if (it[K.D_DONE] == true) return@edit
             val before = it[K.D_PROGRESS] ?: 0
@@ -1297,7 +1371,7 @@ class ProfileRepository(private val context: Context) {
     suspend fun addXp(amount: Long): Pair<Int, Int> {
         var before = 1
         var after = 1
-        context.dataStore.edit {
+        store.edit {
             before = Progression.levelForXp(it.amount(K.XP) ?: 0L)
             val nw = it.add(K.XP, amount)
             // Every XP earned is also a magic point for the shop (spending them never touches XP).
@@ -1307,12 +1381,12 @@ class ProfileRepository(private val context: Context) {
         return before to after
     }
 
-    suspend fun recordResult(won: Boolean) = context.dataStore.edit {
+    suspend fun recordResult(won: Boolean) = store.edit {
         if (won) it[K.WINS] = (it[K.WINS] ?: 0) + 1 else it[K.LOSSES] = (it[K.LOSSES] ?: 0) + 1
     }
 
     /** Records a cast attempt; [spell] is null for a fizzle. */
-    suspend fun recordCast(spell: Spell?) = context.dataStore.edit {
+    suspend fun recordCast(spell: Spell?) = store.edit {
         it[K.ATTEMPTS] = (it[K.ATTEMPTS] ?: 0) + 1
         if (spell != null) {
             it[K.RECOGNIZED] = (it[K.RECOGNIZED] ?: 0) + 1
@@ -1322,7 +1396,7 @@ class ProfileRepository(private val context: Context) {
         }
     }
 
-    suspend fun discoverCombo(c: Combo) = context.dataStore.edit {
+    suspend fun discoverCombo(c: Combo) = store.edit {
         val set = decodeCombos(it[K.COMBOS]) + c
         it[K.COMBOS] = set.joinToString(",") { x -> x.name }
     }
@@ -1348,7 +1422,7 @@ class ProfileRepository(private val context: Context) {
      */
     suspend fun recordBossFight(b: Boss, won: Boolean, stars: Int, hard: Boolean = false): BossRecord {
         var rec = BossRecord(false, 0, false, null)
-        context.dataStore.edit {
+        store.edit {
             if (hard && !b.isMega) {
                 // Hard Mode keeps its own progress; the loss streak and easy mode are for normal fights.
                 if (!won) { rec = BossRecord(false, 0, false, null); return@edit }
@@ -1413,7 +1487,7 @@ class ProfileRepository(private val context: Context) {
         var better = false
         val kBest = if (mega) K.RUSH_MEGA_BEST else if (short) K.RUSH_SHORT_BEST else K.RUSH_BEST
         val kTime = if (mega) K.RUSH_MEGA_TIME else if (short) K.RUSH_SHORT_TIME else K.RUSH_TIME
-        context.dataStore.edit {
+        store.edit {
             val best = it[kBest] ?: 0
             val bestTime = it[kTime] ?: 0
             val complete = defeated >= total && total > 0
@@ -1444,7 +1518,7 @@ class ProfileRepository(private val context: Context) {
     private fun encodeBossMap(m: Map<Boss, Int>) = m.entries.joinToString(",") { e -> "${e.key.name}:${e.value}" }
 
     /** One more performance of [c]; also marks it discovered. */
-    suspend fun recordCombo(c: Combo) = context.dataStore.edit {
+    suspend fun recordCombo(c: Combo) = store.edit {
         val set = decodeCombos(it[K.COMBOS]) + c
         it[K.COMBOS] = set.joinToString(",") { x -> x.name }
         val counts = comboCountsOf(set, it[K.COMBO_COUNTS]).toMutableMap()

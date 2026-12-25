@@ -39,7 +39,11 @@ data class RemoteEvent(val id: String, val kind: EventKind, val title: TwoLang, 
  * A gift code: only a salted slow hash of the code is public. Rewards are capped; [expires] in
  * epoch milliseconds; each phone redeems each code once.
  */
-data class GiftCode(val salt: String, val hash: String, val expires: Long, val coins: Int, val points: Int, val skin: String?) {
+data class GiftCode(
+    val salt: String, val hash: String, val expires: Long, val coins: Int, val points: Int, val skin: String?,
+    /** The whole gift ([Codes.Body]), for codes that give more than the three above. */
+    val body: Codes.Body? = null,
+) {
     /** The key a redeemed code is remembered by (part of its hash). */
     val key: String get() = hash.take(16)
 }
@@ -173,8 +177,10 @@ data class RemoteConfig(
             val coins = o.optInt("coins", 0).coerceIn(0, MAX_REWARD)
             val points = o.optInt("points", 0).coerceIn(0, MAX_REWARD)
             val skin = o.optString("skin", "").takeIf { it.isNotBlank() }?.take(40)
-            if (coins == 0 && points == 0 && skin == null) return null
-            return GiftCode(salt, hash, expires, coins, points, skin)
+            val pack = o.optString("pack", "")
+            val body = if (pack.isEmpty()) null else runCatching { Codes.read(Codes.decode(pack)) }.getOrNull() ?: return null
+            if (coins == 0 && points == 0 && skin == null && body == null) return null
+            return GiftCode(salt, hash, body?.let { minOf(it.expires, expires) } ?: expires, coins, points, skin, body)
         }
 
         private fun <K> multipliers(o: JSONObject?, keys: List<K>, name: (K) -> String): Map<K, Float> {

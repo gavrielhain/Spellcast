@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Downloaded updates, shared with the system installer. -->
+<!-- Downloaded updates, shared with the system installer, and gift pictures sent to other apps. -->
 <paths>
     <cache-path name="updates" path="updates/" />
+    <cache-path name="shared" path="shared/" />
 </paths>

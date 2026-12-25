@@ -128,6 +128,9 @@ kotlin {
                 implementation(libs.play.services.nearby)
                 implementation(libs.androidx.datastore.preferences)
                 implementation(libs.androidx.appcompat)
+                // Gift codes: signatures and QR codes.
+                implementation(libs.tink.android)
+                implementation(libs.zxing.core)
             }
         }
         val wasmJsMain by getting {
@@ -137,6 +140,10 @@ kotlin {
                 api(project(":webshim"))
                 implementation(libs.jb.lifecycle.runtime.compose)
                 implementation(libs.jb.material.icons.core)
+                // Gift codes: signatures, and making and reading QR codes.
+                implementation(npm("@noble/curves", "2.5.2"))
+                implementation(npm("qrcode-generator", "2.0.4"))
+                implementation(npm("jsqr", "1.4.0"))
             }
         }
         getByName("androidUnitTest").dependencies {

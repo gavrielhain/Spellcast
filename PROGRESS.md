@@ -356,7 +356,7 @@ Everything is made by `trailer/make.sh`; the storyboard is `Film` in `TrailerSho
 # Codes update
 
 - [x] 1. Balances (XP, magic points, gold coins) are Longs that never overflow, numbers up to 9.2Qi fit their pills, save version 6 (older saves and files load as they are). Bosses, chapters, modes, spells, titles, colors and exclusive items can be opened ahead of the journey without skipping it; players pick which of their titles shows. Tests: `data/BalancesTest`, `CrossSaveTest`
-- [ ] 2. Code format, checking and redeeming
-- [ ] 3. Redeem screen
+- [x] 2. Codes that carry their gift: rewards, last date and player packed into bytes and signed (Ed25519, `remote/Pack.kt`, `remote/Codes.kt`), checked with no internet on Android and in the browser; short words from the shared file can hold a whole gift too, and old codes keep working. Rewards and the used code are saved in one step (all or nothing, once); used codes are part of the save, and loading a file or starting over never makes one new again. Gifted upgrade levels aren't turned into points by the daily reset. Tests: `remote/CodesTest`, `web/test/code.json`
+- [x] 3. Redeem screen: paste (a whole message is fine), scan a QR with the camera or from a picture, clear messages, and a chest that opens with the rewards jumping out one by one (tap to hurry, skip to the list). `ui/GiftPanel.kt`, `ui/GiftChest.kt`, `ui/CodeTools.kt` (one per platform). Test: `ui/GiftUiTest`
 - [ ] 4. Internal tools
 - [ ] 5. Tests, README, website check

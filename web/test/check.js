@@ -46,6 +46,13 @@ const values = (text) => { const d = JSON.parse(text).d; return JSON.stringify(O
     await page.waitForFunction(() => window.scTest, null, { timeout: 60000 });
     check(values(await page.evaluate(() => scTest.exportSave())) === values(file), 'the progress is still there after the page is opened again');
 
+    // The same gift code CodesTest opens in the app.
+    const gift = JSON.parse(fs.readFileSync(__dirname + '/code.json', 'utf8'));
+    const open = (code, key = gift.key) => page.evaluate(([k, c]) => scTest.openCode(k, c), [key, code]);
+    check(await open(' ' + gift.code.replace(/(.{30})/g, '$1\n')) === '010203040506 1000 שלום', 'a signed code of the app opens here');
+    const at = gift.code.length - 20, changed = gift.code.slice(0, at) + (gift.code[at] === 'A' ? 'B' : 'A') + gift.code.slice(at + 1);
+    check(await open(changed) === '' && await open(gift.code, gift.key.replace(/^../, '00')) === '' && await open('SPELL1:AAAA') === '', 'and a changed one does not');
+
     const manifest = JSON.parse(fs.readFileSync(dir + '/manifest.webmanifest', 'utf8'));
     check(manifest.icons.length > 1 && manifest.icons.every((i) => fs.existsSync(path.join(dir, i.src))), 'the icons of the installed app exist');
     check(Number.isInteger(JSON.parse(fs.readFileSync(dir + '/version.json', 'utf8')).versionCode), 'the version file is filled in');

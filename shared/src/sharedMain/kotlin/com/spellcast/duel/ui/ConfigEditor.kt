@@ -65,7 +65,7 @@ class EventDraft(id: String = "", kind: EventKind = EventKind.DOUBLE_XP, tHe: St
 }
 
 /** A gift code: either a new one (its plain code stays on this phone) or one already published (hash only). */
-class GiftDraft(salt: String = "", hash: String = "", coins: Int = 0, points: Int = 0, skin: String = "", expires: String = "", code: String = "") {
+class GiftDraft(salt: String = "", hash: String = "", coins: Int = 0, points: Int = 0, skin: String = "", expires: String = "", code: String = "", /** A whole gift made elsewhere: kept as it is. */ val pack: String = "") {
     var salt by mutableStateOf(salt); var hash by mutableStateOf(hash); var coins by mutableStateOf(coins); var points by mutableStateOf(points)
     var skin by mutableStateOf(skin); var expires by mutableStateOf(expires); var code by mutableStateOf(code)
 }
@@ -112,6 +112,7 @@ class ConfigDraft {
                 if (g.points > 0) put("points", g.points)
                 if (g.skin.isNotBlank()) put("skin", g.skin)
                 if (g.expires.isNotBlank()) put("expires", g.expires.trim())
+                if (g.pack.isNotBlank()) put("pack", g.pack)
             }
         }))
         o.put("balance", runCatching { JSONObject(balance) }.getOrDefault(JSONObject()))
@@ -153,7 +154,7 @@ class ConfigDraft {
             }
             o.optJSONArray("gifts")?.let { a ->
                 for (i in 0 until a.length()) a.optJSONObject(i)?.let { g ->
-                    d.gifts.add(GiftDraft(g.optString("salt"), g.optString("hash"), g.optInt("coins"), g.optInt("points"), g.optString("skin"), g.optString("expires")))
+                    d.gifts.add(GiftDraft(g.optString("salt"), g.optString("hash"), g.optInt("coins"), g.optInt("points"), g.optString("skin"), g.optString("expires"), pack = g.optString("pack")))
                 }
             }
             o.optJSONObject("balance")?.let { d.balance = it.toString(2) }

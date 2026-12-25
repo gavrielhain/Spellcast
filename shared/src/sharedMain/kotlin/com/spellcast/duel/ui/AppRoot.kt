@@ -276,11 +276,13 @@ fun AppRoot() {
                     )
                 }
             }
+            // An opened gift covers everything; its sparks fly above it.
+            GiftShow.now?.let { GiftOpening(it, profile) { GiftShow.now = null } }
             RewardLayer()
             DailyToast()
             // Newly unlocked spells are introduced one by one on the main menu.
             val fresh = profile.newSpells
-            val newSpellShown = nav.current == Screen.Menu && profile.created && fresh.isNotEmpty()
+            val newSpellShown = nav.current == Screen.Menu && profile.created && fresh.isNotEmpty() && GiftShow.now == null
             if (newSpellShown) {
                 val sp = fresh.first()
                 val scope = rememberCoroutineScope()

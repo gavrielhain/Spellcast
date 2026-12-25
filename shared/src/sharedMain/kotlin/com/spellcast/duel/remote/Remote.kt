@@ -71,6 +71,9 @@ object Remote {
         return true
     }
 
+    /** Whether the shared file was ever read on this phone (short gift codes are in it). */
+    val everLoaded: Boolean get() = rawText != "{}" || now != RemoteConfig.EMPTY
+
     /** For tests and the editor's preview. */
     fun setForTest(c: RemoteConfig) { _config.value = c; real = c }
 
@@ -141,7 +144,9 @@ object Remote {
     fun findGift(code: String): GiftCode? {
         val n = normalize(code)
         if (n.length < 4) return null
-        return now.gifts.firstOrNull { g -> MessageDigest.isEqual(hex(giftHash(g.salt, n)), hex(g.hash)) }
+        // Usually every code has a salt of its own; codes that share one are hashed once.
+        val hashes = HashMap<String, ByteArray>()
+        return now.gifts.firstOrNull { g -> MessageDigest.isEqual(hashes.getOrPut(g.salt) { hex(giftHash(g.salt, n)) }, hex(g.hash)) }
     }
 
     fun hex(s: String): ByteArray = ByteArray(s.length / 2) { i -> s.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
