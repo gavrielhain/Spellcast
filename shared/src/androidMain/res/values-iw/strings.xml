@@ -4779,4 +4779,5 @@
     <string name="online_on_this_device">"במכשיר הזה בלבד"</string>
     <string name="web_draw_shape">"מציירים את הצורה על המסך, בעכבר או באצבע"</string>
     <string name="web_precision_easy">"סלחני: ציור בערך נכון מספיק."</string>
+    <string name="menuscreens_titles_pick">"תארים (לחיצה בוחרת איזה תואר להציג)"</string>
 </resources>

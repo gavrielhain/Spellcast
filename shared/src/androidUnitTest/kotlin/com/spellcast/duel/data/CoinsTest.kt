@@ -67,11 +67,11 @@ class CoinsTest {
         repo.migrate()
         val p = repo.profile.first()
         val expected = (0 until 12).sumOf { Coins.bossBase(Boss.campaign[it]) * 3 } + Coins.bossBase(Boss.campaign[0])
-        assertEquals(expected, p.goldCoins)
+        assertEquals(expected.toLong(), p.goldCoins)
         // Running again gives nothing more; spending works and never goes below zero.
         repo.migrate()
-        assertEquals(expected, repo.profile.first().goldCoins)
-        assertEquals(expected - 10, repo.addCoins(-10))
+        assertEquals(expected.toLong(), repo.profile.first().goldCoins)
+        assertEquals(expected - 10L, repo.addCoins(-10))
         assertEquals(0, repo.addCoins(-1_000_000))
     }
 

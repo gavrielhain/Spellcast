@@ -352,3 +352,11 @@ Everything is made by `trailer/make.sh`; the storyboard is `Film` in `TrailerSho
 - [x] 3. Full render, grade, encode (two passes, ~41 MB each); checked: key pictures of both files, hits against picture (same frame), -13 LUFS with a true peak of -0.8 dB, every narrated line understood by a speech recognizer
 - [x] 4a. Finished videos in `trailer/`
 - [ ] 4b. GitHub Release with the tag "trailer" holding both videos (a cloud session may not create releases: HTTP 403)
+
+# Codes update
+
+- [x] 1. Balances (XP, magic points, gold coins) are Longs that never overflow, numbers up to 9.2Qi fit their pills, save version 6 (older saves and files load as they are). Bosses, chapters, modes, spells, titles, colors and exclusive items can be opened ahead of the journey without skipping it; players pick which of their titles shows. Tests: `data/BalancesTest`, `CrossSaveTest`
+- [ ] 2. Code format, checking and redeeming
+- [ ] 3. Redeem screen
+- [ ] 4. Internal tools
+- [ ] 5. Tests, README, website check

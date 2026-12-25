@@ -121,7 +121,7 @@ fun CampaignMapScreen(
         if (profile.rushSaves[m] != null) { overwrite = m; return }
         if (m.mega) onMegaRush() else onRush(m.short)
     }
-    val hard = hardMapMode && profile.campaignComplete
+    val hard = hardMapMode && profile.hardOpen
     var chapter by remember { mutableStateOf(currentChapter(profile)) }
     // Story cards open by themselves once: the prologue, then each new world as it opens.
     // (Follows the profile as it loads and changes; read cards are dropped at once.)
@@ -151,7 +151,7 @@ fun CampaignMapScreen(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(tr(R.string.campaignscreens_wizard_s_journey), onBack, help = "campaign", emblem = EmblemKind.JOURNEY, tint = SectionTint.journey)
             Text(
-                tr(R.string.campaignscreens_defeated) + ltr("${profile.campaignProgress} / ${Boss.campaign.size}") + tr(R.string.campaignscreens_bosses) +
+                tr(R.string.campaignscreens_defeated) + ltr("${profile.bossesBeaten} / ${Boss.campaign.size}") + tr(R.string.campaignscreens_bosses) +
                     ltr("${profile.totalStars} / ${Boss.campaign.size * 3}"),
                 color = Palette.dim, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
@@ -183,9 +183,9 @@ fun CampaignMapScreen(
                 )
                 VerticalSpace(8.dp)
             }
-            if (profile.campaignComplete) {
+            if (profile.hardOpen || profile.rushOpen) {
                 // After the first 30: Hard Mode and the Boss Rush.
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (profile.hardOpen) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (h in listOf(false, true)) {
                         val sel = h == hard
                         val col = if (h) Palette.red else Palette.cyan
@@ -204,7 +204,7 @@ fun CampaignMapScreen(
                     }
                 }
                 VerticalSpace(8.dp)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (profile.rushOpen) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MagicButton(
                         tr(R.string.campaignscreens_full_boss_rush), color = Palette.gold, height = 64.dp,
                         sub = tr(R.string.campaignscreens_bosses_2) + ltr("${profile.rushBosses.size}") + tr(R.string.campaignscreens_best) + ltr("${profile.rushBest}") +

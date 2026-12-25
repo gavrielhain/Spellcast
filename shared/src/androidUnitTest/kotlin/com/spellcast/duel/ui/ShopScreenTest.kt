@@ -121,7 +121,7 @@ class ShopScreenTest {
         shot("wardrobe_trying")
         rule.onNodeWithTag("buyTried").performClick()
         rule.waitUntil(5000) { runBlocking { repo.profile.first().gear.hat == beret } }
-        assertEquals(2000 - price, runBlocking { repo.profile.first().magicPoints })
+        assertEquals(2000L - price, runBlocking { repo.profile.first().magicPoints })
         // A legendary item earned only by a hard goal shows how to get it, and no buy button.
         rule.onNodeWithTag("wardrobeShop").performScrollToNode(hasTestTag("fRarity_4"))
         rule.onNodeWithTag("fRarity_4").performClick()
@@ -195,7 +195,7 @@ class ShopScreenTest {
         rule.onNodeWithTag("buyFeatured").performClick()
         rule.waitUntil(5000) { runBlocking { repo.profile.first().gear.worn(com.spellcast.duel.game.GearSlot.SKIN) == skin } }
         val after = runBlocking { repo.profile.first() }
-        assertEquals(30000 - price, if (coins) after.goldCoins else after.magicPoints)
+        assertEquals(30000L - price, if (coins) after.goldCoins else after.magicPoints)
         for (piece in skin.pieces) assertTrue(piece.key, after.gearUnlocked(piece))
         // A whole set for less: every piece is owned and worn.
         val bundle = com.spellcast.duel.game.GearBundle.all.first { b -> b.coins && b.items.none { it in skin.pieces } }

@@ -53,16 +53,13 @@ object Num {
     /** Hebrew formats put direction marks around a minus sign; the isolate already does their job. */
     private fun clean(s: String): String = s.replace("\u200E", "").replace("\u200F", "")
 
-    /** "29.1K", "1.2M", "1B": short, for tight spots; the whole number below [from]. */
+    /** "29.1K", "1.2M", "1B" (then T, Qa and Qi, up to the largest number there is): short, for tight spots; the whole number below [from]. */
     fun compactPlain(n: Long, from: Long = 10_000): String {
         val a = abs(n)
         if (a < from) return plain(n)
-        val units = listOf(1_000.0 to "K", 1_000_000.0 to "M", 1_000_000_000.0 to "B")
-        var u = when {
-            a >= 1_000_000_000L -> 2
-            a >= 1_000_000L -> 1
-            else -> 0
-        }
+        val units = listOf(1e3 to "K", 1e6 to "M", 1e9 to "B", 1e12 to "T", 1e15 to "Qa", 1e18 to "Qi")
+        var u = 0
+        while (u < units.lastIndex && a >= units[u + 1].first) u++
         // 999,999 rounds to "1,000K": say "1M" instead.
         val digits = { i: Int -> if (abs(n / units[i].first) >= 100) 0 else 1 }
         while (u < units.lastIndex && Math.round(abs(n / units[u].first) * Math.pow(10.0, digits(u).toDouble())) / Math.pow(10.0, digits(u).toDouble()) >= 1000.0) u++

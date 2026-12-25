@@ -91,7 +91,7 @@ class ExtrasPanelTest {
         rule.onNodeWithTag("sCoins").performScrollTo().performTextReplacement("1234")
         rule.onNodeWithTag("sLevel_pp").performScrollTo().performClick()
         rule.onNodeWithTag("sSave").performScrollTo().performClick()
-        rule.waitUntil(5_000) { runBlocking { repo.savedProfile.first().goldCoins } == 1234 }
+        rule.waitUntil(5_000) { runBlocking { repo.savedProfile.first().goldCoins } == 1234L }
         val p = runBlocking { repo.savedProfile.first() }
         assertEquals(11, p.level)
     }

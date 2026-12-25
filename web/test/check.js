@@ -40,6 +40,7 @@ const values = (text) => { const d = JSON.parse(text).d; return JSON.stringify(O
     check(values(file) === values(app), 'and nothing in it changes');
     if (process.env.REGEN) fs.writeFileSync(__dirname + '/web-save.json', file);
     check(values(file) === values(fs.readFileSync(__dirname + '/web-save.json', 'utf8')), 'the file it writes is the one the app is tested with');
+    check(await page.evaluate((t) => scTest.importSave(t), fs.readFileSync(__dirname + '/older-save.json', 'utf8')) && values(await page.evaluate(() => scTest.exportSave())) === values(file), 'a file from an older version becomes the same save');
     check(!(await page.evaluate(() => scTest.importSave('{"v":1,"d":{"xp":["s","lots"]}}'))) && values(await page.evaluate(() => scTest.exportSave())) === values(file), 'a bad file changes nothing');
     await page.reload();
     await page.waitForFunction(() => window.scTest, null, { timeout: 60000 });

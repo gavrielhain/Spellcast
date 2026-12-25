@@ -78,6 +78,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 private fun pts(n: Int) = Num.full(n)
+private fun pts(n: Long) = Num.full(n)
 
 /** The rarity as stars and its name, e.g. "★★★ אפי". */
 internal fun rarityLabel(r: Rarity) = "★".repeat(r.stars) + " " + r.hebrewName

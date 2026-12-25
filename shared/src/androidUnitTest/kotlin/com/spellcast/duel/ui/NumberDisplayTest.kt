@@ -41,7 +41,7 @@ class NumberDisplayTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private val values = listOf(0, 999, 29_084, 1_250_000, 999_999_999)
+    private val values = listOf(0L, 999L, 29_084L, 1_250_000L, 999_999_999L, 3_400_000_000_000L, Long.MAX_VALUE)
 
     @After
     fun back() = Lang.setForTest(rule.activity, Lang.Code.HE)
@@ -57,6 +57,11 @@ class NumberDisplayTest {
         assertEquals("1.2M", Num.compactPlain(1_250_000))
         assertEquals("1B", Num.compactPlain(999_999_999))
         assertEquals("1M", Num.compactPlain(999_999))
+        assertEquals("1T", Num.compactPlain(999_999_999_999))
+        assertEquals("5.2T", Num.compactPlain(5_230_000_000_000))
+        assertEquals("740Qa", Num.compactPlain(740_000_000_000_000_000))
+        assertEquals("9.2Qi", Num.compactPlain(Long.MAX_VALUE))
+        assertEquals("9,223,372,036,854,775,807", Num.plain(Long.MAX_VALUE))
         assertEquals("150K", Num.compactPlain(150_000))
         assertEquals("-29.1K", Num.compactPlain(-29_084))
         // Isolated left to right, so Hebrew text around it can't reorder the digits.

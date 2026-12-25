@@ -4779,4 +4779,5 @@
     <string name="online_on_this_device">"On this device only"</string>
     <string name="web_draw_shape">"Draw the shape on the screen, with the mouse or a finger"</string>
     <string name="web_precision_easy">"Forgiving: a roughly right drawing is enough."</string>
+    <string name="menuscreens_titles_pick">"Titles (tap one to wear it)"</string>
 </resources>

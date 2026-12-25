@@ -46,6 +46,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private fun points(n: Int) = Num.full(n)
+private fun points(n: Long) = Num.full(n)
 
 /**
  * "חנות הקסם": spend magic points to upgrade every unlocked spell, with no level limit. Each card

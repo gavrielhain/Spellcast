@@ -222,19 +222,19 @@ fun GlowXpBar(progress: Float, modifier: Modifier = Modifier) {
 
 /** A balance pill with a text icon (magic points ✨), styled like [CoinChip]. */
 @Composable
-fun CurrencyChip(icon: String, amount: Int, tint: Color, modifier: Modifier = Modifier, compactFrom: Long = 100_000) {
-    AmountPill(amount.toLong(), tint, modifier, compactFrom) { Text(icon, fontSize = 14.sp, maxLines = 1, softWrap = false) }
+fun CurrencyChip(icon: String, amount: Long, tint: Color, modifier: Modifier = Modifier, compactFrom: Long = 100_000) {
+    AmountPill(amount, tint, modifier, compactFrom) { Text(icon, fontSize = 14.sp, maxLines = 1, softWrap = false) }
 }
 
 /** The gold-coin balance: a spinning coin and the amount. */
 @Composable
-fun CoinChip(amount: Int, modifier: Modifier = Modifier, compactFrom: Long = 100_000) {
+fun CoinChip(amount: Long, modifier: Modifier = Modifier, compactFrom: Long = 100_000) {
     // When the balance changes on screen it counts to the new amount, and the coin pops.
     val first = remember { amount }
     val shown = rememberCountUp(amount, first)
     val pop = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(amount) { if (amount != first) { pop.snapTo(1.35f); pop.animateTo(1f, androidx.compose.animation.core.spring(0.4f)) } }
-    AmountPill(shown.toLong(), Palette.gold, modifier, compactFrom) {
+    AmountPill(shown, Palette.gold, modifier, compactFrom) {
         SpinningCoin(Modifier.size(PILL_ICON).graphicsLayer { scaleX = pop.value; scaleY = pop.value })
     }
 }

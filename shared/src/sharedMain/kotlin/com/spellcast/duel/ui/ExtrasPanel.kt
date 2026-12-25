@@ -287,6 +287,12 @@ private fun BossPage(onBoss: (Boss, Int) -> Unit) {
     }
 }
 
+/** Enough to type the largest balance there is. */
+internal const val BALANCE_DIGITS = 19
+
+/** A typed balance: anything too big for a number is the biggest one; null for nothing typed. */
+internal fun amountOf(s: String): Long? = s.filter { it.isDigit() }.takeIf { it.isNotEmpty() }?.let { it.toLongOrNull() ?: Long.MAX_VALUE }
+
 @Composable
 private fun StatsPage() {
     val scope = rememberCoroutineScope()
@@ -303,12 +309,12 @@ private fun StatsPage() {
         loaded = true
     }
     if (!loaded) return
-    val level = Progression.levelForXp(xp.toIntOrNull() ?: 0)
+    val level = Progression.levelForXp(xp.toLongOrNull() ?: 0L)
     Section("📈 " + Lx.t(Lx.S_LEVEL)) {
         Stepper(Lx.t(Lx.S_LEVEL), null, level, "$level", "sLevel", 1..Progression.MAX_LEVEL) { v -> xp = "${Progression.totalXpForLevel(v)}" }
-        NumberField(Lx.t(Lx.S_XP), xp, "sXp") { xp = it }
-        NumberField(Lx.t(Lx.S_POINTS), points, "sPoints") { points = it }
-        NumberField(Lx.t(Lx.S_COINS), coins, "sCoins") { coins = it }
+        NumberField(Lx.t(Lx.S_XP), xp, "sXp", BALANCE_DIGITS) { xp = it }
+        NumberField(Lx.t(Lx.S_POINTS), points, "sPoints", BALANCE_DIGITS) { points = it }
+        NumberField(Lx.t(Lx.S_COINS), coins, "sCoins", BALANCE_DIGITS) { coins = it }
     }
     Section("🔮 " + Lx.t(Lx.S_UPG)) {
         for (s in Spell.entries) {
@@ -318,7 +324,7 @@ private fun StatsPage() {
     }
     MagicButton(Lx.t(Lx.SAVE), color = Palette.gold, height = 52.dp, modifier = Modifier.testTag("sSave")) {
         scope.launch {
-            AppGraph.repo.setStats(xp.toIntOrNull(), points.toIntOrNull(), coins.toIntOrNull(), levels.toMap())
+            AppGraph.repo.setStats(amountOf(xp), amountOf(points), amountOf(coins), levels.toMap())
             toast(context, Lx.t(Lx.SAVED))
         }
     }
@@ -516,9 +522,9 @@ internal fun Stepper(label: String, sub: String?, value: Int, shown: String, tag
 }
 
 @Composable
-internal fun NumberField(label: String, value: String, tag: String, onChange: (String) -> Unit) {
+internal fun NumberField(label: String, value: String, tag: String, digits: Int = 9, onChange: (String) -> Unit) {
     OutlinedTextField(
-        value = value, onValueChange = { s -> onChange(s.filter { it.isDigit() }.take(9)) },
+        value = value, onValueChange = { s -> onChange(s.filter { it.isDigit() }.take(digits)) },
         label = { Text(label) }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth().testTag(tag),

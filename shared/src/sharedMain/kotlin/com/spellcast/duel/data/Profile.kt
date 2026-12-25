@@ -99,7 +99,7 @@ data class Profile(
     val name: String = tr(R.string.groupbattlescreen_wizard),
     val robe: Int = 0,
     val glow: Int = 0,
-    val xp: Int = 0,
+    val xp: Long = 0,
     val wins: Int = 0,
     val losses: Int = 0,
     val castsAttempted: Int = 0,
@@ -186,9 +186,9 @@ data class Profile(
     /** "למד את הצורות שלי": the player's own drawings of each spell (normalized). */
     val customShapes: Map<Spell, List<List<Pt>>> = emptyMap(),
     /** "נקודות קסם": spendable in the Magic Shop. Every XP earned also adds a point; spending never lowers the level. */
-    val magicPoints: Int = 0,
+    val magicPoints: Long = 0,
     /** "מטבעות זהב": won from bosses, survival and the daily challenge; buys only exclusive cosmetics. */
-    val goldCoins: Int = 0,
+    val goldCoins: Long = 0,
     /** The boss fight kept with "שמור ויצא" (at most one), or null. */
     val savedFight: com.spellcast.duel.game.FightSave.Summary? = null,
     /** Boss Rush runs kept with "שמור ויצא", one per mode (apart from the single fight above). */
@@ -205,6 +205,10 @@ data class Profile(
     val upgradeResetDay: Long = -10,
     /** "קרב הוגן": PvP without upgrades (when this phone hosts). On by default. */
     val fairPlay: Boolean = false,
+    /** What was opened ahead of time (keys of [Opened]): bosses, chapters, modes, spells and titles. */
+    val opened: Set<String> = emptySet(),
+    /** The title chosen to be shown ([Titles] id), or null for the highest one earned. */
+    val titleId: String? = null,
     /** A view with everything open (never saved: see [everythingOpen]). */
     val openAll: Boolean = false,
     /** An event look from the shared config being worn (its colors apply only while the event is on). */
@@ -257,12 +261,12 @@ data class Profile(
     val newGear: List<String> get() = newGearKeys.filter { it !in seenGear }
 
     /** Rainbow, shadow and gold are earned; plain colors are always free. */
-    fun effectUnlocked(e: ColorEffect): Boolean = when (e) {
+    fun effectUnlocked(e: ColorEffect): Boolean = e.ownedKey in ownedGear || when (e) {
         ColorEffect.NONE -> true
         ColorEffect.RAINBOW -> dailyBestStreak >= 7
         ColorEffect.SHADOW -> bossDefeated(Boss.SHADOW_LORD)
         ColorEffect.GOLDEN -> bossDefeated(Boss.THE_VOID)
-        ColorEffect.STARDUST, ColorEffect.BLUE_FLAME, ColorEffect.AURORA -> e.ownedKey in ownedGear
+        ColorEffect.STARDUST, ColorEffect.BLUE_FLAME, ColorEffect.AURORA -> false
     }
     /** Recognition strictness. */
     val precision: Precision get() = Precision.byId(precisionId)
@@ -297,7 +301,8 @@ data class Profile(
     val accuracy: Int get() = if (castsAttempted == 0) 0 else castsRecognized * 100 / castsAttempted
     val favoriteSpell: Spell? get() = spellCounts.filterKeys { Spell.byId(it) != null }.maxByOrNull { it.value }?.key?.let { Spell.byId(it) }
     /** Unlocked by level, or early by beating the spell's boss. */
-    fun isUnlocked(spell: Spell) = level >= spell.unlockLevel || Spell.bossUnlock(spell)?.let { bossDefeated(it) } == true
+    fun isUnlocked(spell: Spell) = level >= spell.unlockLevel || Spell.bossUnlock(spell)?.let { bossDefeated(it) } == true ||
+        Opened.spell(spell) in opened
     /** Spells unlocked early by a boss (below their level). */
     val bonusSpells: Set<Spell> get() = Spell.entries.filter { level < it.unlockLevel && isUnlocked(it) }.toSet()
     val unlockedSpells: List<Spell> get() = Spell.entries.filter { isUnlocked(it) }
@@ -320,40 +325,40 @@ data class Profile(
     val dragonSlayer: Boolean get() = chapterDone(Chapter.ELEMENTS)
     /** Chapters whose final boss was defeated. */
     fun chapterDone(c: Chapter): Boolean = c.finalBoss?.let { bossDefeated(it) } ?: false
-    val chapterTitles: List<String> get() = Chapter.entries.filter { chapterDone(it) }.map { it.title }
-    /** Every title earned, chapters first. */
-    val allTitles: List<String> get() = chapterTitles + listOfNotNull(
-        RUSH_TITLE.takeIf { rushComplete }, HARD_TITLE.takeIf { hardComplete },
-        RUSH_FULL_TITLE.takeIf { rushFullComplete }, HARD_FULL_TITLE.takeIf { hardFullComplete },
-    ) + Boss.megas.filter { bossDefeated(it) }.mapNotNull { it.megaTitle } + listOfNotNull(Boss.MEGA_SLAYER_TITLE.takeIf { megaSlayer })
+    /** Every title this player may show, chapters first: earned by playing, or received. */
+    val ownedTitles: List<Titles.Title> get() = Titles.all.filter { titleEarned(it) || Opened.title(it) in opened }
+    val allTitles: List<String> get() = ownedTitles.map { it.text }
+    private fun titleEarned(t: Titles.Title): Boolean = when {
+        t.chapter != null -> chapterDone(t.chapter)
+        t.mega != null -> bossDefeated(t.mega)
+        t == Titles.RUSH -> rushComplete
+        t == Titles.HARD -> hardComplete
+        t == Titles.RUSH_FULL -> rushFullComplete
+        t == Titles.HARD_FULL -> hardFullComplete
+        t == Titles.SLAYER -> megaSlayer
+        else -> false
+    }
     /** The "Mega Slayer" achievement: every mega boss defeated. */
     val megaSlayer: Boolean get() = Boss.megas.take(Boss.EXPANSION_MEGAS).all { bossDefeated(it) }
-    /** The emoji shown next to the title. */
-    val titleEmoji: String get() = when {
-        megaSlayer -> "☠"
-        hardFullComplete -> "👑"
-        chapterDone(Chapter.STARS) -> Chapter.STARS.emoji
-        hardComplete -> "💀"
-        rushComplete -> "⚔"
-        else -> Chapter.entries.lastOrNull { chapterDone(it) }?.emoji ?: "🐉"
-    }
     /**
-     * The highest title earned: the whole Hard Mode, the Master of Magic (The Void), the classic
-     * Hard Mode, the Boss Rush, then the last chapter completed.
+     * The title shown: the chosen one, or the highest there is (the whole Hard Mode, the Master of
+     * Magic (The Void), the classic Hard Mode, the Boss Rush, then the last chapter completed).
      */
-    val title: String? get() = when {
-        megaSlayer -> Boss.MEGA_SLAYER_TITLE
-        hardFullComplete -> HARD_FULL_TITLE
-        chapterDone(Chapter.STARS) -> Chapter.STARS.title
-        hardComplete -> HARD_TITLE
-        rushFullComplete -> RUSH_FULL_TITLE
-        rushComplete -> RUSH_TITLE
-        else -> chapterTitles.lastOrNull()
+    val shownTitle: Titles.Title? get() {
+        val all = ownedTitles
+        return all.firstOrNull { it.id == titleId } ?: Titles.ranked.firstOrNull { it in all }
+            ?: all.lastOrNull { it.chapter != null } ?: all.lastOrNull()
     }
+    val title: String? get() = shownTitle?.text
+    /** The emoji shown next to the title. */
+    val titleEmoji: String get() = shownTitle?.emoji ?: "🐉"
     /** The first 30 bosses beaten: Hard Mode and the Boss Rush open (the new chapters too). */
     val campaignComplete: Boolean get() = campaignProgress >= Boss.CLASSIC_COUNT
     /** Every boss of every chapter beaten. */
     val campaignAllComplete: Boolean get() = campaignProgress >= Boss.campaign.size
+    /** Hard Mode and the Boss Rush can be played: after the first 30 bosses, or opened ahead of time. */
+    val hardOpen: Boolean get() = campaignComplete || Opened.HARD in opened
+    val rushOpen: Boolean get() = campaignComplete || Opened.RUSH in opened
     /** The classic 30 in Hard Mode (the original title), and all of them. */
     val hardComplete: Boolean get() = hardProgress >= Boss.CLASSIC_COUNT
     val hardFullComplete: Boolean get() = hardProgress >= Boss.EXPANSION_COUNT
@@ -361,29 +366,82 @@ data class Profile(
     val rushComplete: Boolean get() = rushBest >= Boss.CLASSIC_COUNT
     val rushFullComplete: Boolean get() = rushBest >= Boss.EXPANSION_COUNT
     /** Hard Mode follows the campaign: a new-chapter boss needs its normal victory first. */
-    fun hardUnlocked(b: Boss) = !b.isMega && campaignComplete && b.index <= hardProgress && (b.index < Boss.CLASSIC_COUNT || bossDefeated(b))
-    /** The bosses of a full Boss Rush: every boss beaten in the campaign. */
-    val rushBosses: List<Boss> get() = Boss.campaign.filter { bossDefeated(it) }
+    fun hardUnlocked(b: Boss) = !b.isMega && hardOpen && b.index <= hardProgress && (b.index < Boss.CLASSIC_COUNT || bossDefeated(b))
+    /**
+     * The bosses of a full Boss Rush: every boss beaten in the campaign. A mode opened ahead of
+     * time also has the first five chapters' bosses, beaten or not.
+     */
+    val rushBosses: List<Boss> get() = Boss.campaign.filter { bossDefeated(it) || (Opened.RUSH in opened && early(it)) }
     /** The short Boss Rush: the final boss of every chapter done. */
-    val rushShortBosses: List<Boss> get() = Boss.finals.filter { bossDefeated(it) }
+    val rushShortBosses: List<Boss> get() = Boss.finals.filter { bossDefeated(it) || (Opened.RUSH in opened && early(it)) }
     /** Mega Rush: every mega boss beaten, in chapter order (opens with two). */
-    val rushMegaBosses: List<Boss> get() = Boss.megas.filter { bossDefeated(it) }
-    val megaRushOpen: Boolean get() = megaWins >= 2
+    val rushMegaBosses: List<Boss> get() = Boss.megas.filter { bossDefeated(it) || (Opened.MEGA_RUSH in opened && early(it)) }
+    val megaRushOpen: Boolean get() = megaWins >= 2 || Opened.MEGA_RUSH in opened
+    private fun early(b: Boss) = b.chapter.ordinal < Boss.CLASSIC_COUNT / Boss.BOSSES_PER_CHAPTER
     fun hardDefeated(b: Boss) = !b.isMega && b.index < hardProgress
     /** A mega boss waits behind its chapter's final boss; the campaign bosses open in order. */
-    fun bossUnlocked(b: Boss) = if (b.isMega) chapterDone(b.chapter) else b.index <= campaignProgress
-    /** A mega boss is beaten once it has stars (they are only saved for a victory). */
-    fun bossDefeated(b: Boss) = if (b.isMega) bossStars.containsKey(b) else b.index < campaignProgress
+    fun bossUnlocked(b: Boss): Boolean = Opened.boss(b) in opened || when {
+        b.isMega -> chapterDone(b.chapter)
+        // Ahead of the journey: a whole chapter that was opened, or the boss after one beaten there.
+        else -> b.index <= campaignProgress || Opened.chapter(b.chapter) in opened || Boss.campaign.getOrNull(b.index - 1)?.let { bossStars.containsKey(it) } == true
+    }
+    /** Beaten: before the point the journey reached, or (mega bosses, bosses opened ahead of time) with stars, only saved for a victory. */
+    fun bossDefeated(b: Boss) = (!b.isMega && b.index < campaignProgress) || bossStars.containsKey(b)
+    /** Campaign bosses beaten. */
+    val bossesBeaten: Int get() = Boss.campaign.count { bossDefeated(it) }
     /** Mega bosses defeated. */
     val megaWins: Int get() = Boss.megas.count { bossDefeated(it) }
-    /** A chapter opens when the previous chapter's final boss is beaten. */
-    fun chapterUnlocked(c: Chapter): Boolean = c.bosses.isNotEmpty() && bossUnlocked(c.bosses.first())
+    /** A chapter opens when the previous chapter's final boss is beaten (or when anything in it was opened ahead of time). */
+    fun chapterUnlocked(c: Chapter): Boolean = c.bosses.isNotEmpty() && (c.bosses.any { bossUnlocked(it) } || bossUnlocked(c.mega))
     /** Stars for [b] (bosses beaten before stars existed count as 1). */
     fun stars(b: Boss): Int = if (!bossDefeated(b)) 0 else (bossStars[b] ?: 1).coerceIn(1, 3)
     val totalStars: Int get() = Boss.campaign.sumOf { stars(it) }
     fun lossStreak(b: Boss): Int = bossLossStreak[b] ?: 0
     /** Easy mode is offered after three losses in a row. */
     fun easyOffered(b: Boss): Boolean = lossStreak(b) >= Boss.EASY_AFTER_LOSSES
+}
+
+/** Whole-number balances that never overflow and never go below zero. */
+object Amounts {
+    /** [a] + [b], held between 0 and the largest Long. */
+    fun add(a: Long, b: Long): Long {
+        val r = a + b
+        // Both have the same sign and the sum has the other one: it went past the end.
+        if (((a xor r) and (b xor r)) < 0) return if (a < 0) 0L else Long.MAX_VALUE
+        return r.coerceAtLeast(0L)
+    }
+}
+
+/** Keys of things opened ahead of time ([Profile.opened]). Saved: never change them. */
+object Opened {
+    const val HARD = "mHard"
+    const val RUSH = "mRush"
+    const val MEGA_RUSH = "mMegaRush"
+    val modes = listOf(HARD, RUSH, MEGA_RUSH)
+    fun boss(b: Boss) = "b" + b.name
+    fun chapter(c: Chapter) = "c" + c.name
+    fun spell(s: Spell) = "s${s.id}"
+    fun title(t: Titles.Title) = "t" + t.id
+    val everything: Set<String> get() = modes.toSet() + Chapter.entries.map { chapter(it) } + Boss.megas.map { boss(it) } +
+        Spell.entries.map { spell(it) } + Titles.all.map { title(it) }
+}
+
+/** Every title in the game. Ids are saved and sent, so they never change. */
+object Titles {
+    /** [number] is the id in its compact form: chapters from 0, mega bosses from 64, the rest from 128. */
+    class Title(val id: String, val number: Int, val text: String, val emoji: String, val chapter: Chapter? = null, val mega: Boss? = null)
+
+    val chapters: List<Title> = Chapter.entries.map { Title("c${it.ordinal}", it.ordinal, it.title, it.emoji, chapter = it) }
+    val RUSH = Title("rush", 128, RUSH_TITLE, "⚔")
+    val HARD = Title("hard", 129, HARD_TITLE, "💀")
+    val RUSH_FULL = Title("rushFull", 130, RUSH_FULL_TITLE, "⚔")
+    val HARD_FULL = Title("hardFull", 131, HARD_FULL_TITLE, "👑")
+    val megas: List<Title> = Boss.megas.mapNotNull { b -> b.megaTitle?.let { Title("g${b.chapter.ordinal}", 64 + b.chapter.ordinal, it, b.chapter.emoji, mega = b) } }
+    val SLAYER = Title("slayer", 132, Boss.MEGA_SLAYER_TITLE, "☠")
+    val all: List<Title> = chapters + listOf(RUSH, HARD, RUSH_FULL, HARD_FULL) + megas + SLAYER
+    /** The highest first (chapter and mega boss titles come after these). */
+    val ranked: List<Title> = listOf(SLAYER, HARD_FULL, chapters[Chapter.STARS.ordinal], HARD, RUSH_FULL, RUSH)
+    fun byNumber(n: Int): Title? = all.firstOrNull { it.number == n }
 }
 
 val HARD_TITLE = tr(R.string.profile_legend_of_chaos)
@@ -494,20 +552,20 @@ object Progression {
     /** XP needed to go from [level] to level + 1. */
     fun xpForNext(level: Int): Int = 80 + 30 * (level - 1)
 
-    fun totalXpForLevel(level: Int): Int {
-        var total = 0
+    fun totalXpForLevel(level: Int): Long {
+        var total = 0L
         for (l in 1 until level) total += xpForNext(l)
         return total
     }
 
-    fun levelForXp(xp: Int): Int {
+    fun levelForXp(xp: Long): Int {
         var level = 1
         while (level < MAX_LEVEL && xp >= totalXpForLevel(level + 1)) level++
         return level
     }
 
     /** Progress inside the current level, 0..1. */
-    fun levelProgress(xp: Int): Float {
+    fun levelProgress(xp: Long): Float {
         val l = levelForXp(xp)
         if (l >= MAX_LEVEL) return 1f
         val base = totalXpForLevel(l)
@@ -521,26 +579,26 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class ProfileRepository(private val context: Context) {
     companion object {
         /** The current save format; see [migrate]. */
-        const val SAVE_VERSION = 5
+        const val SAVE_VERSION = 6
 
         /** What levels 1..5 cost before upgrades became unlimited (save version 3). */
         private val OLD_UPGRADE_COSTS = intArrayOf(100, 250, 500, 900, 1500)
 
         /** Points to give back when the old five-level prices became the new, cheaper curve. */
-        fun upgradeRefund(levels: Map<com.spellcast.duel.game.Spell, Int>): Int = levels.values.sumOf { lv ->
+        fun upgradeRefund(levels: Map<com.spellcast.duel.game.Spell, Int>): Long = levels.values.sumOf { lv ->
             val old = OLD_UPGRADE_COSTS.take(lv.coerceIn(0, OLD_UPGRADE_COSTS.size)).sum()
-            (old - com.spellcast.duel.game.SpellUpgrades.spent(lv)).coerceAtLeast(0)
+            (old - com.spellcast.duel.game.SpellUpgrades.spent(lv)).coerceAtLeast(0L)
         }
 
         /** Magic points an existing player starts with: half of the XP earned before the shop existed. */
-        fun startingMagicPoints(totalXp: Int): Int = totalXp / 2
+        fun startingMagicPoints(totalXp: Long): Long = totalXp / 2
     }
 
     private object K {
         val NAME = stringPreferencesKey("name")
         val ROBE = intPreferencesKey("robe")
         val GLOW = intPreferencesKey("glow")
-        val XP = intPreferencesKey("xp")
+        val XP = longPreferencesKey("xp")
         val WINS = intPreferencesKey("wins")
         val LOSSES = intPreferencesKey("losses")
         val ATTEMPTS = intPreferencesKey("casts_attempted")
@@ -601,8 +659,9 @@ class ProfileRepository(private val context: Context) {
         val PRECISION = intPreferencesKey("precision")
         val MY_SHAPES = stringPreferencesKey("my_shapes")
         val SAVE_VERSION = intPreferencesKey("save_version")
-        val MAGIC_POINTS = intPreferencesKey("magic_points")
-        val GOLD_COINS = intPreferencesKey("gold_coins")
+        // Balances. Up to save version 5 they were Ints under the same names: read them with [amount].
+        val MAGIC_POINTS = longPreferencesKey("magic_points")
+        val GOLD_COINS = longPreferencesKey("gold_coins")
         val SAVED_FIGHT = stringPreferencesKey("saved_fight")
         fun rushSave(m: com.spellcast.duel.game.RushMode) = stringPreferencesKey("rush_save_" + m.key)
         val SEEN_CREATURES = stringPreferencesKey("seen_creatures")
@@ -611,8 +670,25 @@ class ProfileRepository(private val context: Context) {
         val UPGRADES = stringPreferencesKey("spell_upgrades")
         val UPGRADE_RESET = longPreferencesKey("upgrade_reset_day")
         val FAIR_PLAY = booleanPreferencesKey("fair_play")
+        val OPENED = stringPreferencesKey("opened")
+        val TITLE = stringPreferencesKey("title_id")
         val EVENT_LOOK = stringPreferencesKey("event_look")
         val EVENT_ARENA = stringPreferencesKey("event_arena")
+    }
+
+    /** A balance: whole numbers of either size (an older save has Ints); null when it isn't there. */
+    private fun Preferences.amount(k: Preferences.Key<Long>): Long? = when (val v = asMap()[k]) {
+        null -> null
+        is Long -> v.coerceAtLeast(0L)
+        is Int -> v.toLong().coerceAtLeast(0L)
+        else -> throw ClassCastException("${k.name} is not a whole number")
+    }
+
+    /** Adds [more] (or, when negative, takes it) from balance [k]: never below zero, never past the largest Long. */
+    private fun androidx.datastore.preferences.core.MutablePreferences.add(k: Preferences.Key<Long>, more: Long): Long {
+        val sum = Amounts.add(amount(k) ?: 0L, more)
+        this[k] = sum
+        return sum
     }
 
     /** The profile exactly as saved (never the everything-open view). */
@@ -629,7 +705,7 @@ class ProfileRepository(private val context: Context) {
             name = p[K.NAME] ?: tr(R.string.groupbattlescreen_wizard),
             robe = p[K.ROBE] ?: 0,
             glow = p[K.GLOW] ?: 0,
-            xp = p[K.XP] ?: 0,
+            xp = p.amount(K.XP) ?: 0L,
             wins = p[K.WINS] ?: 0,
             losses = p[K.LOSSES] ?: 0,
             castsAttempted = p[K.ATTEMPTS] ?: 0,
@@ -688,8 +764,8 @@ class ProfileRepository(private val context: Context) {
             spellLooks = SpellPalette.decode(p[K.SPELL_COLORS]),
             precisionId = (p[K.PRECISION] ?: 0).coerceIn(0, Precision.entries.size - 1),
             customShapes = PersonalShapes.decode(p[K.MY_SHAPES]),
-            magicPoints = p[K.MAGIC_POINTS] ?: 0,
-            goldCoins = p[K.GOLD_COINS] ?: 0,
+            magicPoints = p.amount(K.MAGIC_POINTS) ?: 0L,
+            goldCoins = p.amount(K.GOLD_COINS) ?: 0L,
             savedFight = com.spellcast.duel.game.FightSave.summary(p[K.SAVED_FIGHT]),
             rushSaves = com.spellcast.duel.game.RushMode.entries.mapNotNull { m ->
                 com.spellcast.duel.game.RushSave.summary(p[K.rushSave(m)])?.takeIf { it.mode == m }?.let { m to it }
@@ -700,6 +776,8 @@ class ProfileRepository(private val context: Context) {
             upgradeLevels = com.spellcast.duel.game.UpgradeSet.decode(p[K.UPGRADES]),
             upgradeResetDay = p[K.UPGRADE_RESET] ?: -10L,
             fairPlay = p[K.FAIR_PLAY] ?: false,
+            opened = p[K.OPENED]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            titleId = p[K.TITLE]?.takeIf { it.isNotBlank() },
             eventLook = p[K.EVENT_LOOK]?.takeIf { it.isNotBlank() },
             eventArena = p[K.EVENT_ARENA]?.takeIf { it.isNotBlank() },
         )
@@ -719,6 +797,7 @@ class ProfileRepository(private val context: Context) {
      *  - 3: the Magic Shop: an existing player gets a starting balance of magic points from their total XP.
      *  - 4: unlimited upgrades: levels are kept, and what the old prices cost above the new ones comes back.
      *  - 5: gold coins: an existing player gets the coins their beaten bosses would have paid.
+     *  - 6: XP, magic points and gold coins are Longs (the same values under the same names).
      */
     suspend fun migrate() = context.dataStore.edit { prefs ->
         val version = prefs[K.SAVE_VERSION] ?: 1
@@ -734,29 +813,29 @@ class ProfileRepository(private val context: Context) {
             }
             prefs[K.COUNTS]?.let { prefs[K.COUNTS] = decodeCounts(it).filterKeys { id -> Spell.byId(id) != null }.entries.joinToString(",") { e -> "${e.key}:${e.value}" } }
         }
+        // First, so everything below can count on it.
+        for (k in listOf(K.XP, K.MAGIC_POINTS, K.GOLD_COINS)) prefs.amount(k)?.let { prefs[k] = it }
         if (version < 3 && prefs[K.MAGIC_POINTS] == null) {
-            prefs[K.MAGIC_POINTS] = startingMagicPoints(prefs[K.XP] ?: 0)
+            prefs[K.MAGIC_POINTS] = startingMagicPoints(prefs[K.XP] ?: 0L)
         }
         if (version in 3 until 4) {
             // Unlimited upgrades: the levels stay, and the difference to the new prices comes back.
             val refund = upgradeRefund(com.spellcast.duel.game.UpgradeSet.decode(prefs[K.UPGRADES]))
-            if (refund > 0) prefs[K.MAGIC_POINTS] = (prefs[K.MAGIC_POINTS] ?: 0) + refund
+            if (refund > 0) prefs.add(K.MAGIC_POINTS, refund)
         }
         if (version < 5 && prefs[K.GOLD_COINS] == null) {
-            prefs[K.GOLD_COINS] = com.spellcast.duel.game.Coins.backfill(decodeBossMap(prefs[K.BOSS_STARS]), (prefs[K.CAMPAIGN] ?: 0).coerceIn(0, Boss.campaign.size))
+            prefs[K.GOLD_COINS] = com.spellcast.duel.game.Coins.backfill(decodeBossMap(prefs[K.BOSS_STARS]), (prefs[K.CAMPAIGN] ?: 0).coerceIn(0, Boss.campaign.size)).toLong()
         }
         prefs[K.SAVE_VERSION] = SAVE_VERSION
     }
 
     /** Adds (or, when negative, takes) gold coins; returns the new balance. */
-    suspend fun addCoins(amount: Int): Int {
-        var total = 0
-        context.dataStore.edit {
-            total = ((it[K.GOLD_COINS] ?: 0) + amount).coerceAtLeast(0)
-            it[K.GOLD_COINS] = total
-        }
+    suspend fun addCoins(amount: Long): Long {
+        var total = 0L
+        context.dataStore.edit { total = it.add(K.GOLD_COINS, amount) }
         return total
     }
+    suspend fun addCoins(amount: Int): Long = addCoins(amount.toLong())
 
     // ---- "חנות הקסם" ----
 
@@ -783,11 +862,11 @@ class ProfileRepository(private val context: Context) {
 
     /** Keeps a boss fight for later ("שמור ויצא"), replacing any fight kept before. */
     /** Sets level points, magic points, gold coins and spell upgrade levels directly (the profile extras). */
-    suspend fun setStats(xp: Int? = null, magicPoints: Int? = null, goldCoins: Int? = null, upgrades: Map<Spell, Int>? = null) {
+    suspend fun setStats(xp: Long? = null, magicPoints: Long? = null, goldCoins: Long? = null, upgrades: Map<Spell, Int>? = null) {
         context.dataStore.edit { prefs ->
-            xp?.let { prefs[K.XP] = it.coerceIn(0, Progression.totalXpForLevel(Progression.MAX_LEVEL) * 4) }
-            magicPoints?.let { prefs[K.MAGIC_POINTS] = it.coerceIn(0, 99_999_999) }
-            goldCoins?.let { prefs[K.GOLD_COINS] = it.coerceIn(0, 99_999_999) }
+            xp?.let { prefs[K.XP] = it.coerceAtLeast(0L) }
+            magicPoints?.let { prefs[K.MAGIC_POINTS] = it.coerceAtLeast(0L) }
+            goldCoins?.let { prefs[K.GOLD_COINS] = it.coerceAtLeast(0L) }
             if (upgrades != null) {
                 val set = com.spellcast.duel.game.UpgradeSet(upgrades)
                 if (set.levels.isEmpty()) prefs.remove(K.UPGRADES) else prefs[K.UPGRADES] = set.encode()
@@ -860,8 +939,8 @@ class ProfileRepository(private val context: Context) {
     /** A gift code's reward: coins, magic points and a skin (or any sold item) by its key. */
     suspend fun redeemGift(coins: Int, points: Int, gearKey: String?) {
         context.dataStore.edit {
-            if (coins > 0) it[K.GOLD_COINS] = (it[K.GOLD_COINS] ?: 0) + coins
-            if (points > 0) it[K.MAGIC_POINTS] = (it[K.MAGIC_POINTS] ?: 0) + points
+            if (coins > 0) it.add(K.GOLD_COINS, coins.toLong())
+            if (points > 0) it.add(K.MAGIC_POINTS, points.toLong())
             if (gearKey != null) {
                 val profile = read(it)
                 it[K.GEAR_OWNED] = (profile.ownedGear + gearKey).joinToString(",")
@@ -877,8 +956,8 @@ class ProfileRepository(private val context: Context) {
             if (id.isBlank() || id in done) return@edit
             // Only the latest few ids are kept (old weeks never come back).
             it[K.WEEKLY_DONE] = (done.toList().takeLast(80) + id.replace(",", "")).joinToString(",")
-            if (coins > 0) it[K.GOLD_COINS] = (it[K.GOLD_COINS] ?: 0) + coins
-            if (points > 0) it[K.MAGIC_POINTS] = (it[K.MAGIC_POINTS] ?: 0) + points
+            if (coins > 0) it.add(K.GOLD_COINS, coins.toLong())
+            if (points > 0) it.add(K.MAGIC_POINTS, points.toLong())
             paid = true
         }
         return paid
@@ -995,13 +1074,16 @@ class ProfileRepository(private val context: Context) {
             val profile = read(prefs)
             if (profile.upgradeResetDay == today || profile.upgradeLevels.isEmpty()) return@edit
             val refund = profile.upgradeLevels.values.sumOf { com.spellcast.duel.game.SpellUpgrades.spent(it) }
-            prefs[K.MAGIC_POINTS] = profile.magicPoints + refund
+            prefs.add(K.MAGIC_POINTS, refund)
             prefs.remove(K.UPGRADES)
             prefs[K.UPGRADE_RESET] = today
             ok = true
         }
         return ok
     }
+
+    /** The title shown under the name (null = the highest one). */
+    suspend fun setTitle(id: String?) = context.dataStore.edit { if (id == null) it.remove(K.TITLE) else it[K.TITLE] = id }
 
     suspend fun setFairPlay(on: Boolean) = context.dataStore.edit { it[K.FAIR_PLAY] = on }
     /** Wears an event look (null takes it off). */
@@ -1016,6 +1098,7 @@ class ProfileRepository(private val context: Context) {
     internal suspend fun writeRaw(key: String, value: Any) = context.dataStore.edit {
         when (value) {
             is Int -> it[intPreferencesKey(key)] = value
+            is Long -> it[longPreferencesKey(key)] = value
             is Boolean -> it[booleanPreferencesKey(key)] = value
             else -> it[stringPreferencesKey(key)] = value.toString()
         }
@@ -1161,7 +1244,7 @@ class ProfileRepository(private val context: Context) {
     private fun ensureDaily(p: androidx.datastore.preferences.core.MutablePreferences, today: Long): DailyChallenge {
         val stored = p[K.D_KIND]?.let { n -> ChallengeKind.entries.firstOrNull { it.name == n } }
         if (p[K.D_DAY] == today && stored != null) return DailyChallenge(today, stored, p[K.D_GOAL] ?: 1, p[K.D_COSMETIC] ?: false)
-        val c = DailyChallenge.forDay(today, Progression.levelForXp(p[K.XP] ?: 0))
+        val c = DailyChallenge.forDay(today, Progression.levelForXp(p.amount(K.XP) ?: 0L))
         p[K.D_DAY] = today
         p[K.D_KIND] = c.kind.name
         p[K.D_GOAL] = c.goal
@@ -1201,25 +1284,24 @@ class ProfileRepository(private val context: Context) {
             val owned = it[K.COSMETICS]?.split(',')?.filter { s -> s.isNotEmpty() }?.toSet() ?: emptySet()
             val (xp, gained) = DailyChallenge.reward(c, streak, owned, WizardColors.unlockOrder)
             it[K.COSMETICS] = (owned + gained).joinToString(",")
-            it[K.XP] = (it[K.XP] ?: 0) + xp
+            it.add(K.XP, xp.toLong())
             val coins = com.spellcast.duel.game.Coins.forDaily(streak)
-            it[K.GOLD_COINS] = (it[K.GOLD_COINS] ?: 0) + coins
+            it.add(K.GOLD_COINS, coins.toLong())
             out = DailyOutcome(c, before, after, true, xp, gained, streak, if (milestone != null) streak else null, coins)
         }
         return out
     }
 
     /** Adds XP and returns (oldLevel, newLevel). */
-    suspend fun addXp(amount: Int): Pair<Int, Int> {
+    suspend fun addXp(amount: Int): Pair<Int, Int> = addXp(amount.toLong())
+    suspend fun addXp(amount: Long): Pair<Int, Int> {
         var before = 1
         var after = 1
         context.dataStore.edit {
-            val old = it[K.XP] ?: 0
-            before = Progression.levelForXp(old)
-            val nw = (old + amount).coerceAtLeast(0)
-            it[K.XP] = nw
+            before = Progression.levelForXp(it.amount(K.XP) ?: 0L)
+            val nw = it.add(K.XP, amount)
             // Every XP earned is also a magic point for the shop (spending them never touches XP).
-            if (amount > 0) it[K.MAGIC_POINTS] = (it[K.MAGIC_POINTS] ?: 0) + amount
+            if (amount > 0) it.add(K.MAGIC_POINTS, amount)
             after = Progression.levelForXp(nw)
         }
         return before to after
@@ -1275,9 +1357,11 @@ class ProfileRepository(private val context: Context) {
                 if (first) it[K.HARD] = (b.index + 1).coerceAtMost(Boss.campaign.size)
                 it[K.BOSS_WINS] = (it[K.BOSS_WINS] ?: 0) + 1
                 val starMap = decodeBossMap(it[K.BOSS_STARS]).toMutableMap()
-                val old = starMap[b] ?: 1
-                starMap[b] = maxOf(old, stars.coerceIn(1, 3))
-                it[K.BOSS_STARS] = encodeBossMap(starMap)
+                // Stars mean a normal victory: with Hard Mode opened ahead of time there may be none yet.
+                if (b in starMap || b.index < (it[K.CAMPAIGN] ?: 0)) {
+                    starMap[b] = maxOf(starMap[b] ?: 1, stars.coerceIn(1, 3))
+                    it[K.BOSS_STARS] = encodeBossMap(starMap)
+                }
                 rec = BossRecord(
                     firstClear = false, stars = stars, newThreeStars = false, chapterDone = null,
                     hardFirst = first,
@@ -1296,15 +1380,20 @@ class ProfileRepository(private val context: Context) {
             it[K.BOSS_LOSSES] = encodeBossMap(losses)
             val progress = it[K.CAMPAIGN] ?: 0
             val starMap = decodeBossMap(it[K.BOSS_STARS]).toMutableMap()
-            // Mega bosses are optional and outside the campaign order: their stars mark the win.
-            val first = if (b.isMega) b !in starMap else b.index >= progress
-            if (first && !b.isMega) it[K.CAMPAIGN] = (b.index + 1).coerceAtMost(Boss.campaign.size)
+            // Mega bosses are optional and outside the campaign order: their stars mark the win. So do the
+            // stars of a boss opened ahead of time, until the journey gets there and passes over it.
+            val first = b !in starMap && (b.isMega || b.index >= progress)
             it[K.BOSS_WINS] = (it[K.BOSS_WINS] ?: 0) + 1
             // Bosses beaten before stars existed have 1 star.
             val old = starMap[b] ?: if (!b.isMega && b.index < progress) 1 else 0
             val best = maxOf(old, stars.coerceIn(1, 3))
             starMap[b] = best
             it[K.BOSS_STARS] = encodeBossMap(starMap)
+            if (!b.isMega && b.index == progress) {
+                var next = progress + 1
+                while (Boss.campaign.getOrNull(next)?.let { n -> n in starMap } == true) next++
+                it[K.CAMPAIGN] = next.coerceAtMost(Boss.campaign.size)
+            }
             rec = BossRecord(
                 firstClear = first,
                 stars = stars,
@@ -1399,6 +1488,7 @@ class ProfileRepository(private val context: Context) {
 fun Profile.everythingOpen(): Profile = copy(
     openAll = true,
     xp = maxOf(xp, Progression.totalXpForLevel(Progression.MAX_LEVEL)),
+    opened = opened + Opened.everything,
     campaignProgress = Boss.campaign.size,
     hardProgress = Boss.campaign.size,
     bossStars = Boss.entries.associateWith { 3 },

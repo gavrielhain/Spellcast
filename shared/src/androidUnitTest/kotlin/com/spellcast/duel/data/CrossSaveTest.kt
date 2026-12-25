@@ -63,6 +63,14 @@ class CrossSaveTest {
         assertEquals(SaveDump.read(fromApp.readText()), SaveDump.read(repo.exportSave()))
     }
 
+    /** A file from save version 5 (balances were small numbers) becomes today's file. */
+    @Test fun anOlderFileStillLoads() = runBlocking {
+        repo.clearForTest()
+        assertTrue(repo.importSave(File("../web/test/older-save.json").readText()))
+        assertEquals(1_234_567, repo.savedProfile.first().goldCoins)
+        assertEquals(SaveDump.read(fromApp.readText()), SaveDump.read(repo.exportSave()))
+    }
+
     @Test fun aBadFileChangesNothing() = runBlocking {
         play()
         val before = repo.exportSave()

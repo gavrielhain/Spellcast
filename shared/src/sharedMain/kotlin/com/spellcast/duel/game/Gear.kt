@@ -401,7 +401,7 @@ data class Gear(
             own(item, p) || (item !is Skin && Skin.entries.any { s -> own(s, p) && item in s.pieces })
 
         private fun own(item: GearItem, p: GearProgress): Boolean =
-            unlocked(item.unlock, p) || ((item.unlock is GearUnlock.Shop || item.unlock is GearUnlock.Coins) && p.gearOwned(item.key))
+            unlocked(item.unlock, p) || (item.unlock !is GearUnlock.Hidden && p.gearOwned(item.key))
 
         fun unlocked(u: GearUnlock, p: GearProgress): Boolean = when (u) {
             GearUnlock.Free -> true

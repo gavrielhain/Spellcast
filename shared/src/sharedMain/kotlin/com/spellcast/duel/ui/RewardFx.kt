@@ -206,8 +206,26 @@ fun Modifier.burstOnShow(key: Any, color: Color = Color(0xFFFFD54A)): Modifier =
 
 /** A number that counts toward [target] (used by counters receiving flying coins). */
 @Composable
-fun rememberCountUp(target: Int, from: Int = 0): Int {
-    val anim = remember { Animatable(from.toFloat()) }
-    LaunchedEffect(target) { anim.animateTo(target.toFloat(), tween(1100)) }
-    return anim.value.toInt()
+fun rememberCountUp(target: Int, from: Int = 0): Int = rememberCountUp(target.toLong(), from.toLong()).toInt()
+
+/** The same for balances: exact at both ends, however big the number is. */
+@Composable
+fun rememberCountUp(target: Long, from: Long = 0L): Long {
+    val anim = remember { Animatable(1f) }
+    var start by remember { androidx.compose.runtime.mutableLongStateOf(from) }
+    var end by remember { androidx.compose.runtime.mutableLongStateOf(from) }
+    LaunchedEffect(target) {
+        val f = anim.value
+        start = between(start, end, f); end = target
+        anim.snapTo(0f)
+        anim.animateTo(1f, tween(1100))
+    }
+    return between(start, end, anim.value)
+}
+
+private fun between(a: Long, b: Long, f: Float): Long = when {
+    f >= 1f -> b
+    f <= 0f -> a
+    // Both are balances (never negative), so the difference always fits.
+    else -> (a + ((b - a).toDouble() * f).toLong()).coerceIn(minOf(a, b), maxOf(a, b))
 }

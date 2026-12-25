@@ -62,13 +62,10 @@ object SpellUpgrades {
     }
 
     /** Points spent on a spell at [level] (what a reset gives back). */
-    fun spent(level: Int): Int {
+    fun spent(level: Int): Long {
         var sum = 0L
-        for (i in 0 until level.coerceAtLeast(0)) {
-            sum += cost(i)
-            if (sum >= Int.MAX_VALUE) return Int.MAX_VALUE
-        }
-        return sum.toInt()
+        for (i in 0 until level.coerceAtLeast(0)) sum += cost(i)
+        return sum
     }
 
     private fun noMana(s: Spell) = s.role == Role.UTILITY || s == Spell.NOVA

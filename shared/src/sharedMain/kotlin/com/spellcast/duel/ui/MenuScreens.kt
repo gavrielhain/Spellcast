@@ -331,21 +331,22 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onWardrobe: (() -> Unit)
                         Text(tr(R.string.menuscreens_statistics), style = glowStyle(Palette.violet, 20))
                         VerticalSpace(8.dp)
                         StatLine(tr(R.string.menuscreens_level), ltr("${profile.level} / ${Progression.MAX_LEVEL}"))
-                        StatLine("XP", "${profile.xp}")
+                        StatLine("XP", Num.full(profile.xp))
                         StatLine(tr(R.string.menuscreens_wins), "${profile.wins}")
                         StatLine(tr(R.string.menuscreens_losses), "${profile.losses}")
                         StatLine(tr(R.string.menuscreens_casting_accuracy), "${profile.accuracy}%  " + ltr("(${profile.castsRecognized}/${profile.castsAttempted})"))
                         StatLine(tr(R.string.menuscreens_favorite_spell), profile.favoriteSpell?.hebrewName ?: "—")
-                        StatLine(tr(R.string.campaignscreens_wizard_s_journey), ltr("${profile.campaignProgress} / ${com.spellcast.duel.game.Boss.campaign.size}"))
+                        StatLine(tr(R.string.campaignscreens_wizard_s_journey), ltr("${profile.bossesBeaten} / ${com.spellcast.duel.game.Boss.campaign.size}"))
                         StatLine(tr(R.string.menuscreens_boss_stars), ltr("${profile.totalStars} / ${com.spellcast.duel.game.Boss.campaign.size * 3}"))
                         StatLine(tr(R.string.menuscreens_mega_bosses), ltr("${profile.megaWins} / ${com.spellcast.duel.game.Boss.megas.size}") +
                             (if (profile.megaSlayer) "  🏆 " + com.spellcast.duel.game.Boss.MEGA_SLAYER_TITLE else ""))
-                        if (profile.campaignComplete) {
+                        if (profile.hardOpen || profile.rushOpen) {
                             StatLine(tr(R.string.menuscreens_hard_mode), ltr("${profile.hardProgress} / ${com.spellcast.duel.game.Boss.campaign.size}"))
                             StatLine(tr(R.string.menuscreens_boss_rush_record), ltr("${profile.rushBest} / ${com.spellcast.duel.game.Boss.campaign.size}") +
                                 (if (profile.rushBestSeconds > 0) "  · " + rushTime(profile.rushBestSeconds) else ""))
                         }
-                        StatLine(tr(R.string.menuscreens_titles), profile.allTitles.joinToString(" · ").ifEmpty { "—" })
+                        if (profile.ownedTitles.size < 2) StatLine(tr(R.string.menuscreens_titles), profile.allTitles.joinToString(" · ").ifEmpty { "—" })
+                        else TitlePicker(profile) { id -> scope.launch { AppGraph.repo.setTitle(id) } }
                         StatLine(tr(R.string.duelscreens_combos), tr(R.string.combobookscreen_discovered_x_of_x, profile.discoveredCombos.size, Combo.entries.size))
                     }
                 }
@@ -360,6 +361,28 @@ fun rushTime(seconds: Int) = ltr("%d:%02d".format(seconds / 60, seconds % 60))
 
 /** Wraps text in a left-to-right isolate so "1 / 30" is not reordered inside Hebrew. */
 fun ltr(text: String) = "\u2066$text\u2069"
+
+/** The titles this player has: tapping one shows it under the name everywhere. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun TitlePicker(profile: Profile, onPick: (String?) -> Unit) {
+    val shown = profile.shownTitle
+    Text(tr(R.string.menuscreens_titles_pick), color = Palette.dim, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("titles"),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (t in profile.ownedTitles) {
+            val sel = t == shown
+            Text(
+                t.emoji + " " + t.text, color = if (sel) Palette.text else Palette.dim, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).tabFrame(sel, Palette.ember, 12.dp)
+                    .clickable { SoundEngine.play(Sfx.CLICK, 0.5f); onPick(t.id) }
+                    .padding(horizontal = 12.dp, vertical = 9.dp).testTag("title_${t.id}"),
+            )
+        }
+    }
+}
 
 @Composable
 private fun StatLine(label: String, value: String) {
