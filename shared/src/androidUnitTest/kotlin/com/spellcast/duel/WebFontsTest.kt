@@ -13,12 +13,16 @@ class WebFontsTest {
         val fonts = listOf("rubik", "symbols", "emoji").flatMap { letters(File("../web/src/wasmJsMain/resources/fonts/$it.ttf")) }.toSet()
         val missing = sortedSetOf<Int>()
         val texts = listOf("src/androidMain/res/values", "src/androidMain/res/values-iw", "src/sharedMain", "src/wasmJsMain", "../remote")
-        for (f in texts.flatMap { File(it).walkTopDown().toList() }.filter { it.extension in listOf("xml", "kt", "json") }) {
-            f.readText().codePoints().forEach { c ->
-                // Marks for direction and joining have no picture.
-                if (c > 0x7F && c !in fonts && c !in 0x2060..0x206F && c !in 0x200B..0x200F && c != 0xFE0F) missing.add(c)
-            }
+        fun look(text: String) = text.codePoints().forEach { c ->
+            // Marks for direction and joining have no picture.
+            if (c > 0x7F && c !in fonts && c !in 0x2060..0x206F && c !in 0x200B..0x200F && c != 0xFE0F) missing.add(c)
         }
+        for (f in texts.flatMap { File(it).walkTopDown().toList() }.filter { it.extension in listOf("xml", "kt", "json") }) {
+            look(f.readText())
+        }
+        // Texts that aren't kept as readable resources.
+        for (code in Lang.Code.entries) { Lang.setForTest(null, code); for (k in 0 until com.spellcast.duel.diag.Lx.size) look(com.spellcast.duel.diag.Lx.t(k)) }
+        Lang.setForTest(null, Lang.Code.HE)
         assertEquals("no font has: " + missing.joinToString("") { String(Character.toChars(it)) }, emptySet<Int>(), missing)
     }
 

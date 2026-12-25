@@ -359,4 +359,4 @@ Everything is made by `trailer/make.sh`; the storyboard is `Film` in `TrailerSho
 - [x] 2. Codes that carry their gift: rewards, last date and player packed into bytes and signed (Ed25519, `remote/Pack.kt`, `remote/Codes.kt`), checked with no internet on Android and in the browser; short words from the shared file can hold a whole gift too, and old codes keep working. Rewards and the used code are saved in one step (all or nothing, once); used codes are part of the save, and loading a file or starting over never makes one new again. Gifted upgrade levels aren't turned into points by the daily reset. Tests: `remote/CodesTest`, `web/test/code.json`
 - [x] 3. Redeem screen: paste (a whole message is fine), scan a QR with the camera or from a picture, clear messages, and a chest that opens with the rewards jumping out one by one (tap to hurry, skip to the list). `ui/GiftPanel.kt`, `ui/GiftChest.kt`, `ui/CodeTools.kt` (one per platform). Test: `ui/GiftUiTest`
 - [x] 4. Internal tools
-- [ ] 5. Tests, README, website check
+- [x] 5. Tests, README, website check
