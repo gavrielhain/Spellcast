@@ -456,18 +456,6 @@ internal fun PauseButton(onClick: () -> Unit) {
 // Network duel
 // ----------------------------------------------------------------------
 
-private class NearbyBridge(private val n: DuelLink) : DuelNet {
-    override val isHost: Boolean get() = n.isHost
-    override fun sendCast(projId: Int, spell: Spell, partner: Spell?, comboCode: Int) =
-        n.send(NetMsg.Cast(projId, spell.id, partner?.id ?: NetMsg.NO_SPELL, n.now(), comboCode))
-    override fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int) =
-        n.send(NetMsg.Impact(projId, outcome.ordinal, damage, newProjId))
-    override fun sendHp(hostHp: Float, guestHp: Float) = n.send(NetMsg.HpSync(hostHp, guestHp))
-    override fun sendGameOver(hostWon: Boolean) = n.send(NetMsg.GameOver(hostWon))
-    override fun sendSnapshot(over: Boolean, hostWon: Boolean, hostHp: Float, guestHp: Float, hostMana: Float, guestMana: Float) =
-        n.sendSnapshot(over, hostWon, hostHp, guestHp, hostMana, guestMana)
-}
-
 @Composable
 fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     val context = LocalContext.current
@@ -477,6 +465,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     val starts by nearby.starts.collectAsState()
     val casting = remember { CastingSetup(HandTracker(context), profile.inputMode) }
     casting.mode = profile.inputMode
+    val glue = remember { com.spellcast.duel.net.DuelGlue(nearby) }
     val engine = remember {
         val p = peer
         DuelEngine(
@@ -485,8 +474,8 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
                 com.spellcast.duel.data.WizardColors.allGlows.getOrElse(p?.glow ?: 4) { 0xFFFF5C8A.toInt() }, p?.level ?: 1,
                 if (p != null) com.spellcast.duel.game.Gear.of(p.hat, p.robeStyle, p.staff).withExtras(p.extras) else com.spellcast.duel.game.Gear.DEFAULT,
                 com.spellcast.duel.game.SpellPalette.decode(p?.colors)),
-            NearbyBridge(nearby),
-        ).also { applyNetUpgrades(it, nearby, profile) }
+            glue,
+        ).also { glue.engine = it; applyNetUpgrades(it, nearby, profile) }
     }
     val arenaId by nearby.arena.collectAsState()
     val scene = remember {
@@ -539,18 +528,12 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     }
     DisposableEffect(nearby) {
         nearby.listener = { msg ->
-            when (msg) {
-                is NetMsg.Cast -> Spell.byId(msg.spellId)?.let { engine.remoteCast(msg.projId, it, Spell.byId(msg.partnerId), msg.comboCode, nearby.elapsedSince(msg.castTime)) }
-                is NetMsg.Impact -> engine.remoteImpact(msg.projId, Outcome.entries[msg.outcome.coerceIn(0, Outcome.entries.size - 1)], msg.damage, msg.newProjId, nearby.oneWaySeconds)
-                is NetMsg.HpSync -> engine.remoteHp(msg.hostHp, msg.guestHp)
-                is NetMsg.GameOver -> engine.remoteGameOver(iWon = !msg.hostWon)
+            if (!glue.receive(msg)) when (msg) {
                 is NetMsg.Rematch -> {
                     remoteWantsRematch = true
                     if (nearby.isHost && localWantsRematch) nearby.startDuel()
                 }
                 is NetMsg.Pause -> peerPaused = msg.paused
-                is NetMsg.Snapshot -> engine.remoteSnapshot(msg.phase == NetMsg.SNAP_OVER, msg.hostWon, msg.hostHp, msg.guestHp, msg.hostMana)
-                is NetMsg.SnapshotReq -> engine.sendSnapshot()
                 // A test-tool moment from the other phone: to both wizards here too, so both phones agree.
                 is NetMsg.Live -> {
                     com.spellcast.duel.game.LiveOps.receive(msg.kind, msg.value, engine, both = true)
