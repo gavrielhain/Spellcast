@@ -9,6 +9,8 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.Shader
 import kotlin.math.ceil
+import kotlin.math.hypot
+import kotlin.math.max
 
 /** How a painted piece moves. */
 internal enum class Move {
@@ -269,4 +271,59 @@ internal fun Ink.lantern(x: Float, y: Float, s: Float, col: Int = 0xFFFFB050.toI
         body(path { addRect(cx - s * 0.56f, t + s * 1.78f, cx + s * 0.56f, t + s * 2f, Path.Direction.CW) }, metal, Tex.METAL, 0.5f, 30f, rimW = 0.8f, ao = 0f)
     }
     pulse(x, y + rope + s * 1.2f, s * 4.2f, col, 0.55f, 0.22f, r(1.4f, 3f))
+}
+
+/** The whole square of a ground plan. */
+internal fun Ink.sheet(col: Int) = rect(0f, 0f, 400f, 400f, col)
+internal fun Ink.grain(t: Tex, a: Float, span: Float = 200f) = texture(path { addRect(0f, 0f, 400f, 400f, Path.Direction.CW) }, t, a, span)
+
+/** The boss's mark on its platform: signs and a ring of light in its color. */
+internal fun Ink.mark(v: Look, rx: Float = 98f, dy: Float = 16f, ry: Float = 22f, col: Int = v.accent, n: Int = 9) {
+    if (!v.boss) return
+    for (i in 0 until n) { val a = 3.1416f * (i + 0.5f) / n; rune(200f - kotlin.math.cos(a) * rx, gy + dy + kotlin.math.sin(a) * ry, 7f, col, 0.85f, i * 5 + v.accent.mod(7)) }
+    pulse(200f, gy + 24f, 135f, col, 0.34f, 0.35f, if (v.mega) 2.4f else 1.1f, ry = 38f)
+}
+
+/** A line of dark contact where the ground meets what stands behind it. */
+internal fun Ink.seam(top: Float, h: Float = 36f, a: Float = 0.7f, col: Int = dark(hazeColor, 0.88f)) {
+    fill.color = -1; fill.shader = android.graphics.LinearGradient(0f, top, 0f, top + h, fade(col, a), 0, Shader.TileMode.CLAMP); c.drawRect(-60f, top, 460f, top + h, fill); fill.shader = null
+}
+
+/** A fir tree, with snow when [snow] is given. */
+internal fun Ink.fir(x: Float, y: Float, h: Float, col: Int, snow: Int = 0) {
+    contact(x, y, h * 0.24f)
+    rod(x, y, x, y - h * 0.3f, h * 0.06f, 0xFF4A3426.toInt())
+    val n = 6
+    for (i in 0 until n) {
+        val t = i / n.toFloat(); val yb = y - h * (0.1f + 0.72f * t); val w = h * 0.31f * (1f - t * 0.8f); val yt = yb - h * 0.32f
+        val p = path { moveTo(x, yt); quadTo(x + w * 0.3f, yb - h * 0.1f, x + w, yb + h * 0.02f); val m = 5; for (k in 1..m * 2) { val f = k / (m * 2f); lineTo(x + w - 2f * w * f, yb + (if (k % 2 == 0) h * 0.02f else -h * 0.035f) + h * 0.03f * kotlin.math.sin(f * 3.1416f)) }; quadTo(x - w * 0.3f, yb - h * 0.1f, x, yt); close() }
+        body(p, col, Tex.LEAF, 0.6f, h * 0.5f, 0.3f, 0.6f, 0.5f, 1.2f, 0.45f)
+        if (snow != 0) { c.save(); c.clipPath(p); val s = if (sunX < x) -1f else 1f; raw(poly(x, yt - 4f, x + s * w * 1.1f, yb + h * 0.01f, x + s * w * 0.6f, yb - h * 0.03f, x + s * w * 0.4f, yb - h * 0.005f, x - s * w * 0.05f, yb - h * 0.09f), air(snow), 0.9f); raw(poly(x, yt - 4f, x - s * w * 0.8f, yb - h * 0.02f, x - s * w * 0.4f, yb - h * 0.06f, x, yb - h * 0.12f), air(dark(snow, 0.35f)), 0.7f); c.restore() }
+    }
+}
+
+/** An upright carved stone. */
+internal fun Ink.menhir(x: Float, y: Float, w: Float, h: Float, col: Int, sign: Int = 0, tex: Tex = Tex.ROCK, lean: Float = 0f) {
+    contact(x, y, w * 0.9f)
+    val p = path { moveTo(x - w * 0.5f, y); lineTo(x - w * 0.46f + lean * 0.5f, y - h * 0.55f); lineTo(x - w * 0.34f + lean, y - h * 0.93f); lineTo(x + w * 0.05f + lean, y - h); lineTo(x + w * 0.36f + lean, y - h * 0.88f); lineTo(x + w * 0.45f + lean * 0.5f, y - h * 0.4f); lineTo(x + w * 0.52f, y); close() }
+    body(p, col, tex, 0.7f, 80f, rimW = 1.8f)
+    c.save(); c.clipPath(p); raw(poly(x + w * 0.05f + lean, y - h, x + w * 0.6f + lean, y - h, x + w * 0.6f, y, x + w * 0.16f, y), 0xFF000000.toInt(), if (sunX < x) 0.32f else 0.06f); c.restore()
+    if (sign != 0) for (i in 0 until 3) rune(x + lean * 0.6f - w * 0.06f, y - h * (0.3f + i * 0.22f), w * 0.3f, sign, 0.95f)
+}
+
+/** A long pointed blade of stone, ice or shadow leaning by [ang]. */
+internal fun Ink.spike(x: Float, y: Float, w: Float, h: Float, ang: Float, col: Int, tex: Tex = Tex.ROCK, texA: Float = 0.6f) {
+    c.save(); c.translate(x, y); c.rotate(ang)
+    val ox = sunX; val oy = sunY; sunX -= x; sunY -= y
+    body(path { moveTo(-w / 2, 6f); quadTo(-w * 0.3f, -h * 0.5f, 0f, -h); quadTo(w * 0.22f, -h * 0.45f, w / 2, 6f); close() }, col, tex, texA, 80f, 0.3f, 0.65f, 0.8f, 1.6f)
+    raw(path { moveTo(w * 0.04f, 6f); quadTo(w * 0.05f, -h * 0.5f, 0f, -h); quadTo(w * 0.22f, -h * 0.45f, w / 2, 6f); close() }, 0xFF000000.toInt(), if (sunX < 0) 0.34f else 0.08f)
+    sunX = ox; sunY = oy
+    c.restore()
+}
+
+/** A thick pipe with collars. */
+internal fun Ink.pipe(x0: Float, y0: Float, x1: Float, y1: Float, w: Float, col: Int, collars: Int = 3) {
+    rod(x0, y0, x1, y1, w, col)
+    val d = max(1f, hypot(x1 - x0, y1 - y0)); val dx = (x1 - x0) / d; val dy = (y1 - y0) / d
+    for (i in 0 until collars) { val t = (i + 0.5f) / collars; val x = x0 + (x1 - x0) * t; val y = y0 + (y1 - y0) * t; line.strokeCap = android.graphics.Paint.Cap.BUTT; rod(x - dx * w * 0.18f, y - dy * w * 0.18f, x + dx * w * 0.18f, y + dy * w * 0.18f, w * 1.3f, light(col, 0.12f)); line.strokeCap = android.graphics.Paint.Cap.ROUND }
 }

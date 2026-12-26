@@ -58,12 +58,23 @@ internal abstract class Scenery {
             Place.LIBRARY -> LibraryPlace
             Place.VOLCANO -> VolcanoPlace
             Place.SKY -> SkyPlace
+            Place.VALLEY -> ValleyPlace
+            Place.SHADOWS -> ShadowsPlace
+            Place.FROZEN -> FrozenPlace
+            Place.DESERT -> DesertPlace
+            Place.CHAOS -> ChaosPlace
+            Place.FOREST -> ForestPlace
+            Place.DEPTHS -> DepthsPlace
+            Place.SKY_CITY -> SkyCityPlace
+            Place.STARS -> StarsPlace
+            Place.CLOCKWORK -> ClockworkPlace
+            Place.CRYSTAL -> CrystalPlace
+            Place.CIRCUS -> CircusPlace
+            Place.DREAMS -> DreamsPlace
+            Place.GATE -> GatePlace
             // Worlds still to be painted borrow the nearest arena.
-            Place.SHADOWS, Place.CIRCUS, Place.SHOP, Place.WARDROBE, Place.SPELLBOOK -> LibraryPlace
-            Place.FROZEN, Place.FOREST, Place.DEPTHS, Place.CRYSTAL -> CavePlace
-            Place.CHAOS, Place.CLOCKWORK -> VolcanoPlace
-            Place.DESERT, Place.SKY_CITY, Place.STARS, Place.GATE -> SkyPlace
-            Place.VALLEY, Place.DREAMS, Place.MENU, Place.MAP -> TowerPlace
+            Place.SHOP, Place.WARDROBE, Place.SPELLBOOK -> LibraryPlace
+            Place.MENU, Place.MAP -> TowerPlace
         }
     }
 }

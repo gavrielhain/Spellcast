@@ -368,6 +368,6 @@ stone, wood, ice, cloth, crystal, columns, trees...), `Tex` (procedural textures
 `BackdropSheetTest` renders them (`-Dbg.tag=x -Dbg.only=TOWER,CAVE -Dbg.kind=empty,fight,mega`), `tools/bg_sheet.py` makes the sheets in `docs/backgrounds`.
 - [x] 1. Picture tool, "before" pictures, the scenery engine
 - [x] 2. The Wizards' Tower as the benchmark, then the cave, library, volcano and sky temple
-- [ ] 3. The 14 campaign worlds, their mega boss versions and phase changes
+- [x] 3. The 14 campaign worlds, their mega boss versions and phase changes
 - [ ] 4. Menu backgrounds
 - [ ] 5. Tilt setting, performance, memory, website, final sheets

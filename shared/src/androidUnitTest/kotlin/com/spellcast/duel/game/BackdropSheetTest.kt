@@ -74,6 +74,22 @@ class BackdropSheetTest {
             if ("fight" in kinds) fight("${a.name}_fight", a, null)
         }
         for (ch in Chapter.entries) if (wanted(ch.name)) {
+            for (mega in listOf(false, true)) if ((if (mega) "bare" else "empty") in kinds) shot("${ch.name}_${if (mega) "bare" else "empty"}") { c ->
+                val bg = ArenaBackground().also { it.show(com.spellcast.duel.fx.scenery.Place.of(ch), mega, (if (mega) ch.mega else ch.bosses[2]).glow); it.quality = GraphicsQuality.HIGH }
+                bg.draw(c, w, h)
+                repeat(400) { bg.update(1f / 60f) }
+                bg.draw(c, w, h)
+                bg.drawFront(c)
+            }
+            if ("rage" in kinds) shot("${ch.name}_rage") { c ->
+                // The mega boss's last phase, a moment after it began.
+                val bg = ArenaBackground().also { it.show(com.spellcast.duel.fx.scenery.Place.of(ch), true, ch.mega.glow); it.quality = GraphicsQuality.HIGH }
+                bg.draw(c, w, h)
+                repeat(200) { bg.update(1f / 60f) }
+                for (p in 2..3) { bg.stage.phase = p; repeat(if (p == 2) 120 else 45) { bg.update(1f / 60f) } }
+                bg.draw(c, w, h)
+                bg.drawFront(c)
+            }
             if ("fight" in kinds) fight("${ch.name}_fight", Arena.forChapter(ch), ch.bosses[2])
             if ("mega" in kinds) fight("${ch.name}_mega", Arena.forChapter(ch), ch.mega)
         }

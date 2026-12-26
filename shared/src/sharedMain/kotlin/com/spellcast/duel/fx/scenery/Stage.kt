@@ -60,7 +60,7 @@ class Stage {
 
     // ------------------------------------------------------------------ painting
 
-    internal class Built(val key: String) {
+    internal class Built(val key: String, val boss: Boolean) {
         val layers = arrayOfNulls<Bitmap>(LAYERS)
         val live = Live()
         @Volatile var ready = false
@@ -89,7 +89,7 @@ class Stage {
         val old = built
         val k = key()
         if (old?.key == k) return
-        built = take(k)
+        built = take(k, look.boss)
         old?.let { drop(it) }
         val d = Scenery.of(place).dusk(look)
         dusk = LinearGradient(0f, 0f, 0f, h.toFloat(), d, null, Shader.TileMode.CLAMP)
@@ -139,7 +139,12 @@ class Stage {
         b.layers[i] = bmp
     }
 
-    private fun finish(b: Built) { b.ready = true }
+    private fun finish(b: Built) {
+        // Every boss brings a storm of its own in its later phases.
+        val l = b.live
+        if (b.boss && l.storms.none { it.phase > 0 }) l.storms.add(Storm(1, 60f, 340f, 0f, 230f, 3.4f, light(l.anger, 0.45f), 2, true))
+        b.ready = true
+    }
 
     /** Stops using the painted place (leaving the fight); its memory is freed when nothing else shows it. */
     fun release() { built?.let { drop(it) }; built = null; dirty = true }
@@ -258,8 +263,16 @@ class Stage {
         flash = 1f; rumble = true; quake = false
         shed(14, 1.4f)
         for (p in l.pieces) if (p.move == Move.LOOSE && !p.falling && p.phase <= to) { p.falling = true; repeat(3) { dot(p.layer, Dot.DUST, p.x + (Random.nextFloat() - 0.5f) * p.w, p.y, 0f, 20f, 2.4f, 22f, l.rubble) } }
-        for (p in l.pulses) p.flare = 1.2f
+        for (p in l.pulses) p.flare = 0.7f
         for (f in l.flames) f.flare = 1f
+        if (quality == GraphicsQuality.LOW) return
+        // Big pieces break off at both sides, and the ground splits.
+        repeat(9) { val side = if (it % 2 == 0) Random.nextFloat() * 80f else 320f + Random.nextFloat() * 80f; dot(4, Dot.CHIP, side, -20f - Random.nextFloat() * 220f, (Random.nextFloat() - 0.5f) * 30f, 60f, 3f, 6f + Random.nextFloat() * 8f, mix(l.rubble, 0xFF000000.toInt(), 0.25f)) }
+        for (i in 0 until 3) {
+            val m = mNext; mNext = (mNext + 1) % MARKS
+            markX[m] = w * (0.2f + 0.3f * i); markY[m] = h * (0.46f + 0.1f * ((i + to) % 3)); markR[m] = w * (0.16f + 0.05f * i)
+            markLife[m] = MARK_TIME * 3f; markRot[m] = Random.nextFloat() * 360f; markCol[m] = l.anger; markKind[m] = 3
+        }
     }
 
     // ------------------------------------------------------------------ dots: all small moving things
@@ -518,6 +531,11 @@ class Stage {
         addLine.color = fade(light(s.col, 0.7f), a); addLine.strokeWidth = 1.5f * u; c.drawPath(s.path, addLine)
     }
 
+    private fun shape(vararg q: Float) = Path().apply { moveTo(q[0], q[1]); for (i in 2 until q.size step 2) lineTo(q[i], q[i + 1]); close() }
+    private val shard = shape(-1f, 0.1f, -0.5f, -0.8f, 0.3f, -1f, 1f, -0.3f, 0.8f, 0.6f, 0f, 1f, -0.7f, 0.7f)
+    private val shardMid = shape(-1f, 0.1f, -0.5f, -0.8f, 0.3f, -1f, 0.4f, -0.1f, 0f, 1f, -0.7f, 0.7f)
+    private val shardTop = shape(-1f, 0.1f, -0.5f, -0.8f, 0.3f, -1f, 0.4f, -0.1f, -0.3f, 0.1f)
+
     private fun dots(c: Canvas, layer: Int, k: Float) {
         for (i in 0 until dots) {
             if (dlay[i] != layer) continue
@@ -539,7 +557,14 @@ class Stage {
                 Dot.BUBBLE -> { line.color = fade(col, a * 0.7f); line.strokeWidth = max(1f, s * 0.14f); c.drawCircle(x, y, s, line); fill.color = fade(-1, a * 0.8f); c.drawCircle(x - s * 0.35f, y - s * 0.35f, s * 0.18f, fill) }
                 Dot.SAND, Dot.RAIN, Dot.STAR -> { val d = if (dk[i] == Dot.STAR) 0.14f else 0.05f; addLine.color = fade(col, a * 0.7f); addLine.strokeWidth = s * 0.5f; c.drawLine(x, y, x - dvx[i] * d * u, y - dvy[i] * d * u, addLine); if (dk[i] == Dot.STAR) glow(c, x, y, s * 4f, s * 4f, col, a) }
                 Dot.DROP -> { addLine.color = fade(col, a); addLine.strokeWidth = s * 0.6f; c.drawLine(x, y, x, y - s * 3f, addLine) }
-                Dot.CHIP -> { fill.color = fade(col, a); c.save(); c.rotate(p * 57f, x, y); c.drawRect(x - s, y - s * 0.7f, x + s, y + s * 0.7f, fill); fill.color = fade(light(col, 0.4f), a); c.drawRect(x - s, y - s * 0.7f, x + s, y - s * 0.35f, fill); c.restore() }
+                Dot.CHIP -> {
+                    // A splinter of rock: dark underneath, lit on top.
+                    c.save(); c.translate(x, y); c.rotate(p * 57f); c.scale(s, s * (0.7f + 0.3f * sin(p * 7f)))
+                    fill.color = fade(dark(col, 0.35f), a); c.drawPath(shard, fill)
+                    fill.color = fade(col, a); c.drawPath(shardMid, fill)
+                    fill.color = fade(light(col, 0.4f), a); c.drawPath(shardTop, fill)
+                    c.restore()
+                }
                 Dot.DUST -> { soft.color = fade(col, a * 0.3f); rect.set(x - s, y - s, x + s, y + s); c.drawBitmap(FxAssets.puff, null, rect, soft) }
             }
         }
@@ -552,6 +577,8 @@ class Stage {
             rect.set(-r, -r, r, r)
             when (markKind[i]) {
                 1 -> { soft.color = fade(-1, a * 0.9f); c.drawBitmap(Tex.frost, null, rect, soft) }
+                // The ground split by a boss's new phase: its light glows from below.
+                3 -> { soft.color = fade(0, a * 0.85f); c.drawBitmap(Tex.cracks, null, rect, soft); add.color = fade(markCol[i], a * (0.3f + 0.12f * sin(time * 3f + i))); c.drawBitmap(Tex.cracks, null, rect, add) }
                 2 -> { soft.color = fade(0, a * 0.8f); c.drawBitmap(Tex.cracks, null, rect, soft); add.color = fade(markCol[i], a * (0.15f + hot * 0.85f)); c.drawBitmap(Tex.cracks, null, rect, add) }
                 else -> { soft.color = fade(-1, a * 0.85f); c.drawBitmap(Tex.scorch, null, rect, soft); if (hot > 0f) { add.color = fade(markCol[i], a * hot * 0.8f); c.drawBitmap(Tex.cracks, null, rect, add) } }
             }
@@ -591,8 +618,8 @@ class Stage {
         private val cache = LinkedHashMap<String, Built>()
 
         /** The painted place with this key, or a new empty one. */
-        private fun take(key: String): Built = synchronized(cache) {
-            cache.getOrPut(key) { Built(key) }.also { it.users++ }
+        private fun take(key: String, boss: Boolean): Built = synchronized(cache) {
+            cache.getOrPut(key) { Built(key, boss) }.also { it.users++ }
         }
 
         /** One unused place stays (the same fight again opens at once); older ones are freed. */
