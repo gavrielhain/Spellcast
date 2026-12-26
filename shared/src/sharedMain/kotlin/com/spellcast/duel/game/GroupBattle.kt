@@ -420,6 +420,8 @@ class GroupHost(
             FinalBlow(h.attacker, lastOut, r?.spell?.id ?: Spell.FIREBALL.id, r?.partner?.id ?: com.spellcast.duel.net.NetMsg.NO_SPELL, r?.combo ?: Combo.NONE, h.damage)
         }
         bots.clear()
+        // Everybody ends with the same bars.
+        sendHp()
         out(ALL, GroupMsg.Over(rows, winnerTeam, mvp, blow))
         onChange?.invoke()
     }
