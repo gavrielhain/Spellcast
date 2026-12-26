@@ -372,3 +372,16 @@ stone, wood, ice, cloth, crystal, columns, trees...), `Tex` (procedural textures
 - [x] 4. Menu backgrounds (`MenuPlaces`, `ui/SceneBackdrop`; `MenuShotsTest` renders the real menus over them)
 - [x] 5. Tilt setting (`fx/Tilt`, on by default), hot air bends the picture on Ultra (Android 13+), a clear camera view in air casting,
   empty strips of layers are cut (8-17 MB for a place), the menus' scenery is freed when a fight starts, `SceneryTest`; sheets in `docs/backgrounds/README.md`
+
+# Online update
+
+Playing over the internet needs only the internet, and must feel instant. Tests run on a simulated network (`SimNet`).
+- [x] 1. Online and nearby are separate: online never touches Nearby Connections, radios or their permissions; the nearby mode asks when it is tapped. Online is first in the menu, for every mode
+- [x] 2. Easy joining: WhatsApp invite with a link (`/join/#CODE` opens the app, the website or the download), paste, recent friends with one-tap invites (`Invites.kt`)
+- [x] 3. Measuring (`NetStats`): ping, cast to shown, message sizes and rates, queue; in the "report a problem" log
+- [x] 4. Direct connections (`Direct.kt`, `Rtc.kt`): WebRTC with an ordered and a fast channel; the brokers carry the setup (sealed) and the game where a direct way is blocked, always the quickest one for both sides
+- [x] 5. Protocol 8 (duel) / 2 (group): shared clock, cast times, hits shown at once and corrected smoothly, shields judged by when they were cast (up to 200 ms), small state updates only on change
+- [x] 6. The ping and the way (direct / server) in lobbies and battles, tips, a connection check (`NetCheck`)
+- [x] 7a. Tests: `NetFairTest` (50/150/300 ms, jitter, 5% loss), `NetGroupTest`, `NetPathTest`, `InvitesTest`, `OnlineScreensTest` (a whole duel and rematch with no permission)
+- [ ] 7b. Written, not run yet: `web/test/pair.js` (two browsers), `web/test/meet.js` (app and browser, now by the invite link)
+- [ ] The native WebRTC part of the Android app was not run on a real phone here; if it can't start, the game uses the brokers

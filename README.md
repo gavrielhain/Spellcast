@@ -214,12 +214,17 @@
 - **ההתקדמות נשמרת בדפדפן הזה**. להעברה בין האפליקציה לאתר: הגדרות ← **קובץ שמירה** ← "שמירה לקובץ" בצד אחד, "טעינה מקובץ" בצד השני. מחיקת נתוני הגלישה מוחקת גם את ההתקדמות, אז כדאי לשמור קובץ.
 
 ## משחק עם חברים דרך האינטרנט
-עובד בין שני טלפונים, בין שני דפדפנים, וגם אפליקציה מול אתר – מכל מקום.
-1. רב־משתתפים ← **דו־קרב עם חבר** (או **קרב קבוצתי**). באפליקציה בוחרים למעלה **"דרך האינטרנט"**.
-2. צד אחד פותח זירה או חדר ומקבל **קוד בן 7 אותיות וספרות**. שולחים אותו לחבר.
-3. הצד השני בוחר הצטרפות ומקליד את הקוד. הקרב מתחיל!
 
-ההודעות עוברות דרך שרתי MQTT ציבוריים וחינמיים, מוצפנות מקצה לקצה במפתח שנוצר מחדש לכל חדר: השרת לא רואה שמות, קוד או מהלכים. אם שרת אחד נופל, המשחק ממשיך דרך אחר. אם החיבור נקטע – הקרב קופא ומתחדש לבד (עד 45 שניות).
+צריך **רק אינטרנט**: בלי בלוטות', בלי מיקום ובלי שום בקשת הרשאה. אפליקציה או אתר בכל צד.
+
+1. רב־משתתפים ← **מרחוק (דרך אינטרנט)** ← **דו־קרב 1 נגד 1**, **קרב קבוצתי** או **צפייה בקרב**.
+2. לוחצים **"צור חדר"** ואז **"שתף בוואטסאפ"**: נשלחת הודעה עם קוד בן 7 תווים וקישור.
+3. החבר לוחץ על הקישור ונכנס ישר לחדר (באפליקציה, או באתר אם היא לא מותקנת). אפשר גם להקליד או להדביק את הקוד.
+4. מי ששיחקתם איתו נשמר ב**"חברים אחרונים"**, ומזמינים אותו שוב בלחיצה כשהמשחק פתוח אצלו.
+
+המכשירים מתחברים **ישירות** זה לזה (WebRTC). אם הרשת לא מאפשרת, המשחק עובר לבד לשרת הכי מהיר וממשיך לנסות חיבור ישיר ברקע. הכול מוצפן מקצה לקצה.
+בלובי ובקרב רואים את הפינג (ירוק עד 100, צהוב עד 200, אדום מעל) ואם זה **"חיבור ישיר"** או **"דרך שרת"**. יש גם **"בדיקת חיבור"** במסך החדר.
+אם החיבור נקטע, הקרב קופא ומתחדש לבד (עד 45 שניות). שני הצדדים צריכים את אותה גרסה.
 
 ## איך מורידים ומתקינים (מהטלפון)
 1. פתח בדפדפן בטלפון את דף ה־Releases של הפרויקט:
@@ -340,8 +345,9 @@ The game is in Hebrew by default; choose **English** in Settings → Language.
 - Progress is kept in that browser. To move it between the app and the website: Settings → **Save file** → export on one side, import on the other.
 
 ### Play with friends over the internet
-App or website on either side: Multiplayer → **Duel with a friend** or **Group battle** (in the app, pick **Over the internet** at the top). One side opens a room and sends its 7-character code; the other joins with it.
-Messages pass through free public MQTT brokers (several at once, so one failing doesn't stop the fight), end-to-end encrypted with a fresh key per room. A dropped connection freezes the fight and resumes it by itself within 45 seconds.
+Only the internet is needed: no Bluetooth, no location, no permission requests. App or website on either side.
+Multiplayer → **Far away (over the internet)** → a 1v1 duel, a group battle or watching. Create a room and share it on WhatsApp; the friend taps the link (or types the 7-character code). Recent friends can be invited again with one tap while their game is open.
+The devices talk directly to each other (WebRTC data channels). Where a network blocks that, the game uses the quickest of several free public MQTT brokers and keeps trying for a direct connection. Everything is end-to-end encrypted with a fresh key per room. The ping and the kind of connection are shown in the lobby and in battle. A dropped connection freezes the fight and resumes it by itself within 45 seconds.
 
 ### Local duel
 1. Install the game on both phones (same version).
@@ -359,7 +365,7 @@ a new version installs over the old one and keeps your progress (all builds are 
 ### Build (technical)
 - Kotlin Multiplatform + Compose Multiplatform, all graphics and sounds generated in code: `:shared` is the whole game (Android and wasmJs), `:app` the Android shell, `:web` the website, `:webshim` and `:webaudio` the browser's stand-ins for what Android provides.
 - Website: `gradle :web:wasmJsBrowserDistribution`, then `node web/test/check.js`; `.github/workflows/web.yml` does both on every push and publishes to GitHub Pages.
-- Online play: `net/online/` (MQTT, encryption, rooms) under the same protocol and host-authoritative logic as the local modes.
+- Online play: `net/online/` (WebRTC, MQTT, encryption, rooms). In a duel each device decides the hits on its own wizard on a shared clock; hits are shown at once and corrected when the answer comes. `web/test/pair.js` lets two browsers fight, `web/test/meet.js` the app's code and a browser.
 - GitHub Actions (`.github/workflows/build.yml`) downloads the MediaPipe hand model, runs `assembleRelease` and publishes the "latest" release.
 - Text lives in `res/values/strings.xml` (English) and `res/values-iw/strings.xml` (Hebrew); `tools/l10n.py` moves string literals into resources.
 - Local duel networking: `net/NearbyDuel.kt` (link, heartbeats, auto-reconnect), `net/ReliableLink.kt` (sequence numbers, acks, resends, in-order delivery),

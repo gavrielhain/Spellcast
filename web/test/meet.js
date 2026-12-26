@@ -4,47 +4,13 @@
 //   node web/test/meet.js [FOLDER]      (needs playwright-core, gradle and the built website)
 //
 // Pictures go to $SHOTS when it is set. The app's half is AppMeetsWebTest.
-const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
-const { spawn } = require('child_process');
+const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
+const { spawn } = require('child_process'), broker = require('./broker.js');
 let playwright; try { playwright = require('playwright-core'); } catch (e) { playwright = require('playwright'); }
 const root = path.resolve(__dirname, '../..');
 const dir = path.resolve(process.argv[2] || root + '/web/build/dist/wasmJs/productionExecutable');
 const meet = fs.mkdtempSync(path.join(os.tmpdir(), 'meet-'));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json' };
-
-/** MQTT over WebSocket, as little as the game needs. */
-function broker(server, seen) {
-  const lines = new Map();
-  server.on('upgrade', (q, s) => {
-    const accept = crypto.createHash('sha1').update(q.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
-    s.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\nSec-WebSocket-Protocol: mqtt\r\n\r\n`);
-    const send = (b) => { const n = b.length; if (!s.destroyed) s.write(Buffer.concat([Buffer.from(n < 126 ? [0x82, n] : [0x82, 126, n >> 8, n & 255]), b])); };
-    let raw = Buffer.alloc(0), mqtt = Buffer.alloc(0);
-    s.on('error', () => {}); s.on('close', () => lines.delete(send));
-    s.on('data', (d) => {
-      raw = Buffer.concat([raw, d]);
-      while (raw.length >= 6) {
-        let n = raw[1] & 127, at = 2; if (n === 126) { n = raw.readUInt16BE(2); at = 4; }
-        if (raw.length < at + 4 + n) break;
-        const mask = raw.subarray(at, at + 4), body = Buffer.from(raw.subarray(at + 4, at + 4 + n)).map((b, i) => b ^ mask[i & 3]), kind = raw[0] & 15;
-        raw = raw.subarray(at + 4 + n);
-        if (kind === 8) { s.end(); return; }
-        mqtt = Buffer.concat([mqtt, body]);
-      }
-      for (;;) {
-        let len = 0, i = 1, whole = false;
-        while (i < mqtt.length) { const b = mqtt[i]; len |= (b & 127) << (7 * (i - 1)); i++; if (!(b & 128)) { whole = true; break; } }
-        if (!whole || mqtt.length < i + len) return;
-        const packet = mqtt.subarray(0, i + len), b = mqtt.subarray(i, i + len), type = mqtt[0] >> 4; mqtt = mqtt.subarray(i + len);
-        const text = (o) => b.subarray(o + 2, o + 2 + b.readUInt16BE(o)).toString();
-        if (type === 1) send(Buffer.from([0x20, 2, 0, 0]));
-        else if (type === 8) { lines.set(send, text(2)); send(Buffer.from([0x90, 3, b[0], b[1], 0])); }
-        else if (type === 12) send(Buffer.from([0xD0, 0]));
-        else if (type === 3) { seen.push(Buffer.from(packet)); for (const [to, topic] of lines) if (topic === text(0)) to(packet); }
-      }
-    });
-  });
-}
 
 (async () => {
   const server = http.createServer((q, r) => fs.readFile(path.join(dir, q.url.split('?')[0].replace(/\/$/, '/index.html')), (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(q.url)] || 'text/html' }); r.end(d); }));
@@ -82,8 +48,9 @@ function broker(server, seen) {
       console.log('ok    ' + name + ': ' + await file(name + '-ok')); await shot(name);
     };
     const code = await file('app-code');
-    await open(); await page.mouse.move(200, 600); await page.mouse.wheel(0, 2000); await page.waitForTimeout(800);
-    await click(206, 327, 500); await page.keyboard.type(code, { delay: 40 }); await shot('typed'); await click(206, 417, 1000); await shot('joining');
+    // By the link of an invitation.
+    await open(); await page.goto(`http://localhost:${port}/join/#${code}`);
+    await page.waitForFunction(() => !document.getElementById('loading') && window.scTest, null, { timeout: 60000 }); await shot('joining');
     await fight('app-host');
     await page.waitForTimeout(4000);
     await open(); await click(206, 625, 3000); await shot('room'); await click(206, 275, 700);
