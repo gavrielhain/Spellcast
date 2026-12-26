@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.spellcast.duel.R
 import com.spellcast.duel.net.Links
 import com.spellcast.duel.net.online.OnlineDuel
+import com.spellcast.duel.net.online.RoomLink
 import com.spellcast.duel.net.online.Seal
 import com.spellcast.duel.tr
 
@@ -40,6 +43,7 @@ import com.spellcast.duel.tr
 @Composable
 internal fun CodeEntry(title: String, onEnter: (String) -> Unit) {
     var typed by remember { mutableStateOf("") }
+    val context = LocalContext.current
     val full = typed.length == Seal.CODE_LENGTH
     Panel(Modifier.fillMaxWidth(), border = Palette.cyan) {
         Text(title, color = Palette.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -48,7 +52,8 @@ internal fun CodeEntry(title: String, onEnter: (String) -> Unit) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             OutlinedTextField(
                 value = typed,
-                onValueChange = { typed = Seal.clean(it) },
+                // A whole link or message may land here too.
+                onValueChange = { typed = (if (it.length > Seal.CODE_LENGTH + 3) RoomLink.find(it) else null) ?: Seal.clean(it) },
                 singleLine = true,
                 textStyle = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, letterSpacing = 4.sp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Go),
@@ -62,7 +67,15 @@ internal fun CodeEntry(title: String, onEnter: (String) -> Unit) {
         }
         if (!full) Text(tr(R.string.online_code_hint), color = Palette.dim, fontSize = 12.sp)
         VerticalSpace(8.dp)
-        MagicButton(tr(R.string.online_enter), color = Palette.cyan, height = 54.dp, enabled = full, modifier = Modifier.testTag("codeEnter")) { onEnter(typed) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MagicButton(tr(R.string.online_enter), color = Palette.cyan, height = 54.dp, enabled = full, modifier = Modifier.weight(1f).testTag("codeEnter")) { onEnter(typed) }
+            MagicButton(tr(R.string.online_paste), color = Palette.violet, height = 54.dp, modifier = Modifier.weight(1f).testTag("codePaste")) {
+                CodeTools.paste(context) { t ->
+                    val found = RoomLink.find(t)
+                    if (found != null) { typed = found; onEnter(found) } else Toast.makeText(context, tr(R.string.online_paste_none), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 }
 
@@ -89,6 +102,8 @@ internal fun OnlineRoomNotes(code: String) = CopyCode(code, tr(R.string.online_g
 private fun CopyCode(code: String, note: String) {
     val context = LocalContext.current
     Text(note, color = Palette.text, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    VerticalSpace(8.dp)
+    ShareRoom(code)
     VerticalSpace(8.dp)
     MagicButton(tr(R.string.online_copy), color = Palette.violet, height = 46.dp) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return@MagicButton

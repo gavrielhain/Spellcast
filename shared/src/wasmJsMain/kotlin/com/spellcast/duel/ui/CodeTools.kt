@@ -23,6 +23,7 @@ private fun jsPaste(done: (String?) -> Unit): Unit = js(
 private fun jsShareText(text: String): Boolean = js(
     "{ if (!navigator.share) return false; navigator.share({ text: text }).catch(function () {}); return true; }"
 )
+private fun jsWhatsApp(text: String): Boolean = js("{ return !!window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); }")
 
 /** Draws the code on a white card and shares the picture; where that isn't possible it is downloaded. */
 private fun jsShareQr(size: Int, squares: String, caption: String): Unit = js(
@@ -121,6 +122,7 @@ internal object CodeTools {
         return QrGrid(n, BooleanArray(s.length) { s[it] == '1' })
     }
     fun paste(context: Context, done: (String?) -> Unit) = jsPaste { done(it) }
+    fun whatsApp(context: Context, text: String): Boolean = jsWhatsApp(text)
     fun shareText(context: Context, text: String): Boolean = jsShareText(text)
     fun shareQr(context: Context, grid: QrGrid, caption: String): Boolean {
         jsShareQr(grid.size, buildString { for (b in grid.on) append(if (b) '1' else '0') }, caption)

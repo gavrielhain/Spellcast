@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+<meta charset="utf-8">
+<title>Spellcast ⚔</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="הזמנה לקרב קוסמים ב־Spellcast · An invitation to a wizard battle">
+<meta property="og:title" content="Spellcast ⚔ הזמנה לקרב קוסמים">
+<meta property="og:description" content="נכנסים ישר לחדר, באפליקציה או בדפדפן">
+<meta property="og:image" content="https://gavrielhain.github.io/Spellcast/icons/icon-512.png">
+<meta name="theme-color" content="#07040F">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; font-family: system-ui, sans-serif; color: #F2EAFF; background: radial-gradient(ellipse at 50% 20%, #2A1450 0%, #120828 45%, #07040F 100%) fixed; }
+  main { width: min(88vw, 380px); padding: 28px 0; text-align: center; }
+  img { width: 104px; height: 104px; border-radius: 24px; box-shadow: 0 0 40px #B46CFF88; }
+  h1 { font-size: 26px; margin: 20px 0 6px; }
+  p { color: #C9BCE4; line-height: 1.5; margin: 6px 0 14px; }
+  #code { direction: ltr; font-size: 38px; font-weight: 800; letter-spacing: 5px; color: #FFD54A; text-shadow: 0 0 18px #FFB30088; margin: 10px 0 18px; }
+  a { display: block; margin: 12px 0; padding: 16px; border-radius: 18px; font-size: 19px; font-weight: 700; color: #fff; text-decoration: none; background: #160B2AE6; border: 2px solid #7FF3FF; }
+  a.first { background: linear-gradient(90deg, #7A3CFF, #B46CFF); border-color: #D9B8FF; }
+  small { color: #A99BC4; }
+</style>
+</head>
+<body>
+<main>
+  <img src="../icons/icon-192.png" alt="">
+  <h1 id="title"></h1>
+  <div id="code"></div>
+  <p id="sub"></p>
+  <a id="app" class="first" hidden></a>
+  <a id="web"></a>
+  <a id="get" hidden></a>
+  <small id="note" hidden></small>
+</main>
+<script>
+  // Where an invite link leads: the app (on Android), or the game right here in the browser.
+  (function () {
+    var code = (location.hash.match(/[A-Za-z0-9]{7}/) || [''])[0].toUpperCase();
+    var android = /Android/i.test(navigator.userAgent), he = /^(he|iw)/i.test(navigator.language || 'he');
+    var game = new URL('../' + (code ? '#join=' + code : ''), location.href).href;
+    // Nothing to choose where there is no app.
+    if (!android) { location.replace(game); return; }
+    var $ = function (id) { return document.getElementById(id); };
+    document.documentElement.lang = he ? 'he' : 'en'; document.documentElement.dir = he ? 'rtl' : 'ltr';
+    $('title').textContent = he ? 'הוזמנתם לקרב קוסמים!' : 'You are invited to a wizard battle!';
+    $('sub').textContent = he ? 'נכנסים ישר לחדר. צריך רק אינטרנט.' : 'Straight into the room. Only the internet is needed.';
+    $('code').textContent = code;
+    $('app').textContent = he ? 'פתיחה באפליקציה' : 'Open in the app';
+    $('app').href = 'intent://join/' + code + '#Intent;scheme=spellcast;package=com.spellcast.duel;S.browser_fallback_url=' + encodeURIComponent(game) + ';end';
+    $('web').textContent = he ? 'משחק בדפדפן' : 'Play in the browser';
+    $('web').href = game;
+    $('get').textContent = he ? 'הורדת האפליקציה' : 'Get the app';
+    $('get').href = 'https://github.com/gavrielhain/Spellcast/releases/download/latest/Spellcast.apk';
+    $('note').textContent = he ? 'אחרי ההתקנה לוחצים שוב על הקישור מההודעה.' : 'After installing, tap the link in the message again.';
+    $('app').hidden = $('get').hidden = $('note').hidden = false;
+  })();
+</script>
+</body>
+</html>

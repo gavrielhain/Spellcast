@@ -10,6 +10,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.spellcast.duel.audio.Haptics
 import com.spellcast.duel.audio.SoundEngine
+import com.spellcast.duel.net.online.RoomLink
 import com.spellcast.duel.ui.AppGraph
 import com.spellcast.duel.ui.AppRoot
 import kotlinx.coroutines.flow.first
@@ -30,7 +31,15 @@ class MainActivity : ComponentActivity() {
             Haptics.enabled = p.haptics
         }
         hideSystemBars()
+        // Not again when Android brings an old screen back.
+        if (savedInstanceState == null && intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) RoomLink.opened(intent.dataString)
         setContent { AppRoot() }
+    }
+
+    /** An invite link was tapped while the game is open. */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        RoomLink.opened(intent.dataString)
     }
 
     override fun onStart() {

@@ -44,6 +44,8 @@ import com.spellcast.duel.game.Spell
 import com.spellcast.duel.net.LinkState
 import com.spellcast.duel.net.DuelLink
 import com.spellcast.duel.net.NetMsg
+import com.spellcast.duel.net.online.Friend
+import com.spellcast.duel.net.online.Invites
 import com.spellcast.duel.net.online.OnlineDuel
 import com.spellcast.duel.net.online.Seal
 import kotlinx.coroutines.launch
@@ -52,20 +54,20 @@ import kotlinx.coroutines.launch
 @Composable
 fun LobbyScreen(
     profile: Profile, onBack: () -> Unit, onStart: () -> Unit, onArena: () -> Unit = {}, onLoadout: (() -> Unit)? = null,
-    near: Boolean = false, code: String? = null, onNear: (Boolean) -> Unit = {}, onCode: (String) -> Unit = {},
+    near: Boolean = false, code: String? = null, invite: String? = null, onNear: (Boolean) -> Unit = {}, onCode: (String) -> Unit = {},
 ) {
     // The two ways to meet share nothing: only "near" ever touches Nearby and its permissions.
     remember(near) { AppGraph.online = !near; near }
     androidx.compose.runtime.key(near) {
-        if (!near) LobbyContent(profile, onBack, onStart, onArena, onLoadout, code, onNear, onCode)
-        else NearbyPermissionGate(onBack, onOnline = { onNear(false) }) { LobbyContent(profile, onBack, onStart, onArena, onLoadout, null, onNear, onCode) }
+        if (!near) LobbyContent(profile, onBack, onStart, onArena, onLoadout, code, invite, onNear, onCode)
+        else NearbyPermissionGate(onBack, onOnline = { onNear(false) }) { LobbyContent(profile, onBack, onStart, onArena, onLoadout, null, null, onNear, onCode) }
     }
 }
 
 @Composable
 private fun LobbyContent(
     profile: Profile, onBack: () -> Unit, onStart: () -> Unit, onArena: () -> Unit, onLoadout: (() -> Unit)?,
-    code: String?, onNear: (Boolean) -> Unit, onCode: (String) -> Unit,
+    code: String?, invite: String?, onNear: (Boolean) -> Unit, onCode: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val nearby = remember { AppGraph.duelLink(context) }
@@ -84,11 +86,19 @@ private fun LobbyContent(
         profile.name, profile.robe, profile.glow, profile.level, DuelLink.PROTOCOL_VERSION,
         profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id, profile.spellPalette.encode(),
         profile.upgrades.encode(), if (profile.fairPlay) NetMsg.FAIR_ON else NetMsg.FAIR_OFF,
-        com.spellcast.duel.BuildConfig.VERSION_CODE, profile.gear.encodeExtras() + com.spellcast.duel.diag.Extras.wire(),
+        com.spellcast.duel.BuildConfig.VERSION_CODE, profile.wireExtras(),
     )
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Came with a code (typed in the menu, or a tapped link): straight in.
     LaunchedEffect(code) { if (code != null && online != null) online.enter(hello, code) }
+    // Whom to call once the room is open.
+    var calling by remember { mutableStateOf<Friend?>(null) }
+    val ready = online?.ready?.collectAsState()?.value == true
+    val openCode = online?.code?.collectAsState()?.value.orEmpty()
+    LaunchedEffect(invite) { profile.friends.firstOrNull { it.card == invite }?.let { calling = it; online?.open(hello) } }
+    LaunchedEffect(calling, ready, openCode) { val f = calling; if (f != null && ready && openCode.isNotEmpty()) Invites.call(f, openCode) }
+    LaunchedEffect(state) { if (state !is LinkState.Advertising) Invites.hangUp() }
+    MeetFriend(profile, peer?.name, peer?.extras)
 
     LaunchedEffect(starts) {
         if (starts != initialStarts && state is LinkState.Connected) {
@@ -97,7 +107,10 @@ private fun LobbyContent(
         }
     }
     DisposableEffect(Unit) {
-        onDispose { if (!startedDuel) nearby.stop() }
+        // The next lobby (a link was tapped) may already use the link by the time this one goes.
+        val mine = Any()
+        AppGraph.lobby = mine
+        onDispose { Invites.hangUp(); if (!startedDuel && AppGraph.lobby === mine) nearby.stop() }
     }
 
     Box(Modifier.fillMaxSize().background(Palette.night)) {
@@ -113,6 +126,7 @@ private fun LobbyContent(
                         if (online != null) {
                             MagicButton(tr(R.string.online_create), sub = tr(R.string.online_create_sub), color = Palette.ember, height = 76.dp, modifier = Modifier.testTag("openArena")) { online.open(hello) }
                             CodeEntry(tr(R.string.multi_have_code)) { if (Seal.isGroup(it)) onCode(it) else online.enter(hello, it) }
+                            RecentFriends(profile) { calling = it; online.open(hello) }
                         }
                         ArenaChip(profile, label = tr(R.string.lobbyscreen_your_arena_when_you_open_the_arena), onClick = onArena)
                         LoadoutQuickSwitch(profile, onLoadout)
@@ -133,6 +147,7 @@ private fun LobbyContent(
                     }
                     LinkState.Advertising -> {
                         if (online != null) RoomCodeCard(online, onNear = { nearby.stop(); onNear(true) })
+                        if (online != null) RecentFriends(profile) { calling = it }
                         Searching(tr(R.string.lobbyscreen_the_arena_is_open), tr(R.string.lobbyscreen_waiting_for_a_wizard_to_join_your_na, profile.name))
                         Text(tr(R.string.lobbyscreen_fighting_in_x_x, profile.arena.emoji, profile.arena.hebrewName), color = Color(profile.arena.accent), fontSize = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         FairPlayChip(nearby.localHello?.fairPlay != NetMsg.FAIR_OFF, onToggle = null)

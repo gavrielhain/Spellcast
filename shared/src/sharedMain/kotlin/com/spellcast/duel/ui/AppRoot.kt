@@ -72,6 +72,8 @@ object AppGraph {
     /** The link for group battles (3–4 devices and spectators). */
     fun groupLink(context: Context): GroupLink = (if (online) onlineGroup else Links.localGroup(context)).also { lastGroup = it }
     private var lastGroup: GroupLink? = null
+    /** The lobby that uses the duel link now. */
+    var lobby: Any? = null
 
     /** The group battle this phone is in (the room, then the battle), or null. */
     var groupSession by mutableStateOf<com.spellcast.duel.net.GroupSession?>(null)
@@ -98,9 +100,9 @@ sealed class Screen {
     object AiSelect : Screen()
     data class AiDuel(val difficulty: Difficulty) : Screen()
     /** [near]: side by side, without the internet. [code]: a room to go straight into. */
-    data class Lobby(val near: Boolean = false, val code: String? = null) : Screen()
+    data class Lobby(val near: Boolean = false, val code: String? = null, /** A friend (by card) to open a room for and call. */ val invite: String? = null, val visit: Int = 0) : Screen()
     object NetDuel : Screen()
-    data class GroupLobby(val near: Boolean = false, val code: String? = null, val watch: Boolean = false) : Screen()
+    data class GroupLobby(val near: Boolean = false, val code: String? = null, val watch: Boolean = false, val visit: Int = 0) : Screen()
     object GroupBattle : Screen()
     object Spellbook : Screen()
     data class ProfileEdit(val firstTime: Boolean) : Screen()
@@ -138,6 +140,14 @@ class Navigator(initial: Screen) {
     fun back() { if (stack.size > 1) { forward = false; stack = stack.dropLast(1) } }
     /** Where a room code leads. */
     fun room(code: String) = if (com.spellcast.duel.net.online.Seal.isGroup(code)) Screen.GroupLobby(code = code) else Screen.Lobby(code = code)
+    private var visits = 0
+    /** Goes to the room [code] from any menu: a tapped link, or a friend's call. */
+    fun enterRoom(code: String) {
+        // The same code again is a new visit.
+        visits++
+        val s = room(code).let { if (it is Screen.Lobby) it.copy(visit = visits) else (it as Screen.GroupLobby).copy(visit = visits) }
+        if (current is Screen.Lobby || current is Screen.GroupLobby) replace(s) else push(s)
+    }
     fun home() { forward = false; stack = listOf(Screen.Menu) }
 }
 
@@ -172,8 +182,11 @@ fun AppRoot() {
     // Updates: checked on start and when the app comes back (at most once every few hours),
     // and continued after the player allows "install unknown apps" in Android's settings.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var onScreen by remember { mutableStateOf(true) }
     androidx.compose.runtime.DisposableEffect(lifecycle) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START) onScreen = true
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) onScreen = false
             if (e == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) com.spellcast.duel.fx.Tilt.awake(false)
             if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 com.spellcast.duel.fx.Tilt.awake(true)
@@ -230,7 +243,7 @@ fun AppRoot() {
                     Screen.AiSelect -> AiSelectScreen(profile, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) }) { nav.push(Screen.AiDuel(it)) }
                     Screen.ArenaSelect -> ArenaSelectScreen(profile) { nav.back() }
                     is Screen.AiDuel -> AiDuelScreen(profile, screen.difficulty, onExit = { nav.home() })
-                    is Screen.Lobby -> LobbyScreen(friendsProfile, near = screen.near, code = screen.code, onNear = { nav.replace(Screen.Lobby(near = it)) }, onCode = { nav.replace(nav.room(it)) }, onBack = { nav.back() }, onStart = { nav.push(Screen.NetDuel) }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) })
+                    is Screen.Lobby -> LobbyScreen(friendsProfile, near = screen.near, code = screen.code, invite = screen.invite, onNear = { nav.replace(Screen.Lobby(near = it)) }, onCode = { nav.replace(nav.room(it)) }, onBack = { nav.back() }, onStart = { nav.push(Screen.NetDuel) }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) })
                     Screen.NetDuel -> NetDuelScreen(friendsProfile, onExit = { nav.home() })
                     is Screen.GroupLobby -> GroupLobbyScreen(friendsProfile, near = screen.near, code = screen.code, watch = screen.watch, onNear = { nav.replace(Screen.GroupLobby(near = it)) }, onCode = { nav.replace(nav.room(it)) }, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }, onBattle = { nav.push(Screen.GroupBattle) })
                     Screen.GroupBattle -> GroupBattleScreen(friendsProfile, onRoom = { nav.back() }, onExit = { AppGraph.leaveGroup(); nav.home() })
@@ -301,6 +314,19 @@ fun AppRoot() {
                     onDone = { SoundEngine.play(Sfx.CLICK, 0.5f); scope.launch { AppGraph.repo.markSpellsSeen(listOf(sp)) } },
                 )
             }
+            // Rooms: a link that was tapped, and friends who call. Never in the middle of a fight.
+            val free = profile.created && (nav.current.isMenu() || nav.current is Screen.Lobby || nav.current is Screen.GroupLobby)
+            val linked by com.spellcast.duel.net.online.RoomLink.pending.collectAsState()
+            val goTo = { code: String -> AppGraph.leaveGroup(); AppGraph.duelLink(context).stop(); nav.enterRoom(code) }
+            LaunchedEffect(linked, free) {
+                val code = linked
+                if (code != null && free) { com.spellcast.duel.net.online.RoomLink.pending.value = null; goTo(code) }
+            }
+            LaunchedEffect(free, onScreen, friendsProfile.friendCard, friendsProfile.name, friendsProfile.friends) {
+                if (free && onScreen) com.spellcast.duel.net.online.Invites.listen(friendsProfile.friendCard, friendsProfile.name, friendsProfile.friends)
+                else com.spellcast.duel.net.online.Invites.silence()
+            }
+            if (free) InviteBanner(goTo)
             // "גרסה חדשה זמינה!" waits for a menu: it never interrupts a duel, a lobby or training.
             val remoteCfg by com.spellcast.duel.remote.Remote.config.collectAsState()
             if (nav.current.isMenu() && remoteCfg.minVersion > com.spellcast.duel.BuildConfig.VERSION_CODE) UpdateRequiredOverlay()

@@ -98,6 +98,14 @@ internal object CodeTools {
         done(cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString())
     }
 
+    /** Opens WhatsApp with [text] ready to send; without WhatsApp its page opens in the browser. */
+    fun whatsApp(context: Context, text: String): Boolean = try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/?text=" + android.net.Uri.encode(text))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (e: android.content.ActivityNotFoundException) {
+        false
+    }
+
     fun shareText(context: Context, text: String): Boolean =
         share(context, Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text))
 

@@ -213,6 +213,9 @@ data class Profile(
     val opened: Set<String> = emptySet(),
     /** Gift codes already redeemed (each opens once). */
     val usedCodes: Set<String> = emptySet(),
+    /** This player's own secret address for calls from friends, and the players met online lately (newest first). */
+    val friendCard: String = "",
+    val friends: List<com.spellcast.duel.net.online.Friend> = emptyList(),
     /** The title chosen to be shown ([Titles] id), or null for the highest one earned. */
     val titleId: String? = null,
     /** A view with everything open (never saved: see [everythingOpen]). */
@@ -694,6 +697,8 @@ class ProfileRepository(private val context: Context, private val store: DataSto
         val FAIR_PLAY = booleanPreferencesKey("fair_play")
         val OPENED = stringPreferencesKey("opened")
         val USED_CODES = stringPreferencesKey("codes_used")
+        val FRIEND_CARD = stringPreferencesKey("friend_card")
+        val FRIENDS = stringPreferencesKey("friends")
         val UPGRADE_GIFTS = stringPreferencesKey("upgrade_gifts")
         val TITLE = stringPreferencesKey("title_id")
         val EVENT_LOOK = stringPreferencesKey("event_look")
@@ -803,6 +808,8 @@ class ProfileRepository(private val context: Context, private val store: DataSto
             fairPlay = p[K.FAIR_PLAY] ?: false,
             opened = p[K.OPENED]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             usedCodes = p[K.USED_CODES]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            friendCard = p[K.FRIEND_CARD].orEmpty(),
+            friends = com.spellcast.duel.net.online.Friend.decode(p[K.FRIENDS]),
             giftedLevels = GiftedLevels.decode(p[K.UPGRADE_GIFTS]),
             titleId = p[K.TITLE]?.takeIf { it.isNotBlank() },
             eventLook = p[K.EVENT_LOOK]?.takeIf { it.isNotBlank() },
@@ -857,7 +864,20 @@ class ProfileRepository(private val context: Context, private val store: DataSto
         // Also after loading a file: codes used on this phone stay used.
         val before = com.spellcast.duel.remote.Gifts.usedBefore(context)
         if (before.isNotEmpty()) prefs[K.USED_CODES] = (read(prefs).usedCodes + before).joinToString(",")
+        if (prefs[K.FRIEND_CARD] == null) prefs[K.FRIEND_CARD] = com.spellcast.duel.net.online.Friend.newCard()
         prefs[K.SAVE_VERSION] = SAVE_VERSION
+    }
+
+    /** Played with online just now: first in the list of recent friends. */
+    suspend fun metFriend(card: String, name: String) = store.edit { prefs ->
+        val f = com.spellcast.duel.net.online.Friend
+        val others = f.decode(prefs[K.FRIENDS]).filter { it.card != card }
+        prefs[K.FRIENDS] = f.encode((listOf(com.spellcast.duel.net.online.Friend(card, name.take(24), System.currentTimeMillis())) + others).take(f.MOST))
+    }
+
+    suspend fun forgetFriend(card: String) = store.edit { prefs ->
+        val f = com.spellcast.duel.net.online.Friend
+        prefs[K.FRIENDS] = f.encode(f.decode(prefs[K.FRIENDS]).filter { it.card != card })
     }
 
     /** Adds (or, when negative, takes) gold coins; returns the new balance. */

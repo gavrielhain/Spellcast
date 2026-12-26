@@ -46,6 +46,8 @@ internal object Seal {
 
     class Room(val key: ByteArray, val place: String) {
         val hostTopic get() = "spellcast/v1/$place/h"
+        /** Where a player hears calls from friends (see [Invites]). */
+        val inbox get() = "spellcast/v1/$place/i"
         fun guestTopic(id: String) = "spellcast/v1/$place/g/$id"
     }
 

@@ -66,6 +66,9 @@ private suspend fun file(url: String): ByteArray = suspendCancellableCoroutine {
     jsBytes(url) { b -> if (b == null) c.resumeWithException(java.io.IOException("could not load $url")) else c.resume(Int8Array(b).toByteArray()) }
 }
 
+/** The room in the address (#join=CODE), taken out of it so that a reload does not go there again. */
+private fun jsLink(): String = js("{ var h = location.hash; if (h.indexOf('#join') === 0) history.replaceState(null, '', location.pathname + location.search); return h; }")
+
 private fun jsLocal(): Boolean = js("location.hostname === 'localhost'")
 private fun jsSaveTools(save: ((String) -> Unit) -> Unit, load: (String, (Boolean) -> Unit) -> Unit, open: (String, String) -> String): Unit =
     js("{ window.scTest = { openCode: function (k, c) { return open(k, c); }, exportSave: function () { return new Promise(save); }, importSave: function (t) { return new Promise(function (r) { load(t, r); }); } }; }")
@@ -110,6 +113,7 @@ private suspend fun open() {
         if (on) SoundEngine.resume() else { SoundEngine.setPen(false); SoundEngine.pause() }
         SoundEngine.setAmbient(on)
     }
+    com.spellcast.duel.net.online.RoomLink.opened(jsLink())
     jsOnBack { WebBack.press() }
     // On a developer's own machine only: lets web/test/check.js move saves in and out.
     if (jsLocal()) jsSaveTools(

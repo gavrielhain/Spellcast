@@ -454,7 +454,7 @@ fun HubScreen(hub: HubKind, profile: Profile, nav: Navigator) {
                         HubKind.MULTI -> {
                             val blocked = com.spellcast.duel.remote.Remote.onlineBlocked()
                             if (blocked) Text(tr(R.string.ev_online_closed), color = Palette.gold, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.testTag("onlineClosed"))
-                            else MultiMenu(on(Feature.GROUPS), nav)
+                            else MultiMenu(on(Feature.GROUPS), profile, nav)
                         }
                         HubKind.SPELLBOOK -> {
                             SectionBanner(tr(R.string.loadoutscreens_my_spellbook), tr(R.string.menuscreens_pick_7_spells_for_battle_x, profile.loadoutName(profile.activeLoadout)), EmblemKind.SPELLBOOK, SectionTint.spellbook) { nav.push(Screen.Loadout) }
@@ -493,7 +493,7 @@ private fun on(f: Feature): Boolean = com.spellcast.duel.remote.Remote.feature(f
 
 /** Playing with friends: over the internet first, for every mode; side by side under it. */
 @Composable
-private fun MultiMenu(groups: Boolean, nav: Navigator) {
+private fun MultiMenu(groups: Boolean, profile: Profile, nav: Navigator) {
     WayTitle("🌐 " + tr(R.string.multi_far), tr(R.string.multi_far_sub), Palette.cyan, "wayFar")
     SectionBanner(tr(R.string.multi_duel), tr(R.string.multi_duel_sub), EmblemKind.DUEL, SectionTint.duel, modifier = Modifier.testTag("farDuel")) { nav.push(Screen.Lobby()) }
     if (groups) {
@@ -501,6 +501,7 @@ private fun MultiMenu(groups: Boolean, nav: Navigator) {
         SectionBanner(tr(R.string.multi_watch), tr(R.string.multi_watch_sub), EmblemKind.MULTIPLAYER, SectionTint.spells, modifier = Modifier.testTag("farWatch"), height = 78.dp) { nav.push(Screen.GroupLobby(watch = true)) }
     }
     CodeEntry(tr(R.string.multi_have_code)) { nav.push(nav.room(it)) }
+    RecentFriends(profile) { nav.push(Screen.Lobby(invite = it.card)) }
     if (!com.spellcast.duel.net.Links.HAS_LOCAL) return
     Spacer(Modifier.height(6.dp))
     WayTitle("📡 " + tr(R.string.multi_near), tr(R.string.multi_near_sub), Palette.violet, "wayNear")

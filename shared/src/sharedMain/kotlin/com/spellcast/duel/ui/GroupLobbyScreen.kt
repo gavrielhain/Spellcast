@@ -62,13 +62,13 @@ import com.spellcast.duel.diag.Lx
 fun groupMember(profile: Profile) = GroupMember(
     0, profile.name, profile.robe, profile.glow, profile.level,
     profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id, profile.spellPalette.encode(),
-    upgrades = profile.upgrades.encode(), extras = profile.gear.encodeExtras() + com.spellcast.duel.diag.Extras.wire(),
+    upgrades = profile.upgrades.encode(), extras = profile.wireExtras(),
 )
 
 fun groupJoin(profile: Profile, spectator: Boolean) = GroupMsg.Join(
     profile.name, profile.robe, profile.glow, profile.level,
     profile.gear.hat.id, profile.gear.robe.id, profile.gear.staff.id, profile.spellPalette.encode(),
-    spectator, GroupHost.PROTOCOL_VERSION, profile.upgrades.encode(), profile.gear.encodeExtras() + com.spellcast.duel.diag.Extras.wire(),
+    spectator, GroupHost.PROTOCOL_VERSION, profile.upgrades.encode(), profile.wireExtras(),
 )
 
 /**
@@ -245,13 +245,16 @@ private fun GroupRoom(profile: Profile, session: GroupSession, onLeave: () -> Un
                 Panel(Modifier.fillMaxWidth(), border = Palette.gold) {
                     Text(tr(R.string.grouplobbyscreen_room_code), color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                     Text(ltr(c.code.ifEmpty { "…" }), style = glowStyle(Palette.gold, 44).copy(fontFamily = null, letterSpacing = 3.sp), modifier = Modifier.fillMaxWidth().testTag("roomCode"))
-                    if (host != null && AppGraph.online) OnlineRoomNotes(c.code)
+                    if (AppGraph.online) OnlineRoomNotes(c.code)
                     else Text(
                         if (host != null) tr(R.string.grouplobbyscreen_friends_pick_the_room_with_this_code) else tr(R.string.grouplobbyscreen_connected_to_the_room_waiting_for_th),
                         color = Palette.text, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                     )
                 }
             }
+            if (host != null && !practice && AppGraph.online) RecentFriends(profile) { com.spellcast.duel.net.online.Invites.call(it, c.code) }
+            if (!practice) for (m in c.members) if (m.id != c.myId && m.role != MemberRole.BOT) androidx.compose.runtime.key(m.id) { MeetFriend(profile, m.name, m.extras) }
+            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.spellcast.duel.net.online.Invites.hangUp() } }
             // The mode.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (m in GroupMode.entries) {
