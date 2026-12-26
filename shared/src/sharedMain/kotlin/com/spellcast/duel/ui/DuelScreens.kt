@@ -300,7 +300,9 @@ internal fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSet
         }
         scene.onArenaChanged = play
         play(scene.arena)
+        scene.arenaBg.open()
         onDispose {
+            scene.arenaBg.release()
             scene.onArenaChanged = null
             SoundEngine.setArena(-1)
             SoundEngine.setBossVoice(null)

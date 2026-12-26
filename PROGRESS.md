@@ -360,3 +360,14 @@ Everything is made by `trailer/make.sh`; the storyboard is `Film` in `TrailerSho
 - [x] 3. Redeem screen: paste (a whole message is fine), scan a QR with the camera or from a picture, clear messages, and a chest that opens with the rewards jumping out one by one (tap to hurry, skip to the list). `ui/GiftPanel.kt`, `ui/GiftChest.kt`, `ui/CodeTools.kt` (one per platform). Test: `ui/GiftUiTest`
 - [x] 4. Internal tools
 - [x] 5. Tests, README, website check
+
+# Backgrounds update
+
+Every place is painted by `fx/scenery`: `Stage` (six depth layers, camera, lights, particles, reactions), `Ink` (the brush:
+stone, wood, ice, cloth, crystal, columns, trees...), `Tex` (procedural textures), `Live` (everything that moves) and one file per place.
+`BackdropSheetTest` renders them (`-Dbg.tag=x -Dbg.only=TOWER,CAVE -Dbg.kind=empty,fight,mega`), `tools/bg_sheet.py` makes the sheets in `docs/backgrounds`.
+- [x] 1. Picture tool, "before" pictures, the scenery engine
+- [x] 2. The Wizards' Tower as the benchmark, then the cave, library, volcano and sky temple
+- [ ] 3. The 14 campaign worlds, their mega boss versions and phase changes
+- [ ] 4. Menu backgrounds
+- [ ] 5. Tilt setting, performance, memory, website, final sheets

@@ -54,6 +54,7 @@ import kotlin.math.sin
 fun ArenaPreview(arena: Arena, quality: GraphicsQuality, modifier: Modifier = Modifier, locked: Boolean = false) {
     val bg = remember(arena) { ArenaBackground().also { it.arena = arena } }
     bg.quality = quality
+    androidx.compose.runtime.DisposableEffect(bg) { bg.open(); onDispose { bg.release() } }
     var frame by remember { mutableLongStateOf(0L) }
     LaunchedEffect(bg) {
         var last = 0L

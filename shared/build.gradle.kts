@@ -202,6 +202,7 @@ android {
                 System.getProperty("meet.dir")?.let { v -> it.systemProperty("meet.dir", v) }
                 // The trailer's rendering tool (trailer/make.sh).
                 for (k in listOf("mode", "format", "only", "every", "out", "run")) System.getProperty("trailer.$k")?.let { v -> it.systemProperty("trailer.$k", v) }
+                for (k in listOf("tag", "only", "kind", "frames")) System.getProperty("bg.$k")?.let { v -> it.systemProperty("bg.$k", v) }
             }
         }
     }

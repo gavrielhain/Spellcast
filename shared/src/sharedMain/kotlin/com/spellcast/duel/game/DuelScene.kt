@@ -1178,7 +1178,7 @@ class DuelScene(
         val spell = e.p.spell
         val onMe = e.target == Side.ME
         if (autoSlow && e.damage >= 18f && !screen.slowing) screen.slowMo(0.9f, 0.3f, 1.12f, x, y)
-        arenaBg.onImpact(x, y, spell.color, if (e.outcome == Outcome.MISS) 0.5f else if (e.p.combo != null) 1.6f else 1f)
+        arenaBg.onImpact(x, y, spell.color, if (e.outcome == Outcome.MISS) 0.5f else if (e.p.combo != null) 1.6f else 1f, spell.element, if (e.outcome == Outcome.MISS) 0f else if (onMe) meY + dp(16f) else foeGroundY + dp(6f))
         if (arena == Arena.CAVE && e.outcome != Outcome.MISS) SoundEngine.play(Sfx.CRYSTAL, 0.35f, 0.8f + Random.nextFloat() * 0.5f)
         when (e.outcome) {
             Outcome.MISS -> {
@@ -1837,11 +1837,16 @@ class DuelScene(
         bg.load = fx.particles.count / 2500f
         val px = input.pointerX()
         bg.parallaxTarget = if (px != null && w > 1) (px / w - 0.5f) * 1.2f else 0f
+        boss?.let { b ->
+            bg.show(com.spellcast.duel.fx.scenery.Place.of(b.boss), b.boss.isMega, b.boss.glow)
+            bg.stage.phase = b.phase
+        }
+        bg.stage.standY = foeGroundY
         bg.update(dt)
         if (bg.takeRumble()) {
             screen.shake(dp(7f))
             SoundEngine.play(Sfx.RUMBLE, 0.9f)
-            if (engine.phase.value == Phase.FIGHT) fx.addText(w / 2f, h * 0.6f, tr(R.string.duelscene_the_ground_shakes), 0xFFFF8A3A.toInt(), dp(20f), 1.2f, vy = -20f, pop = false)
+            if (bg.stage.quake && engine.phase.value == Phase.FIGHT) fx.addText(w / 2f, h * 0.6f, tr(R.string.duelscene_the_ground_shakes), 0xFFFF8A3A.toInt(), dp(20f), 1.2f, vy = -20f, pop = false)
         }
         val sv = survival
         if (sv != null && sv.wave > 0) {
@@ -2114,6 +2119,13 @@ class DuelScene(
         }
     }
 
+    private fun groundShadow(canvas: Canvas, x: Float, y: Float, rx: Float, a: Float) {
+        shadowPaint.color = ParticleSystem.withAlpha(0xFF05030C.toInt(), a)
+        rect.set(x - rx, y - rx * 0.26f, x + rx, y + rx * 0.26f)
+        canvas.drawBitmap(FxAssets.puff, null, rect, shadowPaint)
+    }
+    private val shadowPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+
     private fun drawScene(canvas: Canvas, width: Int, height: Int) {
         w = width; h = height
         // The arena stays still so shaking never reveals bare edges (a shockwave still warps it).
@@ -2124,13 +2136,17 @@ class DuelScene(
         arenaBg.draw(canvas, w, h)
         arenaLook?.let { drawArenaLook(canvas, it) }
         atmosphere.drawBack(
-            canvas, w, h, density, time, arena, graphics, arenaBg.camera,
+            canvas, w, h, density, time, graphics, arenaBg.camera,
             foeX, foeY, if (survival == null) engine.foe.glow else null, meY, engine.me.glow,
         )
         canvas.save()
         screen.apply(canvas)
 
         drawSpellLight(canvas)
+
+        // They stand on the ground: a shadow under each.
+        if (survival == null) groundShadow(canvas, foeX, foeGroundY - dp(2f), dp(62f), 0.62f)
+        groundShadow(canvas, meX, meY + dp(12f), w * 0.3f, 0.45f)
 
         // Floor circles.
         if (survival == null) MagicCircle.draw(canvas, foeX, foeGroundY, dp(90f), dp(22f), engine.foe.glow, time, 0.8f)
@@ -2234,7 +2250,8 @@ class DuelScene(
         }
         screen.drawBloom(canvas, w.toFloat(), h.toFloat())
         if (graphics != GraphicsQuality.LOW) screen.drawWave(canvas, w.toFloat(), h.toFloat(), density)
-        atmosphere.drawFront(canvas, w, h, density, time, arena, graphics, arenaBg.camera, arenaBg.parallaxNow())
+        arenaBg.drawFront(canvas)
+        atmosphere.drawFront(canvas, w, h, arenaBg.camera)
 
         cinematic.draw(canvas, w, h)
         if (!com.spellcast.duel.diag.Extras.live.photo && !hideHud) drawHud(canvas)
