@@ -93,6 +93,20 @@ class BackdropSheetTest {
             if ("fight" in kinds) fight("${ch.name}_fight", Arena.forChapter(ch), ch.bosses[2])
             if ("mega" in kinds) fight("${ch.name}_mega", Arena.forChapter(ch), ch.mega)
         }
+        // Casting in the air: the scenery frames the camera's picture (a plain room stands in for it).
+        for (p in com.spellcast.duel.fx.scenery.Place.entries.take(19)) if (wanted(p.name) && "air" in kinds) shot("${p.name}_air") { c ->
+            val room = android.graphics.Paint()
+            room.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), 0xFFB8A890.toInt(), 0xFF5A5048.toInt(), android.graphics.Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), room)
+            room.shader = null; room.color = 0xFFD8E4F0.toInt(); c.drawRect(w * 0.08f, h * 0.1f, w * 0.4f, h * 0.36f, room)
+            room.color = 0xFF6A4A38.toInt(); c.drawRect(w * 0.55f, h * 0.2f, w * 0.95f, h * 0.7f, room)
+            room.color = 0xFFC89878.toInt(); c.drawOval(w * 0.32f, h * 0.45f, w * 0.68f, h * 0.68f, room)
+            val s = com.spellcast.duel.fx.scenery.Stage().also { it.place = p; it.camera = true }
+            s.draw(c, w, h)
+            repeat(300) { s.update(1f / 60f) }
+            s.draw(c, w, h)
+            s.drawFront(c)
+        }
         for (p in com.spellcast.duel.fx.scenery.Place.entries.drop(19)) if (wanted(p.name) && "empty" in kinds) shot("${p.name}_empty") { c ->
             val s = com.spellcast.duel.fx.scenery.Stage().also { it.place = p }
             s.draw(c, w, h)

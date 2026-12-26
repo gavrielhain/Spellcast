@@ -62,7 +62,12 @@ class Stage {
 
     internal class Built(val key: String, val boss: Boolean, val quality: Int) {
         val layers = arrayOfNulls<Bitmap>(LAYERS)
+        /** The part of the height each layer really covers (0..1): empty strips are not kept nor drawn. */
+        val top = FloatArray(LAYERS)
+        val bottom = FloatArray(LAYERS) { 1f }
         val live = Live()
+        /** Where the ground meets the scenery (units). */
+        var horizon = 300f
         @Volatile var ready = false
         @Volatile var dropped = false
         var users = 0
@@ -106,6 +111,7 @@ class Stage {
         val s = Scenery.of(place); val v = look; val q = quality
         val gyPx = if (standY > 0f) standY / u else hu * 0.21f + 76f
         val width = w; val unit = u; val height = hu
+        b.horizon = gyPx + 44f
         if (sync) { for (i in 0 until LAYERS) paint(b, s, v, q, i, width, unit, height, gyPx); finish(b); return }
         fun step(i: Int) {
             // One layer at a time: on the web each is a pause between two frames.
@@ -138,7 +144,22 @@ class Stage {
                 when (i) { 0 -> sky(v); 1 -> far(v); 2 -> mid(v); 3 -> ground(v); 4 -> { near(v); frame(0.72f) }; else -> { front(v); frame(0.5f) } }
             }
         }
-        b.layers[i] = bmp
+        b.layers[i] = if (i == 0) bmp else trimmed(b, i, bmp)
+    }
+
+    /** Cuts the empty strips above and below a painted layer: less memory, and fewer pixels to draw in every frame. */
+    private fun trimmed(b: Built, i: Int, bmp: Bitmap): Bitmap {
+        val row = IntArray(bmp.width); val n = bmp.height; val step = 4
+        fun empty(y: Int): Boolean { bmp.getPixels(row, 0, bmp.width, 0, y, bmp.width, 1); for (p in row) if (p ushr 24 > 2) return false; return true }
+        var a = 0; while (a < n - step && empty(a)) a += step
+        var z = n - 1; while (z > a + step && empty(z)) z -= step
+        a = max(0, a - step); z = min(n, z + 1 + step)
+        if (z - a > n * 0.9f) return bmp
+        val out = Bitmap.createBitmap(bmp.width, z - a, Bitmap.Config.ARGB_8888)
+        Canvas(out).drawBitmap(bmp, 0f, -a.toFloat(), null)
+        bmp.recycle()
+        b.top[i] = a / n.toFloat(); b.bottom[i] = z / n.toFloat()
+        return out
     }
 
     private fun finish(b: Built) {
@@ -176,6 +197,8 @@ class Stage {
     fun takeRumble(): Boolean { val r = rumble; rumble = false; return r }
     val moteCount get() = dots
     val ready get() = built?.ready == true
+    /** Memory of the painted layers. */
+    val bytes get() = built?.layers?.sumOf { (it?.width ?: 0) * (it?.height ?: 0) * 4 } ?: 0
 
     /** Moves the spots of hot air (pixels) to [out]; only places with fire have any. */
     fun heatSpots(out: (Float, Float, Float) -> Unit) { val b = built ?: return; if (b.ready) for (s in b.live.heat) out(s[0] * u, s[1] * u, s[2] * u) }
@@ -366,12 +389,15 @@ class Stage {
         val ox = offX(i); val oy = offY(i)
         val l = b.live
         c.save(); c.translate(ox, oy)
+        // Over the camera nothing stands behind the ground, so the player and their hands stay clear.
+        if (camera && (i == 1 || i == 2)) c.clipRect(-MX * u, -MY * u, (400f + MX) * u, (b.horizon + 9f) * u)
         // Water and lava run under the ground's edges.
         for (f in l.flows) if (f.layer == i && f.clip == null) flow(c, f, k)
         val img = b.layers[i]
         if (img != null) {
             bmp.alpha = (255 * k).toInt()
-            rect.set(-MX * u, -MY * u, (400f + MX) * u, h + MY * u)
+            val tall = h + 2 * MY * u
+            rect.set(-MX * u, -MY * u + tall * b.top[i], (400f + MX) * u, -MY * u + tall * b.bottom[i])
             if (waveAmp > 0f && i in 1..4) warped(c, img, ox, oy) else c.drawBitmap(img, null, rect, bmp)
         }
         for (f in l.flows) if (f.layer == i && f.clip != null) flow(c, f, k)
@@ -606,7 +632,7 @@ class Stage {
         private val RES = floatArrayOf(0.34f, 0.5f, 0.72f, 0.72f, 0.9f, 0.3f)
         /** How far each layer slides: distant ones with the camera, near ones against it. */
         private val SHIFT = floatArrayOf(-13f, -10f, -6f, 0f, 9f, 21f)
-        private val CAMERA = floatArrayOf(0f, 0.3f, 0.5f, 0.5f, 0.9f, 1f)
+        private val CAMERA = floatArrayOf(0f, 0.3f, 0.55f, 0.34f, 0.9f, 1f)
         private const val CAP = 300
         private const val LIGHTS = 6
         private const val MARKS = 8
