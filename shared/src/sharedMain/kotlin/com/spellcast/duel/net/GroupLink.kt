@@ -26,6 +26,9 @@ abstract class GroupLink : GroupTransport {
     /** The running session (host or guest). */
     protected val _session = MutableStateFlow<GroupSession?>(null)
     val session: StateFlow<GroupSession?> = _session
+    /** Online: how each device is reached, by member id (on a guest only the host: 0). */
+    protected val _ways = MutableStateFlow<Map<Int, NetWay>>(emptyMap())
+    val ways: StateFlow<Map<Int, NetWay>> = _ways
 
     /** Opens a room on this device: the session runs here, guests connect to it. */
     abstract fun host(me: GroupMember): GroupSession

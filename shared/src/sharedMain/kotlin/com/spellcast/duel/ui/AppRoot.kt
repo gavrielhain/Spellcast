@@ -72,6 +72,8 @@ object AppGraph {
     /** The link for group battles (3–4 devices and spectators). */
     fun groupLink(context: Context): GroupLink = (if (online) onlineGroup else Links.localGroup(context)).also { lastGroup = it }
     private var lastGroup: GroupLink? = null
+    /** How each device of the room is reached (online only). */
+    val groupWays get() = if (groupSession?.transport != null) lastGroup?.ways else null
     /** The lobby that uses the duel link now. */
     var lobby: Any? = null
 

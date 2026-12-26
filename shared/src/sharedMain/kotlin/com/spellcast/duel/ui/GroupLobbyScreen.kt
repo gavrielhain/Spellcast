@@ -134,6 +134,7 @@ fun GroupLobbyScreen(
                             color = Palette.text, fontSize = 14.sp,
                         )
                     }
+                    if (!near) ConnectionCheck()
                     VerticalSpace(24.dp)
                 }
             }
@@ -255,6 +256,7 @@ private fun GroupRoom(profile: Profile, session: GroupSession, onLeave: () -> Un
             if (host != null && !practice && AppGraph.online) RecentFriends(profile) { com.spellcast.duel.net.online.Invites.call(it, c.code) }
             if (!practice) for (m in c.members) if (m.id != c.myId && m.role != MemberRole.BOT) androidx.compose.runtime.key(m.id) { MeetFriend(profile, m.name, m.extras) }
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.spellcast.duel.net.online.Invites.hangUp() } }
+            if (!practice) LobbyWay(groupWay())
             // The mode.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (m in GroupMode.entries) {
@@ -352,6 +354,7 @@ private fun MemberCard(m: GroupMember, c: GroupClient, host: GroupHost?, session
             },
             color = Palette.dim, fontSize = 12.sp,
         )
+        AppGraph.groupWays?.collectAsState()?.value?.get(m.id)?.let { WayChip(it, size = 10) }
         if (m.role != MemberRole.BOT) {
             Text(
                 tr(R.string.lobby_upgrades_x, ltr("${com.spellcast.duel.game.UpgradeSet.parse(m.upgrades).totalLevel}")),

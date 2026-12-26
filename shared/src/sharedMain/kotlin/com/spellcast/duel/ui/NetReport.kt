@@ -28,6 +28,7 @@ fun netReport(): String = NetLog.dump(
         "app ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
         "android ${Build.VERSION.RELEASE} (sdk ${Build.VERSION.SDK_INT})",
         "device ${Build.MANUFACTURER} ${Build.MODEL}",
+        "now ${com.spellcast.duel.net.NetStats.now()}",
     ),
 )
 

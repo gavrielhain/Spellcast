@@ -13,6 +13,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import com.spellcast.duel.data.Profile
 import com.spellcast.duel.net.Links
+import com.spellcast.duel.game.DuelEngine
+import com.spellcast.duel.game.Phase
+import com.spellcast.duel.game.Side
+import com.spellcast.duel.game.Spell
+import com.spellcast.duel.game.Wizard
+import com.spellcast.duel.net.DuelGlue
+import com.spellcast.duel.net.DuelLink
+import com.spellcast.duel.net.LinkState
+import com.spellcast.duel.net.NetMsg
+import com.spellcast.duel.net.online.Friend
 import com.spellcast.duel.net.online.OnlineDuel
 import com.spellcast.duel.net.online.SimNet
 import org.junit.After
@@ -36,7 +46,8 @@ import java.io.File
 class OnlineScreensTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val nav = Navigator(Screen.Menu)
-    private val profile = Profile(created = true, name = "גבריאל")
+    private val friend = Friend("0123456789abcdef0123456789abcdef", "נועה", 1)
+    private val profile = Profile(created = true, name = "גבריאל", friendCard = "f".repeat(32), friends = listOf(friend, Friend("a".repeat(32), "Merlin the Great", 1)))
 
     @After fun tearDown() { AppGraph.online = true; AppGraph.leaveGroup(); AppGraph.duelLink(rule.activity).stop(); pump(1000); SimNet.uninstall() }
 
@@ -63,7 +74,8 @@ class OnlineScreensTest {
     }
 
     @Composable private fun Screens() = when (val s = nav.current) {
-        is Screen.Lobby -> LobbyScreen(profile, onBack = {}, onStart = { nav.push(Screen.NetDuel) }, near = s.near, code = s.code, onNear = { nav.replace(Screen.Lobby(near = it)) }, onCode = { nav.replace(nav.room(it)) })
+        Screen.NetDuel -> NetDuelScreen(profile, onExit = { nav.home() })
+        is Screen.Lobby -> LobbyScreen(profile, onBack = {}, onStart = { nav.push(Screen.NetDuel) }, near = s.near, code = s.code, invite = s.invite, onNear = { nav.replace(Screen.Lobby(near = it)) }, onCode = { nav.replace(nav.room(it)) })
         is Screen.GroupLobby -> GroupLobbyScreen(profile, {}, {}, {}, near = s.near, code = s.code, watch = s.watch, onNear = { nav.replace(Screen.GroupLobby(near = it)) }, onCode = { nav.replace(nav.room(it)) })
         else -> HubScreen(HubKind.MULTI, profile, nav)
     }
@@ -108,5 +120,53 @@ class OnlineScreensTest {
         shot("near_gate")
         // The explanation comes first; Android is asked only after "allow".
         noNearby()
+    }
+
+    @Test fun theConnectionCheckIsOnlyAboutTheInternet() {
+        val net = SimNet(); net.broker("one", SimNet.Leg(20)); net.install()
+        show { Screens() }
+        nav.push(Screen.Lobby()); pump(200)
+        rule.onNodeWithTag("netCheck").performClick(); pump(200)
+        waitFor("checked: " + com.spellcast.duel.net.NetLog.lines().takeLast(3)) { com.spellcast.duel.net.NetLog.lines().any { "check" in it && "internet" in it } }
+        pump(300)
+        shot("online_check")
+        noNearby()
+    }
+
+    /** Room, battle, end and rematch through the real screens: the player is never asked for anything. */
+    @Test fun aWholeOnlineDuelNeedsOnlyTheInternet() {
+        val net = SimNet(); net.broker("one", SimNet.Leg(20)); net.direct = SimNet.Leg(20); net.install()
+        show { Screens() }
+        nav.push(Screen.Lobby()); pump(200)
+        rule.onNodeWithTag("openArena").performClick(); pump(100)
+        val mine = AppGraph.duelLink(rule.activity) as OnlineDuel
+        waitFor("the room is open") { mine.ready.value }
+        val pal = OnlineDuel()
+        try {
+            pal.enter(NetMsg.Hello("Morgana", 3, 1, 20, DuelLink.PROTOCOL_VERSION, extras = Friend.wire("b".repeat(32))), mine.code.value)
+            waitFor("the battle opened") { nav.current == Screen.NetDuel && pal.starts.value == 1 }
+            val glue = DuelGlue(pal)
+            val foe = DuelEngine(Wizard("Morgana", 0, 0, 30), Wizard("me", 0, 0, 30), glue).also { glue.engine = it }
+            var rematch = false
+            pal.listener = { if (!glue.receive(it) && it is NetMsg.Rematch) rematch = true }
+            pal.inDuel = true
+            fun play(ms: Long, until: () -> Boolean) { var t = 0L; while (t < ms && !until()) { pump(96); repeat(6) { foe.update(0.016f) }; foe.events.clear(); t += 96
+                if (foe.phase.value == Phase.FIGHT) { foe.me.mana = 100f; foe.castLocal(if (t / 960 % 2 == 0L) Spell.FIREBALL else Spell.METEOR, true) } } }
+            play(8000) { false }
+            rule.onNodeWithTag("netWay").assertExists()
+            assertTrue("directly", mine.way.value!!.direct)
+            shot("online_battle")
+            play(90_000) { foe.phase.value == Phase.OVER }
+            assertEquals(Side.ME, foe.winner.value)
+            play(3000) { false }
+            shot("online_over")
+            pal.send(NetMsg.Rematch); pump(500)
+            rule.onNodeWithTag("rematch").performClick()
+            waitFor("another round") { rematch && pal.starts.value == 2 }
+            foe.restart(); play(6000) { false }
+            assertEquals(Phase.FIGHT, foe.phase.value)
+            assertTrue(mine.state.value is LinkState.Connected)
+            noNearby()
+        } finally { pal.stop() }
     }
 }

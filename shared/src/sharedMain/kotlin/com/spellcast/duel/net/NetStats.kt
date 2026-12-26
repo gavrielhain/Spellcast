@@ -22,6 +22,10 @@ object NetStats {
     private var dropped = 0
     private var queue = 0
 
+    private var last: NetWay? = null
+    /** The running numbers, for a report made between two lines. */
+    fun now(): String = last?.let { "${if (it.direct) "direct" else "server ${it.server}"} ping ${it.ping} | trips ${trips.sum()} | cast to shown ${shown.sum()} | queue $queue, skipped $dropped" } ?: "-"
+
     fun trip(ms: Int) { trips.add(ms) }
     fun sent(size: Int, isFast: Boolean) { messages++; bytes += size; if (isFast) fast++ }
     fun received() { received++ }
@@ -42,6 +46,7 @@ object NetStats {
     /** Writes the line when it is time. [way]: what carries the battle now. */
     fun tick(now: Long, way: NetWay) {
         if (since == 0L) { since = now; return }
+        last = way
         val ms = now - since
         if (ms < EVERY_MS) return
         since = now

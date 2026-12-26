@@ -24,7 +24,7 @@ internal class OnlineGroup : GroupLink() {
 
     /** One guest (or, on a guest, the host). [member]: its place in the room, once it has one. */
     private class Way(val rel: ReliableLink) { var member = -1; var leaving = false }
-    private val ways = HashMap<String, Way>()
+    private val links = HashMap<String, Way>()
 
     private val _trouble = MutableStateFlow(false)
     /** No broker can be reached: probably no internet. */
@@ -36,7 +36,7 @@ internal class OnlineGroup : GroupLink() {
         val s = GroupSession.host(me, code = code, transport = this)
         _session.value = s
         _state.value = State.Hosting
-        hostRoom = OnlineHost(code, me.name, events, admit = { ways.size < MAX_WAYS || it in ways }).also { it.open() }
+        hostRoom = OnlineHost(code, me.name, events, admit = { links.size < MAX_WAYS || it in links }).also { it.open() }
         tickLater()
         return s
     }
@@ -61,7 +61,8 @@ internal class OnlineGroup : GroupLink() {
         hostRoom?.close(); hostRoom = null
         guestRoom?.close(); guestRoom = null
         main.removeCallbacks(tick)
-        ways.clear()
+        links.clear()
+        _ways.value = emptyMap()
         _trouble.value = false
         _state.value = State.Idle
         val s = _session.value
@@ -71,11 +72,11 @@ internal class OnlineGroup : GroupLink() {
 
     override fun close() = stop()
 
-    override fun sendTo(member: Int, bytes: ByteArray) { ways.values.firstOrNull { it.member == member }?.let { send(it, bytes) } ?: joining?.let { send(it, bytes) } }
-    override fun sendAll(bytes: ByteArray) { for (w in ways.values.toList()) if (w.member >= 0) send(w, bytes) }
-    override fun sendHost(bytes: ByteArray) { ways[HOST]?.let { send(it, bytes) } }
+    override fun sendTo(member: Int, bytes: ByteArray) { links.values.firstOrNull { it.member == member }?.let { send(it, bytes) } ?: joining?.let { send(it, bytes) } }
+    override fun sendAll(bytes: ByteArray) { for (w in links.values.toList()) if (w.member >= 0) send(w, bytes) }
+    override fun sendHost(bytes: ByteArray) { links[HOST]?.let { send(it, bytes) } }
     override fun sendToFast(member: Int, bytes: ByteArray) {
-        val id = ways.entries.firstOrNull { it.value.member == member }?.key ?: return
+        val id = links.entries.firstOrNull { it.value.member == member }?.key ?: return
         com.spellcast.duel.diag.NetShaper.send { hostRoom?.sendFast(id, bytes) }
     }
     override fun sendHostFast(bytes: ByteArray) { com.spellcast.duel.diag.NetShaper.send { guestRoom?.sendFast(bytes) } }
@@ -85,7 +86,7 @@ internal class OnlineGroup : GroupLink() {
     private fun send(w: Way, bytes: ByteArray) = com.spellcast.duel.diag.NetShaper.send { w.rel.send(bytes) }
 
     override fun drop(member: Int) {
-        val e = ways.entries.firstOrNull { it.value.member == member } ?: return
+        val e = links.entries.firstOrNull { it.value.member == member } ?: return
         letGo(e.key, e.value)
     }
 
@@ -93,7 +94,7 @@ internal class OnlineGroup : GroupLink() {
     private fun letGo(id: String, w: Way) {
         w.member = -1
         w.leaving = true
-        main.postDelayed({ if (ways[id] === w) { ways.remove(id); hostRoom?.drop(id) } }, 800)
+        main.postDelayed({ if (links[id] === w) { links.remove(id); hostRoom?.drop(id) } }, 800)
     }
 
     private val events = object : OnlineEvents {
@@ -103,17 +104,18 @@ internal class OnlineGroup : GroupLink() {
                 deliver = { b -> fromPeer(peer, b) },
                 clock = { SystemClock.elapsedRealtime() },
             ))
-            ways[peer] = w
+            links[peer] = w
             if (hostRoom != null) return
             val room = (_state.value as? State.Connecting)?.room ?: return
             _state.value = State.Joined(room.copy(hostName = name))
             GroupSession.guest(join ?: return, this@OnlineGroup).also { _session.value = it; it.hello() }
         }
 
-        override fun bytes(peer: String, data: ByteArray) { if (ways[peer]?.rel?.receive(data) == false) fromPeer(peer, data) }
+        override fun bytes(peer: String, data: ByteArray) { if (links[peer]?.rel?.receive(data) == false) fromPeer(peer, data) }
 
         override fun gone(peer: String, left: Boolean) {
-            val w = ways.remove(peer)
+            val w = links.remove(peer)
+            _ways.value = _ways.value - (if (hostRoom == null) 0 else w?.member ?: -1)
             if (hostRoom != null) {
                 if (w != null && w.member >= 0) _session.value?.guestLost(w.member)
                 return
@@ -129,11 +131,15 @@ internal class OnlineGroup : GroupLink() {
         }
 
         override fun trouble(on: Boolean) { _trouble.value = on }
+        override fun way(peer: String, way: com.spellcast.duel.net.NetWay) {
+            val m = if (hostRoom == null) 0 else links[peer]?.member ?: return
+            if (m >= 0) _ways.value = _ways.value + (m to way)
+        }
     }
 
     private fun fromPeer(peer: String, bytes: ByteArray) {
         val s = _session.value ?: return
-        val w = ways[peer] ?: return
+        val w = links[peer] ?: return
         if (hostRoom == null) { s.fromHost(bytes); return }
         if (w.member >= 0) { s.fromGuest(w.member, bytes); return }
         if (w.leaving) return
@@ -150,7 +156,7 @@ internal class OnlineGroup : GroupLink() {
 
     private val tick = object : Runnable {
         override fun run() {
-            for (w in ways.values.toList()) { w.rel.tick(); com.spellcast.duel.net.NetStats.queued(w.rel.pending) }
+            for (w in links.values.toList()) { w.rel.tick(); com.spellcast.duel.net.NetStats.queued(w.rel.pending) }
             main.postDelayed(this, 80)
         }
     }

@@ -4850,7 +4850,7 @@
     <string name="grouplobby_you_old">"Your version of Spellcast is older than the host\'s. Update the game to join."</string>
     <string name="grouplobby_host_old">"The host has an older version of Spellcast. Ask them to update the game and open a new room."</string>
     <string name="friends_title">"Recent friends"</string>
-    <string name="friends_sub">"One tap opens a room and sends an invite, if their game is open"</string>
+    <string name="friends_sub">"Invite with one tap while their game is open"</string>
     <string name="friends_invite">"Invite"</string>
     <string name="friends_calling">"Inviting…"</string>
     <string name="friends_seen">"Invite received"</string>
@@ -4863,6 +4863,22 @@
     <string name="online_whatsapp">"Share on WhatsApp"</string>
     <string name="online_invite_text">"Come to a wizard battle in Spellcast! ⚔\nRoom code: %1$s\nJoin directly: %2$s"</string>
     <string name="online_share_failed">"No app to share with. You can copy the code."</string>
-    <string name="online_paste">"Paste code or link"</string>
+    <string name="online_paste">"Paste"</string>
     <string name="online_paste_none">"No room code in what was copied"</string>
+    <string name="net_ms">"%1$s ms"</string>
+    <string name="net_direct">"Direct connection"</string>
+    <string name="net_server">"Through a server"</string>
+    <string name="net_tip">"High ping. Try switching between Wi‑Fi and mobile data, or move closer to the router."</string>
+    <string name="net_stalled">"The network is stuck for a moment, waiting…"</string>
+    <string name="net_check">"Connection check"</string>
+    <string name="net_check_again">"Check again"</string>
+    <string name="net_check_internet">"Internet"</string>
+    <string name="net_check_server">"Server connection"</string>
+    <string name="net_check_direct">"Direct connection"</string>
+    <string name="net_check_ping">"Ping"</string>
+    <string name="net_check_ok">"OK"</string>
+    <string name="net_check_none">"No connection"</string>
+    <string name="net_check_blocked">"Blocked on this network"</string>
+    <string name="net_check_by_server">"Not available, a server is used"</string>
+    <string name="online_room_open">"The room is open!"</string>
 </resources>

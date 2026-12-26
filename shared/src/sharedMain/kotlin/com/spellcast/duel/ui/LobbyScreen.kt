@@ -148,7 +148,7 @@ private fun LobbyContent(
                     LinkState.Advertising -> {
                         if (online != null) RoomCodeCard(online, onNear = { nearby.stop(); onNear(true) })
                         if (online != null) RecentFriends(profile) { calling = it }
-                        Searching(tr(R.string.lobbyscreen_the_arena_is_open), tr(R.string.lobbyscreen_waiting_for_a_wizard_to_join_your_na, profile.name))
+                        Searching(tr(if (online != null) R.string.online_room_open else R.string.lobbyscreen_the_arena_is_open), tr(R.string.lobbyscreen_waiting_for_a_wizard_to_join_your_na, profile.name))
                         Text(tr(R.string.lobbyscreen_fighting_in_x_x, profile.arena.emoji, profile.arena.hebrewName), color = Color(profile.arena.accent), fontSize = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         FairPlayChip(nearby.localHello?.fairPlay != NetMsg.FAIR_OFF, onToggle = null)
                         MagicButton(tr(R.string.grouplobbyscreen_cancel), color = Palette.violet, height = 52.dp) { nearby.stop() }
@@ -216,6 +216,8 @@ private fun LobbyContent(
                         }
                     }
                 }
+                if (online != null && (state is LinkState.Idle || state is LinkState.Failed || state is LinkState.Disconnected)) ConnectionCheck()
+                if (state is LinkState.Connected) LobbyWay(nearby.way.collectAsState().value)
                 ReportProblemLink()
                 VerticalSpace(24.dp)
             }

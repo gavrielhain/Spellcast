@@ -4850,7 +4850,7 @@
     <string name="grouplobby_you_old">"הגרסה שלכם של Spellcast ישנה מזו של מארח החדר. עדכנו את המשחק כדי להצטרף."</string>
     <string name="grouplobby_host_old">"אצל מארח החדר מותקנת גרסה ישנה יותר של Spellcast. בקשו מהמארח לעדכן את המשחק ולפתוח חדר חדש."</string>
     <string name="friends_title">"חברים אחרונים"</string>
-    <string name="friends_sub">"לחיצה פותחת חדר ושולחת הזמנה, אם המשחק פתוח בצד השני"</string>
+    <string name="friends_sub">"הזמנה בלחיצה, כשהמשחק פתוח בצד השני"</string>
     <string name="friends_invite">"הזמן"</string>
     <string name="friends_calling">"שולח הזמנה…"</string>
     <string name="friends_seen">"ההזמנה הגיעה"</string>
@@ -4863,6 +4863,22 @@
     <string name="online_whatsapp">"שתף בוואטסאפ"</string>
     <string name="online_invite_text">"בואו לקרב קוסמים ב־Spellcast! ⚔\nקוד החדר: %1$s\nכניסה ישירה: %2$s"</string>
     <string name="online_share_failed">"לא נמצאה אפליקציה לשיתוף. אפשר להעתיק את הקוד."</string>
-    <string name="online_paste">"הדבק קוד או קישור"</string>
+    <string name="online_paste">"הדבקה"</string>
     <string name="online_paste_none">"לא נמצא קוד חדר במה שהועתק"</string>
+    <string name="net_ms">"%1$s מ\"ש"</string>
+    <string name="net_direct">"חיבור ישיר"</string>
+    <string name="net_server">"דרך שרת"</string>
+    <string name="net_tip">"הפינג גבוה. כדאי לעבור בין Wi‑Fi לנתונים סלולריים, או להתקרב לנתב."</string>
+    <string name="net_stalled">"הרשת נתקעה לרגע, ממתינים…"</string>
+    <string name="net_check">"בדיקת חיבור"</string>
+    <string name="net_check_again">"בדיקה חוזרת"</string>
+    <string name="net_check_internet">"אינטרנט"</string>
+    <string name="net_check_server">"חיבור לשרת"</string>
+    <string name="net_check_direct">"חיבור ישיר"</string>
+    <string name="net_check_ping">"פינג"</string>
+    <string name="net_check_ok">"תקין"</string>
+    <string name="net_check_none">"אין חיבור"</string>
+    <string name="net_check_blocked">"חסום ברשת הזו"</string>
+    <string name="net_check_by_server">"לא זמין, משחקים דרך שרת"</string>
+    <string name="online_room_open">"החדר פתוח!"</string>
 </resources>

@@ -118,6 +118,7 @@ fun GroupBattleScreen(profile: Profile, onRoom: () -> Unit, onExit: () -> Unit) 
     Box(Modifier.fillMaxSize().background(Palette.night)) {
         if (c.spectating || watching) {
             SpectatorView(session, Modifier.fillMaxSize())
+            BattleWay(groupWay(), Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
             GroupLiveTools(session, inFight = c.phase == GroupClient.Phase.FIGHT, spectator = true)
         } else {
             PlayerView(profile, session, onWatch = { watching = true }, onExit = onExit)
@@ -161,6 +162,10 @@ fun GroupBattleScreen(profile: Profile, onRoom: () -> Unit, onExit: () -> Unit) 
     }
 }
 
+/** On a guest the way to the host; on the host the slowest of its guests' ways. */
+@Composable
+internal fun groupWay(): com.spellcast.duel.net.NetWay? = AppGraph.groupWays?.collectAsState()?.value?.values?.maxByOrNull { it.ping }
+
 // ----------------------------------------------------------------------
 // The player's view
 // ----------------------------------------------------------------------
@@ -195,6 +200,7 @@ private fun PlayerView(profile: Profile, session: GroupSession, onWatch: () -> U
     DuelFrame(engine, scene, casting) {
         Box(Modifier.fillMaxSize()) {
             LiveBanner(scene)
+            BattleWay(groupWay(), Modifier.align(Alignment.TopCenter).padding(top = 150.dp))
             GroupLiveTools(session, inFight = c.phase == GroupClient.Phase.FIGHT)
         }
         AvatarBar(c, bridge, Modifier.fillMaxWidth().padding(top = 64.dp))

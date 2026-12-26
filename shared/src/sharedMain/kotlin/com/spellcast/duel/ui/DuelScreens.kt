@@ -412,7 +412,7 @@ private fun DuelResults(
                 }
             }
             VerticalSpace(18.dp)
-            MagicButton(if (rematchWaiting) tr(R.string.duelscreens_waiting_for_the_opponent) else rematchLabel, color = Palette.ember, enabled = !rematchWaiting, onClick = onRematch)
+            MagicButton(if (rematchWaiting) tr(R.string.duelscreens_waiting_for_the_opponent) else rematchLabel, color = Palette.ember, enabled = !rematchWaiting, modifier = Modifier.testTag("rematch"), onClick = onRematch)
             VerticalSpace(10.dp)
             MagicButton(tr(R.string.duelscreens_main_menu), color = Palette.violet, height = 52.dp, onClick = onExit)
         }
@@ -569,6 +569,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     DuelFrame(engine, scene, casting) {
         Box(Modifier.fillMaxSize()) {
             LiveBanner(scene)
+            BattleWay(way, Modifier.align(Alignment.TopCenter).padding(top = 92.dp))
             LiveTools(inFight = true, friends = if (link is LinkState.Connected) listOf(1 to engine.foe.name) else emptyList(), onSend = { k, v, _ ->
                 nearby.send(NetMsg.Live(k, v))
                 com.spellcast.duel.game.LiveOps.receive(k, v, engine, both = true)
