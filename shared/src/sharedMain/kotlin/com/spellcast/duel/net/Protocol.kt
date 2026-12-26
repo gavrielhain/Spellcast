@@ -31,7 +31,8 @@ sealed class NetMsg {
     data class Cast(val projId: Int, val spellId: Int, val partnerId: Int, val castTime: Int, val comboCode: Int, val round: Int = 0) : NetMsg()
     /** Defender -> attacker: how a projectile ended, and when ([at], the defender's clock). outcome = Outcome.ordinal. */
     data class Impact(val projId: Int, val outcome: Int, val damage: Float, val newProjId: Int, val at: Int = 0, val round: Int = 0) : NetMsg()
-    data class GameOver(val hostWon: Boolean) : NetMsg()
+    /** [round]: which round ended; -1 from a build that did not say. */
+    data class GameOver(val hostWon: Boolean, val round: Int = -1) : NetMsg()
     data class Ping(val t0: Long) : NetMsg()
     data class Pong(val t0: Long, val t1: Long) : NetMsg()
     object Rematch : NetMsg()
@@ -67,7 +68,7 @@ sealed class NetMsg {
             is Start -> { o.writeByte(T_START); o.writeInt(at) }
             is Cast -> { o.writeByte(T_CAST); o.writeInt(projId); o.writeByte(spellId); o.writeByte(partnerId); o.writeInt(castTime); o.writeShort(comboCode); o.writeByte(round) }
             is Impact -> { o.writeByte(T_IMPACT); o.writeInt(projId); o.writeByte(outcome); o.writeFloat(damage); o.writeInt(newProjId); o.writeInt(at); o.writeByte(round) }
-            is GameOver -> { o.writeByte(T_OVER); o.writeBoolean(hostWon) }
+            is GameOver -> { o.writeByte(T_OVER); o.writeBoolean(hostWon); if (round >= 0) o.writeByte(round) }
             is Ping -> { o.writeByte(T_PING); o.writeLong(t0) }
             is Pong -> { o.writeByte(T_PONG); o.writeLong(t0); o.writeLong(t1) }
             is Rematch -> o.writeByte(T_REMATCH)
@@ -134,7 +135,7 @@ sealed class NetMsg {
                 T_START -> Start(if (i.available() >= 4) i.readInt() else 0)
                 T_CAST -> Cast(i.readInt(), i.readUnsignedByte(), i.readUnsignedByte(), i.readInt(), i.readUnsignedShort(), i.readUnsignedByte())
                 T_IMPACT -> Impact(i.readInt(), i.readUnsignedByte(), i.readFloat(), i.readInt(), i.readInt(), i.readUnsignedByte())
-                T_OVER -> GameOver(i.readBoolean())
+                T_OVER -> GameOver(i.readBoolean(), if (i.available() >= 1) i.readUnsignedByte() else -1)
                 T_PING -> Ping(i.readLong())
                 T_PONG -> Pong(i.readLong(), i.readLong())
                 T_REMATCH -> Rematch

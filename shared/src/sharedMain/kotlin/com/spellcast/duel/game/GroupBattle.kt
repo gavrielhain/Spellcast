@@ -304,7 +304,8 @@ class GroupHost(
         when (msg) {
             is GroupMsg.Cast -> onCast(from, msg)
             is GroupMsg.Impact -> onImpact(msg)
-            is GroupMsg.MyHp -> if (msg.id == from && phase == Phase.FIGHT && alive.getOrElse(from) { false }) {
+            // Nobody is hurt before the countdown ends: that would be news of the battle before.
+            is GroupMsg.MyHp -> if (msg.id == from && fighting && alive.getOrElse(from) { false }) {
                 hp[from] = msg.hp.coerceIn(0f, GroupRules.MAX_HP)
                 hpDue = true
                 if (hp[from] <= 0f) eliminate(from, left = false)
@@ -349,7 +350,7 @@ class GroupHost(
     }
 
     private fun onImpact(i: GroupMsg.Impact) {
-        if (phase != Phase.FIGHT) return
+        if (!fighting) return
         out(ALL, i)
         val a = member(i.attacker)
         val d = member(i.defender)

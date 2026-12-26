@@ -13,11 +13,22 @@ class DuelGlue(private val link: DuelLink) : DuelNet {
     lateinit var engine: DuelEngine
 
     override val isHost: Boolean get() = link.isHost
+
+    private var begun = -1
+    private var playing = 0
+    /**
+     * The round the engine is in. The link knows of the next one a moment before the engine
+     * begins it, and what the old round still says or does must not count in the new one.
+     */
+    private val round: Int get() {
+        if (begun != engine.restarts) { begun = engine.restarts; playing = link.round }
+        return playing
+    }
     override fun sendCast(projId: Int, spell: Spell, partner: Spell?, comboCode: Int) =
-        link.send(NetMsg.Cast(projId, spell.id, partner?.id ?: NetMsg.NO_SPELL, link.stamp(), comboCode, link.round))
+        link.send(NetMsg.Cast(projId, spell.id, partner?.id ?: NetMsg.NO_SPELL, link.stamp(), comboCode, round))
     override fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int) =
-        link.send(NetMsg.Impact(projId, outcome.ordinal, damage, newProjId, link.stamp(), link.round))
-    override fun sendGameOver(hostWon: Boolean) = link.send(NetMsg.GameOver(hostWon))
+        link.send(NetMsg.Impact(projId, outcome.ordinal, damage, newProjId, link.stamp(), round))
+    override fun sendGameOver(hostWon: Boolean) = link.send(NetMsg.GameOver(hostWon, round))
 
     // This phone's own wizard goes out about 12 times a second, and only what changed.
     private var next = 0f
@@ -30,7 +41,7 @@ class DuelGlue(private val link: DuelLink) : DuelNet {
 
     override fun frame(dt: Float) {
         next -= dt; nextFull -= dt; hpFor -= dt; manaFor -= dt
-        if (next > 0f) return
+        if (next > 0f || round != link.round) return
         next = STATE_SECONDS
         val me = engine.me
         val full = nextFull <= 0f
@@ -51,14 +62,14 @@ class DuelGlue(private val link: DuelLink) : DuelNet {
     fun receive(msg: NetMsg): Boolean {
         when (msg) {
             // What was still on its way from the round before is not part of this one.
-            is NetMsg.Cast -> if (msg.round == link.round) Spell.byId(msg.spellId)?.let {
+            is NetMsg.Cast -> if (msg.round == round) Spell.byId(msg.spellId)?.let {
                 val ago = link.elapsedSince(msg.castTime)
                 NetStats.shown((ago * 1000f).toInt())
                 engine.remoteCast(msg.projId, it, Spell.byId(msg.partnerId), msg.comboCode, ago)
             }
-            is NetMsg.Impact -> if (msg.round == link.round) engine.remoteImpact(msg.projId, Outcome.entries[msg.outcome.coerceIn(0, Outcome.entries.size - 1)], msg.damage, msg.newProjId, link.elapsedSince(msg.at))
-            is NetMsg.GameOver -> engine.remoteGameOver(iWon = !msg.hostWon)
-            is NetMsg.State -> {
+            is NetMsg.Impact -> if (msg.round == round) engine.remoteImpact(msg.projId, Outcome.entries[msg.outcome.coerceIn(0, Outcome.entries.size - 1)], msg.damage, msg.newProjId, link.elapsedSince(msg.at))
+            is NetMsg.GameOver -> if (msg.round < 0 || msg.round == round) engine.remoteGameOver(iWon = !msg.hostWon)
+            is NetMsg.State -> if (msg.round == round) {
                 engine.remoteState(msg.hp, msg.impacts, msg.mana)
                 if (msg.over != 0) engine.remoteGameOver(iWon = msg.over == NetMsg.GUEST_WON)
             }

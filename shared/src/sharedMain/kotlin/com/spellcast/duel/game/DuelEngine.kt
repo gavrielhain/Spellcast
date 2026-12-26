@@ -456,7 +456,12 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
 
     fun wizard(side: Side) = if (side == Side.ME) me else foe
 
+    /** How many times this engine began anew. */
+    var restarts = 0
+        private set
+
     fun restart() {
+        restarts++
         for (w in doubled.toList()) undouble(w)
         me.reset(); foe.reset()
         projectiles.clear()

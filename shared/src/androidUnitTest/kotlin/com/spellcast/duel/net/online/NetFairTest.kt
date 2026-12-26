@@ -8,6 +8,7 @@ import com.spellcast.duel.game.Side
 import com.spellcast.duel.game.Spell
 import com.spellcast.duel.net.LinkState
 import com.spellcast.duel.net.NetLog
+import com.spellcast.duel.net.NetMsg
 import com.spellcast.duel.net.NetStats
 import com.spellcast.duel.net.online.NetBattle.Companion.avg
 import com.spellcast.duel.net.online.NetBattle.Companion.p
@@ -108,6 +109,38 @@ class NetFairTest {
         }
         f.fight(150_000)
         f.assertAgreed("after quick rematches")
+    }
+
+    /** The link hears of the next round while the engines are still at the end of the last one: that end is not the new one's. */
+    @Test fun theNextRoundBeginsInTheMiddleOfAnEnding() {
+        meet(60)
+        repeat(6) {
+            f.toFight()
+            f.b.engine.me.hp = 0.5f; f.a.engine.me.mana = 100f
+            f.a.engine.castLocal(Spell.FIREBALL, true)
+            f.fight(4000)
+            val n = f.a.link.starts.value + 1
+            f.a.link.startDuel()
+            // Slow screens: a second passes before they begin anew.
+            repeat(60) { f.frame(20) }
+            assertEquals(n, f.b.link.starts.value)
+            for (p in f.both) p.engine.restart()
+            f.toFight(); f.fight(400)
+            assertTrue("round $n", f.both.all { it.engine.phase.value == Phase.FIGHT && it.engine.foe.hp > 50f })
+        }
+    }
+
+    /** "It is over" of the last round comes late, after the next one began: that one goes on. */
+    @Test fun theEndOfTheLastRoundDoesNotEndTheNext() {
+        meet(60)
+        f.toFight()
+        val late = NetMsg.GameOver(true, f.b.link.round)
+        f.again(); f.toFight()
+        f.b.glue.receive(late)
+        f.fight(500)
+        assertTrue(f.both.all { it.engine.phase.value == Phase.FIGHT })
+        f.fight(150_000)
+        f.assertAgreed("the round after")
     }
 
     @Test fun anotherNetworkInTheMiddleAndTheDuelGoesOn() {

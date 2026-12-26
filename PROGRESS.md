@@ -384,5 +384,7 @@ Playing over the internet needs only the internet, and must feel instant. Tests 
 - [x] 6. The ping and the way (direct / server) in lobbies and battles, tips, a connection check (`NetCheck`)
 - [x] 7a. Tests: `NetFairTest` (50/150/300 ms, jitter, 5% loss), `NetGroupTest`, `NetPathTest`, `InvitesTest`, `OnlineScreensTest` (a whole duel and rematch with no permission)
 - [x] 7b. `web/test/pair.js`: two real browsers fight directly (WebRTC), then over the broker once that is cut
-- [ ] 7c. `web/test/meet.js` (app and browser, now by the invite link): written, not run yet
+- [x] 7c. `web/test/meet.js`: the app's code and a browser fight both ways round, the browser coming by the invite link
+- [x] 7d. Full test run; a rematch could end at once by the last round's "over" (fixed: the engine's own round counts, `NetFairTest`)
+- [ ] Known from before this update: `BossBalanceTest.upgradeLevelsHelpButNeverTrivialize` fails for MEGA_CIRCUS (few upgrades help too little)
 - [ ] The native WebRTC part of the Android app was not run on a real phone here; if it can't start, the game uses the brokers
