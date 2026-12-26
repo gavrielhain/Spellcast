@@ -11,6 +11,9 @@ interface GroupTransport {
     fun sendAll(bytes: ByteArray)
     /** Guest: to the host. */
     fun sendHost(bytes: ByteArray)
+    /** The same for what is worth nothing once late: it may be lost, and never waits. */
+    fun sendToFast(member: Int, bytes: ByteArray) = sendTo(member, bytes)
+    fun sendHostFast(bytes: ByteArray) = sendHost(bytes)
     fun close()
     /** Host: ends the link to one guest (after what was sent to it goes out). */
     fun drop(member: Int) {}
@@ -55,6 +58,7 @@ class GroupSession private constructor(
     /** Host: a guest's bytes. Returns the member id when this was its Join (-1 when refused). */
     fun fromGuest(member: Int, bytes: ByteArray) {
         val msg = GroupMsg.decode(bytes) ?: return
+        if (msg is GroupMsg.Ping) { transport?.sendToFast(member, GroupMsg.Pong(msg.t0, GroupClient.clock().toInt()).encode()); return }
         post { host?.onMessage(member, msg) }
     }
 
@@ -89,8 +93,20 @@ class GroupSession private constructor(
 
     /** Every frame (host: runs the bots). */
     fun tick(dt: Float) = post {
+        askTime()
         host?.tick(dt)
         client.tick(dt)
+    }
+
+    private var pings = 0
+    private var nextPing = 0L
+    /** Guest: compares clocks with the host, quickly at first. */
+    private fun askTime() {
+        if (host != null || client.welcome < 0) return
+        val now = GroupClient.clock()
+        if (now < nextPing) return
+        nextPing = now + if (++pings < 10) 120 else 1500
+        transport?.sendHostFast(GroupMsg.Ping(now.toInt()).encode())
     }
 
     /** Host: removes a guest from the room and ends its link. */

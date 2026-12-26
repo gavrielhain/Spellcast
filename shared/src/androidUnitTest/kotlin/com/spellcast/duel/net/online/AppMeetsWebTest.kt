@@ -47,7 +47,7 @@ class AppMeetsWebTest {
         val began = System.currentTimeMillis()
         // After the countdown: a spell that the website must show.
         waitFor("countdown", 20) { System.currentTimeMillis() - began > 6000 }
-        link.send(NetMsg.Cast(1, 0, NetMsg.NO_SPELL, link.now(), 0))
+        link.send(NetMsg.Cast(1, 0, NetMsg.NO_SPELL, link.stamp(), 0, link.round))
         waitFor("the spell drawn on the website arrives", 40) { casts.isNotEmpty() }
         File(dir, "$name-ok").writeText("${link.peer.value!!.name} cast ${casts.first().spellId}")
         val met = System.currentTimeMillis()

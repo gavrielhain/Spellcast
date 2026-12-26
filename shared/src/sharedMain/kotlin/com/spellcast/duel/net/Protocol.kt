@@ -25,14 +25,12 @@ sealed class NetMsg {
          */
         val extras: String = "",
     ) : NetMsg()
-    /** Host -> guest: start (or restart) a duel; both run a countdown. */
-    object Start : NetMsg()
+    /** Host -> guest: start (or restart) a duel; both run a countdown that began at [at] on the host's clock (0 = not told). */
+    data class Start(val at: Int = 0) : NetMsg()
     /** comboCode: 0 none, 1 generic, 2+ named combo (see Combo.code). partnerId: second spell of a dual cast or [NO_SPELL]. */
-    data class Cast(val projId: Int, val spellId: Int, val partnerId: Int, val castTime: Long, val comboCode: Int) : NetMsg()
-    /** Defender -> attacker: how a projectile ended. outcome = Outcome.ordinal. */
-    data class Impact(val projId: Int, val outcome: Int, val damage: Float, val newProjId: Int) : NetMsg()
-    /** Host -> guest: authoritative HP. */
-    data class HpSync(val hostHp: Float, val guestHp: Float) : NetMsg()
+    data class Cast(val projId: Int, val spellId: Int, val partnerId: Int, val castTime: Int, val comboCode: Int, val round: Int = 0) : NetMsg()
+    /** Defender -> attacker: how a projectile ended, and when ([at], the defender's clock). outcome = Outcome.ordinal. */
+    data class Impact(val projId: Int, val outcome: Int, val damage: Float, val newProjId: Int, val at: Int = 0, val round: Int = 0) : NetMsg()
     data class GameOver(val hostWon: Boolean) : NetMsg()
     data class Ping(val t0: Long) : NetMsg()
     data class Pong(val t0: Long, val t1: Long) : NetMsg()
@@ -42,16 +40,15 @@ sealed class NetMsg {
     /** Host -> guest: the arena of the coming duel (Arena.ordinal). Older versions ignore it. */
     data class ArenaPick(val arena: Int) : NetMsg()
     /**
-     * Host -> guest, about twice a second (plain, the newest wins): the authoritative state the guest
-     * corrects itself to. [round] counts duel starts, so a snapshot from the previous round is ignored.
-     * [phase]: [SNAP_COUNTDOWN], [SNAP_FIGHT] or [SNAP_OVER] (then [hostWon] says who won).
+     * Either way, about 12 times a second while something changes: the sender's own wizard, only the
+     * fields that changed (null = as before). It may be lost: a change is repeated a few times, and
+     * once a second everything is sent. [round] counts duel starts, so nothing from the previous round
+     * counts. [hp] always comes with [impacts], see [com.spellcast.duel.game.DuelEngine.remoteState].
+     * [over]: from the host, once it is over: [HOST_WON] or [GUEST_WON].
      */
-    data class Snapshot(
-        val round: Int, val seq: Int, val phase: Int, val hostWon: Boolean,
-        val hostHp: Float, val guestHp: Float, val hostMana: Float, val guestMana: Float,
-    ) : NetMsg()
-    /** Guest -> host: send a [Snapshot] now (after a reconnect). */
-    object SnapshotReq : NetMsg()
+    data class State(val round: Int, val seq: Int, val hp: Float? = null, val impacts: Int = 0, val mana: Float? = null, val over: Int = 0) : NetMsg()
+    /** Send a full [State] now (after a reconnect). */
+    object StateReq : NetMsg()
     /** Either way: a test-tool moment ([com.spellcast.duel.game.LiveOps]). Older versions ignore it. */
     data class Live(val kind: Int, val value: Int) : NetMsg()
 
@@ -67,10 +64,9 @@ sealed class NetMsg {
                 o.writeInt(appVersion)
                 o.writeUTF(extras)
             }
-            is Start -> o.writeByte(T_START)
-            is Cast -> { o.writeByte(T_CAST); o.writeInt(projId); o.writeByte(spellId); o.writeByte(partnerId); o.writeLong(castTime); o.writeShort(comboCode) }
-            is Impact -> { o.writeByte(T_IMPACT); o.writeInt(projId); o.writeByte(outcome); o.writeFloat(damage); o.writeInt(newProjId) }
-            is HpSync -> { o.writeByte(T_HP); o.writeFloat(hostHp); o.writeFloat(guestHp) }
+            is Start -> { o.writeByte(T_START); o.writeInt(at) }
+            is Cast -> { o.writeByte(T_CAST); o.writeInt(projId); o.writeByte(spellId); o.writeByte(partnerId); o.writeInt(castTime); o.writeShort(comboCode); o.writeByte(round) }
+            is Impact -> { o.writeByte(T_IMPACT); o.writeInt(projId); o.writeByte(outcome); o.writeFloat(damage); o.writeInt(newProjId); o.writeInt(at); o.writeByte(round) }
             is GameOver -> { o.writeByte(T_OVER); o.writeBoolean(hostWon) }
             is Ping -> { o.writeByte(T_PING); o.writeLong(t0) }
             is Pong -> { o.writeByte(T_PONG); o.writeLong(t0); o.writeLong(t1) }
@@ -78,11 +74,14 @@ sealed class NetMsg {
             is Pause -> { o.writeByte(T_PAUSE); o.writeBoolean(paused) }
             is Leave -> o.writeByte(T_LEAVE)
             is ArenaPick -> { o.writeByte(T_ARENA); o.writeByte(arena) }
-            is Snapshot -> {
-                o.writeByte(T_SNAPSHOT); o.writeInt(round); o.writeInt(seq); o.writeByte(phase); o.writeBoolean(hostWon)
-                o.writeFloat(hostHp); o.writeFloat(guestHp); o.writeFloat(hostMana); o.writeFloat(guestMana)
+            is State -> {
+                o.writeByte(T_STATE); o.writeByte(round); o.writeShort(seq)
+                o.writeByte((if (hp != null) 1 else 0) or (if (mana != null) 2 else 0) or (over shl 2))
+                // A twentieth of a point is as fine as anyone can see.
+                if (hp != null) { o.writeShort(Math.round(hp * 20f).coerceIn(0, 65535)); o.writeShort(impacts) }
+                if (mana != null) o.writeByte(Math.round(mana).coerceIn(0, 255))
             }
-            is SnapshotReq -> o.writeByte(T_SNAPSHOT_REQ)
+            is StateReq -> o.writeByte(T_STATE_REQ)
             is Live -> { o.writeByte(T_LIVE); o.writeByte(kind); o.writeShort(value) }
         }
         o.flush()
@@ -105,7 +104,7 @@ sealed class NetMsg {
         private const val T_START = 2
         private const val T_CAST = 3
         private const val T_IMPACT = 4
-        private const val T_HP = 5
+        // 5, 13 and 14 were used until protocol 7.
         private const val T_OVER = 6
         private const val T_PING = 7
         private const val T_PONG = 8
@@ -113,12 +112,11 @@ sealed class NetMsg {
         private const val T_PAUSE = 10
         private const val T_LEAVE = 11
         private const val T_ARENA = 12
-        private const val T_SNAPSHOT = 13
-        private const val T_SNAPSHOT_REQ = 14
         private const val T_LIVE = 15
-        const val SNAP_COUNTDOWN = 0
-        const val SNAP_FIGHT = 1
-        const val SNAP_OVER = 2
+        private const val T_STATE = 16
+        private const val T_STATE_REQ = 17
+        const val HOST_WON = 1
+        const val GUEST_WON = 2
 
         fun decode(bytes: ByteArray): NetMsg? = try {
             val i = DataInputStream(ByteArrayInputStream(bytes))
@@ -133,10 +131,9 @@ sealed class NetMsg {
                     val v = if (i.available() >= 4) u.copy(appVersion = i.readInt()) else u
                     if (i.available() >= 2) v.copy(extras = i.readUTF()) else v
                 }
-                T_START -> Start
-                T_CAST -> Cast(i.readInt(), i.readUnsignedByte(), i.readUnsignedByte(), i.readLong(), i.readUnsignedShort())
-                T_IMPACT -> Impact(i.readInt(), i.readUnsignedByte(), i.readFloat(), i.readInt())
-                T_HP -> HpSync(i.readFloat(), i.readFloat())
+                T_START -> Start(if (i.available() >= 4) i.readInt() else 0)
+                T_CAST -> Cast(i.readInt(), i.readUnsignedByte(), i.readUnsignedByte(), i.readInt(), i.readUnsignedShort(), i.readUnsignedByte())
+                T_IMPACT -> Impact(i.readInt(), i.readUnsignedByte(), i.readFloat(), i.readInt(), i.readInt(), i.readUnsignedByte())
                 T_OVER -> GameOver(i.readBoolean())
                 T_PING -> Ping(i.readLong())
                 T_PONG -> Pong(i.readLong(), i.readLong())
@@ -144,11 +141,13 @@ sealed class NetMsg {
                 T_PAUSE -> Pause(i.readBoolean())
                 T_LEAVE -> Leave
                 T_ARENA -> ArenaPick(i.readUnsignedByte())
-                T_SNAPSHOT -> Snapshot(
-                    i.readInt(), i.readInt(), i.readUnsignedByte(), i.readBoolean(),
-                    i.readFloat(), i.readFloat(), i.readFloat(), i.readFloat(),
-                )
-                T_SNAPSHOT_REQ -> SnapshotReq
+                T_STATE -> {
+                    val round = i.readUnsignedByte(); val seq = i.readUnsignedShort(); val has = i.readUnsignedByte()
+                    val hp = if (has and 1 != 0) i.readUnsignedShort() / 20f else null
+                    val impacts = if (hp != null) i.readUnsignedShort() else 0
+                    State(round, seq, hp, impacts, if (has and 2 != 0) i.readUnsignedByte().toFloat() else null, has shr 2)
+                }
+                T_STATE_REQ -> StateReq
                 T_LIVE -> Live(i.readUnsignedByte(), i.readUnsignedShort())
                 else -> null
             }

@@ -34,7 +34,8 @@ class NetDelayTest {
         val sizes = net.brokers.flatMap { it.sizes }.map { it.toLong() }
         out.appendText("$title: fight ${s.toInt()} s, ping ${way?.ping} ${if (way?.direct == true) "direct" else way?.server} (${f.a.link.rttMs.value}), cast shown after avg ${f.shown().avg()} p95 ${f.shown().p(95)} ms, " +
             "landing apart avg ${f.landings().map { kotlin.math.abs(it) }.avg()} p95 ${f.landings().map { kotlin.math.abs(it) }.p(95)} ms, " +
-            "${"%.1f".format(sent / s)} msg/s, ${sizes.avg()} bytes each, per broker ${net.brokers.map { it.messages }}, resends ${NetLog.lines().count { "resend" in it }}\n")
+            "${"%.1f".format(sent / s)} msg/s, ${sizes.avg()} bytes each, per broker ${net.brokers.map { it.messages }}, corrected ${f.a.corrected + f.b.corrected} of ${f.a.cast.size + f.b.cast.size}, jump ${f.both.map { it.jump }}\n")
+        f.assertAgreed(title)
         f.stop()
     }
 

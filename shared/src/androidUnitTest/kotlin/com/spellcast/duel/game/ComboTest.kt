@@ -413,7 +413,6 @@ class AllCombosTest {
             override val isHost = true
             override fun sendCast(projId: Int, spell: Spell, partner: Spell?, comboCode: Int) {}
             override fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int) {}
-            override fun sendHp(hostHp: Float, guestHp: Float) {}
             override fun sendGameOver(hostWon: Boolean) {}
         }
         val e = DuelEngine(Wizard("host", 0, 0, 30), Wizard("guest", 0, 0, 30), net)

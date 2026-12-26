@@ -306,7 +306,7 @@ class GroupHost(
             is GroupMsg.Impact -> onImpact(msg)
             is GroupMsg.MyHp -> if (msg.id == from && phase == Phase.FIGHT && alive.getOrElse(from) { false }) {
                 hp[from] = msg.hp.coerceIn(0f, GroupRules.MAX_HP)
-                sendHp()
+                hpDue = true
                 if (hp[from] <= 0f) eliminate(from, left = false)
             }
             is GroupMsg.Leave -> disconnected(from)
@@ -322,6 +322,9 @@ class GroupHost(
             else -> Unit
         }
     }
+
+    /** Seconds since a guest's cast (its time is on this phone's clock). */
+    private fun lateness(c: GroupMsg.Cast) = if (c.at == 0) 0f else ((GroupClient.clock().toInt() - c.at) / 1000f).coerceIn(0f, 5f)
 
     private var paused = false
     private var slowK = 1f
@@ -350,6 +353,8 @@ class GroupHost(
         out(ALL, i)
         val a = member(i.attacker)
         val d = member(i.defender)
+        // The hit is part of every table sent after it (the player's own number follows).
+        if (d?.role == MemberRole.PLAYER && alive.getOrElse(i.defender) { false }) hp[i.defender] = max(1f, hp[i.defender] - i.damage * rules.damageTakenK)
         val rec = casts[i.projId] ?: casts[GroupIds.castOf(i.projId)]
         if (i.damage > 0f && GroupRules.enemies(mode, a, d)) {
             damage[i.attacker] += i.damage
@@ -431,7 +436,10 @@ class GroupHost(
         return order.mapIndexed { i, id -> ResultRow(id, i + 1, damage[id], kills[id], bestCombo[id], bestComboDamage[id], healing[id]) }
     }
 
-    private fun sendHp() = out(ALL, GroupMsg.HpTable(hp.toList()))
+    private fun sendHp() { hpDue = false; hpAt = time; out(ALL, GroupMsg.HpTable(hp.toList())) }
+    /** Someone's HP changed: a table goes out soon, at most about 12 times a second. */
+    private var hpDue = false
+    private var hpAt = 0f
 
     /** Back to the room after a battle (the same people, ready for another round). */
     fun toLobby() {
@@ -448,6 +456,7 @@ class GroupHost(
         time += dt
         if (!fighting) return
         if (rules.timeLimit > 0 && fightTime >= rules.timeLimit) { timeUp(); return }
+        if (hpDue && (time - hpAt >= 0.08f || time < hpAt)) sendHp()
         for (b in bots.values.toList()) b.tick(dt)
     }
 
@@ -541,7 +550,7 @@ class GroupHost(
                 return
             }
             if (!GroupRules.attacks(spell, rec.partner, rec.combo)) return
-            val travel = max(spell.travelTime, rec.partner?.travelTime ?: 0f).coerceAtLeast(0.6f)
+            val travel = max(spell.travelTime, rec.partner?.travelTime ?: 0f).coerceAtLeast(0.6f).let { it - lateness(c).coerceAtMost(it * 0.65f) }
             // Sometimes it sees it coming and raises a shield.
             if (!rules.fireOnly && rnd.nextFloat() < 0.3f && mana >= Spell.SHIELD.manaCost) {
                 pending.add(time + travel * 0.5f to {
@@ -577,7 +586,8 @@ class GroupHost(
 
     companion object {
         const val ALL = -1
-        const val PROTOCOL_VERSION = 1
+        /** 2: shared clock, times in casts and impacts. */
+        const val PROTOCOL_VERSION = 2
         val BOT_NAMES = listOf(tr(R.string.groupbattle_flame_bot), tr(R.string.groupbattle_storm_bot), tr(R.string.groupbattle_frost_bot), tr(R.string.groupbattle_shadow_bot), tr(R.string.groupbattle_stone_bot), tr(R.string.groupbattle_wind_bot))
         /** (robe index, glow index) into WizardColors. */
         private val BOT_LOOKS = listOf(2 to 4, 5 to 1, 3 to 2, 6 to 5)

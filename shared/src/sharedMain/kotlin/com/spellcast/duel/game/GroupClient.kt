@@ -50,6 +50,9 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
     /** -2 = no answer yet, -1 = the host turned us away. */
     var welcome = -2
         private set
+    /** The other phone's protocol, told with a refusal: not ours means that one of us must update. */
+    var hostVersion = 0
+        private set
     val hp = FloatArray(GroupMember.MAX_FIGHTERS)
     val out = HashSet<Int>()
     val feed = ArrayList<FeedLine>()
@@ -93,7 +96,7 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
 
     fun onMessage(msg: GroupMsg) {
         when (msg) {
-            is GroupMsg.Welcome -> { welcome = msg.id; if (msg.id >= 0) myId = msg.id }
+            is GroupMsg.Welcome -> { welcome = msg.id; hostVersion = msg.version; if (msg.id >= 0) myId = msg.id }
             is GroupMsg.Roster -> {
                 code = msg.code
                 mode = GroupMode.byId(msg.mode)
@@ -137,7 +140,8 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
             }
             // The host only sends a Leave to the phone it removes.
             is GroupMsg.Leave -> if (msg.id == myId && myId > 0) { kicked = true; hostLost = true }
-            is GroupMsg.MyHp, is GroupMsg.Join -> Unit
+            is GroupMsg.MyHp, is GroupMsg.Join, is GroupMsg.Ping -> Unit
+            is GroupMsg.Pong -> onPong(msg)
             // A test-tool moment passed on by the host: events and time for this phone's own wizard.
             is GroupMsg.Live -> if (msg.to < 0 || msg.to == myId) {
                 LiveOps.receive(msg.kind, msg.value, bridge?.engine, both = false)
@@ -218,12 +222,36 @@ class GroupClient(var myId: Int, val send: (GroupMsg) -> Unit) {
     }
     private var clockSec = Int.MIN_VALUE
 
+    // The host's clock, so a spell lands at the same moment on every phone.
+    private var offset = 0
+    private val samples = ArrayDeque<Pair<Int, Int>>()
+    /** The latest round trip to the host in ms (-1 = not measured; the host's own player has none). */
+    var ping = -1
+        private set
+    /** This moment on the host's clock. */
+    fun stamp(): Int = clock().toInt() + offset
+    /** Seconds since [at]. */
+    fun ago(at: Int): Float = if (at == 0) 0f else ((stamp() - at) / 1000f).coerceIn(0f, 5f)
+
+    private fun onPong(p: GroupMsg.Pong) {
+        val now = clock().toInt()
+        val trip = now - p.t0
+        if (trip < 0) return
+        samples.addLast(trip to p.t1 + trip / 2 - now)
+        while (samples.size > 10) samples.removeFirst()
+        ping = trip
+        // The quickest round trip says it best.
+        offset = samples.minBy { it.first }.second
+    }
+
     fun leave() = send(GroupMsg.Leave(myId))
 
     /** Things changed outside a message (the bridge picked a new target...). */
     fun touch() { _rev.value++ }
 
     companion object {
+        /** Tests that run on a clock of their own replace it. */
+        var clock: () -> Long = { System.nanoTime() / 1_000_000 }
         val TEAM_NAMES = listOf(tr(R.string.groupclient_red_team), tr(R.string.groupclient_blue_team))
         val TEAM_COLORS = listOf(0xFFFF5A5A.toInt(), 0xFF4AA8FF.toInt())
     }
@@ -249,6 +277,7 @@ class GroupBridge(val client: GroupClient) : DuelNet {
     var lastAttackedAt = -10f
         private set
     private var sentHp = -1f
+    private var sentAt = -1f
     private val myId get() = client.myId
 
     override val isHost: Boolean get() = false
@@ -266,14 +295,13 @@ class GroupBridge(val client: GroupClient) : DuelNet {
 
     override fun sendCast(projId: Int, spell: Spell, partner: Spell?, comboCode: Int) {
         val target = if (partner == null && supports(spell)) supportTarget!! else if (attackTarget >= 0) attackTarget else myId
-        client.send(GroupMsg.Cast(myId, target, projId, spell.id, partner?.id ?: NetMsg.NO_SPELL, comboCode))
+        client.send(GroupMsg.Cast(myId, target, projId, spell.id, partner?.id ?: NetMsg.NO_SPELL, comboCode, client.stamp()))
     }
 
     override fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int) {
-        client.send(GroupMsg.Impact(GroupIds.owner(projId), myId, projId, outcome.ordinal, damage, newProjId))
+        client.send(GroupMsg.Impact(GroupIds.owner(projId), myId, projId, outcome.ordinal, damage, newProjId, client.stamp()))
     }
 
-    override fun sendHp(hostHp: Float, guestHp: Float) = Unit
     override fun sendGameOver(hostWon: Boolean) = Unit
 
     /** Picks who to attack (an enemy) or who to support (a teammate, or the player itself). */
@@ -331,7 +359,7 @@ class GroupBridge(val client: GroupClient) : DuelNet {
         f.level = m.level
         f.gear = Gear.of(m.hat, m.robeStyle, m.staff).withExtras(m.extras)
         f.palette = SpellPalette.decode(m.colors)
-        f.hp = client.hp[attackTarget]
+        engine.remoteFoe(client.hp[attackTarget], other = true)
         f.badge = com.spellcast.duel.diag.Extras.peer(m.extras).badge
     }
 
@@ -341,7 +369,9 @@ class GroupBridge(val client: GroupClient) : DuelNet {
         when {
             c.target == myId && enemy && attacks -> {
                 engine.foe.upgrades = upgradesOf(c.from); engine.foe.tweak = peerTweak(c.from)
-                engine.remoteCast(c.projId, spell, partner, c.comboCode, ELAPSED)
+                val ago = client.ago(c.at)
+                com.spellcast.duel.net.NetStats.shown((ago * 1000f).toInt())
+                engine.remoteCast(c.projId, spell, partner, c.comboCode, ago)
                 lastAttacker = c.from
                 lastAttackedAt = client.time
             }
@@ -356,7 +386,7 @@ class GroupBridge(val client: GroupClient) : DuelNet {
     }
 
     fun onImpact(i: GroupMsg.Impact, outcome: Outcome) {
-        engine.remoteImpact(i.projId, outcome, i.damage, i.newProjId, ELAPSED)
+        engine.remoteImpact(i.projId, outcome, i.damage, i.newProjId, client.ago(i.at))
     }
 
     fun onOut(id: Int) {
@@ -377,20 +407,22 @@ class GroupBridge(val client: GroupClient) : DuelNet {
         if (client.phase != GroupClient.Phase.FIGHT) return
         if (client.alive(myId)) {
             val hp = engine.me.hp
-            if (abs(hp - sentHp) > 0.05f) {
+            // About 12 times a second is enough for a bar; falling is told at once.
+            val fell = hp <= 0f && sentHp > 0f
+            if (abs(hp - sentHp) > 0.05f && (fell || client.time - sentAt >= HP_SECONDS || client.time < sentAt)) {
                 sentHp = hp
+                sentAt = client.time
                 client.send(GroupMsg.MyHp(myId, hp))
             }
         }
         if (attackTarget >= 0) {
             val f = engine.foe
             f.maxHp = GroupRules.MAX_HP
-            f.hp = client.hp[attackTarget]
+            engine.remoteFoe(client.hp[attackTarget])
         }
     }
 
     companion object {
-        /** Assumed seconds a relayed cast has already flown (two short hops). */
-        const val ELAPSED = 0.08f
+        const val HP_SECONDS = 0.08f
     }
 }

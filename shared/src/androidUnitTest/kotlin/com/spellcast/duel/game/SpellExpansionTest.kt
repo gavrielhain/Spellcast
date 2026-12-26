@@ -191,7 +191,11 @@ class SpellExpansionTest {
                 override fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int) {
                     out.queue.add(now + latency to { peer().remoteImpact(projId, outcome, damage, newProjId, latency) })
                 }
-                override fun sendHp(hostHp: Float, guestHp: Float) { out.queue.add(now + latency to { peer().remoteHp(hostHp, guestHp) }) }
+                override fun frame(dt: Float) {
+                val e = if (isHost) host else guest
+                val hp = e.me.hp; val impacts = e.impactsSent; val mana = e.me.mana
+                out.queue.add(now + latency to { peer().remoteState(hp, impacts, mana) })
+            }
                 override fun sendGameOver(hostWon: Boolean) { out.queue.add(now + latency to { peer().remoteGameOver(!hostWon) }) }
             }
             host = DuelEngine(wizard("host"), wizard("guest"), bridge(true, toGuest) { guest })
@@ -216,7 +220,7 @@ class SpellExpansionTest {
                 host.update(dt); guest.update(dt)
                 host.events.clear(); guest.events.clear()
             }
-            repeat(60) { now += 1f / 60f; deliver() }
+            repeat(60) { now += 1f / 60f; deliver(); host.update(1f / 60f); guest.update(1f / 60f) }
             println("seed $seed: host ${host.me.hp}/${host.foe.hp} guest ${guest.me.hp}/${guest.foe.hp} t=${"%.0f".format(now)}")
             assertEquals(Phase.OVER, host.phase.value)
             assertEquals(Phase.OVER, guest.phase.value)

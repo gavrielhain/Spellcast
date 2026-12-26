@@ -118,10 +118,10 @@ class OnlineTest {
         assertEquals("Merlin-the-host", b.peer.value!!.name)
         val got = ArrayList<NetMsg>()
         b.listener = { got.add(it) }
-        a.send(NetMsg.HpSync(42f, 17f))
+        a.send(NetMsg.Pause(true))
         a.send(NetMsg.GameOver(true))
         waitFor("messages arrive") { got.size >= 2 }
-        assertEquals(listOf(NetMsg.HpSync(42f, 17f), NetMsg.GameOver(true)), got)
+        assertEquals(listOf(NetMsg.Pause(true), NetMsg.GameOver(true)), got)
         val all = (one.seen + two.seen).joinToString("") { it.toString(Charsets.ISO_8859_1) }
         for (secret in listOf("Merlin", "Morgana", a.code.value)) assertFalse("$secret is readable", secret in all)
         // Leaving says goodbye: the other side does not try to come back.
@@ -138,12 +138,12 @@ class OnlineTest {
         one.down = true; two.down = true
         one.cut(); two.cut()
         waitFor("both notice") { !a.connected && !b.connected }
-        a.send(NetMsg.HpSync(1f, 2f))
+        a.send(NetMsg.Rematch)
         pump(6000)
         two.down = false
         waitFor("back") { a.connected && b.connected && a.resumes.value == 1 && b.resumes.value == 1 }
         assertEquals("the duel goes on, it does not start again", 1, b.starts.value)
-        waitFor("what was sent meanwhile arrives") { NetMsg.HpSync(1f, 2f) in got }
+        waitFor("what was sent meanwhile arrives") { NetMsg.Rematch in got }
     }
 
     @Test fun oneBrokenBrokerIsNotNoticed() {

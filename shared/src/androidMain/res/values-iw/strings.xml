@@ -318,7 +318,7 @@
     <string name="grouplobbyscreen_battle_room">"חדר קרב"</string>
     <string name="grouplobbyscreen_the_host_closed_the_room">"המארח סגר את החדר"</string>
     <string name="grouplobbyscreen_can_t_join">"אי אפשר להצטרף"</string>
-    <string name="grouplobbyscreen_the_room_is_full_or_the_phones_have">"החדר מלא, או שלטלפונים יש גרסאות שונות של המשחק."</string>
+    <string name="grouplobbyscreen_the_room_is_full_or_the_phones_have">"החדר מלא, או שהקרב כבר התחיל."</string>
     <string name="grouplobbyscreen_room_code">"קוד החדר"</string>
     <string name="grouplobbyscreen_friends_pick_the_room_with_this_code">"החברים בוחרים את החדר עם הקוד הזה"</string>
     <string name="grouplobbyscreen_connected_to_the_room_waiting_for_th">"מחובר לחדר! ממתין שהמארח יתחיל"</string>
@@ -4847,4 +4847,6 @@
     <string name="online_no_net_sub">"כדי לשחק מרחוק צריך אינטרנט. אפשר להפעיל Wi‑Fi או נתונים סלולריים; המשחק ממשיך לנסות לבד."</string>
     <string name="online_go_near">"שחק קרוב, בלי אינטרנט"</string>
     <string name="near_go_online">"שחק דרך האינטרנט (בלי הרשאות)"</string>
+    <string name="grouplobby_you_old">"הגרסה שלכם של Spellcast ישנה מזו של מארח החדר. עדכנו את המשחק כדי להצטרף."</string>
+    <string name="grouplobby_host_old">"אצל מארח החדר מותקנת גרסה ישנה יותר של Spellcast. בקשו מהמארח לעדכן את המשחק ולפתוח חדר חדש."</string>
 </resources>

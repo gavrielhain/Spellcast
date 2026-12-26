@@ -52,8 +52,10 @@ class EngineSimulationTest {
             override fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int) {
                 out.queue.add(now + latency to { peer().remoteImpact(projId, outcome, damage, newProjId, latency) })
             }
-            override fun sendHp(hostHp: Float, guestHp: Float) {
-                out.queue.add(now + latency to { peer().remoteHp(hostHp, guestHp) })
+            override fun frame(dt: Float) {
+                val e = if (isHost) host else guest
+                val hp = e.me.hp; val impacts = e.impactsSent; val mana = e.me.mana
+                out.queue.add(now + latency to { peer().remoteState(hp, impacts, mana) })
             }
             override fun sendGameOver(hostWon: Boolean) {
                 out.queue.add(now + latency to { peer().remoteGameOver(!hostWon) })
@@ -89,6 +91,7 @@ class EngineSimulationTest {
         // Let the last messages land.
         repeat(60) {
             now += 1f / 60f
+            host.update(1f / 60f); guest.update(1f / 60f)
             for (w in listOf(toGuest, toHost)) { val due = w.queue.filter { it.first <= now }; w.queue.removeAll(due); due.forEach { it.second() } }
         }
         println("host: phase=${host.phase.value} winner=${host.winner.value} hp=${host.me.hp}/${host.foe.hp}")
@@ -97,7 +100,7 @@ class EngineSimulationTest {
         assertEquals(Phase.OVER, guest.phase.value)
         // Same winner from both points of view.
         assertEquals(host.winner.value, guest.winner.value?.other)
-        // HP agrees (the guest is synced to the host).
+        // HP agrees (each phone tells its own).
         assertEquals(host.me.hp, guest.foe.hp, 0.01f)
         assertEquals(host.foe.hp, guest.me.hp, 0.01f)
         assertTrue(host.me.hp <= 0f || host.foe.hp <= 0f)

@@ -227,9 +227,16 @@ private fun GroupRoom(profile: Profile, session: GroupSession, onLeave: () -> Un
             }
             if (c.welcome == -1) {
                 Panel(Modifier.fillMaxWidth(), border = Palette.red) {
-                    Text(tr(R.string.grouplobbyscreen_can_t_join), style = glowStyle(Palette.red, 24), modifier = Modifier.fillMaxWidth())
-                    Text(tr(R.string.grouplobbyscreen_the_room_is_full_or_the_phones_have), color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    val mine = com.spellcast.duel.game.GroupHost.PROTOCOL_VERSION
+                    val other = c.hostVersion != mine
+                    val older = c.hostVersion > mine
+                    Text(tr(if (other) R.string.duelscreens_different_versions else R.string.grouplobbyscreen_can_t_join), style = glowStyle(Palette.red, 24), modifier = Modifier.fillMaxWidth())
+                    Text(tr(if (older) R.string.grouplobby_you_old else if (other) R.string.grouplobby_host_old else R.string.grouplobbyscreen_the_room_is_full_or_the_phones_have), color = Palette.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     VerticalSpace(8.dp)
+                    if (older) {
+                        MagicButton(tr(R.string.net_check_update), color = Palette.green, height = 52.dp) { AppGraph.updater.checkNow(); onLeave() }
+                        VerticalSpace(8.dp)
+                    }
                     MagicButton(tr(R.string.theme_back), color = Palette.violet, height = 52.dp, onClick = onLeave)
                 }
                 return@Column

@@ -99,9 +99,15 @@ sealed class GroupMsg {
     /** Host -> all: a battle starts (countdown on every phone). */
     data class Start(val arena: Int, val round: Int) : GroupMsg()
     /** A cast by [from] aimed at [target] (an enemy, a teammate for support, or [from] itself). Relayed to all. */
-    data class Cast(val from: Int, val target: Int, val projId: Int, val spellId: Int, val partnerId: Int, val comboCode: Int) : GroupMsg()
+    data class Cast(val from: Int, val target: Int, val projId: Int, val spellId: Int, val partnerId: Int, val comboCode: Int,
+        /** When, on the host's clock (see [GroupClient.stamp][com.spellcast.duel.game.GroupClient.stamp]); 0 = not told. */
+        val at: Int = 0,
+    ) : GroupMsg()
     /** Defender -> host -> all: how [attacker]'s projectile ended on [defender]. */
-    data class Impact(val attacker: Int, val defender: Int, val projId: Int, val outcome: Int, val damage: Float, val newProjId: Int) : GroupMsg()
+    data class Impact(val attacker: Int, val defender: Int, val projId: Int, val outcome: Int, val damage: Float, val newProjId: Int, val at: Int = 0) : GroupMsg()
+    /** Guest -> host -> guest: the host's clock, NTP style. */
+    data class Ping(val t0: Int) : GroupMsg()
+    data class Pong(val t0: Int, val t1: Int) : GroupMsg()
     /** Player -> host: my HP (each phone owns its wizard's HP; the host decides who is out). */
     data class MyHp(val id: Int, val hp: Float) : GroupMsg()
     /** Host -> all: every seat's HP (index = seat). */
@@ -140,8 +146,10 @@ sealed class GroupMsg {
                 o.writeUTF(rules)
             }
             is Start -> { o.writeByte(T_START); o.writeByte(arena); o.writeShort(round) }
-            is Cast -> { o.writeByte(T_CAST); o.writeByte(from); o.writeByte(target); o.writeInt(projId); o.writeByte(spellId); o.writeByte(partnerId); o.writeShort(comboCode) }
-            is Impact -> { o.writeByte(T_IMPACT); o.writeByte(attacker + 1); o.writeByte(defender); o.writeInt(projId); o.writeByte(outcome); o.writeFloat(damage); o.writeInt(newProjId) }
+            is Cast -> { o.writeByte(T_CAST); o.writeByte(from); o.writeByte(target); o.writeInt(projId); o.writeByte(spellId); o.writeByte(partnerId); o.writeShort(comboCode); o.writeInt(at) }
+            is Impact -> { o.writeByte(T_IMPACT); o.writeByte(attacker + 1); o.writeByte(defender); o.writeInt(projId); o.writeByte(outcome); o.writeFloat(damage); o.writeInt(newProjId); o.writeInt(at) }
+            is Ping -> { o.writeByte(T_PING); o.writeInt(t0) }
+            is Pong -> { o.writeByte(T_PONG); o.writeInt(t0); o.writeInt(t1) }
             is MyHp -> { o.writeByte(T_MYHP); o.writeByte(id); o.writeFloat(hp) }
             is HpTable -> { o.writeByte(T_HP); o.writeByte(hp.size); for (v in hp) o.writeFloat(v) }
             is Out -> { o.writeByte(T_OUT); o.writeByte(id); o.writeByte(by + 1); o.writeBoolean(left) }
@@ -177,6 +185,8 @@ sealed class GroupMsg {
         private const val T_OVER = 10
         private const val T_LEAVE = 11
         private const val T_LIVE = 12
+        private const val T_PING = 13
+        private const val T_PONG = 14
 
         fun decode(bytes: ByteArray): GroupMsg? = try {
             val i = DataInputStream(ByteArrayInputStream(bytes))
@@ -213,8 +223,10 @@ sealed class GroupMsg {
                     }
                 }
                 T_START -> Start(b(), i.readUnsignedShort())
-                T_CAST -> Cast(b(), b(), i.readInt(), b(), b(), i.readUnsignedShort())
-                T_IMPACT -> Impact(b() - 1, b(), i.readInt(), b(), i.readFloat(), i.readInt())
+                T_CAST -> Cast(b(), b(), i.readInt(), b(), b(), i.readUnsignedShort(), i.readInt())
+                T_IMPACT -> Impact(b() - 1, b(), i.readInt(), b(), i.readFloat(), i.readInt(), i.readInt())
+                T_PING -> Ping(i.readInt())
+                T_PONG -> Pong(i.readInt(), i.readInt())
                 T_MYHP -> MyHp(b(), i.readFloat())
                 T_HP -> { val n = b(); HpTable(List(n) { i.readFloat() }) }
                 T_OUT -> Out(b(), b() - 1, i.readBoolean())

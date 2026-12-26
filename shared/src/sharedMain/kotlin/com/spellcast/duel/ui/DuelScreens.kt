@@ -496,15 +496,18 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     val versionOk = peer.let { it == null || it.version == DuelLink.PROTOCOL_VERSION }
     // The duel only runs while both phones are here and connected; anything else freezes it on this phone.
     val livePaused by com.spellcast.duel.game.LiveOps.paused.collectAsState()
-    LaunchedEffect(link, peerPaused, inForeground, versionOk, livePaused) {
-        engine.paused = link !is LinkState.Connected || peerPaused || !inForeground || !versionOk || livePaused
+    val way by nearby.way.collectAsState()
+    // Nothing heard for a moment: both phones wait instead of drifting apart.
+    val stalled = way?.stalled == true
+    LaunchedEffect(link, peerPaused, inForeground, versionOk, livePaused, stalled) {
+        engine.paused = link !is LinkState.Connected || stalled || peerPaused || !inForeground || !versionOk || livePaused
     }
     val liveScope = rememberCoroutineScope()
     // Back after a drop: the guest asks the host for the true state, both say whether they are here.
     LaunchedEffect(resumes) {
         if (resumes != firstResume) {
             nearby.send(NetMsg.Pause(!inForeground))
-            if (!nearby.isHost) nearby.send(NetMsg.SnapshotReq)
+            nearby.send(NetMsg.StateReq)
         }
     }
 
@@ -521,6 +524,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     LaunchedEffect(starts) {
         if (starts != firstStart) {
             engine.restart()
+            engine.skipCountdown(nearby.startedAgo)
             localWantsRematch = false
             remoteWantsRematch = false
             peerPaused = false

@@ -318,7 +318,7 @@
     <string name="grouplobbyscreen_battle_room">"Battle room"</string>
     <string name="grouplobbyscreen_the_host_closed_the_room">"The host closed the room"</string>
     <string name="grouplobbyscreen_can_t_join">"Can't join"</string>
-    <string name="grouplobbyscreen_the_room_is_full_or_the_phones_have">"The room is full, or the phones have different versions of the game."</string>
+    <string name="grouplobbyscreen_the_room_is_full_or_the_phones_have">"The room is full, or the battle has already started."</string>
     <string name="grouplobbyscreen_room_code">"Room code"</string>
     <string name="grouplobbyscreen_friends_pick_the_room_with_this_code">"Friends pick the room with this code"</string>
     <string name="grouplobbyscreen_connected_to_the_room_waiting_for_th">"Connected to the room! Waiting for the host to start"</string>
@@ -4847,4 +4847,6 @@
     <string name="online_no_net_sub">"Playing from afar needs the internet. Turn on Wi‑Fi or mobile data; the game keeps trying by itself."</string>
     <string name="online_go_near">"Play nearby, without internet"</string>
     <string name="near_go_online">"Play over the internet (no permissions)"</string>
+    <string name="grouplobby_you_old">"Your version of Spellcast is older than the host\'s. Update the game to join."</string>
+    <string name="grouplobby_host_old">"The host has an older version of Spellcast. Ask them to update the game and open a new room."</string>
 </resources>

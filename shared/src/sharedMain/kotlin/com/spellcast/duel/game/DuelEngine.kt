@@ -319,6 +319,10 @@ class Projectile(
     /** Waiting for the remote peer to tell us how the impact went (network duels). */
     var awaiting = false
     var awaitTime = 0f
+    /** Network duels: how many seconds after its cast this phone first heard of it. */
+    var late = 0f
+    /** It has landed on this phone's player, who saw it [late]: a shield raised within this time still counts. */
+    var grace = 0f
     /** A shot of a boss's signature attack: plain damage, without the boss's special on-hit effects. */
     var signature = false
     val target: Side get() = from.other
@@ -365,20 +369,20 @@ interface DuelNet {
     /** [comboCode] = [Combo.NONE] or a named [Combo.code]; [partner] is set for a dual cast. */
     fun sendCast(projId: Int, spell: Spell, partner: Spell?, comboCode: Int)
     fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int)
-    fun sendHp(hostHp: Float, guestHp: Float)
     fun sendGameOver(hostWon: Boolean)
-    /** Host only, about twice a second: the full authoritative state (see [DuelEngine.remoteSnapshot]). */
-    fun sendSnapshot(over: Boolean, hostWon: Boolean, hostHp: Float, guestHp: Float, hostMana: Float, guestMana: Float) {}
+    /** Every frame (not while paused): the time to pass this phone's own wizard on (see [DuelEngine.remoteState]). */
+    fun frame(dt: Float) {}
 }
 
 /**
  * Duel rules. Runs on the main thread, ticked by the scene.
  *
- * Authority: in single player this engine decides everything. In a network duel the host is
- * authoritative for HP and the outcome, and validates the guest's combos (mana, cooldowns,
- * once-per-duel triples). Each defender decides how a projectile hitting them resolves (it
- * knows its own shield timing exactly) and reports it; the host applies HP and broadcasts
- * hpSync and game over.
+ * Authority: in single player this engine decides everything. In a network duel each phone owns
+ * its own wizard: it decides how a projectile hitting it resolves (it knows its own shield timing
+ * exactly), keeps its HP, and passes both on. Of the other wizard this phone knows the last HP it was
+ * told ([foeTruth]); what its own spells have just done is shown at once as a guess ([Guess]) and
+ * corrected when the answer comes. The host says when the duel is over, and validates the guest's
+ * combos (mana, cooldowns, once-per-duel triples).
  */
 class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     /** The player's equipped spells: bosses that demand a spell only demand one of these. */
@@ -400,8 +404,16 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     private var koTimer = 0f
     /** Seconds of the knockout moment before the results (longer for the last boss's cinematic). */
     var koSeconds = KO_SECONDS
-    private var hpSyncTimer = 0f
-    private var snapshotTimer = 0f
+    /** Network duels: the foe's HP as its own phone last told it. */
+    private var foeTruth = foe.hp
+    /** Reports of landed spells: sent by this phone, and heard from the other. The HP of a [remoteState] includes the first so many. */
+    var impactsSent = 0
+        private set
+    private var impactsHeard = 0
+    private var impactsInTruth = 0
+    /** What this phone's spells did to the foe, shown before the foe's phone confirmed it. */
+    private class Guess(val shot: Projectile?, val outcome: Outcome, val damage: Float, var left: Float, val truth: Float)
+    private val guesses = ArrayList<Guess>()
     private var nextId = if (net != null && !net.isHost) 1 else 0
 
     init {
@@ -436,6 +448,9 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         events.add(GameEvent.Effect(Fx.GUARDED, Side.ME))
     }
 
+    /** The other phone's countdown began [seconds] ago: ours joins it. */
+    fun skipCountdown(seconds: Float) { if (_phase.value == Phase.COUNTDOWN) countdown = max(0.5f, countdown - seconds) }
+
     /** True when this engine decides HP and the winner. */
     val authoritative: Boolean get() = net == null || net.isHost
 
@@ -450,6 +465,9 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         countdown = COUNTDOWN_SECONDS
         lastCountdownShown = -1
         koTimer = 0f
+        guesses.clear()
+        foeTruth = foe.hp
+        impactsSent = 0; impactsHeard = 0; impactsInTruth = 0
         _winner.value = null
         _phase.value = Phase.COUNTDOWN
     }
@@ -481,7 +499,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
 
     /** Why a dual cast of [a] + [b] cannot happen now, or null if it can. Records nothing. */
     fun dualFailure(a: Spell, b: Spell, unlockedA: Boolean, unlockedB: Boolean): CastFail? {
-        if (_phase.value != Phase.FIGHT || paused) return CastFail.NOT_NOW
+        if (_phase.value != Phase.FIGHT || paused || fallen(me)) return CastFail.NOT_NOW
         if (!me.canCast) return CastFail.STUNNED
         if (!unlockedA || !unlockedB) return CastFail.LOCKED
         if (!room.allows(a) || !room.allows(b)) return CastFail.RULE
@@ -525,17 +543,26 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     /** A cast message from the remote peer. [elapsed] = estimated seconds since it was cast. */
     fun remoteCast(projId: Int, spell: Spell, partner: Spell?, comboCode: Int, elapsed: Float) {
         if (_phase.value == Phase.KO || _phase.value == Phase.OVER) return
-        if (partner != null) {
-            foe.mana = max(0f, foe.mana - costOf(foe, spell) - costOf(foe, partner))
-            performDual(Side.FOE, spell, partner, projId, elapsed, forcedCode = comboCode)
-            return
-        }
-        foe.mana = max(0f, foe.mana - costOf(foe, spell))
-        performCast(Side.FOE, spell, projId, elapsed, forcedCode = comboCode)
+        val shots = projectiles.toSet()
+        val plans = scheduled.toSet()
+        val shield = foe.shield
+        val vortex = foe.vortex
+        foe.mana = max(0f, foe.mana - costOf(foe, spell) - (partner?.let { costOf(foe, it) } ?: 0f))
+        if (partner != null) performDual(Side.FOE, spell, partner, projId, elapsed, forcedCode = comboCode)
+        else performCast(Side.FOE, spell, projId, elapsed, forcedCode = comboCode)
+        if (elapsed <= 0f) return
+        // Everything the cast started has been going on for a while: it lands at the same moment on both phones.
+        for (p in projectiles) if (p !in shots && p.from == Side.FOE) { p.late = elapsed; if (p.t <= 0f) p.t = flown(p.duration, elapsed) }
+        for (s in scheduled) if (s !in plans) s.t = max(0f, s.t - elapsed)
+        if (foe.shield > shield) foe.shield = max(0f, foe.shield - elapsed)
+        if (foe.vortex > vortex) foe.vortex = max(0f, foe.vortex - elapsed)
     }
 
+    /** How far a shot of [duration] seconds is after [elapsed]; one that comes very late still shows itself before it lands. */
+    private fun flown(duration: Float, elapsed: Float) = min(elapsed, duration * LATEST_FLOWN)
+
     private fun check(w: Wizard, spell: Spell, unlocked: Boolean): CastFail? {
-        if (_phase.value != Phase.FIGHT || paused) return CastFail.NOT_NOW
+        if (_phase.value != Phase.FIGHT || paused || fallen(w)) return CastFail.NOT_NOW
         if (!w.canCast) return CastFail.STUNNED
         if (!unlocked) return CastFail.LOCKED
         if (!room.allows(spell)) return CastFail.RULE
@@ -663,7 +690,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                     combo = if (named == Combo.SHATTER) named else null,
                     targetId = if (aimed) targetId else -1,
                 )
-                p.t = min(elapsed, duration * 0.5f)
+                p.t = flown(duration, elapsed)
                 p.lane = lane
                 p.hidden = w.sandstorm > 0f
                 p.statusK = w.power.main(spell)
@@ -719,7 +746,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 partner = shots.getOrNull(1),
                 dual = true,
             )
-            p.t = min(elapsed, duration * 0.5f)
+            p.t = flown(duration, elapsed)
             p.lane = lane
             p.hidden = w.sandstorm > 0f
             p.statusK = shots.maxOf { w.power.main(it) }
@@ -772,10 +799,9 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             Spell.CAGE -> w.cage = Spell.CAGE_TIME * k
             Spell.BLOOD_PACT -> {
                 val lost = min(Spell.PACT_HP, max(0f, w.hp - 1f))
-                w.hp -= lost
+                if (owns(side)) w.hp -= lost
                 w.mana = min(w.maxMana, w.mana + Spell.PACT_MANA * k)
                 w.hitFlash = max(w.hitFlash, 0.4f)
-                hpChanged()
                 events.add(GameEvent.Effect(Fx.PACT, side, lost))
             }
             Spell.FAMILIAR -> {
@@ -930,16 +956,15 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
     private fun heal(side: Side, amount: Float, combo: Boolean, tick: TickKind? = null): Float {
         val w = wizard(side)
         val a = amount * (if (combo) healFactor(w) else 1f)
-        if (a <= 0f) return 0f
-        val before = w.hp
-        w.hp = min(w.maxHp, w.hp + a)
-        val gained = w.hp - before
+        if (a <= 0f || fallen(w)) return 0f
+        val after = min(w.maxHp, w.hp + a)
+        val gained = after - w.hp
+        if (owns(side)) w.hp = after
         if (w.poison > 0f) { w.poison = 0f; events.add(GameEvent.Effect(Fx.CLEANSE, side)) }
         // The event carries what was really healed (nothing at full health); the amount is still returned.
         if (gained > 0.001f) {
             if (tick != null) events.add(GameEvent.Tick(side, gained, heal = true, kind = tick)) else events.add(GameEvent.Healed(side, gained))
         }
-        hpChanged()
         return a
     }
 
@@ -1380,7 +1405,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val gone = ArrayList<Projectile>()
         while (it.hasNext()) {
             val p = it.next()
-            if (p.target == side && !p.awaiting) { it.remove(); gone.add(p) }
+            if (p.target == side && !p.awaiting) { it.remove(); gone.add(p); lostOnTheWay(p) }
         }
         for (p in gone) events.add(GameEvent.Effect(Fx.SWALLOWED, side, p = p))
         return gone.sumOf { (it.baseDamage * it.power).toDouble() }.toFloat()
@@ -1452,6 +1477,11 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         if (paused) return
         time += dt
         holdTweaks()
+        step(dt)
+        if (net != null) { showFoe(dt); net.frame(dt) }
+    }
+
+    private fun step(dt: Float) {
         when (_phase.value) {
             Phase.COUNTDOWN -> {
                 countdown -= dt
@@ -1474,17 +1504,12 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 if (koTimer <= 0f) _phase.value = Phase.OVER
                 return
             }
-            Phase.OVER -> { tickWizards(dt, regen = false); tickSnapshot(dt); return }
+            Phase.OVER -> { tickWizards(dt, regen = false); return }
             Phase.FIGHT -> Unit
         }
-        tickSnapshot(dt)
         runScheduled(dt)
         tickWizards(dt, regen = true)
         advanceProjectiles(dt)
-        if (net?.isHost == true) {
-            hpSyncTimer -= dt
-            if (hpSyncTimer <= 0f) { hpSyncTimer = 1f; sendHp() }
-        }
         if (authoritative) checkKnockout()
     }
 
@@ -1555,11 +1580,12 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val gone = projectiles.filter { it.target == side && it.weak && !it.awaiting }
         for (p in gone) {
             projectiles.remove(p)
+            lostOnTheWay(p)
             events.add(GameEvent.Effect(Fx.CRUSHED, side, p = p))
         }
     }
 
-    /** Damage and healing over time (both engines tick; the host is authoritative). */
+    /** Damage and healing over time (both engines tick; each wizard's HP is kept by its own phone). */
     private fun tickCombos(side: Side, w: Wizard, dt: Float) {
         if (w.venom > 0f) {
             w.venom -= dt
@@ -1658,6 +1684,11 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
                 if (p.awaitTime > AWAIT_TIMEOUT) it.remove() // the peer never answered: drop it
                 continue
             }
+            if (p.grace > 0f) {
+                p.grace -= dt
+                if (p.grace <= 0f || defended(me, p)) { p.grace = 0f; p.late = 0f; arrived.add(p) }
+                continue
+            }
             if (p.frozenFor > 0f) { p.frozenFor -= dt; continue }
             var speed = if (p.slowFor > 0f) { p.slowFor -= dt; 0.5f } else 1f
             if (wizard(p.target).gravity > 0f) speed *= Spell.GRAVITY_SPEED / wizard(p.target).gravityK
@@ -1681,6 +1712,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             }
             for (v in victims) {
                 projectiles.remove(v)
+                lostOnTheWay(v)
                 events.add(GameEvent.Effect(Fx.DESTROYED, tn.from, p = v))
             }
         }
@@ -1699,14 +1731,103 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         }
         val target = p.target
         if (target == Side.FOE && net != null) {
-            // The remote defender decides; wait for its impact message.
+            // The remote defender decides. With nothing there, or just a shield, the end is known: show it now.
             p.awaiting = true
             p.awaitTime = 0f
+            if (!defended(foe, p)) guessHit(p) else if (onlyShield(foe, p)) guessShield(p)
+            return
+        }
+        // This phone showed it late: a shield the player raises in the same moment still counts.
+        if (net != null && p.late > 0f && !defended(me, p) && p.kind != ShotKind.LEGENDARY && p.kind != ShotKind.AMBUSH) {
+            p.grace = min(p.late, GRACE_SECONDS)
             return
         }
         projectiles.remove(p)
         resolve(p)
     }
+
+    /** Whether anything of [d] would stop or weaken [p]. */
+    private fun defended(d: Wizard, p: Projectile): Boolean = guarded(d, p) || (d.shield > 0f && p.kind != ShotKind.LEGENDARY && p.kind != ShotKind.AMBUSH)
+
+    /** The same without the plain shield. */
+    private fun guarded(d: Wizard, p: Projectile): Boolean =
+        d.invulnerable > 0f || d.divine > 0f || d.blink > 0f || (d.decoy > 0f && p.kind != ShotKind.LEGENDARY) ||
+            (p.kind != ShotKind.LEGENDARY && p.kind != ShotKind.AMBUSH && (d.vortex > 0f || (d.mirrorCharges > 0 && d.mirrorTime > 0f) ||
+                (d.cage > 0f && d.caged == null && cageable(p)) || (d.wall > 0f && d.wallCharges > 0)))
+
+    private fun onlyShield(d: Wizard, p: Projectile) = d.shield > 0f && !guarded(d, p)
+
+    /** Our spell reached a foe behind nothing but a shield. */
+    private fun guessShield(p: Projectile) {
+        val physical = p.kind == ShotKind.BREATH || p.kind == ShotKind.DIVE
+        val through = if (physical) null else throughShield(p)
+        val outcome = if (through == null) Outcome.BLOCK else Outcome.PIERCE
+        val damage = (through ?: 0f) * foe.damageTakenK
+        foe.shield = 0f
+        projectiles.remove(p)
+        guess(p, damage, AWAIT_TIMEOUT, outcome)
+        if (damage > 0f) foe.hitFlash = 1f
+        events.add(GameEvent.Impact(p, Side.FOE, outcome, damage, null, false))
+    }
+
+    /** What of [p] gets through a shield; null = it stops there. */
+    private fun throughShield(p: Projectile): Float? {
+        val base = p.baseDamage * p.power
+        return when {
+            p.kind == ShotKind.BIG_STRIKE || p.kind == ShotKind.SHOWER -> null
+            p.kind == ShotKind.BLACK_HOLE -> base * 0.5f
+            p.has(Spell.LIGHTNING) -> base * Spell.LIGHTNING_PIERCE
+            p.has(Spell.METEOR) -> (base + comboBonus(p)) * Spell.METEOR_SHIELD_PIERCE
+            p.has(Spell.NOVA) -> base * Spell.NOVA_SHIELD_PIERCE
+            p.has(Spell.SHADOW_BOLT) -> base * Spell.SHADOW_PIERCE
+            p.has(Spell.CURSE) -> 0f
+            else -> null
+        }
+    }
+
+    /** Our spell reached a foe without a defense: its hit is seen, heard and felt now, not after the answer. */
+    private fun guessHit(p: Projectile) {
+        val base = p.baseDamage * p.power
+        var damage = if (p.kind == ShotKind.LEGENDARY) base else (base + comboBonus(p)) * foe.damageTakenK
+        val shatter = p.combo == Combo.SHATTER && foe.slow > 0f
+        if (shatter) damage *= 1f + Combo.SHATTER_BONUS * p.comboK
+        projectiles.remove(p)
+        guess(p, damage, AWAIT_TIMEOUT)
+        foe.hitFlash = 1f
+        events.add(GameEvent.Impact(p, Side.FOE, Outcome.HIT, damage, null, shatter))
+    }
+
+    private fun guess(p: Projectile?, damage: Float, seconds: Float, outcome: Outcome = Outcome.HIT) {
+        guesses.add(Guess(p, outcome, if (foe.tweak.noHpLoss) 0f else damage * room.damageTakenK, seconds, foeTruth))
+    }
+
+    /** Network duels: the foe's bar shows what its phone told, less what we just did to it; it falls at once and rises smoothly. */
+    private fun showFoe(dt: Float) {
+        val it = guesses.iterator()
+        while (it.hasNext()) {
+            val g = it.next()
+            g.left -= dt
+            // Damage without a report of its own is confirmed by the HP that follows.
+            if (g.left <= 0f || (g.shot == null && foeTruth <= g.truth - g.damage * 0.6f)) it.remove()
+        }
+        // Only the foe's own phone can say that it fell.
+        val shown = max(min(foeTruth, 1f), foeTruth - guesses.sumOf { g -> g.damage.toDouble() }.toFloat())
+        foe.hp = if (shown <= foe.hp) shown else min(shown, foe.hp + foe.maxHp * RISE_PER_SECOND * dt)
+    }
+
+    /** Whether this phone keeps the HP of [side]. */
+    private fun owns(side: Side) = net == null || side == Side.ME
+    /** Out of HP in a network duel, where the end is a message away: nothing brings a wizard back meanwhile. */
+    private fun fallen(w: Wizard) = net != null && w === me && w.hp <= 0f
+
+    /** Tells the attacker how its spell ended here. */
+    private fun report(id: Int, outcome: Outcome, damage: Float, newId: Int) {
+        impactsSent++
+        net?.sendImpact(id, outcome, damage, newId)
+    }
+
+    /** A spell of the foe that something here destroyed before it landed: its owner should not wait for it. */
+    private fun lostOnTheWay(p: Projectile) { if (net != null && p.from == Side.FOE) report(p.id, Outcome.MISS, 0f, -1) }
 
     /** Resolves a projectile against its target's defenses (local defender). */
     private fun resolve(p: Projectile) {
@@ -1773,17 +1894,9 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             }
         } else if (d.shield > 0f) {
             d.shield = 0f
-            when {
-                p.kind == ShotKind.BIG_STRIKE || p.kind == ShotKind.SHOWER -> outcome = Outcome.BLOCK
-                p.kind == ShotKind.BLACK_HOLE -> { outcome = Outcome.PIERCE; damage = base * 0.5f }
-                p.has(Spell.LIGHTNING) -> { outcome = Outcome.PIERCE; damage = base * Spell.LIGHTNING_PIERCE }
-                p.has(Spell.METEOR) -> { outcome = Outcome.PIERCE; damage = (base + comboBonus(p)) * Spell.METEOR_SHIELD_PIERCE }
-                p.has(Spell.NOVA) -> { outcome = Outcome.PIERCE; damage = base * Spell.NOVA_SHIELD_PIERCE }
-                p.has(Spell.SHADOW_BOLT) -> { outcome = Outcome.PIERCE; damage = base * Spell.SHADOW_PIERCE }
-                p.has(Spell.CURSE) -> { outcome = Outcome.PIERCE; damage = 0f }
-                else -> outcome = Outcome.BLOCK
-            }
-            damage *= d.damageTakenK
+            val through = throughShield(p)
+            outcome = if (through == null) Outcome.BLOCK else Outcome.PIERCE
+            damage = (through ?: 0f) * d.damageTakenK
             shieldBackfire(target)
         } else {
             outcome = Outcome.HIT
@@ -1796,9 +1909,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         }
         val r = rules
         if (r != null && target == Side.FOE && damage > 0f) damage = r.damageToBoss(p, damage)
-        // The impact goes out before the HP sync that applyDamage sends, so the peer never
-        // applies this damage on top of HP that already includes it.
-        if (target == Side.ME && net != null) net.sendImpact(p.id, outcome, damage, reflection?.id ?: -1)
+        if (target == Side.ME && net != null) report(p.id, outcome, damage, reflection?.id ?: -1)
         applyDamage(target, damage)
         if (outcome == Outcome.HIT || outcome == Outcome.PIERCE) { comboHit(p, target, damage); spellHit(p, target) }
         events.add(GameEvent.Impact(p, target, outcome, damage, reflection, shatter))
@@ -1827,14 +1938,13 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             when (kind) {
                 LiveOps.METEORS -> applyDamage(s, LiveOps.METEOR_DAMAGE)
                 LiveOps.MANA -> w.mana = w.maxMana
-                LiveOps.HEAL -> w.hp = min(w.maxHp, w.hp + LiveOps.HEAL_AMOUNT)
+                LiveOps.HEAL -> if (owns(s)) w.hp = min(w.maxHp, w.hp + LiveOps.HEAL_AMOUNT)
                 LiveOps.DOUBLE -> if (doubled.add(w)) {
                     w.tweak = w.tweak.copy(damageK = w.tweak.damageK * 2f)
                     schedule(LiveOps.DOUBLE_SECONDS) { undouble(w) }
                 }
             }
         }
-        hpChanged()
     }
 
     private val doubled = HashSet<Wizard>()
@@ -1845,30 +1955,10 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         val w = wizard(target)
         if (w.invulnerable > 0f) return
         if (w.tweak.noHpLoss) { w.hitFlash = max(w.hitFlash, 0.5f); return }
-        w.hp = max(0f, w.hp - damage * room.damageTakenK)
+        if (owns(target)) w.hp = max(0f, w.hp - damage * room.damageTakenK)
+        // A blow that no report follows; small steady losses simply come with the foe's HP.
+        else if (flash) guess(null, damage, BLOW_SECONDS)
         if (flash) w.hitFlash = 1f else w.hitFlash = max(w.hitFlash, 0.35f)
-        hpChanged()
-    }
-
-    private fun hpChanged() { if (net?.isHost == true) sendHp() }
-
-    private fun tickSnapshot(dt: Float) {
-        if (net?.isHost != true) return
-        snapshotTimer -= dt
-        if (snapshotTimer <= 0f) { snapshotTimer = SNAPSHOT_SECONDS; sendSnapshot() }
-    }
-
-    /** Host only: sends the authoritative state now (also on the guest's request after a reconnect). */
-    fun sendSnapshot() {
-        val n = net ?: return
-        if (!n.isHost) return
-        val over = _phase.value == Phase.KO || _phase.value == Phase.OVER
-        n.sendSnapshot(over, _winner.value == Side.ME, me.hp, foe.hp, me.mana, foe.mana)
-    }
-
-    private fun sendHp() {
-        val n = net ?: return
-        n.sendHp(hostHp = me.hp, guestHp = foe.hp)
     }
 
     private fun checkKnockout() {
@@ -1876,7 +1966,7 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         holdTweaks()
         val loser = when {
             me.hp <= 0f -> if (rules?.rescuePlayer() == true) return else Side.ME
-            foe.hp <= 0f -> if (rules?.preventKnockout() == true) return else Side.FOE
+            (if (net != null) foeTruth else foe.hp) <= 0f -> if (rules?.preventKnockout() == true) return else Side.FOE
             else -> return
         }
         knockout(loser)
@@ -1914,13 +2004,19 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
 
     /** The remote defender reports how our projectile [projId] ended. */
     fun remoteImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int, latency: Float) {
-        val p = projectiles.firstOrNull { it.id == projId }
-        if (p != null) projectiles.remove(p)
-        val spell = p?.spell ?: return
+        impactsHeard++
+        // The last HP we were told is from before this hit.
+        if (impactsHeard > impactsInTruth && damage > 0f && !foe.tweak.noHpLoss) foeTruth = max(0f, foeTruth - damage * room.damageTakenK)
+        val guess = guesses.firstOrNull { it.shot?.id == projId }
+        if (guess != null) guesses.remove(guess)
+        val p = guess?.shot ?: projectiles.firstOrNull { it.id == projId } ?: return
+        projectiles.remove(p)
+        val spell = p.spell
         var reflection: Projectile? = null
         if (outcome == Outcome.REFLECT && newProjId >= 0) {
             reflection = p.reflectedCopy(newProjId, spell.travelTime.coerceAtLeast(0.8f) * 0.85f)
-            reflection.t = min(latency, reflection.duration * 0.5f)
+            reflection.t = flown(reflection.duration, latency)
+            reflection.late = latency
             projectiles.add(reflection)
             if (foe.divine > 0f) Unit else if (foe.mirrorCharges > 0) foe.mirrorCharges-- else foe.vortex = 0f
         }
@@ -1941,38 +2037,29 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
             Outcome.CAUGHT -> { foe.cage = 0f; foe.caged = p; foe.cagedTime = Spell.CAGE_HOLD }
             else -> Unit
         }
-        applyDamage(Side.FOE, damage)
         if (outcome == Outcome.HIT || outcome == Outcome.PIERCE) { comboHit(p, Side.FOE, damage); spellHit(p, Side.FOE) }
         val shatter = outcome == Outcome.HIT && p.combo == Combo.SHATTER && damage > p.baseDamage * p.power * 1.2f
-        events.add(GameEvent.Impact(p, Side.FOE, outcome, damage, reflection, shatter))
+        // What was shown when it landed is not shown again.
+        if (guess == null || outcome != guess.outcome) {
+            if (damage > 0f) foe.hitFlash = 1f
+            events.add(GameEvent.Impact(p, Side.FOE, outcome, damage, reflection, shatter))
+        }
         if (authoritative) checkKnockout()
     }
 
-    /** hpSync from the host (guest only). */
-    fun remoteHp(hostHp: Float, guestHp: Float) {
-        if (authoritative) return
-        val newMe = guestHp
-        val newFoe = hostHp
-        if (newMe < me.hp) me.hitFlash = max(me.hitFlash, 0.5f)
-        me.hp = newMe
-        foe.hp = newFoe
+    /**
+     * The other phone's own wizard: [hp] after [impacts] reports of landed spells. An HP from before a
+     * hit we already heard of (or after one we have not) is left out: the next one is right.
+     */
+    fun remoteState(hp: Float?, impacts: Int, mana: Float?) {
+        if (hp != null && impacts == impactsHeard and 0xFFFF) { foeTruth = hp; impactsInTruth = impactsHeard }
+        if (mana != null) foe.mana += (mana - foe.mana) * 0.5f
     }
 
-    /**
-     * The host's snapshot (guest only): HP snaps to the host's numbers (they are the truth and the bars
-     * animate the change), the host's mana glides toward its value, and a game over this phone missed
-     * is applied. The guest's own mana stays its own: it is the one spending it.
-     */
-    fun remoteSnapshot(over: Boolean, hostWon: Boolean, hostHp: Float, guestHp: Float, hostMana: Float) {
-        if (authoritative) return
-        when (_phase.value) {
-            Phase.FIGHT -> {
-                if (abs(me.hp - guestHp) > 0.01f || abs(foe.hp - hostHp) > 0.01f) remoteHp(hostHp, guestHp)
-                foe.mana += (hostMana - foe.mana) * 0.5f
-                if (over) remoteGameOver(iWon = !hostWon)
-            }
-            Phase.KO, Phase.OVER, Phase.COUNTDOWN -> Unit
-        }
+    /** Group battles: the wizard we aim at has this HP; [other] = it is not the same wizard as before. */
+    fun remoteFoe(hp: Float, other: Boolean = false) {
+        foeTruth = hp
+        if (other) { guesses.clear(); foe.hp = hp; foe.ghostHp = hp }
     }
 
     /** Game over from the host (guest only). */
@@ -1988,9 +2075,15 @@ class DuelEngine(val me: Wizard, val foe: Wizard, val net: DuelNet? = null) {
         const val MANA_REGEN = 11f
         const val COUNTDOWN_SECONDS = 3.2f
         const val KO_SECONDS = 2.2f
-        /** How often the host sends a full snapshot in a local duel. */
-        const val SNAPSHOT_SECONDS = 0.5f
-        const val AWAIT_TIMEOUT = 1.5f
+        const val AWAIT_TIMEOUT = 3f
+        /** The longest a shield may come after a spell that was shown late. */
+        const val GRACE_SECONDS = 0.2f
+        /** A spell heard of very late still flies this last part of its way in sight. */
+        private const val LATEST_FLOWN = 0.65f
+        /** How long a blow is shown before the foe's HP must confirm it. */
+        private const val BLOW_SECONDS = 0.8f
+        /** The foe's bar rises by at most this part of a full one in a second. */
+        private const val RISE_PER_SECOND = 1.2f
         /** Both hands must finish their shapes within this many seconds of each other. */
         const val DUAL_WINDOW = 0.8f
         /** A dual cast's merged projectile deals 1.5x the sum of both spells' damage. */

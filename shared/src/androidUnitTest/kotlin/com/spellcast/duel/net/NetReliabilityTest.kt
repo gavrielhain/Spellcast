@@ -4,6 +4,7 @@ import com.spellcast.duel.game.DuelEngine
 import com.spellcast.duel.game.DuelNet
 import com.spellcast.duel.game.Outcome
 import com.spellcast.duel.game.Phase
+import com.spellcast.duel.game.Side
 import com.spellcast.duel.game.Spell
 import com.spellcast.duel.game.Wizard
 import org.junit.Assert.assertEquals
@@ -23,17 +24,19 @@ class NetReliabilityTest {
         assertEquals(h.copy(appVersion = 0), NetMsg.decode(old))
     }
 
-    @Test fun snapshotRoundTrip() {
-        val s = NetMsg.Snapshot(4, 99, NetMsg.SNAP_OVER, true, 12.5f, 0f, 40f, 77f)
-        assertEquals(s, NetMsg.decode(s.encode()))
-        assertEquals(NetMsg.SnapshotReq, NetMsg.decode(NetMsg.SnapshotReq.encode()))
+    @Test fun stateRoundTrip() {
+        for (m in listOf(
+            NetMsg.State(4, 65535, 12.5f, 7, 77f, NetMsg.HOST_WON), NetMsg.State(255, 1, 0f, 65000), NetMsg.State(0, 2, mana = 100f), NetMsg.State(1, 3),
+            NetMsg.StateReq, NetMsg.Start(123456789), NetMsg.Cast(9, 3, NetMsg.NO_SPELL, -5, 300), NetMsg.Impact(9, 1, 3.5f, -1, 77),
+        )) assertEquals(m, NetMsg.decode(m.encode()))
+        assertTrue("small", NetMsg.State(4, 9, 50f, 3).encode().size <= 9)
     }
 
     /**
-     * A duel where every HP update and the game over are lost on the way to the guest: the
-     * snapshots alone must bring the guest to the same HP and the same winner.
+     * A duel where the game over is lost on the way to the guest and so are a third of the state
+     * updates: the rest must bring both to the same HP and the same winner.
      */
-    @Test fun snapshotsRepairLostMessages() {
+    @Test fun statesRepairLostMessages() {
         val latency = 0.06f
         val toGuest = ArrayList<Pair<Float, () -> Unit>>()
         val toHost = ArrayList<Pair<Float, () -> Unit>>()
@@ -49,11 +52,14 @@ class NetReliabilityTest {
             override fun sendImpact(projId: Int, outcome: Outcome, damage: Float, newProjId: Int) {
                 out.add(now + latency to { peer().remoteImpact(projId, outcome, damage, newProjId, latency) })
             }
-            override fun sendHp(hostHp: Float, guestHp: Float) = Unit // lost
             override fun sendGameOver(hostWon: Boolean) = Unit // lost
-            override fun sendSnapshot(over: Boolean, hostWon: Boolean, hostHp: Float, guestHp: Float, hostMana: Float, guestMana: Float) {
-                if (rnd.nextFloat() < 0.3f) return // and some snapshots too
-                out.add(now + latency to { peer().remoteSnapshot(over, hostWon, hostHp, guestHp, hostMana) })
+            var n = 0
+            override fun frame(dt: Float) {
+                if (++n % 5 != 0 || rnd.nextFloat() < 0.3f) return
+                val e = if (isHost) host else guest
+                val hp = e.me.hp; val impacts = e.impactsSent; val mana = e.me.mana
+                val over = isHost && (e.phase.value == Phase.KO || e.phase.value == Phase.OVER); val won = e.winner.value == Side.ME
+                out.add(now + latency to { peer().remoteState(hp, impacts, mana); if (over) peer().remoteGameOver(iWon = !won) })
             }
         }
         host = DuelEngine(wizard("host"), wizard("guest"), bridge(true, toGuest) { guest })
@@ -85,7 +91,7 @@ class NetReliabilityTest {
             host.events.clear(); guest.events.clear()
         }
         assertEquals(Phase.OVER, host.phase.value)
-        assertEquals("the guest learns of the end from a snapshot", Phase.OVER, guest.phase.value)
+        assertEquals("the guest learns of the end from a state update", Phase.OVER, guest.phase.value)
         assertEquals(host.winner.value, guest.winner.value?.other)
         assertTrue(host.me.hp <= 0f || host.foe.hp <= 0f)
     }

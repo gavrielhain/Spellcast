@@ -29,12 +29,12 @@ class NetPathTest {
 
     /** A message sent now arrives within [ms]. */
     private fun arrives(what: String, ms: Long) {
-        val n = 1000f + got.size
+        val m = NetMsg.Live(1, 1000 + got.size)
         f.b.link.listener = { got.add(it) }
-        f.a.link.send(NetMsg.HpSync(n, 1f))
+        f.a.link.send(m)
         val from = SystemClock.elapsedRealtime()
-        while (SystemClock.elapsedRealtime() - from < ms && NetMsg.HpSync(n, 1f) !in got) f.link(10)
-        assertTrue("$what: not after $ms ms", NetMsg.HpSync(n, 1f) in got)
+        while (SystemClock.elapsedRealtime() - from < ms && m !in got) f.link(10)
+        assertTrue("$what: not after $ms ms", m in got)
     }
 
     private fun meet(direct: SimNet.Leg?, vararg legs: SimNet.Leg) {

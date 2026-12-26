@@ -48,7 +48,7 @@ class ArenaTest {
     fun hostArenaChoiceTravelsOverTheNetwork() {
         for (a in Arena.entries) assertEquals(NetMsg.ArenaPick(a.id), NetMsg.decode(NetMsg.ArenaPick(a.id).encode()))
         // Older messages still decode as before.
-        assertEquals(NetMsg.Start, NetMsg.decode(NetMsg.Start.encode()))
+        assertEquals(NetMsg.Start(5), NetMsg.decode(NetMsg.Start(5).encode()))
     }
 
     @Test

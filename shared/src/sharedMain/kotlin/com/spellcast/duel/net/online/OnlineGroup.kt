@@ -74,6 +74,11 @@ internal class OnlineGroup : GroupLink() {
     override fun sendTo(member: Int, bytes: ByteArray) { ways.values.firstOrNull { it.member == member }?.let { send(it, bytes) } ?: joining?.let { send(it, bytes) } }
     override fun sendAll(bytes: ByteArray) { for (w in ways.values.toList()) if (w.member >= 0) send(w, bytes) }
     override fun sendHost(bytes: ByteArray) { ways[HOST]?.let { send(it, bytes) } }
+    override fun sendToFast(member: Int, bytes: ByteArray) {
+        val id = ways.entries.firstOrNull { it.value.member == member }?.key ?: return
+        com.spellcast.duel.diag.NetShaper.send { hostRoom?.sendFast(id, bytes) }
+    }
+    override fun sendHostFast(bytes: ByteArray) { com.spellcast.duel.diag.NetShaper.send { guestRoom?.sendFast(bytes) } }
     /** Host: whose Join is being handled (its welcome goes there). */
     private var joining: Way? = null
 
@@ -105,7 +110,7 @@ internal class OnlineGroup : GroupLink() {
             GroupSession.guest(join ?: return, this@OnlineGroup).also { _session.value = it; it.hello() }
         }
 
-        override fun bytes(peer: String, data: ByteArray) { ways[peer]?.rel?.receive(data) }
+        override fun bytes(peer: String, data: ByteArray) { if (ways[peer]?.rel?.receive(data) == false) fromPeer(peer, data) }
 
         override fun gone(peer: String, left: Boolean) {
             val w = ways.remove(peer)
@@ -145,7 +150,7 @@ internal class OnlineGroup : GroupLink() {
 
     private val tick = object : Runnable {
         override fun run() {
-            for (w in ways.values.toList()) w.rel.tick()
+            for (w in ways.values.toList()) { w.rel.tick(); com.spellcast.duel.net.NetStats.queued(w.rel.pending) }
             main.postDelayed(this, 80)
         }
     }

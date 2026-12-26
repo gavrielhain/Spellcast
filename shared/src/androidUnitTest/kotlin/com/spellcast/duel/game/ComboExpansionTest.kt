@@ -85,7 +85,7 @@ class ComboExpansionTest {
     @Test
     fun comboCodesFitTheNetworkMessage() {
         val last = Combo.entries.last()
-        val msg = NetMsg.Cast(7, Spell.NOVA.id, NetMsg.NO_SPELL, 123L, last.code)
+        val msg = NetMsg.Cast(7, Spell.NOVA.id, NetMsg.NO_SPELL, 123, last.code)
         val back = NetMsg.decode(msg.encode()) as NetMsg.Cast
         assertEquals(last.code, back.comboCode)
         assertEquals(last, Combo.byCode(back.comboCode))
