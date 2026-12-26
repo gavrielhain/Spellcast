@@ -35,7 +35,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'applic
       await page.evaluate((t) => scTest.importSave(t), '{"v":1,"d":{"save_version":["i",5],"name":["s","Webby"],"robe":["i",2],"glow":["i",1],"created":["b",true]}}');
       await page.reload(); await up();
       await page.waitForTimeout(500); await click(206, 200); // past the opening
-      await click(206, 610); await click(206, 335); await shot('lobby');
+      await click(206, 610); await click(206, 399); await shot('lobby');
     };
     const triangle = async () => {
       const at = [[206, 330], [130, 470], [282, 470], [206, 330]];
@@ -53,7 +53,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'applic
     await page.waitForFunction(() => !document.getElementById('loading') && window.scTest, null, { timeout: 60000 }); await shot('joining');
     await fight('app-host');
     await page.waitForTimeout(4000);
-    await open(); await click(206, 625, 3000); await shot('room'); await click(206, 275, 700);
+    await open(); await click(206, 170, 3000); await shot('room'); await click(206, 333, 700);
     const mine = await page.evaluate(() => navigator.clipboard.readText());
     if (!/^[A-Z0-9]{7}$/.test(mine)) throw new Error('no code was copied');
     fs.writeFileSync(path.join(meet, 'web-code'), mine);

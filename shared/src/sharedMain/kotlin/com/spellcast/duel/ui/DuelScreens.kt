@@ -569,7 +569,7 @@ fun NetDuelScreen(profile: Profile, onExit: () -> Unit) {
     DuelFrame(engine, scene, casting) {
         Box(Modifier.fillMaxSize()) {
             LiveBanner(scene)
-            BattleWay(way, Modifier.align(Alignment.TopCenter).padding(top = 92.dp))
+            BattleWay(way, Modifier.align(Alignment.TopCenter).padding(top = 80.dp))
             LiveTools(inFight = true, friends = if (link is LinkState.Connected) listOf(1 to engine.foe.name) else emptyList(), onSend = { k, v, _ ->
                 nearby.send(NetMsg.Live(k, v))
                 com.spellcast.duel.game.LiveOps.receive(k, v, engine, both = true)

@@ -51,9 +51,9 @@ const check = (ok, what) => { console.log((ok ? 'ok    ' : 'FAIL  ') + what); if
     await a.page.reload(); await a.up(); await a.page.waitForTimeout(500);
     await a.click(206, 200); await a.shot('menu');
     await a.click(206, 610); await a.shot('multi');
-    await a.click(206, 330); await a.shot('lobby');
-    await a.click(206, 160, 2500); await a.shot('room');
-    await a.click(206, 330, 700);
+    await a.click(206, 399); await a.shot('lobby');
+    await a.click(206, 170, 2500); await a.shot('room');
+    await a.click(206, 333, 700);
     const code = await a.page.evaluate(() => navigator.clipboard.readText());
     check(/^[A-Z0-9]{7}$/.test(code), 'the host gets a room code');
     await b.page.goto(`${url}join/#${code}`); await b.up();

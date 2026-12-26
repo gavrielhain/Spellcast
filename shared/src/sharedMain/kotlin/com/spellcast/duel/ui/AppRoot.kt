@@ -320,9 +320,12 @@ fun AppRoot() {
             val free = profile.created && (nav.current.isMenu() || nav.current is Screen.Lobby || nav.current is Screen.GroupLobby)
             val linked by com.spellcast.duel.net.online.RoomLink.pending.collectAsState()
             val goTo = { code: String -> AppGraph.leaveGroup(); AppGraph.duelLink(context).stop(); nav.enterRoom(code) }
-            LaunchedEffect(linked, free) {
+            val meeting = nav.current.let { it is Screen.Hub && it.hub == HubKind.MULTI || it is Screen.Lobby || it is Screen.GroupLobby }
+            val card = friendsProfile.friendCard
+            LaunchedEffect(linked, free, meeting, card) {
                 val code = linked
-                if (code != null && free) { com.spellcast.duel.net.online.RoomLink.pending.value = null; goTo(code) }
+                if (profile.created && card.isEmpty() && (meeting || code != null)) AppGraph.repo.makeFriendCard() // and comes back here with it
+                else if (code != null && free) { com.spellcast.duel.net.online.RoomLink.pending.value = null; goTo(code) }
             }
             LaunchedEffect(free, onScreen, friendsProfile.friendCard, friendsProfile.name, friendsProfile.friends) {
                 if (free && onScreen) com.spellcast.duel.net.online.Invites.listen(friendsProfile.friendCard, friendsProfile.name, friendsProfile.friends)

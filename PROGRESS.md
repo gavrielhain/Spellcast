@@ -383,5 +383,6 @@ Playing over the internet needs only the internet, and must feel instant. Tests 
 - [x] 5. Protocol 8 (duel) / 2 (group): shared clock, cast times, hits shown at once and corrected smoothly, shields judged by when they were cast (up to 200 ms), small state updates only on change
 - [x] 6. The ping and the way (direct / server) in lobbies and battles, tips, a connection check (`NetCheck`)
 - [x] 7a. Tests: `NetFairTest` (50/150/300 ms, jitter, 5% loss), `NetGroupTest`, `NetPathTest`, `InvitesTest`, `OnlineScreensTest` (a whole duel and rematch with no permission)
-- [ ] 7b. Written, not run yet: `web/test/pair.js` (two browsers), `web/test/meet.js` (app and browser, now by the invite link)
+- [x] 7b. `web/test/pair.js`: two real browsers fight directly (WebRTC), then over the broker once that is cut
+- [ ] 7c. `web/test/meet.js` (app and browser, now by the invite link): written, not run yet
 - [ ] The native WebRTC part of the Android app was not run on a real phone here; if it can't start, the game uses the brokers

@@ -864,9 +864,11 @@ class ProfileRepository(private val context: Context, private val store: DataSto
         // Also after loading a file: codes used on this phone stay used.
         val before = com.spellcast.duel.remote.Gifts.usedBefore(context)
         if (before.isNotEmpty()) prefs[K.USED_CODES] = (read(prefs).usedCodes + before).joinToString(",")
-        if (prefs[K.FRIEND_CARD] == null) prefs[K.FRIEND_CARD] = com.spellcast.duel.net.online.Friend.newCard()
         prefs[K.SAVE_VERSION] = SAVE_VERSION
     }
+
+    /** What friends find this player by; made when online play is first opened, so a save that never was there stays as it is. */
+    suspend fun makeFriendCard() = store.edit { prefs -> if (prefs[K.FRIEND_CARD] == null) prefs[K.FRIEND_CARD] = com.spellcast.duel.net.online.Friend.newCard() }
 
     /** Played with online just now: first in the list of recent friends. */
     suspend fun metFriend(card: String, name: String) = store.edit { prefs ->
