@@ -2909,8 +2909,18 @@ class DuelScene(
         canvas.drawPath(icePath, addStroke)
     }
 
+    private val hudPaint = Paint()
+    private var hudShadeTo = 0f
+
     private fun drawHud(canvas: Canvas) {
         val foe = engine.foe
+        // A soft shade behind the names and bars, so they stay readable over the brightest skies.
+        val shade = topPad + dp(84f)
+        if (hudShadeTo != shade) {
+            hudShadeTo = shade
+            hudPaint.shader = android.graphics.LinearGradient(0f, 0f, 0f, shade, intArrayOf(0x9A05030C.toInt(), 0x7005030C, 0x0005030C), floatArrayOf(0f, 0.62f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        }
+        canvas.drawRect(0f, 0f, w.toFloat(), shade, hudPaint)
         val me = engine.me
         // Opponent bars (top).
         val bw = w * 0.72f
@@ -3069,7 +3079,9 @@ class DuelScene(
         if (b.boss.phases > 1) {
             text.textSize = dp(11f)
             text.color = ParticleSystem.withAlpha(theme, 0.9f)
+            text.setShadowLayer(dp(4f), 0f, 0f, 0xFF000000.toInt())
             canvas.drawText(tr(R.string.duelscene_phase_x_of_x, b.phase, b.boss.phases), w / 2f, y + bh + dp(19f), text)
+            text.clearShadowLayer()
         }
     }
 
@@ -3117,7 +3129,9 @@ class DuelScene(
             0xFF3A4BCF.toInt(), 0xFF8FA8FF.toInt(), time)
         text.textSize = dp(11.5f)
         text.color = ParticleSystem.withAlpha(0xFFFF8A7A.toInt(), 0.95f)
+        text.setShadowLayer(dp(4f), 0f, 0f, 0xFF000000.toInt())
         canvas.drawText(tr(R.string.duelscene_phase_x_of_x, b.phase, b.boss.phases), w / 2f, y + bh + dp(22f), text)
+        text.clearShadowLayer()
     }
 
     /** A small skull: cranium, jaw and two glowing eyes. */

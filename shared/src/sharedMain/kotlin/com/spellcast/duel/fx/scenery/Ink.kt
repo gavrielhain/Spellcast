@@ -621,8 +621,11 @@ internal class Ink(val c: Canvas, val H: Float, seed: Int) {
     }
 
     /** Blades of grass, reeds or seaweed along a line. */
-    fun grass(x0: Float, x1: Float, y: Float, h: Float, n: Int, col: Int, lean: Float = 0f) {
+    fun grass(x0: Float, x1: Float, y0: Float, h: Float, n: Int, col: Int, lean: Float = 0f) {
+        // Dark soil under it, and roots at different depths: no straight line where it meets the ground.
+        soft((x0 + x1) / 2f, y0, (x1 - x0) * 0.62f, h * 0.16f, dark(col, 0.75f), 0.6f)
         for (i in 0 until n) {
+            val y = y0 + h * (0.2f * i / n - 0.12f)
             val x = r(x0, x1); val hh = h * r(0.5f, 1.1f); val b = lean + r(-0.35f, 0.35f); val w = hh * 0.055f + 0.5f
             val cc = if (rnd.nextFloat() < 0.4f) light(col, r(0f, 0.25f)) else dark(col, r(0f, 0.45f))
             flat(path { moveTo(x - w, y); quadTo(x - w * 0.4f + b * hh * 0.3f, y - hh * 0.6f, x + b * hh, y - hh); quadTo(x + w + b * hh * 0.3f, y - hh * 0.55f, x + w, y); close() }, cc)

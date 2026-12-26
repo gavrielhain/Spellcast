@@ -370,4 +370,5 @@ stone, wood, ice, cloth, crystal, columns, trees...), `Tex` (procedural textures
 - [x] 2. The Wizards' Tower as the benchmark, then the cave, library, volcano and sky temple
 - [x] 3. The 14 campaign worlds, their mega boss versions and phase changes
 - [x] 4. Menu backgrounds (`MenuPlaces`, `ui/SceneBackdrop`; `MenuShotsTest` renders the real menus over them)
-- [ ] 5. Tilt setting, performance, memory, website, final sheets
+- [x] 5. Tilt setting (`fx/Tilt`, on by default), hot air bends the picture on Ultra (Android 13+), a clear camera view in air casting,
+  empty strips of layers are cut (8-17 MB for a place), the menus' scenery is freed when a fight starts, `SceneryTest`; sheets in `docs/backgrounds/README.md`
