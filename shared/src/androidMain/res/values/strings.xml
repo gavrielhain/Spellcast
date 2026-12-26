@@ -4769,7 +4769,7 @@
     <string name="online_not_found">"No answer yet. Check the code, and that the room is still open."</string>
     <string name="online_trouble">"The meeting servers can\'t be reached. Check the internet connection; the game keeps trying."</string>
     <string name="online_full">"The room is full, or a duel is already on in it."</string>
-    <string name="online_how_duel">"1. One player taps \"Open an arena\" and gets a code.\n2. The friend taps \"Join an arena\" and types the code.\n3. The duel starts by itself.\n\nWorks between two browsers, two phones, or a phone and a browser. The game is encrypted between the two players only, and there are no accounts and no chat."</string>
+    <string name="online_how_duel">"1. Tap \"Create a room\" and get a code.\n2. Send your friend the code; they type it or tap the link.\n3. The duel starts by itself.\n\nOnly the internet is needed: no Bluetooth and no location. It works between two phones, two browsers, or a phone and a browser."</string>
     <string name="online_how_group">"1. One player taps \"Open a room\" and gets a code.\n2. Friends tap \"Join a room\" and type the code (on a phone or on the website).\n3. The host picks a mode – 2 vs 2 or free for all – and starts.\n\nEmpty spots can be filled with bots. The host keeps the game open on the screen until the end."</string>
     <string name="online_group_share">"Friends type this code to join"</string>
     <string name="online_reconnecting_body">"The connection with %1$s dropped. Trying to get it back: %2$s s left. Keep the game open on both sides."</string>
@@ -4828,4 +4828,23 @@
     <string name="gift_share_text">"🎁 A Spellcast gift for you!\n\n%1$s\n\nIn the game: Settings → Gift code → Paste (copy this whole message first).\nThe game: https://gavrielhain.github.io/Spellcast/"</string>
     <string name="settings_tilt">"Backgrounds move with the phone"</string>
     <string name="settings_tilt_sub">"Tilt the phone gently and the scenery shifts, like looking through a window."</string>
+    <string name="multi_far">"Far away (over the internet)"</string>
+    <string name="multi_far_sub">"Needs only an internet connection. Phone or website, anywhere in the world."</string>
+    <string name="multi_near">"Nearby (no internet)"</string>
+    <string name="multi_near_sub">"Phones next to each other, over Bluetooth and Wi‑Fi"</string>
+    <string name="multi_duel">"Duel 1 vs 1"</string>
+    <string name="multi_duel_sub">"Create a room, send a friend the code and fight"</string>
+    <string name="multi_group">"Group battle"</string>
+    <string name="multi_group_sub">"2 vs 2 or free for all, up to 4 wizards"</string>
+    <string name="multi_watch">"Watch a battle"</string>
+    <string name="multi_watch_sub">"Come in with a group battle\'s code, without fighting"</string>
+    <string name="multi_have_code">"I have a code"</string>
+    <string name="multi_near_duel">"Nearby duel"</string>
+    <string name="multi_near_group">"Nearby group battle"</string>
+    <string name="online_create">"Create a room"</string>
+    <string name="online_create_sub">"Get a short code and send it to a friend"</string>
+    <string name="online_no_net">"No internet connection"</string>
+    <string name="online_no_net_sub">"Playing from afar needs the internet. Turn on Wi‑Fi or mobile data; the game keeps trying by itself."</string>
+    <string name="online_go_near">"Play nearby, without internet"</string>
+    <string name="near_go_online">"Play over the internet (no permissions)"</string>
 </resources>

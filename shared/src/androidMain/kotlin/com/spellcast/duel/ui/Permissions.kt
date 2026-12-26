@@ -81,11 +81,11 @@ fun missingNearby(context: Context): List<String> =
     nearbyPermissions().mapNotNull { it.permission }.filter { !hasPermission(context, it) }
 
 /**
- * Gate for Nearby permissions: explains every permission in Hebrew before asking, and shows a
+ * Gate for Nearby permissions (only the "nearby" screens use it; playing online never comes here): explains every permission in Hebrew before asking, and shows a
  * friendly screen with a link to app settings when they were denied.
  */
 @Composable
-fun NearbyPermissionGate(onBack: () -> Unit, content: @Composable () -> Unit) {
+fun NearbyPermissionGate(onBack: () -> Unit, onOnline: () -> Unit = {}, content: @Composable () -> Unit) {
     val context = LocalContext.current
     var recheck by remember { mutableIntStateOf(0) }
     var denied by remember { mutableStateOf(false) }
@@ -104,7 +104,7 @@ fun NearbyPermissionGate(onBack: () -> Unit, content: @Composable () -> Unit) {
             ScreenHeader(if (denied) tr(R.string.permissions_permissions_needed) else tr(R.string.permissions_before_we_start), onBack)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Playing over the internet needs none of these.
-                WhereTabs()
+                MagicButton("🌐 " + tr(R.string.near_go_online), color = Palette.cyan, height = 48.dp, onClick = onOnline)
                 Text(
                     if (denied) tr(R.string.permissions_without_these_permissions_the_phones)
                     else tr(R.string.permissions_to_fight_a_friend_without_internet_t),

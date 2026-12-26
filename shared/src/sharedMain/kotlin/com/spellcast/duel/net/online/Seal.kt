@@ -23,12 +23,16 @@ internal object Seal {
     fun random(n: Int): ByteArray = Crypto.random(n)
     fun hex(b: ByteArray) = b.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
 
-    fun newCode(): String {
+    /** What a code leads to, told by its first letter, so a code typed or tapped anywhere opens the right screen. */
+    fun isGroup(code: String) = code.isNotEmpty() && ALPHABET.indexOf(code[0]) % 2 == 1
+
+    fun newCode(group: Boolean = false): String {
         val out = StringBuilder()
         // Bytes past the last whole multiple are thrown away, so every letter is as likely.
         while (out.length < CODE_LENGTH) for (b in random(16)) {
             val v = b.toInt() and 0xFF
-            if (v < 256 / ALPHABET.length * ALPHABET.length && out.length < CODE_LENGTH) out.append(ALPHABET[v % ALPHABET.length])
+            if (v >= 256 / ALPHABET.length * ALPHABET.length || out.length >= CODE_LENGTH) continue
+            if (out.isNotEmpty() || (v % ALPHABET.length) % 2 == (if (group) 1 else 0)) out.append(ALPHABET[v % ALPHABET.length])
         }
         return out.toString()
     }

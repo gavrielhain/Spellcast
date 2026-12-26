@@ -32,7 +32,7 @@ internal class OnlineGroup : GroupLink() {
 
     override fun host(me: GroupMember): GroupSession {
         stop()
-        val code = Seal.newCode()
+        val code = Seal.newCode(group = true)
         val s = GroupSession.host(me, code = code, transport = this)
         _session.value = s
         _state.value = State.Hosting

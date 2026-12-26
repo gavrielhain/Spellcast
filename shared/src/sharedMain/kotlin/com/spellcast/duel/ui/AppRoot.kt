@@ -61,8 +61,8 @@ object AppGraph {
         }
     }
 
-    /** Whether friends meet over the internet (always, in the browser) or side by side. */
-    var online by mutableStateOf(!Links.HAS_LOCAL)
+    /** Whether friends meet over the internet (the default) or side by side. The lobby screens set it. */
+    var online by mutableStateOf(true)
     private val onlineDuel by lazy { com.spellcast.duel.net.online.OnlineDuel() }
     private val onlineGroup by lazy { com.spellcast.duel.net.online.OnlineGroup() }
 
@@ -97,9 +97,10 @@ sealed class Screen {
     object SpellColors : Screen()
     object AiSelect : Screen()
     data class AiDuel(val difficulty: Difficulty) : Screen()
-    object Lobby : Screen()
+    /** [near]: side by side, without the internet. [code]: a room to go straight into. */
+    data class Lobby(val near: Boolean = false, val code: String? = null) : Screen()
     object NetDuel : Screen()
-    object GroupLobby : Screen()
+    data class GroupLobby(val near: Boolean = false, val code: String? = null, val watch: Boolean = false) : Screen()
     object GroupBattle : Screen()
     object Spellbook : Screen()
     data class ProfileEdit(val firstTime: Boolean) : Screen()
@@ -135,6 +136,8 @@ class Navigator(initial: Screen) {
     fun push(s: Screen) { forward = true; stack = stack + s }
     fun replace(s: Screen) { forward = true; stack = stack.dropLast(1) + s }
     fun back() { if (stack.size > 1) { forward = false; stack = stack.dropLast(1) } }
+    /** Where a room code leads. */
+    fun room(code: String) = if (com.spellcast.duel.net.online.Seal.isGroup(code)) Screen.GroupLobby(code = code) else Screen.Lobby(code = code)
     fun home() { forward = false; stack = listOf(Screen.Menu) }
 }
 
@@ -227,9 +230,9 @@ fun AppRoot() {
                     Screen.AiSelect -> AiSelectScreen(profile, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) }) { nav.push(Screen.AiDuel(it)) }
                     Screen.ArenaSelect -> ArenaSelectScreen(profile) { nav.back() }
                     is Screen.AiDuel -> AiDuelScreen(profile, screen.difficulty, onExit = { nav.home() })
-                    Screen.Lobby -> LobbyScreen(friendsProfile, onBack = { nav.back() }, onStart = { nav.push(Screen.NetDuel) }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) })
+                    is Screen.Lobby -> LobbyScreen(friendsProfile, near = screen.near, code = screen.code, onNear = { nav.replace(Screen.Lobby(near = it)) }, onCode = { nav.replace(nav.room(it)) }, onBack = { nav.back() }, onStart = { nav.push(Screen.NetDuel) }, onArena = { nav.push(Screen.ArenaSelect) }, onLoadout = { nav.push(Screen.Loadout) })
                     Screen.NetDuel -> NetDuelScreen(friendsProfile, onExit = { nav.home() })
-                    Screen.GroupLobby -> GroupLobbyScreen(friendsProfile, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }, onBattle = { nav.push(Screen.GroupBattle) })
+                    is Screen.GroupLobby -> GroupLobbyScreen(friendsProfile, near = screen.near, code = screen.code, watch = screen.watch, onNear = { nav.replace(Screen.GroupLobby(near = it)) }, onCode = { nav.replace(nav.room(it)) }, onBack = { nav.back() }, onArena = { nav.push(Screen.ArenaSelect) }, onBattle = { nav.push(Screen.GroupBattle) })
                     Screen.GroupBattle -> GroupBattleScreen(friendsProfile, onRoom = { nav.back() }, onExit = { AppGraph.leaveGroup(); nav.home() })
                     Screen.Spellbook -> SpellbookScreen(profile) { nav.back() }
                     is Screen.ProfileEdit -> ProfileScreen(profile, screen.firstTime, onWardrobe = { nav.push(Screen.Wardrobe) }) { nav.back() }

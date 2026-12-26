@@ -45,20 +45,28 @@ import com.spellcast.duel.net.LinkState
 import com.spellcast.duel.net.DuelLink
 import com.spellcast.duel.net.NetMsg
 import com.spellcast.duel.net.online.OnlineDuel
+import com.spellcast.duel.net.online.Seal
 import kotlinx.coroutines.launch
 
 /** Host or join a local duel; confirm the connection with the authentication code. */
 @Composable
-fun LobbyScreen(profile: Profile, onBack: () -> Unit, onStart: () -> Unit, onArena: () -> Unit = {}, onLoadout: (() -> Unit)? = null) {
-    // Another way to meet is another link: leaving the old one closes it.
-    androidx.compose.runtime.key(AppGraph.online) {
-        if (AppGraph.online) LobbyContent(profile, onBack, onStart, onArena, onLoadout)
-        else NearbyPermissionGate(onBack) { LobbyContent(profile, onBack, onStart, onArena, onLoadout) }
+fun LobbyScreen(
+    profile: Profile, onBack: () -> Unit, onStart: () -> Unit, onArena: () -> Unit = {}, onLoadout: (() -> Unit)? = null,
+    near: Boolean = false, code: String? = null, onNear: (Boolean) -> Unit = {}, onCode: (String) -> Unit = {},
+) {
+    // The two ways to meet share nothing: only "near" ever touches Nearby and its permissions.
+    remember(near) { AppGraph.online = !near; near }
+    androidx.compose.runtime.key(near) {
+        if (!near) LobbyContent(profile, onBack, onStart, onArena, onLoadout, code, onNear, onCode)
+        else NearbyPermissionGate(onBack, onOnline = { onNear(false) }) { LobbyContent(profile, onBack, onStart, onArena, onLoadout, null, onNear, onCode) }
     }
 }
 
 @Composable
-private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Unit, onArena: () -> Unit, onLoadout: (() -> Unit)?) {
+private fun LobbyContent(
+    profile: Profile, onBack: () -> Unit, onStart: () -> Unit, onArena: () -> Unit, onLoadout: (() -> Unit)?,
+    code: String?, onNear: (Boolean) -> Unit, onCode: (String) -> Unit,
+) {
     val context = LocalContext.current
     val nearby = remember { AppGraph.duelLink(context) }
     val online = nearby as? OnlineDuel
@@ -79,6 +87,8 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
         com.spellcast.duel.BuildConfig.VERSION_CODE, profile.gear.encodeExtras() + com.spellcast.duel.diag.Extras.wire(),
     )
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Came with a code (typed in the menu, or a tapped link): straight in.
+    LaunchedEffect(code) { if (code != null && online != null) online.enter(hello, code) }
 
     LaunchedEffect(starts) {
         if (starts != initialStarts && state is LinkState.Connected) {
@@ -93,22 +103,26 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
     Box(Modifier.fillMaxSize().background(Palette.night)) {
         GameSurface(scene, Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ScreenHeader(tr(R.string.online_duel_title), onBack = { nearby.stop(); onBack() }, help = if (online != null) "online" else "local", emblem = EmblemKind.DUEL, tint = SectionTint.duel)
+            ScreenHeader(tr(if (online != null) R.string.multi_duel else R.string.multi_near_duel), onBack = { nearby.stop(); onBack() }, help = if (online != null) "online" else "local", emblem = EmblemKind.DUEL, tint = SectionTint.duel)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (val s = state) {
                     LinkState.Idle, is LinkState.Failed, is LinkState.Disconnected -> {
-                        WhereTabs()
                         Text(tr(R.string.grouplobbyscreen_your_wizard_x_level_x, profile.name, profile.level), color = Palette.text, fontSize = 17.sp)
                         if (s is LinkState.Failed) Text(s.message, color = Palette.red, fontSize = 15.sp)
                         if (s is LinkState.Disconnected) Text(tr(R.string.lobbyscreen_the_connection_with_x_was_lost, s.peerName), color = Palette.red, fontSize = 15.sp)
+                        if (online != null) {
+                            MagicButton(tr(R.string.online_create), sub = tr(R.string.online_create_sub), color = Palette.ember, height = 76.dp, modifier = Modifier.testTag("openArena")) { online.open(hello) }
+                            CodeEntry(tr(R.string.multi_have_code)) { if (Seal.isGroup(it)) onCode(it) else online.enter(hello, it) }
+                        }
                         ArenaChip(profile, label = tr(R.string.lobbyscreen_your_arena_when_you_open_the_arena), onClick = onArena)
                         LoadoutQuickSwitch(profile, onLoadout)
                         FairPlayChip(profile.fairPlay, onToggle = { scope.launch { AppGraph.repo.setFairPlay(!profile.fairPlay) } })
                         UpgradeTotal(tr(R.string.lobby_your_upgrades_total_level_x, ltr("${profile.upgrades.totalLevel}")), "upgradeTotal_me")
                         Text(tr(R.string.lobbyscreen_the_setting_of_whoever_opens_the_are), color = Palette.dim, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                        MagicButton(tr(R.string.lobbyscreen_open_an_arena), sub = tr(if (online != null) R.string.online_open_sub else R.string.lobbyscreen_your_friend_will_join_you), color = Palette.ember, height = 76.dp, modifier = Modifier.testTag("openArena")) { if (online != null) online.open(hello) else nearby.host(hello) }
-                        if (online != null) CodeEntry(tr(R.string.lobbyscreen_join_an_arena)) { online.enter(hello, it) }
-                        else MagicButton(tr(R.string.lobbyscreen_join_an_arena), sub = tr(R.string.lobbyscreen_find_an_arena_a_friend_opened), color = Palette.cyan, height = 76.dp) { nearby.join(hello) }
+                        if (online == null) {
+                            MagicButton(tr(R.string.lobbyscreen_open_an_arena), sub = tr(R.string.lobbyscreen_your_friend_will_join_you), color = Palette.ember, height = 76.dp, modifier = Modifier.testTag("openArena")) { nearby.host(hello) }
+                            MagicButton(tr(R.string.lobbyscreen_join_an_arena), sub = tr(R.string.lobbyscreen_find_an_arena_a_friend_opened), color = Palette.cyan, height = 76.dp) { nearby.join(hello) }
+                        }
                         Panel(Modifier.fillMaxWidth()) {
                             Text(tr(R.string.grouplobbyscreen_how_does_it_work), color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                             Text(
@@ -118,14 +132,14 @@ private fun LobbyContent(profile: Profile, onBack: () -> Unit, onStart: () -> Un
                         }
                     }
                     LinkState.Advertising -> {
-                        if (online != null) RoomCodeCard(online)
+                        if (online != null) RoomCodeCard(online, onNear = { nearby.stop(); onNear(true) })
                         Searching(tr(R.string.lobbyscreen_the_arena_is_open), tr(R.string.lobbyscreen_waiting_for_a_wizard_to_join_your_na, profile.name))
                         Text(tr(R.string.lobbyscreen_fighting_in_x_x, profile.arena.emoji, profile.arena.hebrewName), color = Color(profile.arena.accent), fontSize = 16.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                         FairPlayChip(nearby.localHello?.fairPlay != NetMsg.FAIR_OFF, onToggle = null)
                         MagicButton(tr(R.string.grouplobbyscreen_cancel), color = Palette.violet, height = 52.dp) { nearby.stop() }
                     }
                     LinkState.Discovering -> {
-                        if (online != null) LookingForRoom(online)
+                        if (online != null) LookingForRoom(online, onNear = { nearby.stop(); onNear(true) })
                         else Searching(tr(R.string.lobbyscreen_looking_for_arenas), tr(R.string.lobbyscreen_make_sure_your_friend_tapped_open_an))
                         if (online == null && endpoints.isEmpty()) {
                             Text(tr(R.string.lobbyscreen_no_wizards_found_nearby_yet), color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)

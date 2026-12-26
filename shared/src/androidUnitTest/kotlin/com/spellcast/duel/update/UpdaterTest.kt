@@ -235,7 +235,7 @@ class UpdaterTest {
     @Test
     fun theDialogNeverShowsOverADuel() {
         for (s in listOf(
-            Screen.AiDuel(Difficulty.entries.first()), Screen.NetDuel, Screen.GroupBattle, Screen.GroupLobby, Screen.Lobby,
+            Screen.AiDuel(Difficulty.entries.first()), Screen.NetDuel, Screen.GroupBattle, Screen.GroupLobby(), Screen.Lobby(),
             Screen.BossFight(Boss.entries.first()), Screen.BossRush(), Screen.Survival, Screen.Training(), Screen.Splash,
             Screen.BossIntro(Boss.entries.first()), Screen.ProfileEdit(true),
         )) assertFalse("$s", s.isMenu())

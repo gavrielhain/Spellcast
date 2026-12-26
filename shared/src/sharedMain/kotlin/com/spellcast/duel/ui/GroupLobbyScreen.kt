@@ -88,12 +88,16 @@ internal fun rememberGroupRev(session: GroupSession): Int {
 
 /** Open a room, join one (to play or to watch), or practice with bots. */
 @Composable
-fun GroupLobbyScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit, onBattle: () -> Unit) {
+fun GroupLobbyScreen(
+    profile: Profile, onBack: () -> Unit, onArena: () -> Unit, onBattle: () -> Unit,
+    near: Boolean = false, code: String? = null, watch: Boolean = false, onNear: (Boolean) -> Unit = {}, onCode: (String) -> Unit = {},
+) {
+    remember(near) { AppGraph.online = !near; near }
     val context = LocalContext.current
     val scene = remember { MenuScene(context) }
     val session = AppGraph.groupSession
-    // Host / join / watch need Nearby (and its permissions); practice doesn't.
-    var nearbyAction by remember { mutableStateOf<String?>(null) }
+    // host / join / watch. Side by side they need Nearby (and its permissions); online and practice never do.
+    var nearbyAction by remember { mutableStateOf(if (watch) "watch" else if (code != null) "join" else null) }
     val leave = { AppGraph.leaveGroup(); nearbyAction = null }
     // Back from a room or a search leaves it (back from the menu here goes back as usual).
     androidx.activity.compose.BackHandler(enabled = session != null || nearbyAction != null) { leave() }
@@ -105,17 +109,16 @@ fun GroupLobbyScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit, 
                 GroupRoom(profile, session, onLeave = leave, onArena = onArena, onBattle = onBattle)
                 GroupLiveTools(session, inFight = false)
             }
-            nearbyAction != null && AppGraph.online -> GroupSearch(profile, nearbyAction!!, onCancel = leave)
-            nearbyAction != null -> NearbyPermissionGate(onBack = { nearbyAction = null }) {
-                GroupSearch(profile, nearbyAction!!, onCancel = leave)
+            nearbyAction != null && !near -> GroupSearch(profile, nearbyAction!!, code, onNear, onCode, onCancel = leave)
+            nearbyAction != null -> NearbyPermissionGate(onBack = { nearbyAction = null }, onOnline = { onNear(false) }) {
+                GroupSearch(profile, nearbyAction!!, null, onNear, onCode, onCancel = leave)
             }
             else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                ScreenHeader(tr(R.string.grouplobbyscreen_group_battle), onBack = onBack, help = "group", emblem = EmblemKind.GROUP, tint = SectionTint.group)
+                ScreenHeader(tr(if (near) R.string.multi_near_group else R.string.multi_group), onBack = onBack, help = "group", emblem = EmblemKind.GROUP, tint = SectionTint.group)
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    WhereTabs()
                     Text(tr(R.string.grouplobbyscreen_your_wizard_x_level_x, profile.name, profile.level), color = Palette.text, fontSize = 17.sp)
-                    MagicButton(tr(R.string.grouplobbyscreen_open_a_room), sub = tr(R.string.grouplobbyscreen_friends_join_you_with_the_room_code), color = Palette.ember, height = 72.dp, modifier = Modifier.testTag("openRoom")) { nearbyAction = "host" }
-                    MagicButton(tr(R.string.grouplobbyscreen_join_a_room), sub = tr(if (AppGraph.online) R.string.online_join_sub else R.string.grouplobbyscreen_find_a_room_a_friend_opened), color = Palette.cyan, height = 72.dp, modifier = Modifier.testTag("joinRoom")) { nearbyAction = "join" }
+                    MagicButton(tr(if (near) R.string.grouplobbyscreen_open_a_room else R.string.online_create), sub = tr(R.string.grouplobbyscreen_friends_join_you_with_the_room_code), color = Palette.ember, height = 72.dp, modifier = Modifier.testTag("openRoom")) { nearbyAction = "host" }
+                    MagicButton(tr(R.string.grouplobbyscreen_join_a_room), sub = tr(if (!near) R.string.online_join_sub else R.string.grouplobbyscreen_find_a_room_a_friend_opened), color = Palette.cyan, height = 72.dp, modifier = Modifier.testTag("joinRoom")) { nearbyAction = "join" }
                     MagicButton(tr(R.string.grouplobbyscreen_watch_a_fight), sub = tr(R.string.grouplobbyscreen_join_as_a_spectator_no_fighting), color = Palette.violet, height = 72.dp) { nearbyAction = "watch" }
                     MagicButton(tr(R.string.grouplobbyscreen_practice_with_bots), sub = tr(if (Platform.WEB) R.string.online_on_this_device else R.string.grouplobbyscreen_on_this_phone_only), color = Palette.green, height = 72.dp, modifier = Modifier.testTag("groupPractice")) {
                         AppGraph.groupSession = GroupSession.host(groupMember(profile), code = "")
@@ -123,7 +126,7 @@ fun GroupLobbyScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit, 
                     Panel(Modifier.fillMaxWidth()) {
                         Text(tr(R.string.grouplobbyscreen_how_does_it_work), color = Palette.gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Text(
-                            if (AppGraph.online) tr(R.string.online_how_group) else tr(R.string.grouplobbyscreen_1_one_phone_taps_open_a_room_and_get) +
+                            if (!near) tr(R.string.online_how_group) else tr(R.string.grouplobbyscreen_1_one_phone_taps_open_a_room_and_get) +
                                 tr(R.string.grouplobbyscreen_2_friends_tap_join_a_room_and_pick_t) +
                                 tr(R.string.grouplobbyscreen_3_the_host_picks_a_mode_2_vs_2_or_fr) +
                                 tr(R.string.grouplobbyscreen_empty_spots_can_be_filled_with_bots) +
@@ -140,7 +143,7 @@ fun GroupLobbyScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit, 
 
 /** Looking for rooms nearby (or opening one). */
 @Composable
-private fun GroupSearch(profile: Profile, action: String, onCancel: () -> Unit) {
+private fun GroupSearch(profile: Profile, action: String, code: String?, onNear: (Boolean) -> Unit, onCode: (String) -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current
     val ng = remember { AppGraph.groupLink(context) }
     val online = ng as? OnlineGroup
@@ -151,7 +154,7 @@ private fun GroupSearch(profile: Profile, action: String, onCancel: () -> Unit) 
         AppGraph.duelLink(context).stop()
         when (action) {
             "host" -> AppGraph.groupSession = ng.host(groupMember(profile))
-            else -> ng.search(groupJoin(profile, spectator = action == "watch"))
+            else -> { ng.search(groupJoin(profile, spectator = action == "watch")); if (code != null) online?.enter(code) }
         }
     }
     // A guest's session starts once the host accepted the link.
@@ -164,8 +167,8 @@ private fun GroupSearch(profile: Profile, action: String, onCancel: () -> Unit) 
                     Text(s.message, color = Palette.red, fontSize = 15.sp)
                     MagicButton(tr(R.string.campaignscreens_try_again), color = Palette.cyan, height = 56.dp) { ng.search(groupJoin(profile, spectator = action == "watch")) }
                 }
-                is GroupLink.State.Connecting -> if (online != null) LookingForRoom(s.room.code, online.trouble.collectAsState().value) else Text(tr(R.string.grouplobbyscreen_connecting_to_room_x, s.room.code), style = glowStyle(Palette.cyan, 22), modifier = Modifier.fillMaxWidth())
-                else -> if (online != null) CodeEntry(if (action == "watch") tr(R.string.grouplobbyscreen_watch_a_fight) else tr(R.string.grouplobbyscreen_join_a_room)) { online.enter(it) } else {
+                is GroupLink.State.Connecting -> if (online != null) LookingForRoom(s.room.code, online.trouble.collectAsState().value) { onCancel(); onNear(true) } else Text(tr(R.string.grouplobbyscreen_connecting_to_room_x, s.room.code), style = glowStyle(Palette.cyan, 22), modifier = Modifier.fillMaxWidth())
+                else -> if (online != null) CodeEntry(if (action == "watch") tr(R.string.grouplobbyscreen_watch_a_fight) else tr(R.string.grouplobbyscreen_join_a_room)) { if (com.spellcast.duel.net.online.Seal.isGroup(it)) online.enter(it) else onCode(it) } else {
                     Text(tr(R.string.grouplobbyscreen_looking_for_rooms), style = glowStyle(Palette.violet, 24), modifier = Modifier.fillMaxWidth())
                     Text(tr(R.string.grouplobbyscreen_pick_the_room_with_the_code_shown_on), color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                     if (rooms.isEmpty()) Text(tr(R.string.grouplobbyscreen_no_rooms_found_nearby_yet), color = Palette.dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)

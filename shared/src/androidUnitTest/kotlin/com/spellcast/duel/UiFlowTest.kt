@@ -454,8 +454,15 @@ class UiFlowTest {
         runFrames(1)
         shot("hub_multi")
 
-        // Local duel: permission explanation first, then the lobby.
-        click("דו־קרב עם חבר")
+        // Over the internet: straight to the lobby, no permission is mentioned.
+        rule.onNodeWithTag("farDuel").performScrollTo().performClick()
+        waitText("צור חדר")
+        rule.onNodeWithText("אשר הרשאות").assertDoesNotExist()
+        back()
+        waitText("דו־קרב קרוב")
+
+        // Nearby duel: permission explanation first, then the lobby.
+        click("דו־קרב קרוב")
         waitText("אשר הרשאות")
         shot("permissions")
         val app = ApplicationProvider.getApplicationContext<Application>()
@@ -473,8 +480,8 @@ class UiFlowTest {
         waitText("קרב קבוצתי")
 
         // Group battle: a practice room with bots, both modes, a few seconds of battle and targeting.
-        click("קרב קבוצתי")
-        waitText("פתח חדר")
+        rule.onNodeWithTag("farGroup").performScrollTo().performClick()
+        waitText("צור חדר")
         shot("group_menu")
         rule.onNodeWithTag("groupPractice").performClick()
         waitText("תרגול קבוצתי")

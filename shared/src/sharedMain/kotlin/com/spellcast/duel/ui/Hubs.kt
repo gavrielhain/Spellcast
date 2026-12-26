@@ -454,8 +454,7 @@ fun HubScreen(hub: HubKind, profile: Profile, nav: Navigator) {
                         HubKind.MULTI -> {
                             val blocked = com.spellcast.duel.remote.Remote.onlineBlocked()
                             if (blocked) Text(tr(R.string.ev_online_closed), color = Palette.gold, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.testTag("onlineClosed"))
-                            SectionBanner(tr(R.string.online_duel_title), if (blocked) tr(R.string.ev_closed) else tr(if (Platform.WEB) R.string.online_menu_sub_web else R.string.online_menu_sub_both), EmblemKind.DUEL, SectionTint.duel) { if (!blocked) nav.push(Screen.Lobby) }
-                            if (on(Feature.GROUPS)) SectionBanner(tr(R.string.grouplobbyscreen_group_battle), if (blocked) tr(R.string.ev_closed) else tr(R.string.menuscreens_up_to_4_wizards_2_vs_2_or_free_for_a), EmblemKind.GROUP, SectionTint.group) { if (!blocked) nav.push(Screen.GroupLobby) }
+                            else MultiMenu(on(Feature.GROUPS), nav)
                         }
                         HubKind.SPELLBOOK -> {
                             SectionBanner(tr(R.string.loadoutscreens_my_spellbook), tr(R.string.menuscreens_pick_7_spells_for_battle_x, profile.loadoutName(profile.activeLoadout)), EmblemKind.SPELLBOOK, SectionTint.spellbook) { nav.push(Screen.Loadout) }
@@ -491,3 +490,26 @@ fun HubScreen(hub: HubKind, profile: Profile, nav: Navigator) {
 
 /** Whether the shared config leaves [f] on (everything is on by default). */
 private fun on(f: Feature): Boolean = com.spellcast.duel.remote.Remote.feature(f)
+
+/** Playing with friends: over the internet first, for every mode; side by side under it. */
+@Composable
+private fun MultiMenu(groups: Boolean, nav: Navigator) {
+    WayTitle("🌐 " + tr(R.string.multi_far), tr(R.string.multi_far_sub), Palette.cyan, "wayFar")
+    SectionBanner(tr(R.string.multi_duel), tr(R.string.multi_duel_sub), EmblemKind.DUEL, SectionTint.duel, modifier = Modifier.testTag("farDuel")) { nav.push(Screen.Lobby()) }
+    if (groups) {
+        SectionBanner(tr(R.string.multi_group), tr(R.string.multi_group_sub), EmblemKind.GROUP, SectionTint.group, modifier = Modifier.testTag("farGroup")) { nav.push(Screen.GroupLobby()) }
+        SectionBanner(tr(R.string.multi_watch), tr(R.string.multi_watch_sub), EmblemKind.MULTIPLAYER, SectionTint.spells, modifier = Modifier.testTag("farWatch"), height = 78.dp) { nav.push(Screen.GroupLobby(watch = true)) }
+    }
+    CodeEntry(tr(R.string.multi_have_code)) { nav.push(nav.room(it)) }
+    if (!com.spellcast.duel.net.Links.HAS_LOCAL) return
+    Spacer(Modifier.height(6.dp))
+    WayTitle("📡 " + tr(R.string.multi_near), tr(R.string.multi_near_sub), Palette.violet, "wayNear")
+    SectionBanner(tr(R.string.multi_near_duel), null, EmblemKind.DUEL, SectionTint.settings, modifier = Modifier.testTag("nearDuel"), height = 66.dp) { nav.push(Screen.Lobby(near = true)) }
+    if (groups) SectionBanner(tr(R.string.multi_near_group), null, EmblemKind.GROUP, SectionTint.settings, modifier = Modifier.testTag("nearGroup"), height = 66.dp) { nav.push(Screen.GroupLobby(near = true)) }
+}
+
+@Composable
+private fun WayTitle(title: String, sub: String, color: Color, tag: String) = Column(Modifier.fillMaxWidth().testTag(tag)) {
+    Text(title, color = color, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    Text(sub, color = Palette.text.copy(alpha = 0.8f), fontSize = 13.sp)
+}

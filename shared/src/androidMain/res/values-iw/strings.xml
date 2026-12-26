@@ -4769,7 +4769,7 @@
     <string name="online_not_found">"עדיין אין תשובה. כדאי לבדוק את הקוד, ושהחדר עדיין פתוח."</string>
     <string name="online_trouble">"אין קשר לשרתי המפגש. כדאי לבדוק את חיבור האינטרנט; המשחק ממשיך לנסות."</string>
     <string name="online_full">"החדר מלא, או שכבר מתקיים בו דו־קרב."</string>
-    <string name="online_how_duel">"1. שחקן אחד לוחץ \"פתח זירה\" ומקבל קוד.\n2. החבר לוחץ \"הצטרף לזירה\" ומקליד את הקוד.\n3. הדו־קרב מתחיל לבד.\n\nהמשחק עובד בין שני דפדפנים, בין שני טלפונים, או בין טלפון לדפדפן. הוא מוצפן בין שני השחקנים בלבד, ואין בו חשבונות או צ\'אט."</string>
+    <string name="online_how_duel">"1. לוחצים \"צור חדר\" ומקבלים קוד.\n2. שולחים לחבר את הקוד, והוא מקליד אותו או לוחץ על הקישור.\n3. הדו־קרב מתחיל לבד.\n\nצריך רק אינטרנט: בלי בלוטות\' ובלי מיקום. המשחק עובד בין שני טלפונים, שני דפדפנים, או טלפון ודפדפן."</string>
     <string name="online_how_group">"1. שחקן אחד לוחץ \"פתח חדר\" ומקבל קוד.\n2. החברים לוחצים \"הצטרף לחדר\" ומקלידים את הקוד (בטלפון או באתר).\n3. מי שפתח את החדר בוחר מצב – 2 נגד 2 או כל אחד לעצמו – ומתחיל.\n\nאפשר למלא מקומות ריקים בבוטים. אצל מי שפתח את החדר המשחק צריך להישאר פתוח על המסך עד הסוף."</string>
     <string name="online_group_share">"החברים מקלידים את הקוד הזה כדי להצטרף"</string>
     <string name="online_reconnecting_body">"החיבור עם %1$s נקטע. מנסה לחבר מחדש – עוד %2$s שניות. כדאי להשאיר את המשחק פתוח בשני הצדדים."</string>
@@ -4828,4 +4828,23 @@
     <string name="gift_share_text">"🎁 מתנה בשבילך ב-Spellcast!\n\n%1$s\n\nבמשחק: הגדרות ← קוד מתנה ← הדבקה (קודם מעתיקים את כל ההודעה).\nהמשחק: https://gavrielhain.github.io/Spellcast/"</string>
     <string name="settings_tilt">"הרקעים זזים עם הטלפון"</string>
     <string name="settings_tilt_sub">"הטו בעדינות את הטלפון והנוף זז, כמו להסתכל דרך חלון."</string>
+    <string name="multi_far">"מרחוק (דרך אינטרנט)"</string>
+    <string name="multi_far_sub">"צריך רק חיבור לאינטרנט. טלפון או אתר, מכל מקום בעולם."</string>
+    <string name="multi_near">"קרוב (בלי אינטרנט)"</string>
+    <string name="multi_near_sub">"שני טלפונים זה ליד זה, דרך בלוטות\' ו־Wi‑Fi"</string>
+    <string name="multi_duel">"דו־קרב 1 נגד 1"</string>
+    <string name="multi_duel_sub">"יוצרים חדר, שולחים קוד לחבר ונלחמים"</string>
+    <string name="multi_group">"קרב קבוצתי"</string>
+    <string name="multi_group_sub">"2 נגד 2 או כל אחד לעצמו, עד 4 קוסמים"</string>
+    <string name="multi_watch">"צפייה בקרב"</string>
+    <string name="multi_watch_sub">"נכנסים עם קוד של קרב קבוצתי, בלי להילחם"</string>
+    <string name="multi_have_code">"יש לי קוד"</string>
+    <string name="multi_near_duel">"דו־קרב קרוב"</string>
+    <string name="multi_near_group">"קרב קבוצתי קרוב"</string>
+    <string name="online_create">"צור חדר"</string>
+    <string name="online_create_sub">"מקבלים קוד קצר ושולחים לחבר"</string>
+    <string name="online_no_net">"אין חיבור לאינטרנט"</string>
+    <string name="online_no_net_sub">"כדי לשחק מרחוק צריך אינטרנט. אפשר להפעיל Wi‑Fi או נתונים סלולריים; המשחק ממשיך לנסות לבד."</string>
+    <string name="online_go_near">"שחק קרוב, בלי אינטרנט"</string>
+    <string name="near_go_online">"שחק דרך האינטרנט (בלי הרשאות)"</string>
 </resources>
