@@ -422,7 +422,14 @@ fun DailyBanner(profile: Profile, onClick: () -> Unit) {
 @Composable
 fun HubScreen(hub: HubKind, profile: Profile, nav: Navigator) {
     Box(Modifier.fillMaxSize()) {
-        MagicBackdrop(tint = hub.tint)
+        SceneBackdrop(
+            when (hub) {
+                HubKind.PLAY, HubKind.MULTI -> com.spellcast.duel.fx.scenery.Place.MENU
+                HubKind.SPELLBOOK -> com.spellcast.duel.fx.scenery.Place.SPELLBOOK
+                HubKind.SHOP -> com.spellcast.duel.fx.scenery.Place.SHOP
+            },
+            hub.tint, calm = 0.52f,
+        )
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(hub.title, onBack = { nav.back() }, tint = hub.tint)
             Column(Modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {

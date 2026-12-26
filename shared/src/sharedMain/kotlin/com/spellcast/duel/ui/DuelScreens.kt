@@ -301,7 +301,9 @@ internal fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSet
         scene.onArenaChanged = play
         play(scene.arena)
         scene.arenaBg.open()
+        com.spellcast.duel.fx.Tilt.hold()
         onDispose {
+            com.spellcast.duel.fx.Tilt.drop()
             scene.arenaBg.release()
             scene.onArenaChanged = null
             SoundEngine.setArena(-1)
@@ -310,6 +312,8 @@ internal fun DuelFrame(engine: DuelEngine, scene: DuelScene, casting: CastingSet
             SoundEngine.setTheme(com.spellcast.duel.audio.Music.MENU)
         }
     }
+    // The menus' scenery is freed once the fight has taken over the screen.
+    LaunchedEffect(scene) { kotlinx.coroutines.delay(1500); com.spellcast.duel.fx.scenery.Stage.trim() }
     // The safety net: a fight whose scene keeps failing stops and offers a report.
     var brokenEntry by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(view) {

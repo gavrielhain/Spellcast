@@ -4826,4 +4826,6 @@
     <string name="gift_k_theme">"Spell colors"</string>
     <string name="gift_k_skin">"Full skin"</string>
     <string name="gift_share_text">"🎁 A Spellcast gift for you!\n\n%1$s\n\nIn the game: Settings → Gift code → Paste (copy this whole message first).\nThe game: https://gavrielhain.github.io/Spellcast/"</string>
+    <string name="settings_tilt">"Backgrounds move with the phone"</string>
+    <string name="settings_tilt_sub">"Tilt the phone gently and the scenery shifts, like looking through a window."</string>
 </resources>

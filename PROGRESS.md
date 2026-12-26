@@ -369,5 +369,5 @@ stone, wood, ice, cloth, crystal, columns, trees...), `Tex` (procedural textures
 - [x] 1. Picture tool, "before" pictures, the scenery engine
 - [x] 2. The Wizards' Tower as the benchmark, then the cave, library, volcano and sky temple
 - [x] 3. The 14 campaign worlds, their mega boss versions and phase changes
-- [ ] 4. Menu backgrounds
+- [x] 4. Menu backgrounds (`MenuPlaces`, `ui/SceneBackdrop`; `MenuShotsTest` renders the real menus over them)
 - [ ] 5. Tilt setting, performance, memory, website, final sheets

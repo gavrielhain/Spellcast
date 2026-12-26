@@ -153,6 +153,10 @@ fun AppRoot() {
     // Recognition settings: precision and the player's own drawings ("למד את הצורות שלי").
     SpellRecognizer.precision = profile.precision
     SpellRecognizer.setPersonal(profile.customShapes)
+    // The scenery: its quality, and whether it follows the phone's tilt.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Backdrops.quality = profile.graphics
+    LaunchedEffect(profile.tilt) { com.spellcast.duel.fx.Tilt.init(context); com.spellcast.duel.fx.Tilt.enabled = profile.tilt }
     LaunchedEffect(profile.sfxVolume, profile.musicVolume, profile.voiceVolume, profile.uiVolume, profile.haptics) {
         SoundEngine.setVolumes(profile.musicVolume, profile.sfxVolume, profile.voiceVolume, profile.uiVolume)
         Haptics.enabled = profile.haptics
@@ -167,7 +171,9 @@ fun AppRoot() {
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.DisposableEffect(lifecycle) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) com.spellcast.duel.fx.Tilt.awake(false)
             if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                com.spellcast.duel.fx.Tilt.awake(true)
                 AppGraph.updater.onResume()
                 com.spellcast.duel.remote.Remote.refreshIfDue()
             }

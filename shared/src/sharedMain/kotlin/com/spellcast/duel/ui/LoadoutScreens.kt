@@ -91,7 +91,7 @@ fun LoadoutScreen(profile: Profile, onBack: () -> Unit) {
             SoundEngine.play(Sfx.LEVEL_UP, 0.5f)
         }
     }
-    FullScreenBox {
+    FullScreenBox(com.spellcast.duel.fx.scenery.Place.SPELLBOOK) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(tr(R.string.loadoutscreens_my_spellbook), onBack, help = "loadout", emblem = EmblemKind.SPELLBOOK, tint = SectionTint.spellbook)
             Column(Modifier.padding(horizontal = 16.dp)) {

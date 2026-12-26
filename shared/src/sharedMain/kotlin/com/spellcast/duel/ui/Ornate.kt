@@ -174,45 +174,6 @@ private fun DrawScope.diamond(cx: Float, cy: Float, r: Float, m: Metal) {
     drawPath(p, Color.Black.copy(alpha = 0.6f), style = Stroke(1f))
 }
 
-/**
- * The menus' living background: a deep night gradient, slow parallax layers of stars and
- * drifting motes in [tint], and a vignette. Cheap enough for every screen.
- */
-@Composable
-fun MagicBackdrop(modifier: Modifier = Modifier.fillMaxSize(), tint: Color = Palette.violet) {
-    val t by rememberInfiniteTransition(label = "backdrop").animateFloat(
-        0f, 600f, infiniteRepeatable(tween(600_000, easing = LinearEasing)), label = "t",
-    )
-    val motes = remember { List(46) { Mote(it) } }
-    Canvas(modifier) {
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF0B0620), Palette.night, Color(0xFF05030B))))
-        drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.16f), Color.Transparent), Offset(size.width * 0.75f, size.height * 0.18f), size.width * 0.8f), size.width * 0.8f, Offset(size.width * 0.75f, size.height * 0.18f))
-        drawCircle(Brush.radialGradient(listOf(Palette.cyan.copy(alpha = 0.08f), Color.Transparent), Offset(size.width * 0.1f, size.height * 0.8f), size.width * 0.7f), size.width * 0.7f, Offset(size.width * 0.1f, size.height * 0.8f))
-        drawScenery(t, tint)
-        for (m in motes) {
-            // Far layers move slowly, near ones faster and bigger (parallax).
-            val speed = 4f + m.depth * 18f
-            val y = ((m.y * size.height - t * speed) % size.height + size.height) % size.height
-            val x = m.x * size.width + sin(t * 0.3f * (0.5f + m.depth) + m.phase) * 14.dp.toPx() * m.depth
-            val tw = 0.55f + 0.45f * sin(t * (1.2f + m.depth * 2f) + m.phase)
-            val r = (0.8f + m.depth * 2.2f).dp.toPx()
-            val c = if (m.gold) Palette.gold else if (m.depth > 0.6f) tint else Color.White
-            drawCircle(c.copy(alpha = 0.10f * tw * m.depth), r * 4f, Offset(x, y))
-            drawCircle(c.copy(alpha = (0.25f + 0.55f * m.depth) * tw), r, Offset(x, y))
-        }
-        drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)), Offset(size.width / 2f, size.height / 2f), size.maxDimension * 0.75f))
-    }
-}
-
-private class Mote(i: Int) {
-    private val rnd = kotlin.random.Random(i * 7919 + 13)
-    val x = rnd.nextFloat()
-    val y = rnd.nextFloat()
-    val depth = rnd.nextFloat()
-    val phase = rnd.nextFloat() * 2f * PI.toFloat()
-    val gold = rnd.nextFloat() < 0.15f
-}
-
 /** A thin ornamental divider: a line that fades out at both ends with a diamond in the middle. */
 @Composable
 fun OrnateDivider(color: Color = Palette.gold, modifier: Modifier = Modifier) {
@@ -220,15 +181,6 @@ fun OrnateDivider(color: Color = Palette.gold, modifier: Modifier = Modifier) {
         val y = size.height / 2f
         drawLine(Brush.horizontalGradient(listOf(Color.Transparent, color.copy(alpha = 0.8f), Color.Transparent)), Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx())
         diamond(size.width / 2f, y, 5.dp.toPx(), Metal(color))
-    }
-}
-
-/** Centers content over the animated backdrop. */
-@Composable
-fun BackdropBox(tint: Color = Palette.violet, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        MagicBackdrop(tint = tint)
-        content()
     }
 }
 
@@ -241,7 +193,7 @@ fun Modifier.tabFrame(selected: Boolean, tint: Color, radius: Dp = 12.dp): Modif
         drawOrnateFrame(tint, radius.toPx(), glow = 0.6f, studs = false)
     } else {
         val r = CornerRadius(radius.toPx())
-        drawRoundRect(Brush.verticalGradient(listOf(Color(0x77000000), Color(0x44000000))), cornerRadius = r)
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xB8080510), Color(0x9A080510))), cornerRadius = r)
         drawRoundRect(lerp(tint, Color(0xFF8A80A0), 0.55f).copy(alpha = 0.5f), cornerRadius = r, style = Stroke(1.dp.toPx()))
         drawLine(Color.White.copy(alpha = 0.06f), Offset(radius.toPx(), 1.5.dp.toPx()), Offset(size.width - radius.toPx(), 1.5.dp.toPx()), 1.dp.toPx())
     }
@@ -318,59 +270,4 @@ fun ResultHeader(title: String, mood: ResultMood, textSize: Int = 42) {
             TitleText(title, color, textSize)
         }
     }
-}
-
-/**
- * The far scenery of the backdrop: a moon, a mountain ridge with a castle and nearer hills,
- * each layer drifting sideways at its own speed (parallax), with mist between them.
- */
-private fun DrawScope.drawScenery(t: Float, tint: Color) {
-    val w = size.width
-    val h = size.height
-    val tau = 2f * PI.toFloat()
-    // Moon.
-    val moon = Offset(w * 0.82f, h * 0.11f)
-    val mr = w * 0.06f
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF2D0).copy(alpha = 0.25f), Color.Transparent), moon, mr * 4f), mr * 4f, moon)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF6E0), Color(0xFFD8C8A8)), moon - Offset(mr * 0.3f, mr * 0.3f), mr * 1.3f), mr, moon, alpha = 0.55f)
-    for ((dx, dy, cr) in listOf(Triple(0.3f, 0.15f, 0.16f), Triple(-0.25f, 0.35f, 0.1f), Triple(0.05f, -0.35f, 0.08f))) {
-        drawCircle(Color(0xFFB8A888).copy(alpha = 0.22f), mr * cr, moon + Offset(mr * dx, mr * dy))
-    }
-    // A periodic ridge (seamless when it wraps around).
-    fun ridge(base: Float, amp: Float, shift: Float, k1: Int, k2: Int, k3: Int): Path = Path().apply {
-        moveTo(0f, h)
-        val steps = 48
-        for (i in 0..steps) {
-            val x = w * i / steps
-            val u = (x + shift) / w
-            val y = base - amp * (0.55f * sin(tau * k1 * u) + 0.3f * sin(tau * k2 * u + 1.3f) + 0.15f * sin(tau * k3 * u + 2.1f))
-            lineTo(x, y)
-        }
-        lineTo(w, h)
-        close()
-    }
-    val farShift = (t * 3.dp.toPx()) % w
-    val far = ridge(h * 0.80f, h * 0.06f, farShift, 2, 5, 9)
-    drawPath(far, Brush.verticalGradient(listOf(lerp(tint, Color(0xFF1A1030), 0.75f).copy(alpha = 0.55f), Color(0xFF0A0618).copy(alpha = 0.7f)), h * 0.7f, h))
-    // A castle on the far ridge, drifting with it.
-    val cx = ((w * 0.25f - farShift) % w + w) % w
-    val base = h * 0.80f
-    val castle = Path()
-    for ((dx, tw, th) in listOf(Triple(-0.05f, 0.022f, 0.07f), Triple(0f, 0.03f, 0.1f), Triple(0.045f, 0.02f, 0.06f))) {
-        val l = cx + dx * w
-        val tt = base - th * h
-        castle.addRect(androidx.compose.ui.geometry.Rect(l, tt, l + tw * w, base + 4f))
-        castle.moveTo(l - tw * w * 0.2f, tt); castle.lineTo(l + tw * w * 0.5f, tt - th * h * 0.45f); castle.lineTo(l + tw * w * 1.2f, tt); castle.close()
-    }
-    castle.addRect(androidx.compose.ui.geometry.Rect(cx - 0.04f * w, base - 0.035f * h, cx + 0.06f * w, base + 4f))
-    drawPath(castle, Color(0xFF0E0820).copy(alpha = 0.8f))
-    // Lit windows.
-    val flicker = 0.6f + 0.4f * sin(t * 2.3f)
-    for ((dx, dy) in listOf(0.012f to 0.07f, 0.012f to 0.045f, -0.042f to 0.045f, 0.05f to 0.035f)) {
-        drawRect(Color(0xFFFFC870).copy(alpha = 0.55f * flicker), Offset(cx + dx * w, base - dy * h), Size(2.dp.toPx(), 3.dp.toPx()))
-    }
-    // Mist, then nearer hills that drift faster.
-    drawRect(Brush.verticalGradient(listOf(Color.Transparent, tint.copy(alpha = 0.08f), Color.Transparent), h * 0.74f, h * 0.9f))
-    val near = ridge(h * 0.9f, h * 0.045f, (t * 8.dp.toPx()) % w, 3, 7, 11)
-    drawPath(near, Brush.verticalGradient(listOf(Color(0xFF0C0718).copy(alpha = 0.85f), Color(0xFF040209)), h * 0.84f, h))
 }

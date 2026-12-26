@@ -113,6 +113,8 @@ data class Profile(
     /** Interface sounds (clicks, rewards). Older saves follow their effects volume. */
     val uiVolume: Float = DEFAULT_UI_VOLUME,
     val haptics: Boolean = true,
+    /** The scenery shifts a little with the phone's tilt. */
+    val tilt: Boolean = true,
     val debug: Boolean = false,
     /** Chosen arena for AI and local duels (Arena.ordinal). */
     val arenaId: Int = 0,
@@ -631,6 +633,7 @@ class ProfileRepository(private val context: Context, private val store: DataSto
         val VOICE_VOL = floatPreferencesKey("voice_volume")
         val UI_VOL = floatPreferencesKey("ui_volume")
         val HAPTICS = booleanPreferencesKey("haptics")
+        val TILT = booleanPreferencesKey("tilt")
         val DEBUG = booleanPreferencesKey("debug")
         val ARENA = intPreferencesKey("arena")
         val GRAPHICS = intPreferencesKey("graphics_quality")
@@ -739,6 +742,7 @@ class ProfileRepository(private val context: Context, private val store: DataSto
             voiceVolume = p[K.VOICE_VOL] ?: if (p[K.SOUND] == false) 0f else DEFAULT_VOICE_VOLUME,
             uiVolume = p[K.UI_VOL] ?: p[K.SFX_VOL]?.coerceAtMost(DEFAULT_UI_VOLUME) ?: if (p[K.SOUND] == false) 0f else DEFAULT_UI_VOLUME,
             haptics = p[K.HAPTICS] ?: true,
+            tilt = p[K.TILT] ?: true,
             debug = p[K.DEBUG] ?: false,
             arenaId = p[K.ARENA] ?: 0,
             graphicsId = p[K.GRAPHICS] ?: 2,
@@ -1220,6 +1224,7 @@ class ProfileRepository(private val context: Context, private val store: DataSto
     suspend fun setVoiceVolume(v: Float) = store.edit { it[K.VOICE_VOL] = v.coerceIn(0f, 1f) }
     suspend fun setUiVolume(v: Float) = store.edit { it[K.UI_VOL] = v.coerceIn(0f, 1f) }
     suspend fun setHaptics(on: Boolean) = store.edit { it[K.HAPTICS] = on }
+    suspend fun setTilt(on: Boolean) = store.edit { it[K.TILT] = on }
     suspend fun setDebug(on: Boolean) = store.edit { it[K.DEBUG] = on }
     /** Wears item [id] in [slot]. */
     suspend fun setGear(slot: GearSlot, id: Int) = store.edit {

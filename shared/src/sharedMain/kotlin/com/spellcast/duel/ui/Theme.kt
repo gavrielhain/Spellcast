@@ -203,9 +203,9 @@ fun XpBar(progress: Float, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun FullScreenBox(content: @Composable () -> Unit) {
+fun FullScreenBox(place: com.spellcast.duel.fx.scenery.Place = com.spellcast.duel.fx.scenery.Place.MENU, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize()) {
-        MagicBackdrop()
+        SceneBackdrop(place, calm = if (place == com.spellcast.duel.fx.scenery.Place.WARDROBE) 0.52f else 0.42f)
         content()
     }
 }

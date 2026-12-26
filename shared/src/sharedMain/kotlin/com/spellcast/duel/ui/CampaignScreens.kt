@@ -143,11 +143,10 @@ fun CampaignMapScreen(
         0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "flow",
     )
     val chTheme = Color(chapter.theme)
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(chapter.skyTop), Color(chapter.skyBottom), Color(chapter.skyTop)))
-        )
-    ) {
+    Box(Modifier.fillMaxSize()) {
+        // The lands of the journey from the air, in the light of the open chapter.
+        SceneBackdrop(com.spellcast.duel.fx.scenery.Place.MAP, chTheme, calm = 0.45f)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(chapter.skyTop).copy(alpha = 0.18f), Color(chapter.skyBottom).copy(alpha = 0.14f), Color(chapter.skyTop).copy(alpha = 0.26f)))))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(tr(R.string.campaignscreens_wizard_s_journey), onBack, help = "campaign", emblem = EmblemKind.JOURNEY, tint = SectionTint.journey)
             Text(
@@ -487,7 +486,9 @@ fun BossIntroScreen(profile: Profile, boss: Boss, hard: Boolean = false, onBack:
     val first = if (hard) !profile.hardDefeated(boss) else !profile.bossDefeated(boss)
     var cinematic by remember(boss) { mutableStateOf(boss.isMega) }
     LaunchedEffect(boss) { if (!boss.isMega) SoundEngine.play(if (boss.isFinal) Sfx.BIG_BOOM else Sfx.GONG, 0.7f) }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(boss.robe).copy(alpha = 0.55f), Color(boss.chapter.skyTop), Palette.night)))) {
+    Box(Modifier.fillMaxSize()) {
+        // The boss waits in its own world.
+        SceneBackdrop(com.spellcast.duel.fx.scenery.Place.of(boss), theme, calm = 0.6f)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(
                 if (boss.isMega) tr(R.string.campaignscreens_chapter_x_mega_boss, boss.chapter.number)

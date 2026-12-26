@@ -75,7 +75,7 @@ fun WardrobeScreen(profile: Profile, onColors: (() -> Unit)? = null, onBack: () 
     LaunchedEffect(Unit) { if (fresh.isNotEmpty()) AppGraph.repo.markGearSeen(profile.newGearKeys) }
     val gear = profile.gear
     val preview = trying?.on(gear) ?: gear
-    FullScreenBox {
+    FullScreenBox(com.spellcast.duel.fx.scenery.Place.WARDROBE) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(tr(R.string.menuscreens_wardrobe), onBack, help = "wardrobe", emblem = EmblemKind.WARDROBE, tint = SectionTint.wardrobe)
             if (onColors != null) {

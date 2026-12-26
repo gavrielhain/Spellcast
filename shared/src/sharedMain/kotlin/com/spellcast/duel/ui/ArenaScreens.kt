@@ -215,6 +215,8 @@ fun GraphicsQualityPanel(profile: Profile) {
             color = Palette.dim, fontSize = 13.sp,
         )
         Text(tr(R.string.arenascreens_only_affects_the_arena_background_sp), color = Palette.dim, fontSize = 13.sp)
+        ToggleRow(tr(R.string.settings_tilt), profile.tilt) { v -> if (v) com.spellcast.duel.fx.Tilt.ask(); scope.launch { AppGraph.repo.setTilt(v) } }
+        Text(tr(R.string.settings_tilt_sub), color = Palette.dim, fontSize = 13.sp)
     }
 }
 

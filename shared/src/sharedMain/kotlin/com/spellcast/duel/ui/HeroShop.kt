@@ -369,7 +369,7 @@ private fun HeroCard(profile: Profile, h: Hero, selected: Boolean, modifier: Mod
 /** The collection on a screen of its own (from the shop hub). */
 @Composable
 fun HeroesScreen(profile: Profile, onTrial: (Hero, Int) -> Unit, onBack: () -> Unit) {
-    FullScreenBox {
+    FullScreenBox(com.spellcast.duel.fx.scenery.Place.WARDROBE) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(tr(R.string.shop_tab_heroes), onBack, help = "wardrobe", emblem = EmblemKind.WARDROBE, tint = SectionTint.wardrobe)
             HeroShop(profile, onTrial)

@@ -72,9 +72,11 @@ internal abstract class Scenery {
             Place.CIRCUS -> CircusPlace
             Place.DREAMS -> DreamsPlace
             Place.GATE -> GatePlace
-            // Worlds still to be painted borrow the nearest arena.
-            Place.SHOP, Place.WARDROBE, Place.SPELLBOOK -> LibraryPlace
-            Place.MENU, Place.MAP -> TowerPlace
+            Place.MENU -> MenuPlace
+            Place.MAP -> MapPlace
+            Place.SHOP -> ShopPlace
+            Place.WARDROBE -> WardrobePlace
+            Place.SPELLBOOK -> SpellbookPlace
         }
     }
 }

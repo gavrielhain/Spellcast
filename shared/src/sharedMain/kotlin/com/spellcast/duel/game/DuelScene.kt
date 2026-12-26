@@ -1842,6 +1842,7 @@ class DuelScene(
             bg.stage.phase = b.phase
         }
         bg.stage.standY = foeGroundY
+        bg.stage.tiltX = com.spellcast.duel.fx.Tilt.x; bg.stage.tiltY = com.spellcast.duel.fx.Tilt.y
         bg.update(dt)
         if (bg.takeRumble()) {
             screen.shake(dp(7f))
@@ -2047,6 +2048,8 @@ class DuelScene(
                 projectilePos(p, pos)
                 distortion.spot(pos[0], pos[1], dp(80f), dp(2.4f))
             }
+            // Hot air over lava, furnaces and dunes.
+            if (!arenaBg.camera) arenaBg.stage.heatSpots { x, y, r -> distortion.spot(x, y, r, dp(1.5f)) }
             if (screen.waveActive) distortion.wave(screen.waveX, screen.waveY, screen.waveRadius(maxOf(width, height) * 0.95f), dp(12f) * screen.waveAmp)
             val rc = distortion.begin(canvas, width, height)
             if (rc != null) {

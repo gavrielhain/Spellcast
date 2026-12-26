@@ -134,7 +134,7 @@ fun GuideScreen(profile: Profile, topicId: String?, open: (Screen) -> Unit, onBa
     var query by rememberSaveable { mutableStateOf("") }
     val topics = Guide.search(query)
     val spells = Guide.searchSpells(query)
-    FullScreenBox {
+    FullScreenBox(com.spellcast.duel.fx.scenery.Place.SPELLBOOK) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(tr(R.string.guide_title), onBack, emblem = EmblemKind.GUIDE, tint = SectionTint.guide)
             LazyColumn(
@@ -199,7 +199,7 @@ private fun SectionTitle(text: String) {
 
 @Composable
 private fun GuideTopicPage(topic: GuideTopic, open: (Screen) -> Unit, onBack: () -> Unit) {
-    FullScreenBox {
+    FullScreenBox(com.spellcast.duel.fx.scenery.Place.SPELLBOOK) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(topic.emoji + " " + tr(topic.title), onBack)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
@@ -228,7 +228,7 @@ fun GuideSpellScreen(profile: Profile, spell: Spell, open: (Screen) -> Unit, onB
     )
     // Draw for 70% of the loop, hold the finished rune, then start over.
     val progress = (t / 0.7f).coerceAtMost(1f)
-    FullScreenBox {
+    FullScreenBox(com.spellcast.duel.fx.scenery.Place.SPELLBOOK) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(spell.hebrewName, onBack)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {

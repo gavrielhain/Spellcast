@@ -4826,4 +4826,6 @@
     <string name="gift_k_theme">"צבעי לחשים"</string>
     <string name="gift_k_skin">"סקין מלא"</string>
     <string name="gift_share_text">"🎁 מתנה בשבילך ב-Spellcast!\n\n%1$s\n\nבמשחק: הגדרות ← קוד מתנה ← הדבקה (קודם מעתיקים את כל ההודעה).\nהמשחק: https://gavrielhain.github.io/Spellcast/"</string>
+    <string name="settings_tilt">"הרקעים זזים עם הטלפון"</string>
+    <string name="settings_tilt_sub">"הטו בעדינות את הטלפון והנוף זז, כמו להסתכל דרך חלון."</string>
 </resources>

@@ -62,7 +62,7 @@ fun ShopScreen(profile: Profile, onTrial: (com.spellcast.duel.game.Hero, Int) ->
     val spells = profile.unlockedSpells.sortedBy { it.unlockLevel }
     val locked = Spell.entries.size - spells.size
     var tab by remember { mutableStateOf(0) }
-    FullScreenBox {
+    FullScreenBox(com.spellcast.duel.fx.scenery.Place.SHOP) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(tr(R.string.menuscreens_magic_shop), onBack, help = "shop", emblem = EmblemKind.SHOP, tint = SectionTint.shop)
             // Three tabs: spell upgrades, the wardrobe and the characters.

@@ -74,7 +74,7 @@ fun SpellColorsScreen(profile: Profile, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<Spell?>(null) }
     val palette = profile.spellLooks
-    FullScreenBox {
+    FullScreenBox(com.spellcast.duel.fx.scenery.Place.WARDROBE) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(tr(R.string.spellcolorsscreen_spell_colors), onBack, help = "wardrobe", emblem = EmblemKind.PALETTE, tint = SectionTint.colors)
             Text(

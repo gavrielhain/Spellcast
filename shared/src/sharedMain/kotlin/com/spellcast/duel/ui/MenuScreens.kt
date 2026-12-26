@@ -205,7 +205,7 @@ fun AiSelectScreen(profile: Profile, onBack: () -> Unit, onArena: () -> Unit = {
 @Composable
 fun SpellbookScreen(profile: Profile, onBack: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
-    FullScreenBox {
+    FullScreenBox(com.spellcast.duel.fx.scenery.Place.SPELLBOOK) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(tr(R.string.menuscreens_spellbook), onBack, help = "combos", emblem = EmblemKind.ORB, tint = SectionTint.spells)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -292,7 +292,7 @@ fun ProfileScreen(profile: Profile, firstTime: Boolean, onWardrobe: (() -> Unit)
         }
         Unit
     }
-    FullScreenBox {
+    FullScreenBox(com.spellcast.duel.fx.scenery.Place.WARDROBE) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(if (firstTime) tr(R.string.menuscreens_welcome_wizard) else tr(R.string.menuscreens_wizard_profile), onBack = save)
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -581,7 +581,7 @@ private fun VolumeRow(label: String, value: Float, tag: String, preview: (() -> 
 }
 
 @Composable
-private fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Palette.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
         Switch(

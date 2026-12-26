@@ -60,7 +60,9 @@ fun BestiaryScreen(profile: Profile, start: Boss? = null, onBack: () -> Unit) {
     var survival by remember { mutableStateOf(false) }
     var openCreature by remember { mutableStateOf<EnemyKind?>(null) }
     val chTheme = Color(chapter.theme)
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(chapter.skyTop), Color(chapter.skyBottom), Palette.night)))) {
+    Box(Modifier.fillMaxSize()) {
+        SceneBackdrop(com.spellcast.duel.fx.scenery.Place.SPELLBOOK, chTheme, calm = 0.45f)
+        Box(Modifier.fillMaxSize().background(Color(chapter.skyBottom).copy(alpha = 0.22f)))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ScreenHeader(tr(R.string.bestiaryscreen_bestiary), onBack, help = "bestiary", emblem = EmblemKind.RANK, tint = SectionTint.survival)
             val met = Boss.entries.count { profile.metBoss(it) }

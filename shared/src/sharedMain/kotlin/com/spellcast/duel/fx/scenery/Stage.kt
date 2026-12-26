@@ -60,7 +60,7 @@ class Stage {
 
     // ------------------------------------------------------------------ painting
 
-    internal class Built(val key: String, val boss: Boolean) {
+    internal class Built(val key: String, val boss: Boolean, val quality: Int) {
         val layers = arrayOfNulls<Bitmap>(LAYERS)
         val live = Live()
         @Volatile var ready = false
@@ -89,7 +89,9 @@ class Stage {
         val old = built
         val k = key()
         if (old?.key == k) return
-        built = take(k, look.boss)
+        // Quality lowered in the middle of a fight: the painted layers stay, only the moving things get fewer.
+        if (old != null && old.ready && old.key.substringBeforeLast('/').substringBeforeLast('/') == k.substringBeforeLast('/').substringBeforeLast('/') && standY.toInt() / 4 == old.key.substringAfterLast('/').toInt() && quality.ordinal < old.quality) return
+        built = take(k, look.boss, min(quality.ordinal, GraphicsQuality.HIGH.ordinal))
         old?.let { drop(it) }
         val d = Scenery.of(place).dusk(look)
         dusk = LinearGradient(0f, 0f, 0f, h.toFloat(), d, null, Shader.TileMode.CLAMP)
@@ -618,8 +620,8 @@ class Stage {
         private val cache = LinkedHashMap<String, Built>()
 
         /** The painted place with this key, or a new empty one. */
-        private fun take(key: String, boss: Boolean): Built = synchronized(cache) {
-            cache.getOrPut(key) { Built(key, boss) }.also { it.users++ }
+        private fun take(key: String, boss: Boolean, quality: Int): Built = synchronized(cache) {
+            cache.getOrPut(key) { Built(key, boss, quality) }.also { it.users++ }
         }
 
         /** One unused place stays (the same fight again opens at once); older ones are freed. */

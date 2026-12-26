@@ -93,6 +93,13 @@ class BackdropSheetTest {
             if ("fight" in kinds) fight("${ch.name}_fight", Arena.forChapter(ch), ch.bosses[2])
             if ("mega" in kinds) fight("${ch.name}_mega", Arena.forChapter(ch), ch.mega)
         }
+        for (p in com.spellcast.duel.fx.scenery.Place.entries.drop(19)) if (wanted(p.name) && "empty" in kinds) shot("${p.name}_empty") { c ->
+            val s = com.spellcast.duel.fx.scenery.Stage().also { it.place = p }
+            s.draw(c, w, h)
+            repeat(400) { s.update(1f / 60f) }
+            s.draw(c, w, h)
+            s.drawFront(c)
+        }
         GameRandom.source = kotlin.random.Random.Default
         assertTrue(dir.list()!!.isNotEmpty())
     }
