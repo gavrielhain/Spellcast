@@ -56,6 +56,9 @@ internal class BrokerNet(
 
     fun start() { lines.forEach { it.connect() }; main.postDelayed(tick, TICK_MS) }
 
+    /** [broker] stopped passing messages on: finds out whether the line to it is dead, and makes a new one. */
+    fun doubt(broker: Int) { lines.getOrNull(broker)?.doubt() }
+
     fun isUp(broker: Int) = lines.getOrNull(broker)?.up == true
 
     /** Sends on [broker], or on every ready one when it is -1 or down. */
@@ -140,9 +143,10 @@ internal class BrokerNet(
             life++
             runCatching { wire?.close() }
             wire = null
-            up = false
             fails++
-            retryAt = now() + (RETRY_MS * fails.coerceAtMost(6))
+            doubted = 0L
+            retryAt = now() + (if (up) 300L else RETRY_MS * fails.coerceAtMost(6))
+            up = false
             com.spellcast.duel.net.NetLog.log("online", "${broker.name} down: $why")
             onChange()
         }
@@ -151,11 +155,20 @@ internal class BrokerNet(
             val t = now()
             if (wire == null) { if (retryAt in 1..t) connect(); return }
             if (t - heard > (if (up) DEAD_MS else CONNECT_MS)) { failed("silent"); return }
+            // Asked because of a doubt, and still nothing.
+            if (up && doubted > 0 && heard < doubted && t - doubted > DOUBT_MS) { failed("no answer"); return }
             if (up && t - sent > PING_MS) send(Mqtt.ping())
             // Nothing heard for a while though we send: ask, so a dead line is noticed.
             else if (up && t - heard > PING_MS && t - pinged > PING_MS) { pinged = t; send(Mqtt.ping()) }
         }
         private var pinged = 0L
+        private var doubted = 0L
+
+        fun doubt() {
+            if (!up || (doubted > 0 && now() - doubted < 2 * DOUBT_MS)) return
+            doubted = now()
+            send(Mqtt.ping())
+        }
 
         fun close() {
             life++
@@ -168,10 +181,11 @@ internal class BrokerNet(
     }
 
     private companion object {
-        const val TICK_MS = 1000L
+        const val TICK_MS = 500L
         const val RETRY_MS = 2000L
         const val PING_MS = 10_000L
         const val DEAD_MS = 25_000L
+        const val DOUBT_MS = 3000L
         const val CONNECT_MS = 12_000L
     }
 }

@@ -19,6 +19,7 @@ robolectric = "4.14.1"
 androidxTestCore = "1.6.1"
 tink = "1.24.0"
 zxing = "3.5.4"
+webrtc = "150.7871.10"
 
 [libraries]
 jb-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version = "2.9.0" }
@@ -44,6 +45,7 @@ play-services-nearby = { group = "com.google.android.gms", name = "play-services
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 tink-android = { group = "com.google.crypto.tink", name = "tink-android", version.ref = "tink" }
+webrtc-android = { group = "io.github.webrtc-sdk", name = "android", version.ref = "webrtc" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }

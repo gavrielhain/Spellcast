@@ -136,3 +136,60 @@ window.scSeal = (function () {
     }
   };
 })();
+
+// A connection straight to another player's device (used by net/online/Rtc.kt), by the browser's own
+// WebRTC. The other side may be a browser or the app: the same two channels, the same three signals.
+window.scRtc = function (offers, stun, signal, opened, bytes, closed) {
+  if (!window.RTCPeerConnection) return null;
+  var pc;
+  try {
+    pc = new RTCPeerConnection({ iceServers: stun.split(' ').map(function (u) { return { urls: u }; }), bundlePolicy: 'max-bundle' });
+  } catch (e) { return null; }
+  var dead = false, early = [], described = false, chain = Promise.resolve();
+  function fail(why) { if (!dead) closed(String(why)); }
+  function later(f) { chain = chain.then(function () { if (!dead) return f(); }).catch(function (e) { fail(e && e.name || 'error'); }); }
+  var ordered = pc.createDataChannel('r', { negotiated: true, id: 0, ordered: true });
+  var fast = pc.createDataChannel('f', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
+  [ordered, fast].forEach(function (c) {
+    c.binaryType = 'arraybuffer';
+    c.onopen = function () { if (!dead && ordered.readyState === 'open' && fast.readyState === 'open') opened(); };
+    c.onmessage = function (e) { if (!dead && typeof e.data !== 'string') bytes(new Int8Array(e.data)); };
+    c.onclose = function () { fail('closed'); };
+  });
+  pc.onicecandidate = function (e) {
+    var c = e.candidate;
+    if (!dead && c && c.candidate && !/ tcp /i.test(c.candidate)) signal('c\n' + (c.sdpMid || '0') + '\n' + (c.sdpMLineIndex || 0) + '\n' + c.candidate);
+  };
+  pc.onconnectionstatechange = function () { if (pc.connectionState === 'failed') fail('no way through'); };
+  function describe(d) {
+    return pc.setLocalDescription(d).then(function () { if (!dead) signal((d.type === 'offer' ? 'o' : 'a') + '\n' + d.sdp); });
+  }
+  if (offers) later(function () { return pc.createOffer().then(describe); });
+  return {
+    signal: function (text) {
+      var at = text.indexOf('\n'), kind = text.slice(0, at), rest = text.slice(at + 1);
+      later(function () {
+        if (kind === 'c') {
+          var p = rest.split('\n'), ice = { sdpMid: p[0], sdpMLineIndex: +p[1], candidate: p[2] };
+          // An address this browser cannot use is no reason to give up on the others.
+          if (described) return pc.addIceCandidate(ice).catch(function () {});
+          early.push(ice);
+          return;
+        }
+        return pc.setRemoteDescription({ type: kind === 'o' ? 'offer' : 'answer', sdp: rest }).then(function () {
+          described = true;
+          early.forEach(function (i) { pc.addIceCandidate(i).catch(function () {}); });
+          early = [];
+          if (kind === 'o') return pc.createAnswer().then(describe);
+        });
+      });
+    },
+    send: function (b, quick) {
+      var c = quick ? fast : ordered;
+      // Old news is not worth a queue.
+      if (dead || c.readyState !== 'open' || (quick && c.bufferedAmount > 4096)) return;
+      try { c.send(b); } catch (e) { }
+    },
+    close: function () { if (dead) return; dead = true; try { pc.close(); } catch (e) { } }
+  };
+};

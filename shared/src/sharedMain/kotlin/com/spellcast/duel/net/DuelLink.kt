@@ -38,6 +38,8 @@ abstract class DuelLink {
     /** Closes every link. */
     protected abstract fun closeLinks()
     protected abstract fun transmit(bytes: ByteArray)
+    /** The latest state of something: may be lost, never waits. */
+    protected open fun transmitFast(bytes: ByteArray) = transmit(bytes)
     abstract fun connectTo(endpoint: Endpoint)
     abstract fun acceptAuth()
     abstract fun rejectAuth()
@@ -62,6 +64,9 @@ abstract class DuelLink {
     @Volatile var hostArena = 0
     private val _rttMs = MutableStateFlow(-1)
     val rttMs: StateFlow<Int> = _rttMs
+    /** How the other side is reached over the internet, or null (side by side, or not known yet). */
+    protected val _way = MutableStateFlow<NetWay?>(null)
+    val way: StateFlow<NetWay?> = _way
     /** While an automatic reconnect runs: when it gives up ([now] ms); 0 when none runs. */
     private val _reconnectUntil = MutableStateFlow(0L)
     val reconnectUntil: StateFlow<Long> = _reconnectUntil
@@ -179,6 +184,7 @@ abstract class DuelLink {
     /** The link dropped (not a goodbye): in a duel, try to get it back for [reconnectWindowMs]. */
     private fun lost() {
         endpointId = null
+        _way.value = null
         main.removeCallbacks(pingTask)
         main.removeCallbacks(relTask)
         setState(LinkState.Disconnected(lastPeerName ?: ""))
@@ -248,6 +254,7 @@ abstract class DuelLink {
         _peer.value = null
         _endpoints.value = emptyList()
         _rttMs.value = -1
+        _way.value = null
         _arena.value = -1
         samples.clear()
         setState(LinkState.Idle)

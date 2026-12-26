@@ -5,6 +5,7 @@ import com.spellcast.duel.net.DuelLink
 import com.spellcast.duel.net.Endpoint
 import com.spellcast.duel.net.LinkState
 import com.spellcast.duel.net.NetMsg
+import com.spellcast.duel.net.NetWay
 import com.spellcast.duel.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +67,7 @@ internal class OnlineDuel : DuelLink() {
             setState(LinkState.Failed(tr(R.string.online_full)))
         }
         override fun trouble(on: Boolean) { _trouble.value = on }
+        override fun way(peer: String, way: NetWay) { if (peer == endpointId) _way.value = way }
     }
 
     override fun openArena() {
@@ -104,6 +106,10 @@ internal class OnlineDuel : DuelLink() {
 
     override fun transmit(bytes: ByteArray) {
         if (isHost) endpointId?.let { hostRoom?.send(it, bytes) } else guestRoom?.send(bytes)
+    }
+
+    override fun transmitFast(bytes: ByteArray) {
+        if (isHost) endpointId?.let { hostRoom?.sendFast(it, bytes) } else guestRoom?.sendFast(bytes)
     }
 
     // The code is what connects: there is no list to pick from and nothing more to confirm.

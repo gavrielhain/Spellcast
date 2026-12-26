@@ -126,6 +126,8 @@ kotlin {
                 implementation(libs.androidx.camera.view)
                 implementation(libs.mediapipe.tasks.vision)
                 implementation(libs.play.services.nearby)
+                // Online battles: straight from phone to phone.
+                implementation(libs.webrtc.android)
                 implementation(libs.androidx.datastore.preferences)
                 implementation(libs.androidx.appcompat)
                 // Gift codes: signatures and QR codes.

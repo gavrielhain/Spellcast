@@ -7,5 +7,6 @@ class SpellcastApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Lang.init(this)
+        com.spellcast.duel.net.online.RtcHome.context = this
     }
 }

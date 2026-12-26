@@ -64,6 +64,44 @@ internal class SimNet(seed: Int = 7) {
         fun cut() { for (l in lines.toList()) { l.open = false; lines.remove(l); l.listener.closed("cut") } }
     }
 
+    /**
+     * The way straight from one device to the other; null = the networks let none through. Its fast
+     * channel loses packets and mixes their order, the ordered one sends them again and waits.
+     */
+    var direct: Leg? = null
+    /** Everything on the direct way disappears (without either side being told). */
+    var directCut = false
+    var directMessages = 0
+    private val rtcs = ArrayList<SimRtc>()
+
+    private inner class SimRtc(private val offers: Boolean, private val listener: Rtc.Listener) : Rtc {
+        private var other: SimRtc? = null
+        private var done = false
+        private var orderedAt = 0L
+        private val id = rtcs.size
+        init { rtcs.add(this); if (offers) main.postDelayed({ if (!done) listener.signal("o\n$id") }, 5) }
+
+        override fun signal(text: String) {
+            val leg = direct ?: return
+            other = rtcs[text.substringAfter('\n').toInt()]
+            if (!offers) listener.signal("a\n$id")
+            // Finding the way and agreeing on keys: a few round trips.
+            main.postDelayed({ if (!done && !directCut) listener.opened() }, 8L * leg.ms)
+        }
+
+        override fun send(data: ByteArray, fast: Boolean) {
+            val leg = direct ?: return
+            if (done || directCut) return
+            directMessages++
+            var t = now() + leg.ms + (if (leg.jitter > 0) rnd.nextInt(leg.jitter + 1) else 0)
+            if (fast) { if (rnd.nextInt(100) < leg.lossPct) return }
+            else { while (rnd.nextInt(100) < leg.lossPct) t += maxOf(200, 3 * leg.ms); t = maxOf(t, orderedAt); orderedAt = t }
+            main.postAtTime({ other?.let { if (!it.done && !directCut) it.listener.bytes(data) } }, t)
+        }
+
+        override fun close() { done = true }
+    }
+
     val brokers = ArrayList<SimBroker>()
     fun broker(name: String, leg: Leg) = SimBroker(name, leg).also { brokers.add(it) }
 
@@ -71,9 +109,10 @@ internal class SimNet(seed: Int = 7) {
     fun install() {
         Brokers.list = brokers.map { Broker(it.name, "wss://${it.name}") }
         Brokers.open = { b, l -> brokers.first { it.name == b.name }.open(l) }
+        Rtcs.open = { offers, l -> SimRtc(offers, l) }
     }
 
     companion object {
-        fun uninstall() { Brokers.list = Brokers.PUBLIC; Brokers.open = ::openWire }
+        fun uninstall() { Brokers.list = Brokers.PUBLIC; Brokers.open = ::openWire; Rtcs.open = ::openRtc }
     }
 }

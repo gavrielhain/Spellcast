@@ -73,6 +73,9 @@ internal class NetBattle(private val seed: Int = 3) {
         }
     }
 
+    /** Lets the links run without the fight (they find the best way meanwhile). */
+    fun link(ms: Long = 20) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
     /** Both cast by themselves until one falls (or [maxMs] pass). [each] runs every frame. */
     fun fight(maxMs: Long = 90_000, each: (Long) -> Unit = {}) {
         val from = SystemClock.elapsedRealtime()

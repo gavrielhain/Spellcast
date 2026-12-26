@@ -12,7 +12,8 @@ import java.io.DataOutputStream
  * Every game message is wrapped in a frame `[T_DATA, epoch, seq, ack, payload]`:
  * - `seq` numbers this side's messages 1, 2, 3, ...
  * - `ack` is the highest seq received in order from the other side (a cumulative ack).
- * Messages wait in [unacked] until acked and are sent again every [resendMs]; the receiver drops
+ * Messages wait in [unacked] until acked and are sent again when the answer is late (first every
+ * [firstResendMs], then by the measured round trip); the receiver drops
  * duplicates, holds early messages until the gap is filled and delivers them in order.
  * Lone acks travel as `[T_ACK, epoch, ack]`.
  *
@@ -26,7 +27,7 @@ class ReliableLink(
     private val deliver: (ByteArray) -> Unit,
     private val clock: () -> Long,
     val epoch: Int = 1 + (Math.random() * (Int.MAX_VALUE - 1)).toInt(),
-    private val resendMs: Long = RESEND_MS,
+    private val firstResendMs: Long = RESEND_MS,
 ) {
     private class Pending(val seq: Int, val frame: ByteArray, var sentAt: Long, var sends: Int)
 
@@ -37,6 +38,10 @@ class ReliableLink(
     private var peerEpoch = 0
     private val early = sortedMapOf<Int, ByteArray>()
     private var ackDue = false
+    /** The usual time from a message to its ack, and how much it changes (-1 = not measured yet). */
+    private var usual = -1f
+    private var swing = 0f
+    private val resendMs: Long get() = if (usual < 0f) firstResendMs else (usual + 4f * swing + 40f).toLong().coerceIn(MIN_RESEND_MS, MAX_RESEND_MS)
 
     var resends = 0
         private set
@@ -124,7 +129,17 @@ class ReliableLink(
     }
 
     private fun onAck(ack: Int) {
-        while (unacked.isNotEmpty() && unacked.first().seq <= ack) unacked.removeFirst()
+        while (unacked.isNotEmpty() && unacked.first().seq <= ack) {
+            val p = unacked.removeFirst()
+            // Of a message that was sent twice nobody knows which one was answered.
+            if (p.sends == 1) measured((clock() - p.sentAt).toFloat())
+        }
+    }
+
+    private fun measured(ms: Float) {
+        if (usual < 0f) { usual = ms; swing = ms / 2f; return }
+        swing += (kotlin.math.abs(ms - usual) - swing) / 4f
+        usual += (ms - usual) / 8f
     }
 
     private fun sendAck() {
@@ -153,6 +168,8 @@ class ReliableLink(
         const val T_DATA = 40
         const val T_ACK = 41
         const val RESEND_MS = 250L
+        private const val MIN_RESEND_MS = 180L
+        private const val MAX_RESEND_MS = 1500L
         private const val MAX_EARLY = 512
     }
 }
